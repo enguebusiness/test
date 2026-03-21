@@ -235,24 +235,60 @@ function NewCustomerModal({
   );
 }
 
-// ─── Tag tree ────────────────────────────────────────────────────────────────
-// Les tags peuvent être plats ("Bière") ou hiérarchiques ("Bière > Blonde").
-// parseTagTree construit l'arbre depuis le tableau plat stocké en DB.
+// ─── Tag tree (3 niveaux) ────────────────────────────────────────────────────
 
-function parseTagTree(tags: string[]): { parent: string; children: string[] }[] {
-  const map = new Map<string, string[]>();
+interface TagChild {
+  name: string;
+  grandchildren: string[];
+}
+
+interface TagTreeNode {
+  parent: string;
+  children: TagChild[];
+}
+
+function parseTagTree(tags: string[]): TagTreeNode[] {
+  const map = new Map<string, Map<string, string[]>>();
   for (const tag of tags) {
-    const idx = tag.indexOf(" > ");
-    if (idx === -1) {
-      if (!map.has(tag)) map.set(tag, []);
-    } else {
-      const parent = tag.slice(0, idx);
-      const child = tag.slice(idx + 3);
-      if (!map.has(parent)) map.set(parent, []);
-      map.get(parent)!.push(child);
+    const parts = tag.split(" > ").map((s) => s.trim()).filter(Boolean);
+    if (!parts.length) continue;
+    const p = parts[0];
+    if (!map.has(p)) map.set(p, new Map());
+    if (parts.length === 2) {
+      const c = parts[1];
+      if (!map.get(p)!.has(c)) map.get(p)!.set(c, []);
+    } else if (parts.length >= 3) {
+      const c = parts[1];
+      const g = parts.slice(2).join(" > ");
+      if (!map.get(p)!.has(c)) map.get(p)!.set(c, []);
+      if (!map.get(p)!.get(c)!.includes(g)) map.get(p)!.get(c)!.push(g);
     }
   }
-  return Array.from(map.entries()).map(([parent, children]) => ({ parent, children }));
+  return Array.from(map.entries()).map(([parent, childMap]) => ({
+    parent,
+    children: Array.from(childMap.entries()).map(([name, grandchildren]) => ({ name, grandchildren })),
+  }));
+}
+
+// Tous les tags sous forme plate pour la recherche
+function allLeafTags(tree: TagTreeNode[]): string[] {
+  const result: string[] = [];
+  for (const { parent, children } of tree) {
+    if (children.length === 0) {
+      result.push(parent);
+    } else {
+      for (const { name: child, grandchildren } of children) {
+        if (grandchildren.length === 0) {
+          result.push(`${parent} > ${child}`);
+        } else {
+          for (const gc of grandchildren) {
+            result.push(`${parent} > ${child} > ${gc}`);
+          }
+        }
+      }
+    }
+  }
+  return result;
 }
 
 // ─── Main component ──────────────────────────────────────────────────────────
@@ -267,6 +303,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [spendRange, setSpendRange] = useState<string | null>(null);
   const [expandedParent, setExpandedParent] = useState<string | null>(null);
+  const [expandedChild, setExpandedChild] = useState<string | null>(null);
+  const [tagSearch, setTagSearch] = useState("");
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [showProposeModal, setShowProposeModal] = useState(false);
@@ -302,6 +340,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setSelectedTags([]);
     setSpendRange(null);
     setExpandedParent(null);
+    setExpandedChild(null);
+    setTagSearch("");
     setVisitState({ status: "idle" });
     const res = await fetch(`/api/customers/${customerId}/summary`);
     const data = await res.json();
@@ -315,37 +355,72 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   };
 
   const tagTree = parseTagTree(visitTags);
+  const allTags = allLeafTags(tagTree);
+  const filteredTags = tagSearch.trim().length >= 1
+    ? allTags.filter((t) => t.toLowerCase().includes(tagSearch.toLowerCase()))
+    : [];
 
-  const isParentActive = (parent: string) =>
-    selectedTags.some((t) => t === parent || t.startsWith(`${parent} > `));
+  const isTagActive = (tag: string) =>
+    selectedTags.some((t) => t === tag || t.startsWith(`${tag} > `));
+
+  const isParentActive = (parent: string) => isTagActive(parent);
 
   const getActiveChild = (parent: string) => {
     const full = selectedTags.find((t) => t.startsWith(`${parent} > `));
-    return full ? full.slice(parent.length + 3) : null;
+    if (!full) return null;
+    // Retourne le nom du child (2e segment)
+    return full.slice(parent.length + 3).split(" > ")[0];
+  };
+
+  const getActiveGrandchild = (parent: string, child: string) => {
+    const prefix = `${parent} > ${child} > `;
+    const full = selectedTags.find((t) => t.startsWith(prefix));
+    return full ? full.slice(prefix.length) : null;
   };
 
   const toggleParent = (parent: string, hasChildren: boolean) => {
     if (isParentActive(parent)) {
       setSelectedTags((prev) => prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)));
-      if (expandedParent === parent) setExpandedParent(null);
+      if (expandedParent === parent) { setExpandedParent(null); setExpandedChild(null); }
     } else {
       setSelectedTags((prev) => [...prev, parent]);
       setExpandedParent(hasChildren ? parent : null);
+      setExpandedChild(null);
     }
   };
 
-  const toggleChild = (parent: string, child: string) => {
+  const toggleChild = (parent: string, child: string, hasGrandchildren: boolean) => {
     const fullTag = `${parent} > ${child}`;
-    if (getActiveChild(parent) === child) {
-      // Retour au niveau parent
-      setSelectedTags((prev) => [...prev.filter((t) => t !== fullTag), parent]);
+    if (getActiveChild(parent) === child && !hasGrandchildren) {
+      setSelectedTags((prev) => [...prev.filter((t) => t !== fullTag && !t.startsWith(`${fullTag} > `)), parent]);
+      setExpandedChild(null);
     } else {
-      // Préciser : remplace parent (ou autre sous-cat) par parent > child
       setSelectedTags((prev) => [
         ...prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)),
         fullTag,
       ]);
+      setExpandedChild(hasGrandchildren ? child : null);
     }
+  };
+
+  const toggleGrandchild = (parent: string, child: string, gc: string) => {
+    const fullTag = `${parent} > ${child} > ${gc}`;
+    const childTag = `${parent} > ${child}`;
+    if (getActiveGrandchild(parent, child) === gc) {
+      setSelectedTags((prev) => [...prev.filter((t) => t !== fullTag), childTag]);
+    } else {
+      setSelectedTags((prev) => [
+        ...prev.filter((t) => t !== childTag && !t.startsWith(`${childTag} > `)),
+        fullTag,
+      ]);
+    }
+  };
+
+  const selectTagDirect = (tag: string) => {
+    setSelectedTags((prev) => {
+      const isOn = prev.includes(tag);
+      return isOn ? prev.filter((t) => t !== tag) : [...prev, tag];
+    });
   };
 
   const handleAddVisit = (force = false) => {
@@ -683,97 +758,180 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             )}
 
-            {/* ─── Catégorie d'achat (méga-menu hiérarchique) ───────────── */}
-            {tagTree.length > 0 && (() => {
-              const expandedChildren = expandedParent
-                ? (tagTree.find((n) => n.parent === expandedParent)?.children ?? [])
-                : [];
-              return (
-                <div
-                  className="rounded-2xl overflow-hidden"
-                  style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
-                >
-                  {/* Header */}
-                  <div className="flex items-center justify-between px-5 py-3.5">
-                    <div className="flex items-center gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
-                        Catégorie d&apos;achat
-                      </p>
-                      {selectedTags.length > 0 && (
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                          style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
-                        >
-                          {selectedTags.length}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-white/20">optionnel</span>
+            {/* ─── Catégorie d'achat (méga-menu 3 niveaux) ─────────────── */}
+            {tagTree.length > 0 && (
+              <div
+                className="rounded-2xl overflow-hidden"
+                style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
+                      Catégorie d&apos;achat
+                    </p>
+                    {selectedTags.length > 0 && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                      >
+                        {selectedTags.length}
+                      </span>
+                    )}
                   </div>
+                  <span className="text-[10px] text-white/20">optionnel</span>
+                </div>
 
-                  {/* Grille de catégories principales */}
-                  <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-3">
-                    {tagTree.map(({ parent, children }) => {
-                      const active = isParentActive(parent);
-                      const expanded = expandedParent === parent;
-                      return (
-                        <button
-                          key={parent}
-                          onClick={() => toggleParent(parent, children.length > 0)}
-                          className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition-all active:scale-95"
-                          style={
-                            active
-                              ? { background: "rgba(34,197,94,0.18)", border: "0.5px solid rgba(34,197,94,0.4)", color: "rgba(134,239,172,0.95)" }
-                              : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
-                          }
-                        >
-                          <span className="truncate">{parent}</span>
-                          {children.length > 0 && (
-                            <ChevronDown
-                              className={cn(
-                                "h-3.5 w-3.5 shrink-0 ml-1.5 transition-transform duration-200",
-                                expanded && "rotate-180"
-                              )}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* Barre de recherche */}
+                <div className="px-4 pb-3">
+                  <input
+                    type="text"
+                    value={tagSearch}
+                    onChange={(e) => setTagSearch(e.target.value)}
+                    placeholder="Rechercher une catégorie…"
+                    className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none"
+                    style={{
+                      background: "rgba(255,255,255,0.05)",
+                      border: "0.5px solid rgba(255,255,255,0.1)",
+                      color: "rgba(255,255,255,0.7)",
+                    }}
+                  />
+                </div>
 
-                  {/* Sous-catégories (s'affichent sous la grille quand un parent est déplié) */}
-                  {expandedParent && expandedChildren.length > 0 && (
-                    <div
-                      className="px-4 pb-4 pt-3"
-                      style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}
-                    >
-                      <p className="mb-2.5 text-[10px] font-medium text-white/30">
-                        {expandedParent} <span className="text-white/20">›</span>
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {expandedChildren.map((child) => {
-                          const selected = getActiveChild(expandedParent) === child;
+                {/* Mode recherche : liste plate filtrée */}
+                {tagSearch.trim().length >= 1 ? (
+                  <div
+                    className="px-4 pb-4"
+                    style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}
+                  >
+                    {filteredTags.length === 0 ? (
+                      <p className="text-xs text-white/25 py-2">Aucun résultat</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2 pt-3">
+                        {filteredTags.map((tag) => {
+                          const active = selectedTags.includes(tag);
                           return (
                             <button
-                              key={child}
-                              onClick={() => toggleChild(expandedParent, child)}
-                              className="rounded-full px-3.5 py-1.5 text-sm font-medium transition-all active:scale-95"
+                              key={tag}
+                              onClick={() => selectTagDirect(tag)}
+                              className="rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95"
                               style={
-                                selected
-                                  ? { background: "rgba(34,197,94,0.25)", border: "0.5px solid rgba(34,197,94,0.5)", color: "rgba(134,239,172,0.95)" }
-                                  : { background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.55)" }
+                                active
+                                  ? { background: "rgba(34,197,94,0.2)", border: "0.5px solid rgba(34,197,94,0.45)", color: "rgba(134,239,172,0.95)" }
+                                  : { background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
                               }
                             >
-                              {child}
+                              {tag}
                             </button>
                           );
                         })}
                       </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* Niveau 1 : Grille parents */}
+                    <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-3">
+                      {tagTree.map(({ parent, children }) => {
+                        const active = isParentActive(parent);
+                        const expanded = expandedParent === parent;
+                        return (
+                          <button
+                            key={parent}
+                            onClick={() => toggleParent(parent, children.length > 0)}
+                            className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition-all active:scale-95"
+                            style={
+                              active
+                                ? { background: "rgba(34,197,94,0.18)", border: "0.5px solid rgba(34,197,94,0.4)", color: "rgba(134,239,172,0.95)" }
+                                : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
+                            }
+                          >
+                            <span className="truncate">{parent}</span>
+                            {children.length > 0 && (
+                              <ChevronDown
+                                className={cn(
+                                  "h-3.5 w-3.5 shrink-0 ml-1.5 transition-transform duration-200",
+                                  expanded && "rotate-180"
+                                )}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
-              );
-            })()}
+
+                    {/* Niveau 2 : Sous-catégories */}
+                    {expandedParent && (() => {
+                      const parentNode = tagTree.find((n) => n.parent === expandedParent);
+                      if (!parentNode || !parentNode.children.length) return null;
+                      return (
+                        <div className="px-4 pb-3 pt-3" style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}>
+                          <p className="mb-2.5 text-[10px] font-medium text-white/30">
+                            {expandedParent} <span className="text-white/20">›</span>
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {parentNode.children.map(({ name: child, grandchildren }) => {
+                              const active = getActiveChild(expandedParent) === child;
+                              const expanded2 = expandedChild === child;
+                              return (
+                                <button
+                                  key={child}
+                                  onClick={() => toggleChild(expandedParent, child, grandchildren.length > 0)}
+                                  className="flex items-center gap-1 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all active:scale-95"
+                                  style={
+                                    active
+                                      ? { background: "rgba(34,197,94,0.22)", border: "0.5px solid rgba(34,197,94,0.5)", color: "rgba(134,239,172,0.95)" }
+                                      : { background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.55)" }
+                                  }
+                                >
+                                  {child}
+                                  {grandchildren.length > 0 && (
+                                    <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", expanded2 && "rotate-180")} />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Niveau 3 : Petits-enfants */}
+                    {expandedParent && expandedChild && (() => {
+                      const parentNode = tagTree.find((n) => n.parent === expandedParent);
+                      const childNode = parentNode?.children.find((c) => c.name === expandedChild);
+                      if (!childNode || !childNode.grandchildren.length) return null;
+                      return (
+                        <div className="px-4 pb-4 pt-3" style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}>
+                          <p className="mb-2.5 text-[10px] font-medium text-white/25">
+                            {expandedParent} <span className="text-white/15">›</span> {expandedChild} <span className="text-white/15">›</span>
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {childNode.grandchildren.map((gc) => {
+                              const active = getActiveGrandchild(expandedParent, expandedChild) === gc;
+                              return (
+                                <button
+                                  key={gc}
+                                  onClick={() => toggleGrandchild(expandedParent, expandedChild, gc)}
+                                  className="rounded-full px-3 py-1 text-xs font-medium transition-all active:scale-95"
+                                  style={
+                                    active
+                                      ? { background: "rgba(34,197,94,0.2)", border: "0.5px solid rgba(34,197,94,0.45)", color: "rgba(134,239,172,0.95)" }
+                                      : { background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)" }
+                                  }
+                                >
+                                  {gc}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </>
+                )}
+              </div>
+            )}
 
             {/* ─── Panier estimé ────────────────────────────────────────── */}
             <div
