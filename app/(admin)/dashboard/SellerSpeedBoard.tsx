@@ -4,7 +4,6 @@ import { useState, useTransition, useRef, useCallback } from "react";
 import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
-import theme from "@/theme.config";
 
 interface Customer {
   id: string;
@@ -37,6 +36,8 @@ interface CustomerSummary {
 
 interface SellerSpeedBoardProps {
   shopId: string;
+  visitTags?: string[];
+  rewardThreshold?: number;
 }
 
 type VisitState =
@@ -170,7 +171,7 @@ function NewCustomerModal({
   );
 }
 
-export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
+export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 }: SellerSpeedBoardProps) {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Customer[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -178,6 +179,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
   const [selectedSummary, setSelectedSummary] = useState<CustomerSummary | null>(null);
   const [loadingCustomer, setLoadingCustomer] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [spendRange, setSpendRange] = useState<string | null>(null);
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
   const [isPending, startTransition] = useTransition();
   const [showQR, setShowQR] = useState(false);
@@ -219,6 +221,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
     setLoadingCustomer(true);
     setSelectedSummary(null);
     setSelectedTags([]);
+    setSpendRange(null);
     setVisitState({ status: "idle" });
 
     const res = await fetch(`/api/customers/${customerId}/summary`);
@@ -252,6 +255,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
           tags: selectedTags,
           addedBy,
           storeLocation,
+          spendRange: spendRange ?? undefined,
         }),
       });
       const data = await res.json();
@@ -265,9 +269,10 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
       if (navigator.vibrate) navigator.vibrate(200);
 
       const newCount = data.visitCount as number;
-      const isReward = newCount % theme.rewardThreshold === 0;
+      const isReward = newCount % rewardThreshold === 0;
       setVisitState({ status: "success", visitCount: newCount, isReward });
       setSelectedTags([]);
+      setSpendRange(null);
 
       // Mettre à jour le compteur local
       setSelectedSummary((prev) =>
@@ -295,7 +300,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
 
   const customer = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
-  const threshold = theme.rewardThreshold;
+  const threshold = rewardThreshold;
   const hasActiveVoucher = (selectedSummary?.activeVouchers?.length ?? 0) > 0;
 
   // Overlay récompense
@@ -456,23 +461,53 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
           )}
 
           {/* Tags */}
+          {visitTags.length > 0 && (
+            <div className="border-t border-white/8 px-5 py-4">
+              <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/30">
+                Catégorie d&apos;achat
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {visitTags.map((tag) => (
+                  <button
+                    key={tag}
+                    onClick={() => toggleTag(tag)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-sm font-medium transition-all active:scale-95",
+                      selectedTags.includes(tag)
+                        ? "border-green-500 bg-green-600 text-white"
+                        : "border-white/15 bg-white/5 text-white/60 hover:border-white/30"
+                    )}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Panier estimé */}
           <div className="border-t border-white/8 px-5 py-4">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/30">
-              Catégorie d'achat
+              Panier estimé (optionnel)
             </p>
             <div className="flex flex-wrap gap-2">
-              {theme.visitTags.map((tag) => (
+              {([
+                { value: "<50", label: "< 50€" },
+                { value: "50-100", label: "50–100€" },
+                { value: "100-200", label: "100–200€" },
+                { value: "200+", label: "200€ +" },
+              ] as const).map(({ value, label }) => (
                 <button
-                  key={tag}
-                  onClick={() => toggleTag(tag)}
+                  key={value}
+                  onClick={() => setSpendRange(spendRange === value ? null : value)}
                   className={cn(
                     "rounded-full border px-3 py-1.5 text-sm font-medium transition-all active:scale-95",
-                    selectedTags.includes(tag)
-                      ? "border-green-500 bg-green-600 text-white"
+                    spendRange === value
+                      ? "border-yellow-500/70 bg-yellow-600/30 text-yellow-300"
                       : "border-white/15 bg-white/5 text-white/60 hover:border-white/30"
                   )}
                 >
-                  {tag}
+                  {label}
                 </button>
               ))}
             </div>

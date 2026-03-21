@@ -10,7 +10,7 @@ import { logAdminAction } from "@/lib/audit";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { customerId, shopId: bodyShopId, tags = [], addedBy, storeLocation } = body;
+    const { customerId, shopId: bodyShopId, tags = [], addedBy, storeLocation, spendRange } = body;
 
     if (!customerId) {
       return NextResponse.json({ error: "customerId requis" }, { status: 400 });
@@ -64,7 +64,14 @@ export async function POST(request: NextRequest) {
     // Le trigger PostgreSQL gère : visit_count dénormalisé + création du bon
     const { data: visit, error: visitError } = await admin
       .from("visits")
-      .insert({ customer_id: customerId, shop_id: shopId, tags, added_by: addedBy ?? null, store_location: storeLocation ?? null })
+      .insert({
+        customer_id: customerId,
+        shop_id: shopId,
+        tags,
+        added_by: addedBy ?? null,
+        store_location: storeLocation ?? null,
+        spend_range: spendRange ?? null,
+      })
       .select("*")
       .single();
 

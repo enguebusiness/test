@@ -3,8 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, AlertCircle, Sparkles } from "lucide-react";
-import { cn } from "@/lib/utils";
-import theme from "@/theme.config";
+
+const SPEND_RANGES = [
+  { value: "<50", label: "< 50€" },
+  { value: "50-100", label: "50–100€" },
+  { value: "100-200", label: "100–200€" },
+  { value: "200+", label: "200€ +" },
+] as const;
 
 interface VisitFormProps {
   customerId: string;
@@ -12,6 +17,7 @@ interface VisitFormProps {
   currentVisitCount: number;
   rewardThreshold?: number;
   hasActiveVoucher?: boolean;
+  availableTags?: string[];
   onSuccess?: (newCount: number) => void;
 }
 
@@ -21,9 +27,11 @@ export function VisitForm({
   currentVisitCount,
   rewardThreshold = 10,
   hasActiveVoucher = false,
+  availableTags,
   onSuccess,
 }: VisitFormProps) {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [spendRange, setSpendRange] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [newCount, setNewCount] = useState<number | null>(null);
@@ -47,7 +55,13 @@ export function VisitForm({
       const res = await fetch("/api/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId, shopId, tags: selectedTags, addedBy }),
+        body: JSON.stringify({
+          customerId,
+          shopId,
+          tags: selectedTags,
+          addedBy,
+          spendRange: spendRange ?? undefined,
+        }),
       });
 
       const data = await res.json();
@@ -60,6 +74,7 @@ export function VisitForm({
       setNewCount(data.visitCount);
       setSuccess(true);
       setSelectedTags([]);
+      setSpendRange(null);
       onSuccess?.(data.visitCount);
 
       setTimeout(() => {
@@ -91,7 +106,7 @@ export function VisitForm({
           <>
             <Sparkles className="mx-auto mb-3 h-8 w-8 text-yellow-400/70" />
             <p className="text-lg font-semibold text-yellow-300/80">
-              Remise -20% débloquée !
+              Remise débloquée !
             </p>
             <p className="mt-1 text-sm text-yellow-300/50">
               {newCount} visites atteintes — Le bon a été envoyé par email.
@@ -126,10 +141,10 @@ export function VisitForm({
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400/70" />
           <div>
             <p className="text-sm font-semibold text-yellow-300/75">
-              Une remise -20% est disponible
+              Une remise est disponible
             </p>
             <p className="text-xs text-yellow-300/45 mt-0.5">
-              Vérifiez le bon dans la section "Bons actifs" avant d'enregistrer la visite.
+              Vérifiez le bon dans la section &quot;Bons actifs&quot; avant d&apos;enregistrer la visite.
             </p>
           </div>
         </div>
@@ -146,28 +161,62 @@ export function VisitForm({
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-300/60" />
           <p className="text-xs text-blue-200/50">
-            Cette visite sera la <strong className="text-blue-200/70">{currentVisitCount + 1}ème</strong> — une remise -20% sera automatiquement générée.
+            Cette visite sera la{" "}
+            <strong className="text-blue-200/70">{currentVisitCount + 1}ème</strong> — une remise sera automatiquement générée.
           </p>
         </div>
       )}
 
       {/* Tags */}
+      {availableTags && availableTags.length > 0 && (
+        <div>
+          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+            Catégories (optionnel)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {availableTags.map((tag) => (
+              <button
+                key={tag}
+                onClick={() => toggleTag(tag)}
+                className="rounded px-3 py-1.5 text-sm transition-all"
+                style={
+                  selectedTags.includes(tag)
+                    ? {
+                        background: "rgba(229,229,229,0.12)",
+                        border: "0.5px solid rgba(229,229,229,0.28)",
+                        color: "rgba(229,229,229,0.9)",
+                      }
+                    : {
+                        background: "rgba(255,255,255,0.03)",
+                        border: "0.5px solid rgba(229,229,229,0.1)",
+                        color: "rgba(229,229,229,0.4)",
+                      }
+                }
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Fourchette de dépense */}
       <div>
         <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
-          Catégories (optionnel)
+          Panier estimé (optionnel)
         </p>
-        <div className="flex flex-wrap gap-2">
-          {theme.visitTags.map((tag) => (
+        <div className="flex gap-2 flex-wrap">
+          {SPEND_RANGES.map(({ value, label }) => (
             <button
-              key={tag}
-              onClick={() => toggleTag(tag)}
+              key={value}
+              onClick={() => setSpendRange(spendRange === value ? null : value)}
               className="rounded px-3 py-1.5 text-sm transition-all"
               style={
-                selectedTags.includes(tag)
+                spendRange === value
                   ? {
-                      background: "rgba(229,229,229,0.12)",
-                      border: "0.5px solid rgba(229,229,229,0.28)",
-                      color: "rgba(229,229,229,0.9)",
+                      background: "rgba(229,179,0,0.1)",
+                      border: "0.5px solid rgba(229,179,0,0.3)",
+                      color: "rgba(229,179,0,0.85)",
                     }
                   : {
                       background: "rgba(255,255,255,0.03)",
@@ -176,7 +225,7 @@ export function VisitForm({
                     }
               }
             >
-              {tag}
+              {label}
             </button>
           ))}
         </div>

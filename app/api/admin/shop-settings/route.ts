@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+
+/**
+ * PATCH /api/admin/shop-settings
+ * Mise à jour des paramètres configurables de la boutique.
+ * Champs acceptés : visitTags, rewardThreshold, rewardDiscountPct
+ */
+export async function PATCH(request: NextRequest) {
+  try {
+    const supabase = await getSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user || user.app_metadata?.role !== "admin") {
+      return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
+    }
+
+    const shopId = await getShopId();
+    if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+
+    const body = await request.json();
+    const { visitTags, rewardThreshold, rewardDiscountPct } = body as {
+      visitTags?: string[];
+      rewardThreshold?: number;
+      rewardDiscountPct?: number;
+    };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const updates: Record<string, any> = {};
+
+    if (Array.isArray(visitTags)) {
+      // Dédupliquer et nettoyer les tags
+      const cleaned = [...new Set(visitTags.map((t) => t.trim()).filter(Boolean))];
+      if (cleaned.length === 0) {
+        return NextResponse.json({ error: "Au moins un tag est requis" }, { status: 400 });
+      }
+      updates.visit_tags = cleaned;
+    }
+
+    if (rewardThreshold !== undefined) {
+      const n = Number(rewardThreshold);
+      if (!Number.isInteger(n) || n < 2 || n > 100) {
+        return NextResponse.json({ error: "Seuil entre 2 et 100" }, { status: 400 });
+      }
+      updates.visit_reward_threshold = n;
+    }
+
+    if (rewardDiscountPct !== undefined) {
+      const n = Number(rewardDiscountPct);
+      if (!Number.isInteger(n) || n < 5 || n > 80) {
+        return NextResponse.json({ error: "Remise entre 5% et 80%" }, { status: 400 });
+      }
+      updates.visit_reward_discount_pct = n;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
+    }
+
+    const admin = getSupabaseAdminClient();
+    const { error } = await admin.from("shops").update(updates).eq("id", shopId);
+
+    if (error) {
+      return NextResponse.json({ error: "Erreur mise à jour" }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("[PATCH /api/admin/shop-settings]", err);
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+}

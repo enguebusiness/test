@@ -173,7 +173,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, pendingReqRes] = await Promise.all([
+  const [customerRes, visitsRes, vouchersRes, pendingReqRes, shopRes] = await Promise.all([
     admin.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
     admin
       .from("visits")
@@ -193,11 +193,19 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       .eq("customer_id", customerId)
       .eq("shop_id", shopId)
       .eq("status", "pending"),
+    admin
+      .from("shops")
+      .select("visit_tags, visit_reward_threshold")
+      .eq("id", shopId)
+      .single(),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
 
   const customer = customerRes.data;
+  const shopData = shopRes.data as { visit_tags?: string[]; visit_reward_threshold?: number } | null;
+  const shopVisitTags: string[] = shopData?.visit_tags ?? [];
+  const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const visits = visitsRes.data ?? [];
   const vouchers = vouchersRes.data ?? [];
   const currentVisitCount =
@@ -376,7 +384,9 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             customerId={customer.id}
             shopId={shopId}
             currentVisitCount={currentVisitCount}
+            rewardThreshold={rewardThreshold}
             hasActiveVoucher={activeVouchers.length > 0}
+            availableTags={shopVisitTags}
           />
         </div>
       </div>
