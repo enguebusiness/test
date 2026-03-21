@@ -365,18 +365,13 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
   const isParentActive = (parent: string) => isTagActive(parent);
 
-  const getActiveChild = (parent: string) => {
-    const full = selectedTags.find((t) => t.startsWith(`${parent} > `));
-    if (!full) return null;
-    // Retourne le nom du child (2e segment)
-    return full.slice(parent.length + 3).split(" > ")[0];
+  const isChildActive = (parent: string, child: string) => {
+    const prefix = `${parent} > ${child}`;
+    return selectedTags.some((t) => t === prefix || t.startsWith(`${prefix} > `));
   };
 
-  const getActiveGrandchild = (parent: string, child: string) => {
-    const prefix = `${parent} > ${child} > `;
-    const full = selectedTags.find((t) => t.startsWith(prefix));
-    return full ? full.slice(prefix.length) : null;
-  };
+  const isGrandchildActive = (parent: string, child: string, gc: string) =>
+    selectedTags.includes(`${parent} > ${child} > ${gc}`);
 
   const toggleParent = (parent: string, hasChildren: boolean) => {
     if (isParentActive(parent)) {
@@ -391,29 +386,22 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
   const toggleChild = (parent: string, child: string, hasGrandchildren: boolean) => {
     const fullTag = `${parent} > ${child}`;
-    if (getActiveChild(parent) === child && !hasGrandchildren) {
-      setSelectedTags((prev) => [...prev.filter((t) => t !== fullTag && !t.startsWith(`${fullTag} > `)), parent]);
-      setExpandedChild(null);
+    if (hasGrandchildren) {
+      // Ouvre/ferme le panneau petits-enfants sans modifier la sélection
+      setExpandedChild((prev) => (prev === child ? null : child));
     } else {
-      setSelectedTags((prev) => [
-        ...prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)),
-        fullTag,
-      ]);
-      setExpandedChild(hasGrandchildren ? child : null);
+      const isActive = selectedTags.includes(fullTag);
+      setSelectedTags((prev) =>
+        isActive ? prev.filter((t) => t !== fullTag) : [...prev, fullTag]
+      );
     }
   };
 
   const toggleGrandchild = (parent: string, child: string, gc: string) => {
     const fullTag = `${parent} > ${child} > ${gc}`;
-    const childTag = `${parent} > ${child}`;
-    if (getActiveGrandchild(parent, child) === gc) {
-      setSelectedTags((prev) => [...prev.filter((t) => t !== fullTag), childTag]);
-    } else {
-      setSelectedTags((prev) => [
-        ...prev.filter((t) => t !== childTag && !t.startsWith(`${childTag} > `)),
-        fullTag,
-      ]);
-    }
+    setSelectedTags((prev) =>
+      prev.includes(fullTag) ? prev.filter((t) => t !== fullTag) : [...prev, fullTag]
+    );
   };
 
   const selectTagDirect = (tag: string) => {
@@ -871,7 +859,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {parentNode.children.map(({ name: child, grandchildren }) => {
-                              const active = getActiveChild(expandedParent) === child;
+                              const active = isChildActive(expandedParent, child);
                               const expanded2 = expandedChild === child;
                               return (
                                 <button
@@ -908,7 +896,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {childNode.grandchildren.map((gc) => {
-                              const active = getActiveGrandchild(expandedParent, expandedChild) === gc;
+                              const active = isGrandchildActive(expandedParent, expandedChild, gc);
                               return (
                                 <button
                                   key={gc}
