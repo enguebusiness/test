@@ -58,12 +58,12 @@ export default async function AdminLayout({
     );
   }
 
-  // Seller : vue sombre mobile-first
+  // Seller : vue sombre mobile-first (h-dvh pour cadrer, no over-scroll)
   return (
     <InactivityGuard role={role}>
-      <div className="seller-view flex flex-col">
+      <div className="seller-view flex h-dvh flex-col overflow-hidden">
         <SellerNav shopName={shop.name} />
-        <main className="flex-1 px-4 py-4">
+        <main className="flex-1 overflow-hidden px-4 py-4">
           {children}
         </main>
       </div>

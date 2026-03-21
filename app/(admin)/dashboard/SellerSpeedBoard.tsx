@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
+import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -223,6 +223,26 @@ function NewCustomerModal({
   );
 }
 
+// ─── Tag tree ────────────────────────────────────────────────────────────────
+// Les tags peuvent être plats ("Bière") ou hiérarchiques ("Bière > Blonde").
+// parseTagTree construit l'arbre depuis le tableau plat stocké en DB.
+
+function parseTagTree(tags: string[]): { parent: string; children: string[] }[] {
+  const map = new Map<string, string[]>();
+  for (const tag of tags) {
+    const idx = tag.indexOf(" > ");
+    if (idx === -1) {
+      if (!map.has(tag)) map.set(tag, []);
+    } else {
+      const parent = tag.slice(0, idx);
+      const child = tag.slice(idx + 3);
+      if (!map.has(parent)) map.set(parent, []);
+      map.get(parent)!.push(child);
+    }
+  }
+  return Array.from(map.entries()).map(([parent, children]) => ({ parent, children }));
+}
+
 // ─── Main component ──────────────────────────────────────────────────────────
 
 export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 }: SellerSpeedBoardProps) {
@@ -234,11 +254,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [loadingCustomer, setLoadingCustomer] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [spendRange, setSpendRange] = useState<string | null>(null);
+  const [expandedParent, setExpandedParent] = useState<string | null>(null);
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
   const [isPending, startTransition] = useTransition();
   const [showQR, setShowQR] = useState(false);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
-  const [showTagsExpanded, setShowTagsExpanded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const search = useCallback(async (value: string) => {
@@ -264,6 +284,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setSelectedSummary(null);
     setSelectedTags([]);
     setSpendRange(null);
+    setExpandedParent(null);
     setVisitState({ status: "idle" });
     const res = await fetch(`/api/customers/${customerId}/summary`);
     const data = await res.json();
@@ -276,8 +297,38 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     selectCustomer(customer.id);
   };
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]);
+  const tagTree = parseTagTree(visitTags);
+
+  const isParentActive = (parent: string) =>
+    selectedTags.some((t) => t === parent || t.startsWith(`${parent} > `));
+
+  const getActiveChild = (parent: string) => {
+    const full = selectedTags.find((t) => t.startsWith(`${parent} > `));
+    return full ? full.slice(parent.length + 3) : null;
+  };
+
+  const toggleParent = (parent: string, hasChildren: boolean) => {
+    if (isParentActive(parent)) {
+      setSelectedTags((prev) => prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)));
+      if (expandedParent === parent) setExpandedParent(null);
+    } else {
+      setSelectedTags((prev) => [...prev, parent]);
+      setExpandedParent(hasChildren ? parent : null);
+    }
+  };
+
+  const toggleChild = (parent: string, child: string) => {
+    const fullTag = `${parent} > ${child}`;
+    if (getActiveChild(parent) === child) {
+      // Retour au niveau parent
+      setSelectedTags((prev) => [...prev.filter((t) => t !== fullTag), parent]);
+    } else {
+      // Préciser : remplace parent (ou autre sous-cat) par parent > child
+      setSelectedTags((prev) => [
+        ...prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)),
+        fullTag,
+      ]);
+    }
   };
 
   const handleAddVisit = (force = false) => {
@@ -307,6 +358,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       setVisitState({ status: "success", visitCount: newCount, isReward });
       setSelectedTags([]);
       setSpendRange(null);
+      setExpandedParent(null);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
     });
   };
@@ -348,9 +400,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const canRecord = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation";
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex h-full flex-col">
       {/* ─── Zone scrollable ─────────────────────────────────────────────── */}
-      <div className="flex-1 space-y-4 overflow-auto pb-28 pt-1">
+      <div className="flex-1 space-y-4 overflow-y-auto overscroll-none pb-28 pt-1">
 
         {/* Barre de recherche */}
         <div className="relative flex items-center gap-2">
@@ -557,54 +609,97 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             )}
 
-            {/* ─── Tags ─────────────────────────────────────────────────── */}
-            {visitTags.length > 0 && (
-              <div
-                className="rounded-2xl overflow-hidden"
-                style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
-              >
-                <button
-                  className="flex w-full items-center justify-between px-5 py-4"
-                  onClick={() => setShowTagsExpanded((v) => !v)}
+            {/* ─── Catégorie d'achat (méga-menu hiérarchique) ───────────── */}
+            {tagTree.length > 0 && (() => {
+              const expandedChildren = expandedParent
+                ? (tagTree.find((n) => n.parent === expandedParent)?.children ?? [])
+                : [];
+              return (
+                <div
+                  className="rounded-2xl overflow-hidden"
+                  style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
                 >
-                  <div className="flex items-center gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
-                      Catégorie d&apos;achat
-                    </p>
-                    {selectedTags.length > 0 && (
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                        style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
-                      >
-                        {selectedTags.length}
-                      </span>
-                    )}
+                  {/* Header */}
+                  <div className="flex items-center justify-between px-5 py-3.5">
+                    <div className="flex items-center gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
+                        Catégorie d&apos;achat
+                      </p>
+                      {selectedTags.length > 0 && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                          style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                        >
+                          {selectedTags.length}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-white/20">optionnel</span>
                   </div>
-                  {showTagsExpanded
-                    ? <ChevronUp className="h-4 w-4 text-white/25" />
-                    : <ChevronDown className="h-4 w-4 text-white/25" />}
-                </button>
 
-                {showTagsExpanded && (
-                  <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3">
-                    {visitTags.map((tag) => (
-                      <button
-                        key={tag}
-                        onClick={() => toggleTag(tag)}
-                        className="flex items-center justify-center rounded-xl py-3 text-sm font-medium transition-all active:scale-95"
-                        style={
-                          selectedTags.includes(tag)
-                            ? { background: "rgba(34,197,94,0.18)", border: "0.5px solid rgba(34,197,94,0.4)", color: "rgba(134,239,172,0.95)" }
-                            : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
-                        }
-                      >
-                        {tag}
-                      </button>
-                    ))}
+                  {/* Grille de catégories principales */}
+                  <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-3">
+                    {tagTree.map(({ parent, children }) => {
+                      const active = isParentActive(parent);
+                      const expanded = expandedParent === parent;
+                      return (
+                        <button
+                          key={parent}
+                          onClick={() => toggleParent(parent, children.length > 0)}
+                          className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition-all active:scale-95"
+                          style={
+                            active
+                              ? { background: "rgba(34,197,94,0.18)", border: "0.5px solid rgba(34,197,94,0.4)", color: "rgba(134,239,172,0.95)" }
+                              : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
+                          }
+                        >
+                          <span className="truncate">{parent}</span>
+                          {children.length > 0 && (
+                            <ChevronDown
+                              className={cn(
+                                "h-3.5 w-3.5 shrink-0 ml-1.5 transition-transform duration-200",
+                                expanded && "rotate-180"
+                              )}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
-            )}
+
+                  {/* Sous-catégories (s'affichent sous la grille quand un parent est déplié) */}
+                  {expandedParent && expandedChildren.length > 0 && (
+                    <div
+                      className="px-4 pb-4 pt-3"
+                      style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}
+                    >
+                      <p className="mb-2.5 text-[10px] font-medium text-white/30">
+                        {expandedParent} <span className="text-white/20">›</span>
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {expandedChildren.map((child) => {
+                          const selected = getActiveChild(expandedParent) === child;
+                          return (
+                            <button
+                              key={child}
+                              onClick={() => toggleChild(expandedParent, child)}
+                              className="rounded-full px-3.5 py-1.5 text-sm font-medium transition-all active:scale-95"
+                              style={
+                                selected
+                                  ? { background: "rgba(34,197,94,0.25)", border: "0.5px solid rgba(34,197,94,0.5)", color: "rgba(134,239,172,0.95)" }
+                                  : { background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.55)" }
+                              }
+                            >
+                              {child}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* ─── Panier estimé ────────────────────────────────────────── */}
             <div

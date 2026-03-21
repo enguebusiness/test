@@ -1,26 +1,42 @@
--- Migration 017 : Correction du trigger BEFORE INSERT → FK violation à la 10e visite
+-- Migration 017 : Correction du trigger de visite (deux bugs)
 --
--- Problème : handle_visit_insert() est un BEFORE trigger qui insère dans vouchers
--- avec visit_id = NEW.id. Or la contrainte FK (vouchers.visit_id → visits.id) est
--- IMMEDIATE : elle est vérifiée juste après l'INSERT dans vouchers, avant que la
--- ligne visits ne soit committée. → Violation de clé étrangère à chaque seuil.
+-- Bug 1 — FK violation à chaque seuil de récompense
+--   Le trigger BEFORE INSERT insérait dans vouchers avec visit_id = NEW.id,
+--   mais la contrainte FK (vouchers.visit_id → visits.id IMMEDIATE) échoue
+--   car la ligne visits n'existe pas encore dans un BEFORE trigger.
+--   → Solution : séparer en BEFORE (compteur) + AFTER (bon).
 --
--- Solution : séparer en deux triggers :
---   1. BEFORE — dénormalise visit_count sur NEW (nécessite BEFORE)
---   2. AFTER  — insère le bon (la ligne visits existe déjà, FK satisfaite)
+-- Bug 2 — customers.visit_count jamais incrémenté depuis migration 014
+--   La migration 014 a réécrit handle_visit_insert() en revenant à COUNT(*)+1
+--   et a omis le UPDATE customers SET visit_count = visit_count + 1 de la
+--   migration 005. Le Speed-Board lit customers.visit_count → stuck à l'ancienne valeur.
+--   → Solution : restaurer l'incrément O(1) dans le BEFORE trigger.
+--   → Fix rétroactif : recalculer visit_count pour tous les customers.
 
 DROP TRIGGER IF EXISTS on_visit_insert ON visits;
 DROP FUNCTION IF EXISTS handle_visit_insert();
+DROP TRIGGER IF EXISTS on_visit_count ON visits;
+DROP TRIGGER IF EXISTS on_visit_voucher ON visits;
+DROP FUNCTION IF EXISTS handle_visit_count();
+DROP FUNCTION IF EXISTS handle_visit_voucher();
 
--- ─── BEFORE : compteur seulement ────────────────────────────────────────────
+-- ─── Fix rétroactif : recalcule customers.visit_count ────────────────────────
+UPDATE customers c
+SET visit_count = (
+  SELECT COUNT(*) FROM visits v
+  WHERE v.customer_id = c.id AND v.shop_id = c.shop_id
+);
+
+-- ─── BEFORE : O(1) increment customers + dénormalise sur visits ─────────────
 CREATE OR REPLACE FUNCTION handle_visit_count()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE
   v_count INT;
 BEGIN
-  SELECT COUNT(*) + 1 INTO v_count
-  FROM visits
-  WHERE customer_id = NEW.customer_id AND shop_id = NEW.shop_id;
+  UPDATE customers
+  SET visit_count = visit_count + 1
+  WHERE id = NEW.customer_id
+  RETURNING visit_count INTO v_count;
 
   NEW.visit_count := v_count;
   RETURN NEW;
@@ -31,9 +47,9 @@ CREATE TRIGGER on_visit_count
   BEFORE INSERT ON visits
   FOR EACH ROW EXECUTE FUNCTION handle_visit_count();
 
--- ─── AFTER : bon de réduction si seuil atteint ──────────────────────────────
--- NEW.visit_count contient la valeur insérée (définie par le BEFORE trigger).
--- La ligne visits existe → FK vouchers.visit_id satisfaite.
+-- ─── AFTER : crée le bon si seuil atteint ───────────────────────────────────
+-- La ligne visits existe maintenant → FK vouchers.visit_id satisfaite.
+-- NEW.visit_count contient la valeur finale (définie par le BEFORE trigger).
 CREATE OR REPLACE FUNCTION handle_visit_voucher()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE
