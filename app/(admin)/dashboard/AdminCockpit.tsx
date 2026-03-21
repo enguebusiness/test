@@ -250,7 +250,8 @@ async function getAdminStats(shopId: string) {
         .from("visits")
         .select("created_at, customer_id, tags")
         .eq("shop_id", shopId)
-        .gte("created_at", ninetyDaysAgo.toISOString()),
+        .gte("created_at", ninetyDaysAgo.toISOString())
+        .limit(2000),
     ]);
 
   const allVisits = allVisitsRes.data ?? [];

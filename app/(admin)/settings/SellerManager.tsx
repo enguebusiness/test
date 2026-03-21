@@ -3,8 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserCheck, UserX } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import type { Seller } from "@/types/database";
 
 interface SellerManagerProps {
@@ -60,33 +58,52 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
     });
   };
 
+  const inputStyle = {
+    background: "rgba(255,255,255,0.04)",
+    border: "0.5px solid rgba(229,229,229,0.13)",
+    color: "rgba(229,229,229,0.8)",
+  };
+
   return (
-    <div className="rounded border border-gray-100 bg-white">
+    <div className="glass-card rounded-xl overflow-hidden">
       {/* Liste */}
       {sellers.length > 0 ? (
-        <div className="divide-y divide-gray-50">
-          {sellers.map((seller) => (
-            <div key={seller.id} className="flex items-center justify-between px-4 py-3">
+        <div>
+          {sellers.map((seller, idx) => (
+            <div
+              key={seller.id}
+              className="flex items-center justify-between px-4 py-3"
+              style={idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.07)" } : undefined}
+            >
               <div className="flex items-center gap-3">
                 <div
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
                   style={{
-                    backgroundColor: seller.active ? "var(--color-primary)" : "#e5e7eb",
-                    color: seller.active ? "white" : "#9ca3af",
+                    background: seller.active ? "rgba(229,229,229,0.1)" : "rgba(229,229,229,0.04)",
+                    color: seller.active ? "rgba(229,229,229,0.6)" : "rgba(229,229,229,0.2)",
                   }}
                 >
                   {seller.name[0].toUpperCase()}
                 </div>
                 <div>
                   <span
-                    className={`text-sm font-medium ${
-                      seller.active ? "text-gray-900" : "text-gray-400 line-through"
-                    }`}
+                    className="text-sm font-medium"
+                    style={{
+                      color: seller.active ? "rgba(229,229,229,0.75)" : "rgba(229,229,229,0.3)",
+                      textDecoration: seller.active ? "none" : "line-through",
+                    }}
                   >
                     {seller.name}
                   </span>
                   {seller.location && (
-                    <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
+                    <span
+                      className="ml-2 rounded px-1.5 py-0.5 text-[10px]"
+                      style={{
+                        background: "rgba(229,229,229,0.05)",
+                        color: "rgba(229,229,229,0.3)",
+                        border: "0.5px solid rgba(229,229,229,0.1)",
+                      }}
+                    >
                       {seller.location}
                     </span>
                   )}
@@ -95,18 +112,14 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => handleToggle(seller)}
-                  className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                  className="rounded p-1.5 text-white/25 hover:text-white/60 transition-colors"
                   title={seller.active ? "Désactiver" : "Réactiver"}
                 >
-                  {seller.active ? (
-                    <UserX className="h-4 w-4" />
-                  ) : (
-                    <UserCheck className="h-4 w-4" />
-                  )}
+                  {seller.active ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
                 </button>
                 <button
                   onClick={() => handleDelete(seller)}
-                  className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+                  className="rounded p-1.5 text-white/25 hover:text-red-400/70 transition-colors"
                   title="Supprimer"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -116,37 +129,52 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
           ))}
         </div>
       ) : (
-        <div className="px-4 py-6 text-center text-sm text-gray-400">
+        <div className="px-4 py-8 text-center text-sm text-white/25">
           Aucune vendeuse configurée
         </div>
       )}
 
       {/* Ajout */}
-      <div className="border-t border-gray-50 px-4 py-3 space-y-2">
+      <div
+        className="px-4 py-3 space-y-2"
+        style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }}
+      >
         <div className="flex gap-2">
-          <Input
+          <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Prénom de la vendeuse"
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+            className="flex-1 rounded-lg px-3 py-2 text-sm outline-none placeholder:text-white/20"
+            style={inputStyle}
           />
-          <Input
+          <input
             value={newLocation}
             onChange={(e) => setNewLocation(e.target.value)}
             placeholder="Point de vente (optionnel)"
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+            className="flex-1 rounded-lg px-3 py-2 text-sm outline-none placeholder:text-white/20"
+            style={inputStyle}
           />
-          <Button
+          <button
             onClick={handleAdd}
-            loading={isPending}
-            size="md"
-            className="shrink-0 flex items-center gap-1.5"
+            disabled={isPending}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+            style={{
+              background: "rgba(229,229,229,0.07)",
+              border: "0.5px solid rgba(229,229,229,0.15)",
+              color: "rgba(229,229,229,0.6)",
+            }}
           >
-            <Plus className="h-4 w-4" />
+            {isPending ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : (
+              <Plus className="h-4 w-4" />
+            )}
             Ajouter
-          </Button>
+          </button>
         </div>
-        {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
+        {error && <p className="mt-1.5 text-xs text-red-400/80">{error}</p>}
       </div>
     </div>
   );

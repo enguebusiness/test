@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 
 interface CustomerRegisterFormProps {
   shopId: string;
@@ -48,26 +47,43 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
     router.refresh();
   };
 
+  const btnBase = {
+    background: "rgba(255,255,255,0.04)",
+    border: "0.5px solid rgba(229,229,229,0.13)",
+    color: "rgba(229,229,229,0.5)",
+  };
+
   if (!open) {
     return (
-      <Button
+      <button
         onClick={() => setOpen(true)}
-        size="sm"
-        variant="secondary"
-        className="flex items-center gap-1.5"
+        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:text-white/70"
+        style={btnBase}
       >
         <UserPlus className="h-3.5 w-3.5" />
         Nouveau client
-      </Button>
+      </button>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-gray-100 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-gray-900">Nouveau client</h2>
-          <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+      <div
+        className="w-full max-w-sm rounded-2xl shadow-2xl"
+        style={{
+          background: "#0d0d1a",
+          border: "0.5px solid rgba(229,229,229,0.13)",
+        }}
+      >
+        <div
+          className="flex items-center justify-between px-5 py-4"
+          style={{ borderBottom: "0.5px solid rgba(229,229,229,0.08)" }}
+        >
+          <h2 className="serif text-sm font-semibold text-white/80">Nouveau client</h2>
+          <button
+            onClick={() => setOpen(false)}
+            className="text-white/30 hover:text-white/60 transition-colors"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -78,14 +94,14 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
               label="Prénom"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              placeholder="Enguerrand"
+              placeholder="Marie"
               autoFocus
             />
             <Input
-              label="Nom de famille"
+              label="Nom"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              placeholder="OZANO"
+              placeholder="DUPONT"
             />
           </div>
           <Input
@@ -102,26 +118,45 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
               type="checkbox"
               checked={marketing}
               onChange={(e) => setMarketing(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              className="mt-0.5 h-4 w-4 rounded"
+              style={{ accentColor: "rgba(229,229,229,0.6)" }}
             />
-            <span className="text-xs text-gray-600">
+            <span className="text-xs text-white/35">
               Le client accepte de recevoir les offres et actualités par email
             </span>
           </label>
 
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className="text-xs text-red-400/80">{error}</p>}
 
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-white/20">
             Un email de confirmation avec le lien de carte de fidélité sera envoyé automatiquement.
           </p>
 
           <div className="flex gap-2 pt-1">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)} className="flex-1">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex-1 rounded-lg py-2 text-sm transition-colors hover:text-white/60"
+              style={btnBase}
+            >
               Annuler
-            </Button>
-            <Button type="submit" loading={loading} size="sm" className="flex-1">
-              Inscrire
-            </Button>
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 rounded-lg py-2 text-sm font-medium transition-colors disabled:opacity-50"
+              style={{
+                background: "rgba(229,229,229,0.09)",
+                border: "0.5px solid rgba(229,229,229,0.2)",
+                color: "rgba(229,229,229,0.75)",
+              }}
+            >
+              {loading ? (
+                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                "Inscrire"
+              )}
+            </button>
           </div>
         </form>
       </div>

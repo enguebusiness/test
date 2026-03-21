@@ -29,19 +29,25 @@ export function SellerInviteLink() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const cardStyle = {
+    background: "rgba(255,255,255,0.03)",
+    border: "0.5px solid rgba(229,229,229,0.1)",
+  };
+
   return (
-    <div className="rounded border border-gray-100 bg-white p-4 space-y-3">
+    <div className="glass-card rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-gray-700">Lien d'accès vendeuses</p>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <p className="text-sm font-medium text-white/70">Lien d'accès vendeuses</p>
+          <p className="text-xs text-white/30 mt-0.5">
             Lien à usage unique, valable 7 jours. Partagez-le avec vos vendeuses.
           </p>
         </div>
         <button
           onClick={handleGenerate}
           disabled={loading}
-          className="flex items-center gap-1.5 rounded border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white/40 hover:text-white/70 disabled:opacity-50 transition-colors"
+          style={cardStyle}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           {url ? "Régénérer" : "Générer"}
@@ -49,20 +55,27 @@ export function SellerInviteLink() {
       </div>
 
       {url && (
-        <div className="flex items-center gap-2 rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
-          <Link2 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-          <span className="flex-1 truncate font-mono text-xs text-gray-600">{url}</span>
+        <div
+          className="flex items-center gap-2 rounded-lg px-3 py-2"
+          style={cardStyle}
+        >
+          <Link2 className="h-3.5 w-3.5 shrink-0 text-white/25" />
+          <span className="flex-1 truncate font-mono text-xs text-white/45">{url}</span>
           <button
             onClick={handleCopy}
-            className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 transition-colors"
+            className="shrink-0 rounded p-1 text-white/30 hover:text-white/60 transition-colors"
             title="Copier"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400/70" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
           </button>
         </div>
       )}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-red-400/80">{error}</p>}
     </div>
   );
 }

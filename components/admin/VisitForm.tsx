@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, AlertCircle, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import theme from "@/theme.config";
 
@@ -75,30 +74,36 @@ export function VisitForm({
     const isNewReward = newCount % rewardThreshold === 0;
     return (
       <div
-        className={cn(
-          "rounded border p-6 text-center transition-all",
+        className="rounded-lg p-6 text-center"
+        style={
           isNewReward
-            ? "border-amber-200 bg-amber-50"
-            : "border-green-100 bg-green-50"
-        )}
+            ? {
+                background: "rgba(234,179,8,0.07)",
+                border: "0.5px solid rgba(234,179,8,0.22)",
+              }
+            : {
+                background: "rgba(34,197,94,0.07)",
+                border: "0.5px solid rgba(34,197,94,0.18)",
+              }
+        }
       >
         {isNewReward ? (
           <>
-            <Sparkles className="mx-auto mb-3 h-8 w-8 text-amber-500" />
-            <p className="text-lg font-semibold text-amber-900">
+            <Sparkles className="mx-auto mb-3 h-8 w-8 text-yellow-400/70" />
+            <p className="text-lg font-semibold text-yellow-300/80">
               Remise -20% débloquée !
             </p>
-            <p className="mt-1 text-sm text-amber-700">
+            <p className="mt-1 text-sm text-yellow-300/50">
               {newCount} visites atteintes — Le bon a été envoyé par email.
             </p>
           </>
         ) : (
           <>
-            <Check className="mx-auto mb-3 h-8 w-8 text-green-500" />
-            <p className="text-base font-medium text-green-900">
+            <Check className="mx-auto mb-3 h-8 w-8 text-emerald-400/70" />
+            <p className="text-base font-medium text-emerald-300/80">
               Visite enregistrée
             </p>
-            <p className="mt-1 text-sm text-green-700">
+            <p className="mt-1 text-sm text-emerald-300/50">
               {newCount} visite{newCount > 1 ? "s" : ""} au total
             </p>
           </>
@@ -111,13 +116,19 @@ export function VisitForm({
     <div className="space-y-5">
       {/* Alerte remise disponible */}
       {hasActiveVoucher && (
-        <div className="flex items-start gap-3 rounded border border-amber-200 bg-amber-50 p-4">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        <div
+          className="flex items-start gap-3 rounded-lg p-4"
+          style={{
+            background: "rgba(234,179,8,0.07)",
+            border: "0.5px solid rgba(234,179,8,0.2)",
+          }}
+        >
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400/70" />
           <div>
-            <p className="text-sm font-semibold text-amber-900">
+            <p className="text-sm font-semibold text-yellow-300/75">
               Une remise -20% est disponible
             </p>
-            <p className="text-xs text-amber-700 mt-0.5">
+            <p className="text-xs text-yellow-300/45 mt-0.5">
               Vérifiez le bon dans la section "Bons actifs" avant d'enregistrer la visite.
             </p>
           </div>
@@ -126,17 +137,23 @@ export function VisitForm({
 
       {/* Alerte prochaine récompense */}
       {isNextReward && !hasActiveVoucher && (
-        <div className="flex items-start gap-3 rounded border border-blue-100 bg-blue-50 p-3">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
-          <p className="text-xs text-blue-700">
-            Cette visite sera la <strong>{currentVisitCount + 1}ème</strong> — une remise -20% sera automatiquement générée.
+        <div
+          className="flex items-start gap-3 rounded-lg p-3"
+          style={{
+            background: "rgba(147,197,253,0.06)",
+            border: "0.5px solid rgba(147,197,253,0.15)",
+          }}
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-300/60" />
+          <p className="text-xs text-blue-200/50">
+            Cette visite sera la <strong className="text-blue-200/70">{currentVisitCount + 1}ème</strong> — une remise -20% sera automatiquement générée.
           </p>
         </div>
       )}
 
-      {/* Sélection des tags */}
+      {/* Tags */}
       <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-500">
+        <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
           Catégories (optionnel)
         </p>
         <div className="flex flex-wrap gap-2">
@@ -144,12 +161,20 @@ export function VisitForm({
             <button
               key={tag}
               onClick={() => toggleTag(tag)}
-              className={cn(
-                "rounded border px-3 py-1.5 text-sm transition-all",
+              className="rounded px-3 py-1.5 text-sm transition-all"
+              style={
                 selectedTags.includes(tag)
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
-              )}
+                  ? {
+                      background: "rgba(229,229,229,0.12)",
+                      border: "0.5px solid rgba(229,229,229,0.28)",
+                      color: "rgba(229,229,229,0.9)",
+                    }
+                  : {
+                      background: "rgba(255,255,255,0.03)",
+                      border: "0.5px solid rgba(229,229,229,0.1)",
+                      color: "rgba(229,229,229,0.4)",
+                    }
+              }
             >
               {tag}
             </button>
@@ -159,21 +184,34 @@ export function VisitForm({
 
       {/* Erreur */}
       {error && (
-        <div className="flex items-center gap-2 rounded border border-red-100 bg-red-50 p-3">
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
-          <p className="text-sm text-red-700">{error}</p>
+        <div
+          className="flex items-center gap-2 rounded-lg p-3"
+          style={{
+            background: "rgba(239,68,68,0.07)",
+            border: "0.5px solid rgba(239,68,68,0.18)",
+          }}
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+          <p className="text-sm text-red-400/80">{error}</p>
         </div>
       )}
 
       {/* Bouton */}
-      <Button
+      <button
         onClick={handleSubmit}
-        loading={isPending}
-        size="lg"
-        className="w-full"
+        disabled={isPending}
+        className="w-full flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-medium transition-all disabled:opacity-50"
+        style={{
+          background: "rgba(229,229,229,0.08)",
+          border: "0.5px solid rgba(229,229,229,0.18)",
+          color: "rgba(229,229,229,0.75)",
+        }}
       >
+        {isPending ? (
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+        ) : null}
         Enregistrer la visite
-      </Button>
+      </button>
     </div>
   );
 }
