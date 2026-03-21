@@ -4,12 +4,13 @@ import { useState, useTransition, useRef, useCallback } from "react";
 import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRScanner } from "@/components/admin/QRScanner";
-import { cn } from "@/lib/utils";
+import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 import theme from "@/theme.config";
 
 interface Customer {
   id: string;
   first_name: string | null;
+  last_name: string | null;
   email: string;
   visit_count: number;
   opted_in: boolean;
@@ -92,6 +93,7 @@ function NewCustomerModal({
   onCreated: (customerId: string) => void;
 }) {
   const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +105,7 @@ function NewCustomerModal({
       const res = await fetch("/api/customers/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, email, marketingAccepted: true }),
+        body: JSON.stringify({ firstName, lastName, email, marketingAccepted: true }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
@@ -131,6 +133,13 @@ function NewCustomerModal({
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="Prénom"
             autoFocus
+            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/30 focus:border-green-500 focus:outline-none"
+          />
+          <input
+            type="text"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            placeholder="Nom de famille"
             className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/30 focus:border-green-500 focus:outline-none"
           />
           <input
@@ -186,10 +195,10 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
     const supabase = getSupabaseBrowserClient();
     const { data } = await supabase
       .from("customers")
-      .select("id, first_name, email, visit_count, opted_in")
+      .select("id, first_name, last_name, email, visit_count, opted_in")
       .eq("shop_id", shopId)
-      .or(`email.ilike.%${value}%,first_name.ilike.%${value}%`)
-      .order("created_at", { ascending: false })
+      .or(`email.ilike.%${value}%,first_name.ilike.%${value}%,last_name.ilike.%${value}%`)
+      .order("last_name", { ascending: true })
       .limit(6);
     setSearchResults(data ?? []);
     setShowDropdown(true);
@@ -216,7 +225,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
   }, []);
 
   const handleSelectFromSearch = (customer: Customer) => {
-    setQuery(customer.first_name ?? customer.email);
+    setQuery(formatCustomerName(customer));
     selectCustomer(customer.id);
   };
 
@@ -349,11 +358,11 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
                 className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/5 active:bg-white/10"
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-800 text-sm font-semibold text-green-200">
-                  {(c.first_name?.[0] ?? c.email[0]).toUpperCase()}
+                  {customerInitial(c)}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-white">
-                    {c.first_name ?? "—"}
+                    {formatCustomerName(c)}
                   </p>
                   <p className="truncate text-xs text-white/40">{c.email}</p>
                 </div>
@@ -384,11 +393,11 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
           {/* En-tête client */}
           <div className="flex items-center gap-3 border-b border-white/8 px-5 py-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-800 text-lg font-bold text-green-200">
-              {(customer!.first_name?.[0] ?? customer!.email[0]).toUpperCase()}
+              {customerInitial(customer!)}
             </div>
             <div className="min-w-0">
               <p className="text-base font-semibold text-white truncate">
-                {customer!.first_name ?? "Cliente"}
+                {formatCustomerName(customer!)}
               </p>
               <p className="text-xs text-white/40 truncate">{customer!.email}</p>
             </div>

@@ -7,7 +7,7 @@ import { signOptinToken } from "@/lib/utils";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { firstName, email, marketingAccepted = false } = body;
+    const { firstName, lastName, email, marketingAccepted = false } = body;
 
     if (!email) {
       return NextResponse.json({ error: "Email requis" }, { status: 400 });
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
           shop_id: shopId,
           email: email.toLowerCase().trim(),
           first_name: firstName?.trim() || null,
+          last_name: lastName?.trim() || null,
           marketing_accepted: marketingAccepted,
         },
         { onConflict: "shop_id,email", ignoreDuplicates: false }

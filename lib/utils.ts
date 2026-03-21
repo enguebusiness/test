@@ -5,6 +5,31 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Formate le nom complet d'un client.
+ * Format : "OZANO Enguerrand" (nom en majuscules + prénom)
+ * Valeurs déjà normalisées en base via trigger.
+ */
+export function formatCustomerName(c: {
+  first_name?: string | null;
+  last_name?: string | null;
+  email: string;
+}): string {
+  if (c.last_name && c.first_name) return `${c.last_name} ${c.first_name}`;
+  if (c.last_name) return c.last_name;
+  if (c.first_name) return c.first_name;
+  return c.email;
+}
+
+/** Initiale pour l'avatar (priorité : nom de famille, sinon prénom, sinon email). */
+export function customerInitial(c: {
+  first_name?: string | null;
+  last_name?: string | null;
+  email: string;
+}): string {
+  return (c.last_name?.[0] ?? c.first_name?.[0] ?? c.email[0]).toUpperCase();
+}
+
 export function formatDate(date: string | Date): string {
   return new Intl.DateTimeFormat("fr-FR", {
     day: "numeric",

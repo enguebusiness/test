@@ -1,4 +1,5 @@
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { Users, Repeat2, Tag, Smartphone, TrendingUp, ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -203,11 +204,11 @@ export async function AdminCockpit() {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500">
-                    {((visit.customer?.first_name?.[0] ?? visit.customer?.email?.[0]) ?? "?").toUpperCase()}
+                    {visit.customer ? customerInitial(visit.customer) : "?"}
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-gray-900">
-                      {visit.customer?.first_name ?? visit.customer?.email ?? "—"}
+                      {visit.customer ? formatCustomerName(visit.customer) : "—"}
                     </p>
                     {visit.tags?.length > 0 && (
                       <p className="text-xs text-gray-400 truncate">{visit.tags.join(", ")}</p>

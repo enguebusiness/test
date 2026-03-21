@@ -1,7 +1,7 @@
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { CustomerSearchBar } from "@/components/admin/CustomerSearchBar";
 import { CustomerRegisterForm } from "./CustomerRegisterForm";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatCustomerName, customerInitial } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -17,7 +17,7 @@ export default async function CustomersPage() {
     .from("customers")
     .select("*")
     .eq("shop_id", shopId)
-    .order("created_at", { ascending: false })
+    .order("last_name", { ascending: true })
     .limit(50);
 
   return (
@@ -54,11 +54,11 @@ export default async function CustomersPage() {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white text-xs font-semibold">
-                  {(customer.first_name?.[0] ?? customer.email[0]).toUpperCase()}
+                  {customerInitial(customer)}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-gray-900">
-                    {customer.first_name ?? "—"}
+                    {formatCustomerName(customer)}
                   </p>
                   <p className="text-xs text-gray-500 truncate">{customer.email}</p>
                 </div>

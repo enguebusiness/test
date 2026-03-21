@@ -5,7 +5,7 @@ import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
-import { formatDateShort } from "@/lib/utils";
+import { formatDateShort, formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar } from "lucide-react";
 import Link from "next/link";
 
@@ -56,11 +56,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* En-tête client */}
       <div className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white text-lg font-semibold">
-          {(customer.first_name?.[0] ?? customer.email[0]).toUpperCase()}
+          {customerInitial(customer)}
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold text-gray-900">
-            {customer.first_name ?? "Client"}
+            {formatCustomerName(customer)}
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1 text-xs text-gray-500">

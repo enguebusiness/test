@@ -13,6 +13,7 @@ interface CustomerRegisterFormProps {
 export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
   const [open, setOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [marketing, setMarketing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -27,7 +28,7 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
     const res = await fetch("/api/customers/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName, email, shopId, marketingAccepted: marketing }),
+      body: JSON.stringify({ firstName, lastName, email, shopId, marketingAccepted: marketing }),
     });
 
     const data = await res.json();
@@ -40,6 +41,7 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
 
     setOpen(false);
     setFirstName("");
+    setLastName("");
     setEmail("");
     setMarketing(false);
     router.push(`/admin/customers/${data.customerId}`);
@@ -71,13 +73,21 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          <Input
-            label="Prénom"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            placeholder="Marie"
-            autoFocus
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Prénom"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="Enguerrand"
+              autoFocus
+            />
+            <Input
+              label="Nom de famille"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder="OZANO"
+            />
+          </div>
           <Input
             label="Email"
             type="email"
@@ -87,7 +97,6 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
             required
           />
 
-          {/* Consentement marketing */}
           <label className="flex items-start gap-2.5 cursor-pointer">
             <input
               type="checkbox"
