@@ -432,6 +432,40 @@ export interface Database {
           }
         ];
       };
+      registration_tokens: {
+        Row: {
+          id: string;
+          token: string;
+          shop_id: string;
+          role: string;
+          email: string | null;
+          used_at: string | null;
+          expires_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          token?: string;
+          shop_id: string;
+          role: string;
+          email?: string | null;
+          used_at?: string | null;
+          expires_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "registration_tokens_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       rate_limit_buckets: {
         Row: {
           id: string;

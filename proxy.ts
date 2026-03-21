@@ -73,6 +73,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|api/wallet|api/customers/optin|api/customers/unsubscribe|api/push|welcome|unsubscribe|seller-select|shop-select|setup-2fa|auth/callback).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|api/wallet|api/customers/optin|api/customers/unsubscribe|api/push|api/register|welcome|unsubscribe|seller-select|shop-select|setup-2fa|register|auth/callback).*)",
   ],
 };

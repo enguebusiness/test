@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Copy, Check } from "lucide-react";
+
+interface CreatedResult {
+  shopId: string;
+  slug: string;
+  registrationUrl: string;
+}
 
 export function OnboardingForm() {
   const [name, setName] = useState("");
@@ -11,7 +17,8 @@ export function OnboardingForm() {
   const [priceStr, setPriceStr] = useState("89");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ shopId: string; slug: string } | null>(null);
+  const [created, setCreated] = useState<CreatedResult | null>(null);
+  const [copied, setCopied] = useState(false);
   const router = useRouter();
 
   const slugify = (s: string) =>
@@ -28,7 +35,7 @@ export function OnboardingForm() {
         body: JSON.stringify({
           name: name.trim(),
           slug: slugify(name),
-          adminEmail: adminEmail.trim().toLowerCase(),
+          adminEmail: adminEmail.trim().toLowerCase() || undefined,
           setupPaid,
           planPriceCents: Math.round(parseFloat(priceStr) * 100),
         }),
@@ -43,16 +50,47 @@ export function OnboardingForm() {
     }
   };
 
+  const handleCopy = () => {
+    if (!created) return;
+    navigator.clipboard.writeText(created.registrationUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   if (created) {
     return (
-      <div className="rounded-xl border border-green-800 bg-green-950 p-6 text-center space-y-3">
-        <CheckCircle2 className="mx-auto h-10 w-10 text-green-400" />
-        <p className="font-semibold text-green-300">Boutique créée</p>
-        <p className="text-sm text-green-500">
-          Slug : <span className="font-mono">{created.slug}</span><br />
-          Un email d'invitation a été envoyé à l'admin.
-        </p>
-        <div className="flex gap-2 justify-center mt-4">
+      <div className="rounded-xl border border-green-800 bg-green-950 p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <CheckCircle2 className="h-8 w-8 text-green-400 shrink-0" />
+          <div>
+            <p className="font-semibold text-green-300">Boutique créée</p>
+            <p className="text-xs text-green-600">Slug : <span className="font-mono">{created.slug}</span></p>
+          </div>
+        </div>
+
+        {/* Lien d'inscription */}
+        <div className="rounded-lg border border-green-700 bg-green-900/50 p-3 space-y-2">
+          <p className="text-xs font-medium text-green-400 uppercase tracking-wider">
+            Lien d'inscription gérante — à usage unique (7 jours)
+          </p>
+          <div className="flex items-center gap-2">
+            <p className="flex-1 truncate font-mono text-xs text-green-200 bg-green-950 rounded px-2 py-1.5">
+              {created.registrationUrl}
+            </p>
+            <button
+              onClick={handleCopy}
+              className="shrink-0 rounded bg-green-700 p-1.5 text-green-200 hover:bg-green-600 transition-colors"
+              title="Copier"
+            >
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            </button>
+          </div>
+          <p className="text-xs text-green-600">
+            Envoyez ce lien à la gérante. Il ne fonctionnera qu'une seule fois.
+          </p>
+        </div>
+
+        <div className="flex gap-2">
           <button
             onClick={() => router.push(`/supergestion59/shops/${created.shopId}`)}
             className="rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500"
@@ -60,7 +98,7 @@ export function OnboardingForm() {
             Voir la boutique
           </button>
           <button
-            onClick={() => { setCreated(null); setName(""); setAdminEmail(""); }}
+            onClick={() => { setCreated(null); setName(""); setAdminEmail(""); setCopied(false); }}
             className="rounded border border-gray-700 px-4 py-2 text-sm text-gray-400 hover:bg-gray-800"
           >
             Nouvelle boutique
@@ -89,16 +127,16 @@ export function OnboardingForm() {
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-gray-400">Email de l'administratrice</label>
+        <label className="mb-1 block text-xs font-medium text-gray-400">
+          Email de la gérante <span className="text-gray-600">(optionnel — pré-rempli sur le formulaire)</span>
+        </label>
         <input
           type="email"
           value={adminEmail}
           onChange={(e) => setAdminEmail(e.target.value)}
-          required
           placeholder="gerant@boutique.fr"
           className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:border-indigo-500 focus:outline-none"
         />
-        <p className="mt-1 text-xs text-gray-500">Un lien de connexion lui sera envoyé par email.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -133,7 +171,7 @@ export function OnboardingForm() {
         disabled={loading}
         className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 transition-colors"
       >
-        {loading ? "Création en cours…" : "Créer la boutique et envoyer l'invitation"}
+        {loading ? "Création en cours…" : "Créer la boutique"}
       </button>
     </form>
   );

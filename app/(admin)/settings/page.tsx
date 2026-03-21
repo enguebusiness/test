@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerManager } from "./SellerManager";
+import { SellerInviteLink } from "./SellerInviteLink";
 
 export const metadata = { title: "Paramètres" };
 
@@ -24,6 +25,13 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-8">
       <h1 className="text-xl font-semibold text-gray-900">Paramètres</h1>
+
+      <div>
+        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-400">
+          Accès vendeuses
+        </p>
+        <SellerInviteLink />
+      </div>
 
       <div>
         <p className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-400">
