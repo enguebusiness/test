@@ -6,9 +6,11 @@ import { X, Camera } from "lucide-react";
 
 interface QRScannerProps {
   onClose?: () => void;
+  /** Si fourni, appelé avec l'UUID scanné au lieu de naviguer vers la page client */
+  onScan?: (customerId: string) => void;
 }
 
-export function QRScanner({ onClose }: QRScannerProps) {
+export function QRScanner({ onClose, onScan }: QRScannerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scannerRef = useRef<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,20 +34,24 @@ export function QRScanner({ onClose }: QRScannerProps) {
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 250, height: 250 } },
           (decodedText) => {
-            // Le QR code contient l'UUID du client
             const uuidRegex =
               /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
             if (uuidRegex.test(decodedText)) {
               scanner.stop().catch(() => {});
-              router.push(`/admin/customers/${decodedText}`);
-              onClose?.();
+              if (onScan) {
+                onScan(decodedText);
+                onClose?.();
+              } else {
+                router.push(`/admin/customers/${decodedText}`);
+                onClose?.();
+              }
             }
           },
-          () => {} // Erreur de décodage ignorée (normal)
+          () => {}
         );
         if (mounted) setScanning(true);
-      } catch (err) {
+      } catch {
         if (mounted) {
           setError("Accès caméra refusé. Vérifiez les permissions.");
         }
@@ -60,48 +66,45 @@ export function QRScanner({ onClose }: QRScannerProps) {
         scannerRef.current.stop().catch(() => {});
       }
     };
-  }, [router, onClose]);
+  }, [router, onClose, onScan]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
-      <div className="relative w-full max-w-sm rounded-lg bg-white overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-xl bg-gray-900 border border-white/10">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div className="flex items-center gap-2">
-            <Camera className="h-4 w-4 text-gray-500" />
-            <span className="text-sm font-medium">Scanner un QR code</span>
+            <Camera className="h-4 w-4 text-white/60" />
+            <span className="text-sm font-medium text-white/80">Scanner un QR code</span>
           </div>
           <button
             onClick={onClose}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded p-1 text-white/40 hover:bg-white/10 hover:text-white/70 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Conteneur scanner */}
         <div className="p-4">
           {error ? (
-            <div className="rounded border border-red-100 bg-red-50 p-4 text-center">
-              <p className="text-sm text-red-700">{error}</p>
+            <div className="rounded border border-red-800 bg-red-950 p-4 text-center">
+              <p className="text-sm text-red-300">{error}</p>
             </div>
           ) : (
             <div
               id="qr-scanner-container"
               ref={containerRef}
-              className="overflow-hidden rounded"
+              className="overflow-hidden rounded-lg"
             />
           )}
 
           {!scanning && !error && (
-            <p className="mt-3 text-center text-xs text-gray-400">
+            <p className="mt-3 text-center text-xs text-white/30">
               Initialisation de la caméra...
             </p>
           )}
-
           {scanning && (
-            <p className="mt-3 text-center text-xs text-gray-500">
-              Pointez la caméra vers le QR code de la carte de fidélité
+            <p className="mt-3 text-center text-xs text-white/50">
+              Pointez vers la carte de fidélité
             </p>
           )}
         </div>

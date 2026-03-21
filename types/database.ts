@@ -63,6 +63,8 @@ export interface Database {
           marketing_accepted: boolean;
           apple_push_token: string | null;
           google_wallet_object_id: string | null;
+          /** Dénormalisé par trigger handle_visit_insert */
+          visit_count: number;
           created_at: string;
         };
         Insert: {
@@ -78,6 +80,7 @@ export interface Database {
           marketing_accepted?: boolean;
           apple_push_token?: string | null;
           google_wallet_object_id?: string | null;
+          visit_count?: number;
           created_at?: string;
         };
         Update: {
@@ -93,6 +96,7 @@ export interface Database {
           marketing_accepted?: boolean;
           apple_push_token?: string | null;
           google_wallet_object_id?: string | null;
+          visit_count?: number;
           created_at?: string;
         };
         Relationships: [

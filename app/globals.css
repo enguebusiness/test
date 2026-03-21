@@ -62,3 +62,15 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* ─── Vue vendeuse : mode sombre automatique ─────────────────────────────── */
+.seller-view {
+  background: #0a0a12;
+  color: #f1f1f3;
+  min-height: 100dvh;
+}
+
+.seller-view input,
+.seller-view textarea {
+  color-scheme: dark;
+}

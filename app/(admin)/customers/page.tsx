@@ -4,6 +4,7 @@ import { CustomerRegisterForm } from "./CustomerRegisterForm";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { Download } from "lucide-react";
 
 export const metadata = { title: "Clients" };
 
@@ -23,7 +24,17 @@ export default async function CustomersPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-gray-900">Clients</h1>
-        <CustomerRegisterForm shopId={shopId} />
+        <div className="flex items-center gap-2">
+          <a
+            href="/api/customers/export"
+            className="flex items-center gap-1.5 rounded border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600 transition-colors hover:bg-gray-50"
+            download
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exporter CSV
+          </a>
+          <CustomerRegisterForm shopId={shopId} />
+        </div>
       </div>
 
       {/* Recherche */}

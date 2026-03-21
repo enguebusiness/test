@@ -4,7 +4,7 @@ import { useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-const INACTIVITY_LIMIT_MS = 60 * 60 * 1000; // 1 heure
+const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
 const STORAGE_KEY = "seller_last_activity";
 
 /**
