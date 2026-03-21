@@ -14,26 +14,27 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const token = searchParams.get("token");
 
-  if (!token) {
-    return NextResponse.redirect(
-      new URL("/welcome?error=token-manquant", request.url)
-    );
-  }
+  // Base URL fiable : priorité à l'en-tête forwarded par le proxy, puis APP_URL
+  const forwarded = request.headers.get("x-forwarded-host");
+  const proto = request.headers.get("x-forwarded-proto") ?? "https";
+  const baseUrl = forwarded
+    ? `${proto}://${forwarded}`
+    : (process.env.NEXT_PUBLIC_APP_URL ?? "");
+
+  const redirect = (path: string) =>
+    NextResponse.redirect(`${baseUrl}${path}`);
+
+  if (!token) return redirect("/welcome?error=token-manquant");
 
   const payload = await verifyOptinToken(
     token,
     process.env.OPTIN_SECRET ?? "fallback-secret"
   );
 
-  if (!payload) {
-    return NextResponse.redirect(
-      new URL("/welcome?error=lien-expire", request.url)
-    );
-  }
+  if (!payload) return redirect("/welcome?error=lien-expire");
 
   const admin = getSupabaseAdminClient();
 
-  // Récupération du client
   const { data: customer, error } = await admin
     .from("customers")
     .select("id, opted_in")
@@ -41,13 +42,8 @@ export async function GET(request: NextRequest) {
     .eq("email", payload.email)
     .single();
 
-  if (error || !customer) {
-    return NextResponse.redirect(
-      new URL("/welcome?error=client-introuvable", request.url)
-    );
-  }
+  if (error || !customer) return redirect("/welcome?error=client-introuvable");
 
-  // Mise à jour opt-in si pas encore confirmé
   if (!customer.opted_in) {
     await admin
       .from("customers")
@@ -55,8 +51,5 @@ export async function GET(request: NextRequest) {
       .eq("id", customer.id);
   }
 
-  // Redirection vers la page de bienvenue avec le token pour les wallets
-  return NextResponse.redirect(
-    new URL(`/welcome?token=${token}&optin=ok`, request.url)
-  );
+  return redirect(`/welcome?token=${token}&optin=ok`);
 }
