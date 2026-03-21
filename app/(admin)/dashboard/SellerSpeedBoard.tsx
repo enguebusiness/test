@@ -256,6 +256,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [spendRange, setSpendRange] = useState<string | null>(null);
   const [expandedParent, setExpandedParent] = useState<string | null>(null);
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
+  const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [showQR, setShowQR] = useState(false);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -363,9 +364,23 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     });
   };
 
+  const handleRedeem = async (voucherId: string) => {
+    setRedeemingVoucherId(voucherId);
+    const res = await fetch("/api/vouchers/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voucherId }),
+    });
+    setRedeemingVoucherId(null);
+    if (res.ok) {
+      setSelectedSummary((prev) =>
+        prev ? { ...prev, activeVouchers: prev.activeVouchers.filter((v) => v.id !== voucherId) } : prev
+      );
+    }
+  };
+
   const customer = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
-  const hasActiveVoucher = (selectedSummary?.activeVouchers?.length ?? 0) > 0;
 
   // ─── Overlay récompense ──────────────────────────────────────────────────
 
@@ -525,28 +540,34 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 <VisitGauge count={currentCount} threshold={rewardThreshold} />
               </div>
 
-              {/* Bon actif */}
-              {hasActiveVoucher && (
-                <>
+              {/* Bons actifs */}
+              {selectedSummary.activeVouchers.map((voucher) => (
+                <div key={voucher.id}>
                   <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
                   <div
                     className="flex items-center gap-3 px-5 py-3"
                     style={{ background: "rgba(251,191,36,0.07)" }}
                   >
-                    <Sparkles className="h-5 w-5 text-amber-400 shrink-0" />
+                    <Sparkles className="h-4 w-4 text-amber-400 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-amber-300">
-                        {selectedSummary.activeVouchers[0].discount_pct > 0
-                          ? `Remise -${selectedSummary.activeVouchers[0].discount_pct}% disponible`
+                        {voucher.discount_pct > 0
+                          ? `Remise -${voucher.discount_pct}% disponible`
                           : "Récompense disponible"}
                       </p>
-                      <p className="text-xs font-mono text-amber-500/70">
-                        {selectedSummary.activeVouchers[0].code}
-                      </p>
+                      <p className="text-xs font-mono text-amber-500/70">{voucher.code}</p>
                     </div>
+                    <button
+                      onClick={() => handleRedeem(voucher.id)}
+                      disabled={redeemingVoucherId === voucher.id}
+                      className="shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition-all active:scale-95 disabled:opacity-50"
+                      style={{ background: "rgba(251,191,36,0.15)", border: "0.5px solid rgba(251,191,36,0.35)", color: "rgba(253,224,71,0.95)" }}
+                    >
+                      {redeemingVoucherId === voucher.id ? "…" : "Utiliser"}
+                    </button>
                   </div>
-                </>
-              )}
+                </div>
+              ))}
             </div>
 
             {/* Succès (non-reward) */}

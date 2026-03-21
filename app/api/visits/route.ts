@@ -94,6 +94,11 @@ export async function POST(request: NextRequest) {
           customer.email,
           process.env.OPTIN_SECRET ?? "fallback-secret"
         );
+        const shopTyped = shop as typeof shop & {
+          reward_type?: "voucher_pct" | "gift";
+          reward_label?: string | null;
+          visit_reward_threshold?: number;
+        };
         sendVoucherEmail({
           to: customer.email,
           firstName: customer.first_name ?? "",
@@ -103,6 +108,9 @@ export async function POST(request: NextRequest) {
           expiresAt: voucher.expires_at,
           unsubscribeToken: unsubToken,
           appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+          rewardType: shopTyped.reward_type ?? "voucher_pct",
+          rewardLabel: shopTyped.reward_label ?? null,
+          visitThreshold: shopTyped.visit_reward_threshold ?? 10,
         }).catch(console.error);
       }
     }

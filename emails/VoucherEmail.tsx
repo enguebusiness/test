@@ -9,6 +9,9 @@ interface VoucherEmailProps {
   expiresAt: string;
   unsubscribeToken: string;
   appUrl: string;
+  rewardType?: "voucher_pct" | "gift";
+  rewardLabel?: string | null;
+  visitThreshold?: number;
 }
 
 export function VoucherEmail({
@@ -19,6 +22,9 @@ export function VoucherEmail({
   expiresAt,
   unsubscribeToken,
   appUrl,
+  rewardType = "voucher_pct",
+  rewardLabel,
+  visitThreshold = 10,
 }: VoucherEmailProps) {
   const unsubscribeUrl = `${appUrl}/unsubscribe?token=${unsubscribeToken}`;
   const expiryDate = new Intl.DateTimeFormat("fr-FR", {
@@ -27,23 +33,29 @@ export function VoucherEmail({
     year: "numeric",
   }).format(new Date(expiresAt));
 
+  const isGift = rewardType === "gift";
+  const rewardDisplay = isGift
+    ? (rewardLabel || "un cadeau surprise")
+    : `-${discountPct}%`;
+  const rewardTitle = isGift ? "CADEAU" : "REMISE";
+
   return (
     <TransactionalBase
-      preview={`${firstName}, votre remise -${discountPct}% chez ${shopName} est disponible`}
+      preview={`${firstName}, votre récompense chez ${shopName} est disponible`}
       shopName={shopName}
       unsubscribeUrl={unsubscribeUrl}
     >
       <Section style={content}>
         <Text style={greeting}>Félicitations, {firstName} !</Text>
         <Text style={paragraph}>
-          Vous avez atteint <strong>10 visites</strong> chez{" "}
-          <strong>{shopName}</strong>. Votre remise est débloquée.
+          Vous avez atteint <strong>{visitThreshold} visites</strong> chez{" "}
+          <strong>{shopName}</strong>. Votre récompense est débloquée.
         </Text>
 
-        {/* Bon de réduction */}
+        {/* Bon */}
         <Section style={voucherBox}>
-          <Text style={discountLabel}>REMISE</Text>
-          <Text style={discountValue}>-{discountPct}%</Text>
+          <Text style={discountLabel}>{rewardTitle}</Text>
+          <Text style={discountValue}>{rewardDisplay}</Text>
           <Section style={codeBox}>
             <Text style={codeLabel}>CODE</Text>
             <Text style={codeValue}>{voucherCode}</Text>

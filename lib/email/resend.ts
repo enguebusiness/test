@@ -47,9 +47,17 @@ interface VoucherEmailParams {
   expiresAt: string;
   unsubscribeToken: string;
   appUrl: string;
+  rewardType?: "voucher_pct" | "gift";
+  rewardLabel?: string | null;
+  visitThreshold?: number;
 }
 
 export async function sendVoucherEmail(params: VoucherEmailParams) {
+  const isGift = params.rewardType === "gift";
+  const subject = isGift
+    ? `${params.shopName} — Votre récompense est disponible !`
+    : `${params.shopName} — Votre remise -${params.discountPct}% est disponible !`;
+
   const html = await render(
     VoucherEmail({
       firstName: params.firstName,
@@ -59,13 +67,16 @@ export async function sendVoucherEmail(params: VoucherEmailParams) {
       expiresAt: params.expiresAt,
       unsubscribeToken: params.unsubscribeToken,
       appUrl: params.appUrl,
+      rewardType: params.rewardType,
+      rewardLabel: params.rewardLabel,
+      visitThreshold: params.visitThreshold,
     })
   );
 
   return getResend().emails.send({
     from: getFrom(),
     to: params.to,
-    subject: `${params.shopName} — Votre remise -${params.discountPct}% est disponible !`,
+    subject,
     html,
   });
 }

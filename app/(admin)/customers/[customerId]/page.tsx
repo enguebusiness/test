@@ -30,6 +30,16 @@ function relativeTime(iso: string): string {
   }).format(new Date(iso));
 }
 
+function formatExpiry(iso: string): string {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (diff <= 0) return "Expiré";
+  const days = Math.ceil(diff / (24 * 60 * 60 * 1000));
+  if (days === 1) return "Expire demain";
+  if (days < 30) return `Expire dans ${days}j`;
+  const months = Math.round(days / 30);
+  return `Expire dans ${months} mois`;
+}
+
 // ─── Radar chart (tag preferences) ─────────────────────────────────────────
 
 function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
@@ -195,7 +205,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       .eq("status", "pending"),
     admin
       .from("shops")
-      .select("visit_tags, visit_reward_threshold")
+      .select("visit_tags, visit_reward_threshold, reward_type, reward_label")
       .eq("id", shopId)
       .single(),
   ]);
@@ -203,9 +213,16 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   if (customerRes.error || !customerRes.data) notFound();
 
   const customer = customerRes.data;
-  const shopData = shopRes.data as { visit_tags?: string[]; visit_reward_threshold?: number } | null;
+  const shopData = shopRes.data as {
+    visit_tags?: string[];
+    visit_reward_threshold?: number;
+    reward_type?: "voucher_pct" | "gift";
+    reward_label?: string | null;
+  } | null;
   const shopVisitTags: string[] = shopData?.visit_tags ?? [];
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
+  const rewardType = shopData?.reward_type ?? "voucher_pct";
+  const rewardLabel = shopData?.reward_label ?? null;
   const visits = visitsRes.data ?? [];
   const vouchers = vouchersRes.data ?? [];
   const currentVisitCount =
@@ -361,10 +378,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               >
                 <div>
                   <p className="text-sm font-semibold text-yellow-300/80">
-                    -{voucher.discount_pct}% — {voucher.code}
+                    {rewardType === "gift"
+                      ? `${rewardLabel ?? "Cadeau"} — ${voucher.code}`
+                      : `-${voucher.discount_pct}% — ${voucher.code}`}
                   </p>
                   <p className="text-xs text-yellow-300/40">
-                    Expire {relativeTime(voucher.expires_at)}
+                    {formatExpiry(voucher.expires_at)}
                   </p>
                 </div>
                 <VoucherRedeemButton voucherId={voucher.id} />
@@ -385,7 +404,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             shopId={shopId}
             currentVisitCount={currentVisitCount}
             rewardThreshold={rewardThreshold}
-            hasActiveVoucher={activeVouchers.length > 0}
             availableTags={shopVisitTags}
           />
         </div>
