@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
       action: "visit.create",
       resourceType: "customer",
       resourceId: customerId,
-      metadata: { visit_count: visitCount, tags, is_reward: isReward, forced: force },
+      metadata: { visit_count: visitCount, tags, is_reward: isReward, forced: force, added_by: addedBy ?? null, store_location: storeLocation ?? null },
       ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
     });
 

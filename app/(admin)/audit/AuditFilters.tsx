@@ -36,11 +36,13 @@ function downloadCSV(logs: any[]) {
   const header = ["Action", "Rôle", "Détail", "Date", "IP", "ID ressource"];
   const rows = logs.map((log) => {
     const meta = (log.metadata as Record<string, unknown>) ?? {};
-    const detail =
+    const baseDetail =
       (meta.customer_email as string) ??
       (meta.email as string) ??
       (meta.name as string) ??
       (log.resource_id ? `#${(log.resource_id as string).slice(0, 8)}` : "");
+    const sellerParts = [meta.added_by, meta.store_location].filter(Boolean);
+    const detail = sellerParts.length ? `${baseDetail} — ${sellerParts.join(", ")}` : baseDetail;
     const style = ACTION_LABELS[log.action];
     return [
       style?.label ?? log.action,
@@ -233,11 +235,15 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
         {filtered.map((log, idx) => {
           const style = ACTION_LABELS[log.action] ?? { label: log.action, dot: "bg-white/20" };
           const meta = (log.metadata as Record<string, unknown>) ?? {};
-          const detail =
+          const baseDetail =
             (meta.customer_email as string) ??
             (meta.email as string) ??
             (meta.name as string) ??
             (log.resource_id ? log.resource_id.slice(0, 12) + "…" : "—");
+          const sellerParts = [meta.added_by, meta.store_location].filter(Boolean);
+          const detail = sellerParts.length
+            ? `${baseDetail} — ${sellerParts.join(", ")}`
+            : baseDetail;
 
           const isAlert = log.action === "alert.mass_delete";
 

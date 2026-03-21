@@ -6,7 +6,7 @@ import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { ArrowLeft, Mail, Calendar, TrendingDown } from "lucide-react";
+import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin } from "lucide-react";
 import Link from "next/link";
 
 interface PageProps {
@@ -384,6 +384,14 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const avgValueScore = computeValueScore(visits);
   const hasDecline = detectDecline(visits);
 
+  // Ville principale : store_location majoritaire dans les visites
+  const locationCount: Record<string, number> = {};
+  for (const v of visits) {
+    const loc = (v as { store_location?: string | null }).store_location;
+    if (loc) locationCount[loc] = (locationCount[loc] ?? 0) + 1;
+  }
+  const dominantCity = Object.entries(locationCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
   return (
     <div className="space-y-6">
       {/* Retour */}
@@ -433,6 +441,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               <Calendar className="h-3 w-3" />
               Inscrit {relativeTime(customer.created_at)}
             </span>
+            {dominantCity && (
+              <span className="flex items-center gap-1 text-xs text-white/35">
+                <MapPin className="h-3 w-3" />
+                {dominantCity}
+              </span>
+            )}
           </div>
           <div className="mt-2 flex gap-1.5 flex-wrap">
             {customer.unsubscribed_at ? (

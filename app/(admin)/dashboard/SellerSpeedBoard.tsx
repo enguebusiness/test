@@ -1023,7 +1023,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           ) : (
             <>
               <Plus className="h-5 w-5" />
-              +1 PASSAGE
+              1 PASSAGE
             </>
           )}
         </button>
