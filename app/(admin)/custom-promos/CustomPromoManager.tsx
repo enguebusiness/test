@@ -114,8 +114,8 @@ function RewardForm({
           </div>
         </div>
       ) : (
-        <div>
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+        <div className="space-y-2">
+          <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
             Description du cadeau
           </p>
           <input
@@ -126,6 +126,30 @@ function RewardForm({
             className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/25 outline-none"
             style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
           />
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              "Accès anticipé aux nouveautés",
+              "Atelier privé offert",
+              "Invitation soirée exclusive",
+              "Cadeau surprise",
+              "Bon cadeau 20€",
+              "Soin offert",
+            ].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onChange({ ...form, rewardLabel: preset })}
+                className="rounded-full px-2.5 py-1 text-[11px] transition-all"
+                style={
+                  form.rewardLabel === preset
+                    ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.3)", color: "rgba(229,229,229,0.85)" }
+                    : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
+                }
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

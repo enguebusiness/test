@@ -31,6 +31,52 @@ interface CampaignFormProps {
 
 type Channel = "email" | "push" | "both";
 
+// ─── Modèles flash ────────────────────────────────────────────────────────────
+
+const FLASH_TEMPLATES: {
+  emoji: string;
+  label: string;
+  title: string;
+  message: string;
+  channel: Channel;
+}[] = [
+  {
+    emoji: "⚡",
+    label: "Journée flash",
+    title: "Offre flash — aujourd'hui seulement",
+    message: "Bonsoir ! Une offre surprise vous attend en boutique aujourd'hui. Profitez-en, c'est limité.",
+    channel: "push",
+  },
+  {
+    emoji: "📦",
+    label: "Nouvel arrivage",
+    title: "Nouvel arrivage — avant-première",
+    message: "Notre dernier arrivage vient d'arriver. En tant que cliente fidèle, vous avez accès en avant-première dès maintenant.",
+    channel: "push",
+  },
+  {
+    emoji: "🎉",
+    label: "Événement privé",
+    title: "Vous êtes invitée",
+    message: "Un événement privé réservé à nos meilleures clientes se tient bientôt. On serait ravies de vous y voir.",
+    channel: "both",
+  },
+  {
+    emoji: "☕",
+    label: "Surprise du jour",
+    title: "Une surprise vous attend",
+    message: "Passez nous voir aujourd'hui — on a quelque chose de spécial pour vous.",
+    channel: "push",
+  },
+  {
+    emoji: "✨",
+    label: "Accès prioritaire",
+    title: "Accès prioritaire — nouvelles pièces",
+    message: "Avant l'ouverture au grand public, découvrez nos nouvelles pièces en exclusivité. Réservé à nos fidèles.",
+    channel: "both",
+  },
+];
+
 // ─── iPhone push preview ────────────────────────────────────────────────────
 
 function IphonePreview({ title, message }: { title: string; message: string }) {
@@ -368,6 +414,29 @@ export function CampaignForm({
         <div className={cn("space-y-5", showPhonePreview && "grid lg:grid-cols-2 lg:gap-8 lg:space-y-0")}>
           {/* Form fields */}
           <div className="space-y-5">
+            {/* Modèles flash */}
+            <div>
+              <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/35">
+                Modèles rapides
+              </p>
+              <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                {FLASH_TEMPLATES.map((t) => (
+                  <button
+                    key={t.label}
+                    type="button"
+                    onClick={() => { setTitle(t.title); setMessage(t.message); setChannel(t.channel); }}
+                    className="flex shrink-0 flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left transition-all hover:bg-white/[0.07] active:scale-95"
+                    style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(229,229,229,0.1)", minWidth: 120 }}
+                  >
+                    <span className="text-lg leading-none">{t.emoji}</span>
+                    <span className="text-[11px] font-medium" style={{ color: "rgba(229,229,229,0.6)" }}>
+                      {t.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Titre */}
             <div>
               <label className="block text-[10px] font-medium uppercase tracking-widest text-white/35 mb-1.5">
