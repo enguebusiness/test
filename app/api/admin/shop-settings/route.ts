@@ -20,10 +20,12 @@ export async function PATCH(request: NextRequest) {
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct } = body as {
+    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
+      rewardType?: "voucher_pct" | "gift";
+      rewardLabel?: string | null;
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,6 +54,21 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "Remise entre 5% et 80%" }, { status: 400 });
       }
       updates.visit_reward_discount_pct = n;
+    }
+
+    if (rewardType !== undefined) {
+      if (!["voucher_pct", "gift"].includes(rewardType)) {
+        return NextResponse.json({ error: "Type invalide" }, { status: 400 });
+      }
+      updates.reward_type = rewardType;
+      // Pour "gift", discount_pct = 0 sur les futurs bons
+      if (rewardType === "gift") {
+        updates.visit_reward_discount_pct = 0;
+      }
+    }
+
+    if (rewardLabel !== undefined) {
+      updates.reward_label = rewardLabel ? rewardLabel.trim().slice(0, 200) : null;
     }
 
     if (Object.keys(updates).length === 0) {

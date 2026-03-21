@@ -22,7 +22,7 @@ export default async function SettingsPage() {
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
     admin
       .from("shops")
-      .select("visit_tags, visit_reward_threshold, visit_reward_discount_pct")
+      .select("visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label")
       .eq("id", shopId)
       .single(),
   ]);
@@ -31,12 +31,16 @@ export default async function SettingsPage() {
     visit_tags?: string[];
     visit_reward_threshold?: number;
     visit_reward_discount_pct?: number;
+    reward_type?: "voucher_pct" | "gift";
+    reward_label?: string | null;
   } | null;
   const visitTags: string[] = shopData?.visit_tags ?? [
     "Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie", "Autre",
   ];
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const rewardDiscountPct: number = shopData?.visit_reward_discount_pct ?? 20;
+  const rewardType: "voucher_pct" | "gift" = shopData?.reward_type ?? "voucher_pct";
+  const rewardLabel: string = shopData?.reward_label ?? "";
 
   return (
     <div className="space-y-10">
@@ -52,6 +56,8 @@ export default async function SettingsPage() {
         <LoyaltySettings
           initialThreshold={rewardThreshold}
           initialDiscountPct={rewardDiscountPct}
+          initialRewardType={rewardType}
+          initialRewardLabel={rewardLabel}
         />
       </div>
 
