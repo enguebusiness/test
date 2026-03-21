@@ -3,7 +3,7 @@
 import { useState, useTransition, useRef, useCallback } from "react";
 import {
   Search, Gift, Percent, Clock, Check, X, Plus,
-  AlertCircle, Sparkles, ChevronDown, ChevronUp,
+  AlertCircle, Sparkles, ChevronDown, ChevronUp, MailX,
 } from "lucide-react";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -34,6 +34,7 @@ interface Customer {
   last_name: string | null;
   email: string;
   visit_count: number;
+  unsubscribed_at?: string | null;
 }
 
 interface CustomPromoRequest {
@@ -259,6 +260,17 @@ function RequestCard({
         </div>
       </div>
 
+      {/* Avertissement désinscrit */}
+      {c.unsubscribed_at && (
+        <div
+          className="mx-4 mb-2 flex items-center gap-2 rounded-lg px-3 py-2"
+          style={{ background: "rgba(239,68,68,0.07)", border: "0.5px solid rgba(239,68,68,0.15)" }}
+        >
+          <MailX className="h-3.5 w-3.5 shrink-0 text-red-400/80" />
+          <p className="text-xs text-red-400/70">Désinscrite — le bon ne sera pas envoyé par email.</p>
+        </div>
+      )}
+
       {/* Note vendeuse */}
       {req.note && (
         <div
@@ -415,9 +427,22 @@ function CreateForm({ shopId }: { shopId: string }) {
           )}
         </div>
         {selectedCustomer && (
-          <p className="mt-1.5 text-xs text-white/35">
-            {selectedCustomer.visit_count} visite{selectedCustomer.visit_count !== 1 ? "s" : ""} au total
-          </p>
+          <div className="mt-1.5 space-y-1">
+            <p className="text-xs text-white/35">
+              {selectedCustomer.visit_count} visite{selectedCustomer.visit_count !== 1 ? "s" : ""} au total
+            </p>
+            {selectedCustomer.unsubscribed_at && (
+              <div
+                className="flex items-center gap-2 rounded-lg px-3 py-2"
+                style={{ background: "rgba(239,68,68,0.07)", border: "0.5px solid rgba(239,68,68,0.18)" }}
+              >
+                <MailX className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                <p className="text-xs text-red-400/80">
+                  Cliente désinscrite — le bon sera créé mais aucun email ne sera envoyé.
+                </p>
+              </div>
+            )}
+          </div>
         )}
       </div>
 

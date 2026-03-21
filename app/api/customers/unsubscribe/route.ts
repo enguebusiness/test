@@ -2,35 +2,61 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { verifyOptinToken } from "@/lib/utils";
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const token = searchParams.get("token");
+type Action = "email" | "data" | "both";
 
-  if (!token) {
-    return NextResponse.json({ error: "Token requis" }, { status: 400 });
-  }
+export async function POST(request: NextRequest) {
+  try {
+    const { token, action } = (await request.json()) as { token: string; action: Action };
 
-  const payload = await verifyOptinToken(
-    token,
-    process.env.OPTIN_SECRET ?? "fallback-secret"
-  );
+    if (!token || !["email", "data", "both"].includes(action)) {
+      return NextResponse.json({ error: "Paramètres invalides" }, { status: 400 });
+    }
 
-  if (!payload) {
-    return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
-  }
+    const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "fallback-secret");
+    if (!payload) {
+      return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
+    }
 
-  const admin = getSupabaseAdminClient();
+    const { shopId, email } = payload;
+    const admin = getSupabaseAdminClient();
 
-  const { error } = await admin
-    .from("customers")
-    .update({ unsubscribed_at: new Date().toISOString() })
-    .eq("shop_id", payload.shopId)
-    .eq("email", payload.email)
-    .is("unsubscribed_at", null);
+    // Chercher le client pour avoir son nom et son id
+    const { data: customer } = await admin
+      .from("customers")
+      .select("id, first_name, last_name")
+      .eq("shop_id", shopId)
+      .eq("email", email)
+      .single();
 
-  if (error) {
+    // Désinscrire des emails
+    if (action === "email" || action === "both") {
+      await admin
+        .from("customers")
+        .update({ unsubscribed_at: new Date().toISOString() })
+        .eq("shop_id", shopId)
+        .eq("email", email)
+        .is("unsubscribed_at", null);
+    }
+
+    // Créer une demande de suppression RGPD
+    if (action === "data" || action === "both") {
+      const customerName = customer
+        ? [customer.first_name, customer.last_name].filter(Boolean).join(" ") || null
+        : null;
+
+      await admin.from("deletion_requests").insert({
+        shop_id: shopId,
+        customer_id: customer?.id ?? null,
+        customer_email: email,
+        customer_name: customerName,
+        reason: "Demande de suppression via lien RGPD (email)",
+        status: "pending",
+      });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (e) {
+    console.error("[POST /api/customers/unsubscribe]", e);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
-
-  return NextResponse.json({ success: true });
 }

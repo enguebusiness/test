@@ -1,55 +1,138 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle, AlertCircle } from "lucide-react";
+import { MailX, Trash2, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
 import theme from "@/theme.config";
+
+type Action = "email" | "data" | "both";
+type Status = "choice" | "loading" | "success" | "error";
+
+const OPTIONS: { action: Action; icon: React.ReactNode; title: string; description: string }[] = [
+  {
+    action: "email",
+    icon: <MailX className="h-5 w-5 shrink-0" />,
+    title: "Me désinscrire des emails",
+    description: "Vous ne recevrez plus de messages. Vos points de fidélité sont conservés.",
+  },
+  {
+    action: "data",
+    icon: <Trash2 className="h-5 w-5 shrink-0" />,
+    title: "Supprimer toutes mes données",
+    description: "Demande de suppression complète (historique de visites, points, bons). Traitement sous 30 jours.",
+  },
+  {
+    action: "both",
+    icon: (
+      <div className="flex shrink-0 flex-col gap-0.5">
+        <MailX className="h-3.5 w-3.5" />
+        <Trash2 className="h-3.5 w-3.5" />
+      </div>
+    ),
+    title: "Les deux",
+    description: "Se désinscrire et demander la suppression complète des données.",
+  },
+];
 
 export function UnsubscribeContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
-  const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
+  const [status, setStatus] = useState<Status>(token ? "choice" : "error");
+  const [doneAction, setDoneAction] = useState<Action | null>(null);
 
-  useEffect(() => {
-    if (!token) {
+  const handleAction = async (action: Action) => {
+    setStatus("loading");
+    try {
+      const res = await fetch("/api/customers/unsubscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, action }),
+      });
+      if (res.ok) {
+        setDoneAction(action);
+        setStatus("success");
+      } else {
+        setStatus("error");
+      }
+    } catch {
       setStatus("error");
-      return;
     }
-
-    fetch(`/api/customers/unsubscribe?token=${token}`)
-      .then((res) => {
-        if (res.ok) setStatus("success");
-        else setStatus("error");
-      })
-      .catch(() => setStatus("error"));
-  }, [token]);
+  };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm text-center">
-        {status === "loading" && (
-          <p className="text-sm text-gray-400">Traitement en cours...</p>
-        )}
+    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
+      <div className="w-full max-w-sm">
 
-        {status === "success" && (
-          <>
-            <CheckCircle className="mx-auto mb-4 h-10 w-10 text-green-500" />
-            <h1 className="text-lg font-semibold text-gray-900">Désinscription confirmée</h1>
-            <p className="mt-2 text-sm text-gray-500">
-              Vous ne recevrez plus d'emails de la part de {theme.shopName}.<br />
-              Vos données de fidélité sont conservées conformément au RGPD.
+        {/* En-tête */}
+        {(status === "choice" || status === "loading") && (
+          <div className="mb-8 text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-1">
+              {theme.shopName}
             </p>
-          </>
+            <h1 className="text-xl font-semibold text-gray-900">Gérer mes données</h1>
+            <p className="mt-2 text-sm text-gray-500">
+              Choisissez ce que vous souhaitez faire avec votre compte.
+            </p>
+          </div>
         )}
 
+        {/* Choix */}
+        {status === "choice" && (
+          <div className="space-y-3">
+            {OPTIONS.map(({ action, icon, title, description }) => (
+              <button
+                key={action}
+                onClick={() => handleAction(action)}
+                className="flex w-full items-start gap-4 rounded-2xl border border-gray-200 bg-white px-5 py-4 text-left transition-all hover:border-gray-300 hover:shadow-sm active:scale-[0.99]"
+              >
+                <span className="mt-0.5 text-gray-400">{icon}</span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800">{title}</p>
+                  <p className="mt-0.5 text-xs text-gray-400 leading-relaxed">{description}</p>
+                </div>
+              </button>
+            ))}
+            <p className="mt-4 text-center text-[11px] text-gray-400">
+              Conformément au RGPD — art. 17 et art. 21
+            </p>
+          </div>
+        )}
+
+        {/* Chargement */}
+        {status === "loading" && (
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+            <p className="text-sm text-gray-400">Traitement en cours…</p>
+          </div>
+        )}
+
+        {/* Succès */}
+        {status === "success" && (
+          <div className="text-center">
+            <CheckCircle className="mx-auto mb-4 h-12 w-12 text-green-500" />
+            <h1 className="text-lg font-semibold text-gray-900">
+              {doneAction === "data" ? "Demande enregistrée" : "Désinscription confirmée"}
+            </h1>
+            <p className="mt-2 text-sm text-gray-500 leading-relaxed">
+              {doneAction === "email" &&
+                "Vous ne recevrez plus d'emails de la part de " + theme.shopName + ". Vos points de fidélité sont conservés."}
+              {doneAction === "data" &&
+                "Votre demande de suppression a été transmise à " + theme.shopName + ". Elle sera traitée sous 30 jours."}
+              {doneAction === "both" &&
+                "Vous avez été désinscrit et votre demande de suppression a été transmise à " + theme.shopName + "."}
+            </p>
+          </div>
+        )}
+
+        {/* Erreur */}
         {status === "error" && (
-          <>
+          <div className="text-center">
             <AlertCircle className="mx-auto mb-4 h-10 w-10 text-red-400" />
             <h1 className="text-lg font-semibold text-gray-900">Lien invalide</h1>
             <p className="mt-2 text-sm text-gray-500">
-              Ce lien est invalide ou a déjà été utilisé.
+              Ce lien est invalide ou a expiré. Contactez directement {theme.shopName}.
             </p>
-          </>
+          </div>
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, Gift } from "lucide-react";
+import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, Gift, MailX } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -12,6 +12,7 @@ interface Customer {
   email: string;
   visit_count: number;
   opted_in: boolean;
+  unsubscribed_at: string | null;
 }
 
 interface Visit {
@@ -548,6 +549,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   <X className="h-4 w-4 text-white/40" />
                 </button>
               </div>
+              {customer!.unsubscribed_at && (
+                <div className="px-5 pb-3">
+                  <span
+                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium"
+                    style={{ background: "rgba(239,68,68,0.1)", color: "rgba(252,165,165,0.75)", border: "0.5px solid rgba(239,68,68,0.2)" }}
+                  >
+                    <MailX className="h-3 w-3" />
+                    Désinscrite — aucun email ne sera envoyé
+                  </span>
+                </div>
+              )}
 
               {/* Séparateur */}
               <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />

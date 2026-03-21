@@ -295,7 +295,18 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             </span>
           </div>
           <div className="mt-2 flex gap-1.5 flex-wrap">
-            {customer.opted_in ? (
+            {customer.unsubscribed_at ? (
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                style={{
+                  background: "rgba(239,68,68,0.1)",
+                  color: "rgba(252,165,165,0.8)",
+                  border: "0.5px solid rgba(239,68,68,0.2)",
+                }}
+              >
+                Désinscrit — n'envoie plus d'emails
+              </span>
+            ) : customer.opted_in ? (
               <span
                 className="rounded px-1.5 py-0.5 text-[10px] font-medium"
                 style={{
@@ -316,18 +327,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 }}
               >
                 Confirmation en attente
-              </span>
-            )}
-            {customer.unsubscribed_at && (
-              <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                style={{
-                  background: "rgba(239,68,68,0.1)",
-                  color: "rgba(252,165,165,0.8)",
-                  border: "0.5px solid rgba(239,68,68,0.2)",
-                }}
-              >
-                Désinscrit
               </span>
             )}
           </div>
