@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square } from "lucide-react";
+import { Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Customer {
@@ -24,6 +24,7 @@ interface Segment {
 interface CampaignFormProps {
   shopId: string;
   availableTags: string[];
+  availableCities?: { city: string; count: number }[];
   totalAudience: number;
   segments?: Segment[];
   customers?: Customer[];
@@ -276,6 +277,7 @@ function CustomerPicker({
 export function CampaignForm({
   shopId,
   availableTags,
+  availableCities = [],
   totalAudience,
   segments = [],
   customers = [],
@@ -283,6 +285,7 @@ export function CampaignForm({
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedCity, setSelectedCity] = useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = useState<Segment | null>(null);
   const [selectedCustomerIds, setSelectedCustomerIds] = useState<Set<string>>(new Set());
   const [channel, setChannel] = useState<Channel>("email");
@@ -319,10 +322,10 @@ export function CampaignForm({
 
   const handleCustomerChange = (next: Set<string>) => {
     setSelectedCustomerIds(next);
-    // Clear segment/tag selection when switching to individual mode
     if (next.size > 0) {
       setSelectedSegment(null);
       setSelectedTags([]);
+      setSelectedCity(null);
       setAudiencePreview(null);
     }
   };
@@ -332,7 +335,7 @@ export function CampaignForm({
     const res = await fetch("/api/marketing/audience-preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shopId, targetTags: selectedTags }),
+      body: JSON.stringify({ shopId, targetTags: selectedTags, targetCity: selectedCity }),
     });
     const data = await res.json();
     setAudiencePreview(data.count ?? 0);
@@ -356,6 +359,7 @@ export function CampaignForm({
           message,
           targetTags: !hasIndividualSelection && selectedTags.length > 0 ? selectedTags : null,
           targetCustomerIds: hasIndividualSelection ? [...selectedCustomerIds] : null,
+          targetCity: !hasIndividualSelection ? (selectedCity ?? null) : null,
           channel,
           segmentType: !hasIndividualSelection ? (selectedSegment?.type ?? null) : null,
         }),
@@ -375,6 +379,7 @@ export function CampaignForm({
       setTitle("");
       setMessage("");
       setSelectedTags([]);
+      setSelectedCity(null);
       setSelectedSegment(null);
       setSelectedCustomerIds(new Set());
       setAudiencePreview(null);
@@ -384,7 +389,7 @@ export function CampaignForm({
 
   const estimatedAudience = hasIndividualSelection
     ? selectedCustomerIds.size
-    : audiencePreview ?? (selectedTags.length === 0 && !selectedSegment ? totalAudience : null);
+    : audiencePreview ?? (selectedTags.length === 0 && !selectedSegment && !selectedCity ? totalAudience : null);
 
   const inputStyle = {
     background: "rgba(255,255,255,0.04)",
@@ -518,6 +523,47 @@ export function CampaignForm({
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* Villes */}
+              {availableCities.length > 0 && (
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <MapPin className="h-3 w-3 text-white/25" />
+                    <p className="text-[10px] text-white/25">Par ville</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableCities.map(({ city, count }) => (
+                      <button
+                        key={city}
+                        onClick={() => {
+                          if (hasIndividualSelection) return;
+                          setSelectedCity((prev) => (prev === city ? null : city));
+                          setAudiencePreview(null);
+                        }}
+                        disabled={hasIndividualSelection}
+                        className="flex items-center gap-1 rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
+                        style={
+                          selectedCity === city
+                            ? { background: "rgba(147,197,253,0.12)", border: "0.5px solid rgba(147,197,253,0.35)", color: "rgba(147,197,253,0.9)" }
+                            : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
+                        }
+                      >
+                        {city}
+                        <span className="opacity-50">({count})</span>
+                      </button>
+                    ))}
+                  </div>
+                  {selectedCity && !hasIndividualSelection && (
+                    <button
+                      onClick={handlePreview}
+                      disabled={loadingPreview}
+                      className="mt-2 text-xs text-white/30 underline underline-offset-2 hover:text-white/55 disabled:opacity-50"
+                    >
+                      {loadingPreview ? "Calcul…" : "Estimer l'audience"}
+                    </button>
+                  )}
                 </div>
               )}
 

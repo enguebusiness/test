@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const { title, message, targetTags, targetCustomerIds, channel } = await request.json();
+  const { title, message, targetTags, targetCustomerIds, targetCity, channel } = await request.json();
 
   if (!title || !message) {
     return NextResponse.json({ error: "Titre et message requis" }, { status: 400 });
@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
       message,
       target_tags: (!targetCustomerIds?.length && targetTags?.length) ? targetTags : null,
       target_customer_ids: targetCustomerIds?.length ? targetCustomerIds : null,
+      target_city: (!targetCustomerIds?.length && targetCity) ? targetCity : null,
       channel: channel ?? "email",
       status: "draft",
     })

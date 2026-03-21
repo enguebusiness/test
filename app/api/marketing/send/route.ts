@@ -81,6 +81,18 @@ export async function POST(request: NextRequest) {
       customerIds = customers?.map((c) => c.id) ?? [];
     }
 
+    // ─── Filtre ville ─────────────────────────────────────────────────────────
+    const targetCity = (campaign as typeof campaign & { target_city: string | null }).target_city;
+    if (targetCity && customerIds.length > 0) {
+      const { data: cityVisits } = await admin
+        .from("visits")
+        .select("customer_id")
+        .eq("shop_id", shopId)
+        .eq("store_location", targetCity);
+      const citySet = new Set((cityVisits ?? []).map((v) => v.customer_id));
+      customerIds = customerIds.filter((id) => citySet.has(id));
+    }
+
     if (customerIds.length === 0) {
       return NextResponse.json({ error: "Aucun client dans ce segment" }, { status: 400 });
     }

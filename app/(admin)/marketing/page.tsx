@@ -80,7 +80,7 @@ export default async function MarketingPage() {
   const sixtyDaysAgo = new Date();
   sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
 
-  const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, predictions] =
+  const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, predictions] =
     await Promise.all([
       admin
         .from("campaigns")
@@ -110,6 +110,12 @@ export default async function MarketingPage() {
         .is("unsubscribed_at", null)
         .order("last_name", { ascending: true })
         .limit(300),
+      // Villes disponibles (store_location des visites)
+      admin
+        .from("visits")
+        .select("customer_id, store_location")
+        .eq("shop_id", shopId)
+        .not("store_location", "is", null),
       computePredictions(shopId),
     ]);
 
@@ -130,6 +136,20 @@ export default async function MarketingPage() {
     email: string;
     visit_count: number;
   }[];
+
+  // Compute cities: customers (opted-in) who visited each city at least once
+  const allCustomerIdSet = new Set(allCustomers.map((c) => c.id));
+  const cityMap = new Map<string, Set<string>>();
+  for (const v of cityVisitsRes.data ?? []) {
+    const loc = (v as { customer_id: string; store_location: string | null }).store_location;
+    if (!loc) continue;
+    if (!cityMap.has(loc)) cityMap.set(loc, new Set());
+    if (allCustomerIdSet.has(v.customer_id)) cityMap.get(loc)!.add(v.customer_id);
+  }
+  const availableCities = Array.from(cityMap.entries())
+    .map(([city, ids]) => ({ city, count: ids.size }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count);
   const sleepingCount = allCustomers.filter((c) => !recentVisitorIds.has(c.id)).length;
   const almostRewardCount = allCustomers.filter((c) => (c.visit_count % 10) === 9).length;
 
@@ -250,6 +270,7 @@ export default async function MarketingPage() {
         <CampaignForm
           shopId={shopId}
           availableTags={[...allTags]}
+          availableCities={availableCities}
           totalAudience={totalAudience}
           segments={segments}
           customers={allCustomers}

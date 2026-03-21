@@ -380,6 +380,8 @@ export interface Database {
           title: string;
           message: string;
           target_tags: string[] | null;
+          target_customer_ids: string[] | null;
+          target_city: string | null;
           channel: string;
           sent_count: number;
           status: string;
@@ -392,6 +394,8 @@ export interface Database {
           title: string;
           message: string;
           target_tags?: string[] | null;
+          target_customer_ids?: string[] | null;
+          target_city?: string | null;
           channel?: string;
           sent_count?: number;
           status?: string;
@@ -402,6 +406,8 @@ export interface Database {
           title?: string;
           message?: string;
           target_tags?: string[] | null;
+          target_customer_ids?: string[] | null;
+          target_city?: string | null;
           channel?: string;
           sent_count?: number;
           status?: string;
