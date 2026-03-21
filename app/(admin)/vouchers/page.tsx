@@ -35,7 +35,7 @@ export default async function VouchersPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="serif text-2xl font-semibold text-white">Bons de réduction</h1>
+        <h1 className="text-2xl font-semibold text-white">Bons de réduction</h1>
         <p className="mt-0.5 text-sm text-white/35">
           {active.length} actif{active.length !== 1 ? "s" : ""} · {used.length} utilisé
           {used.length !== 1 ? "s" : ""}

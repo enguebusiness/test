@@ -79,7 +79,7 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
           className="flex items-center justify-between px-5 py-4"
           style={{ borderBottom: "0.5px solid rgba(229,229,229,0.08)" }}
         >
-          <h2 className="serif text-sm font-semibold text-white/80">Nouveau client</h2>
+          <h2 className="text-sm font-semibold text-white/80">Nouveau client</h2>
           <button
             onClick={() => setOpen(false)}
             className="text-white/30 hover:text-white/60 transition-colors"

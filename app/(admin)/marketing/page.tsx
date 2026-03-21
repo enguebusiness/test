@@ -154,7 +154,7 @@ export default async function MarketingPage() {
     <div className="space-y-10">
       {/* En-tête */}
       <div>
-        <h1 className="serif text-2xl font-semibold text-white">Campagnes</h1>
+        <h1 className="text-2xl font-semibold text-white">Campagnes</h1>
         <p className="mt-0.5 text-sm text-white/35">
           {totalAudience} cliente{totalAudience > 1 ? "s" : ""} dans votre audience
         </p>

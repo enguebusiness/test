@@ -45,7 +45,7 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="serif text-2xl font-semibold text-white">Paramètres</h1>
+        <h1 className="text-2xl font-semibold text-white">Paramètres</h1>
       </div>
 
       {/* Programme de fidélité */}

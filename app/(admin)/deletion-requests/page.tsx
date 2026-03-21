@@ -60,7 +60,7 @@ export default async function DeletionRequestsPage() {
     <div className="space-y-10">
       {/* En-tête */}
       <div>
-        <h1 className="serif text-2xl font-semibold text-white">Demandes de suppression</h1>
+        <h1 className="text-2xl font-semibold text-white">Demandes de suppression</h1>
         <p className="mt-0.5 text-sm text-white/35">Droit à l'effacement — RGPD art. 17</p>
       </div>
 
@@ -85,7 +85,7 @@ export default async function DeletionRequestsPage() {
             >
               <Shield className="h-5 w-5" style={{ color: "rgba(229,229,229,0.3)" }} />
             </div>
-            <p className="serif text-sm font-medium text-white/50">
+            <p className="text-sm font-medium text-white/50">
               Aucune demande en attente
             </p>
             <p className="mt-1.5 text-xs text-white/25 max-w-xs">

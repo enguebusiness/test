@@ -39,7 +39,7 @@ export default async function CustomersPage() {
     <div className="space-y-8">
       {/* En-tête */}
       <div className="flex items-center justify-between">
-        <h1 className="serif text-xl font-semibold text-white">Base clients</h1>
+        <h1 className="text-xl font-semibold text-white">Base clients</h1>
         <div className="flex items-center gap-2">
           <a
             href="/api/customers/export"

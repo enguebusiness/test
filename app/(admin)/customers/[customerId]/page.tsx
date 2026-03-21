@@ -251,7 +251,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="serif text-xl font-semibold text-white">
+            <h1 className="text-xl font-semibold text-white">
               {formatCustomerName(customer)}
             </h1>
             {isPrestige && (
@@ -325,7 +325,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
         {topTags.length >= 3 && (
           <div className="glass-card rounded-xl p-5">
-            <p className="serif text-sm font-medium text-white mb-4">Préférences style</p>
+            <p className="text-sm font-medium text-white mb-4">Préférences style</p>
             <div className="flex items-center gap-4">
               <TagRadar tagCounts={topTags} />
               <div className="flex flex-col gap-2 min-w-0">

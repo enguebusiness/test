@@ -61,7 +61,7 @@ export function AdminSidebar({ shopName, pendingDeletions = 0, isMultiShop = fal
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <TrendingUp className="h-3.5 w-3.5 shrink-0" style={{ color: "rgba(229,229,229,0.3)" }} />
-          <span className="serif text-sm font-medium truncate text-white" style={{ letterSpacing: "-0.01em" }}>
+          <span className="text-sm font-medium truncate text-white" style={{ letterSpacing: "-0.01em" }}>
             {shopName}
           </span>
         </div>

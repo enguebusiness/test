@@ -354,7 +354,7 @@ export async function AdminCockpit() {
       {/* En-tête */}
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="serif text-2xl font-semibold text-white">Vue d&apos;ensemble</h1>
+          <h1 className="text-2xl font-semibold text-white">Vue d&apos;ensemble</h1>
           <p className="mt-0.5 text-sm text-white/30 capitalize">{today}</p>
         </div>
         <Link
@@ -408,7 +408,7 @@ export async function AdminCockpit() {
         >
           <div className="mb-5 flex items-start justify-between">
             <div>
-              <p className="serif text-sm font-semibold text-white/80">Intensité des passages</p>
+              <p className="text-sm font-semibold text-white/80">Intensité des passages</p>
               <p className="mt-0.5 text-[11px] text-white/30">Répartition jour × créneau — 90 jours</p>
             </div>
           </div>
@@ -423,7 +423,7 @@ export async function AdminCockpit() {
           }}
         >
           <div className="mb-5">
-            <p className="serif text-sm font-semibold text-white/80">Top catégories</p>
+            <p className="text-sm font-semibold text-white/80">Top catégories</p>
             <p className="mt-0.5 text-[11px] text-white/30">30 derniers jours</p>
           </div>
           <TagDonut tags={stats.topTags} />
@@ -439,7 +439,7 @@ export async function AdminCockpit() {
         }}
       >
         <div className="mb-5">
-          <p className="serif text-sm font-semibold text-white/80">Rétention mensuelle</p>
+          <p className="text-sm font-semibold text-white/80">Rétention mensuelle</p>
           <p className="mt-0.5 text-[11px] text-white/30">Cohorte mois précédent → ce mois</p>
         </div>
         <CohortBar

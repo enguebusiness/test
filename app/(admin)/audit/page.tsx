@@ -23,7 +23,7 @@ export default async function AuditPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="serif text-2xl font-semibold text-white">Journal d'audit</h1>
+        <h1 className="text-2xl font-semibold text-white">Journal d'audit</h1>
         <p className="mt-0.5 text-sm text-white/35">200 dernières opérations enregistrées</p>
       </div>
 
