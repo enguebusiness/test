@@ -180,34 +180,40 @@ export interface Database {
           id: string;
           shop_id: string;
           customer_id: string;
-          visit_id: string;
+          visit_id: string | null;
           code: string;
           discount_pct: number;
           issued_at: string;
           redeemed_at: string | null;
           expires_at: string;
+          reward_label: string | null;
+          source: string;
         };
         Insert: {
           id?: string;
           shop_id: string;
           customer_id: string;
-          visit_id: string;
+          visit_id?: string | null;
           code?: string;
           discount_pct?: number;
           issued_at?: string;
           redeemed_at?: string | null;
           expires_at?: string;
+          reward_label?: string | null;
+          source?: string;
         };
         Update: {
           id?: string;
           shop_id?: string;
           customer_id?: string;
-          visit_id?: string;
+          visit_id?: string | null;
           code?: string;
           discount_pct?: number;
           issued_at?: string;
           redeemed_at?: string | null;
           expires_at?: string;
+          reward_label?: string | null;
+          source?: string;
         };
         Relationships: [
           {
@@ -479,6 +485,66 @@ export interface Database {
         };
         Update: Record<string, never>;
         Relationships: [];
+      };
+      custom_promo_requests: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string;
+          requested_by: string;
+          note: string | null;
+          status: string;
+          reward_type: string | null;
+          discount_pct: number | null;
+          reward_label: string | null;
+          trigger_type: string;
+          trigger_at_visit: number | null;
+          created_at: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id: string;
+          requested_by: string;
+          note?: string | null;
+          status?: string;
+          reward_type?: string | null;
+          discount_pct?: number | null;
+          reward_label?: string | null;
+          trigger_type?: string;
+          trigger_at_visit?: number | null;
+          created_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Update: {
+          status?: string;
+          reward_type?: string | null;
+          discount_pct?: number | null;
+          reward_label?: string | null;
+          trigger_type?: string;
+          trigger_at_visit?: number | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "custom_promo_requests_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "custom_promo_requests_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          }
+        ];
       };
     };
     Views: {

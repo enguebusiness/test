@@ -9,6 +9,9 @@ ALTER TABLE vouchers
   ADD COLUMN IF NOT EXISTS reward_label TEXT,   -- label cadeau personnalisé
   ADD COLUMN IF NOT EXISTS source       TEXT DEFAULT 'auto';  -- auto / manual
 
+-- Les bons manuels n'ont pas de visit_id
+ALTER TABLE vouchers ALTER COLUMN visit_id DROP NOT NULL;
+
 -- ─── Table des demandes ───────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS custom_promo_requests (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
