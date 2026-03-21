@@ -76,7 +76,7 @@ CREATE INDEX IF NOT EXISTS visits_shop_created_idx ON visits (shop_id, created_a
 -- floor(epoch / 10800) : bucket de 3h (10800 = 3 × 3600 s)
 -- extract(epoch from timestamptz) est IMMUTABLE (toujours UTC)
 CREATE UNIQUE INDEX IF NOT EXISTS visits_antifraud_3h_idx
-  ON visits (shop_id, customer_id, floor(extract(epoch from created_at) / 10800)::bigint);
+  ON visits (shop_id, customer_id, CAST(floor(extract(epoch from created_at) / 10800) AS bigint));
 
 COMMENT ON INDEX visits_antifraud_3h_idx IS 'Anti-fraude : 1 visite max par fenêtre de 3h par client';
 
