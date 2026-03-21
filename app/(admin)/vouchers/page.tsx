@@ -15,6 +15,19 @@ function relativeTime(iso: string): string {
   );
 }
 
+function formatExpiry(iso: string): string {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (diff <= 0) return "Expiré";
+  const days = Math.ceil(diff / 86_400_000);
+  if (days === 1) return "Expire demain";
+  if (days < 30) return `Expire dans ${days}j`;
+  return `Expire dans ${Math.round(days / 30)} mois`;
+}
+
+function discountLabel(pct: number): string {
+  return pct > 0 ? `-${pct}%` : "Cadeau";
+}
+
 export default async function VouchersPage() {
   const shopId = await getShopId();
   if (!shopId) return null;
@@ -117,14 +130,14 @@ function VoucherSection({
                         : "rgba(229,229,229,0.3)",
                   }}
                 >
-                  -{v.discount_pct}%
+                  {discountLabel(v.discount_pct)}
                 </p>
                 <p className="text-xs text-white/25">
                   {status === "used"
                     ? `Utilisé ${relativeTime(v.redeemed_at)}`
                     : status === "expired"
-                    ? "Expiré"
-                    : `Exp. ${relativeTime(v.expires_at)}`}
+                    ? `Expiré ${relativeTime(v.expires_at)}`
+                    : formatExpiry(v.expires_at)}
                 </p>
               </div>
             </Link>
