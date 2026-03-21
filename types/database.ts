@@ -396,6 +396,56 @@ export interface Database {
         };
         Relationships: [];
       };
+      audit_logs: {
+        Row: {
+          id: string;
+          shop_id: string;
+          user_id: string | null;
+          user_role: string | null;
+          action: string;
+          resource_type: string | null;
+          resource_id: string | null;
+          metadata: Json | null;
+          ip: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          user_id?: string | null;
+          user_role?: string | null;
+          action: string;
+          resource_type?: string | null;
+          resource_id?: string | null;
+          metadata?: Json | null;
+          ip?: string | null;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      rate_limit_buckets: {
+        Row: {
+          id: string;
+          key: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          key: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -430,6 +480,7 @@ export type Campaign = Database["public"]["Tables"]["campaigns"]["Row"];
 export type PushSubscription = Database["public"]["Tables"]["push_subscriptions"]["Row"];
 export type DeletionRequest = Database["public"]["Tables"]["deletion_requests"]["Row"];
 export type FeatureFlag = Database["public"]["Tables"]["feature_flags"]["Row"];
+export type AuditLog = Database["public"]["Tables"]["audit_logs"]["Row"];
 
 // ─── Types de rôles ───────────────────────────────────────────────────────────
 export type UserRole = "seller" | "admin";
