@@ -33,6 +33,17 @@ interface CustomerSummary {
   customer: Customer;
   recentVisits: Visit[];
   activeVouchers: Voucher[];
+  avgValueScore?: number | null;
+}
+
+const VALUE_TIER_MAP = [
+  { min: 4.5, label: "Ambassadrice", color: "rgba(229,229,229,0.8)", bg: "rgba(229,229,229,0.08)", border: "rgba(229,229,229,0.18)" },
+  { min: 2.5, label: "Précieuse", color: "rgba(234,179,8,0.85)", bg: "rgba(234,179,8,0.1)", border: "rgba(234,179,8,0.25)" },
+  { min: 0, label: "Flux", color: "rgba(147,197,253,0.65)", bg: "rgba(147,197,253,0.06)", border: "rgba(147,197,253,0.15)" },
+] as const;
+
+function getValueTier(score: number) {
+  return VALUE_TIER_MAP.find((t) => score >= t.min) ?? VALUE_TIER_MAP[VALUE_TIER_MAP.length - 1];
 }
 
 interface SellerSpeedBoardProps {
@@ -549,15 +560,28 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   <X className="h-4 w-4 text-white/40" />
                 </button>
               </div>
-              {customer!.unsubscribed_at && (
-                <div className="px-5 pb-3">
-                  <span
-                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium"
-                    style={{ background: "rgba(239,68,68,0.1)", color: "rgba(252,165,165,0.75)", border: "0.5px solid rgba(239,68,68,0.2)" }}
-                  >
-                    <MailX className="h-3 w-3" />
-                    Désinscrite — aucun email ne sera envoyé
-                  </span>
+              {(customer!.unsubscribed_at || selectedSummary.avgValueScore != null) && (
+                <div className="px-5 pb-3 flex flex-wrap gap-1.5">
+                  {customer!.unsubscribed_at && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium"
+                      style={{ background: "rgba(239,68,68,0.1)", color: "rgba(252,165,165,0.75)", border: "0.5px solid rgba(239,68,68,0.2)" }}
+                    >
+                      <MailX className="h-3 w-3" />
+                      Désinscrite — aucun email ne sera envoyé
+                    </span>
+                  )}
+                  {selectedSummary.avgValueScore != null && (() => {
+                    const tier = getValueTier(selectedSummary.avgValueScore!);
+                    return (
+                      <span
+                        className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold"
+                        style={{ background: tier.bg, color: tier.color, border: `0.5px solid ${tier.border}` }}
+                      >
+                        {tier.label}
+                      </span>
+                    );
+                  })()}
                 </div>
               )}
 

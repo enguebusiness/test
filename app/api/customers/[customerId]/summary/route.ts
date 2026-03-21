@@ -6,6 +6,20 @@ interface RouteParams {
   params: Promise<{ customerId: string }>;
 }
 
+const SPEND_WEIGHTS: Record<string, number> = {
+  "<50": 1,
+  "50-100": 2,
+  "100-200": 4,
+  "200+": 6,
+};
+
+function computeAvgValueScore(visits: { spend_range: string | null }[]): number | null {
+  const scored = visits.filter((v) => v.spend_range && SPEND_WEIGHTS[v.spend_range] !== undefined);
+  if (scored.length === 0) return null;
+  const sum = scored.reduce((acc, v) => acc + SPEND_WEIGHTS[v.spend_range!], 0);
+  return sum / scored.length;
+}
+
 export async function GET(_req: NextRequest, { params }: RouteParams) {
   const { customerId } = await params;
 
@@ -27,11 +41,11 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       .single(),
     admin
       .from("visits")
-      .select("id, visit_count, tags, created_at, added_by")
+      .select("id, visit_count, tags, spend_range, created_at, added_by")
       .eq("customer_id", customerId)
       .eq("shop_id", shopId)
       .order("created_at", { ascending: false })
-      .limit(3),
+      .limit(20),
     admin
       .from("vouchers")
       .select("id, code, discount_pct, expires_at")
@@ -45,9 +59,13 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
   }
 
+  const visits = visitsRes.data ?? [];
+  const avgValueScore = computeAvgValueScore(visits);
+
   return NextResponse.json({
     customer: customerRes.data,
-    recentVisits: visitsRes.data ?? [],
+    recentVisits: visits.slice(0, 3),
     activeVouchers: vouchersRes.data ?? [],
+    avgValueScore,
   });
 }

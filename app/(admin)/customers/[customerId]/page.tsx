@@ -6,7 +6,7 @@ import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { ArrowLeft, Mail, Calendar } from "lucide-react";
+import { ArrowLeft, Mail, Calendar, TrendingDown } from "lucide-react";
 import Link from "next/link";
 
 interface PageProps {
@@ -38,6 +38,121 @@ function formatExpiry(iso: string): string {
   if (days < 30) return `Expire dans ${days}j`;
   const months = Math.round(days / 30);
   return `Expire dans ${months} mois`;
+}
+
+// ─── Indice de Valeur ────────────────────────────────────────────────────────
+
+const SPEND_WEIGHTS: Record<string, number> = {
+  "<50": 1,
+  "50-100": 2,
+  "100-200": 4,
+  "200+": 6,
+};
+
+function computeValueScore(visits: { spend_range: string | null }[]): number | null {
+  const scored = visits.filter((v) => v.spend_range && SPEND_WEIGHTS[v.spend_range] !== undefined);
+  if (scored.length === 0) return null;
+  return scored.reduce((acc, v) => acc + SPEND_WEIGHTS[v.spend_range!], 0) / scored.length;
+}
+
+function valueTier(score: number): { label: string; color: string; bg: string } {
+  if (score >= 4.5) return { label: "Ambassadrice", color: "rgba(229,229,229,0.85)", bg: "rgba(229,229,229,0.1)" };
+  if (score >= 2.5) return { label: "Précieuse", color: "rgba(234,179,8,0.85)", bg: "rgba(234,179,8,0.08)" };
+  return { label: "Flux", color: "rgba(147,197,253,0.7)", bg: "rgba(147,197,253,0.06)" };
+}
+
+function detectDecline(visits: { spend_range: string | null; created_at: string }[]): boolean {
+  const scored = visits
+    .filter((v) => v.spend_range && SPEND_WEIGHTS[v.spend_range] !== undefined)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  if (scored.length < 4) return false;
+  const allAvg = scored.reduce((s, v) => s + SPEND_WEIGHTS[v.spend_range!], 0) / scored.length;
+  const recentAvg =
+    (SPEND_WEIGHTS[scored[0].spend_range!] + SPEND_WEIGHTS[scored[1].spend_range!]) / 2;
+  return allAvg >= 3 && recentAvg <= 1.5;
+}
+
+// Barre mince Découverte → Ambassadrice avec curseur ◆
+function ValueScoreBar({ score }: { score: number }) {
+  const pct = Math.round(((score - 1) / (6 - 1)) * 100);
+  const tier = valueTier(score);
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+          Indice de valeur
+        </p>
+        <span
+          className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
+          style={{ background: tier.bg, color: tier.color, border: `0.5px solid ${tier.color.replace("0.85", "0.25").replace("0.7", "0.2")}` }}
+        >
+          {tier.label}
+        </span>
+      </div>
+      <div className="relative">
+        <div
+          className="h-px w-full rounded-full"
+          style={{ background: "rgba(229,229,229,0.12)" }}
+        />
+        {/* Curseur diamant */}
+        <div
+          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-[10px] leading-none"
+          style={{ left: `${pct}%`, color: tier.color }}
+        >
+          ◆
+        </div>
+      </div>
+      <div className="mt-1.5 flex justify-between">
+        <span className="text-[9px] text-white/20">Découverte</span>
+        <span className="text-[9px] text-white/20">Ambassadrice</span>
+      </div>
+    </div>
+  );
+}
+
+// Mini graphique en barres (10 dernières visites)
+function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }) {
+  const last10 = visits.slice(0, 10).reverse();
+  if (last10.length === 0) return null;
+  return (
+    <div>
+      <p className="mb-3 text-[10px] font-medium uppercase tracking-widest text-white/30">
+        Évolution du panier
+      </p>
+      <div className="flex items-end gap-1 h-8">
+        {last10.map((v, i) => {
+          const w = v.spend_range ? SPEND_WEIGHTS[v.spend_range] ?? 0 : 0;
+          const heightPct = w > 0 ? (w / 6) * 100 : 10;
+          const opacity = w === 6 ? 0.65 : w === 4 ? 0.45 : w === 2 ? 0.3 : w === 1 ? 0.2 : 0.07;
+          return (
+            <div
+              key={i}
+              className="flex-1 rounded-sm transition-all"
+              style={{
+                height: `${heightPct}%`,
+                background: `rgba(229,229,229,${opacity})`,
+                minHeight: "2px",
+              }}
+            />
+          );
+        })}
+        {/* Remplir jusqu'à 10 si moins de visites */}
+        {Array.from({ length: Math.max(0, 10 - last10.length) }).map((_, i) => (
+          <div
+            key={`empty-${i}`}
+            className="flex-1 rounded-sm"
+            style={{ height: "10%", background: "rgba(229,229,229,0.04)", minHeight: "2px" }}
+          />
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between">
+        <span className="text-[9px] text-white/15">
+          {last10.length < 10 ? "1ère visite" : "-10 visites"}
+        </span>
+        <span className="text-[9px] text-white/15">Dernière</span>
+      </div>
+    </div>
+  );
 }
 
 // ─── Radar chart (tag preferences) ─────────────────────────────────────────
@@ -127,6 +242,13 @@ function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
 
 // ─── Visit timeline ─────────────────────────────────────────────────────────
 
+const SPEND_LABEL: Record<string, string> = {
+  "<50": "< 50€",
+  "50-100": "50–100€",
+  "100-200": "100–200€",
+  "200+": "200€+",
+};
+
 function VisitTimeline({ visits }: { visits: any[] }) {
   return (
     <div className="space-y-0">
@@ -159,9 +281,23 @@ function VisitTimeline({ visits }: { visits: any[] }) {
               <p className="text-sm text-white/60">Visite n°{visit.visit_count}</p>
               <p className="text-xs text-white/25 shrink-0">{relativeTime(visit.created_at)}</p>
             </div>
-            {visit.tags?.length > 0 && (
-              <p className="mt-0.5 text-xs text-white/30 truncate">{visit.tags.join(", ")}</p>
-            )}
+            <div className="mt-0.5 flex items-center gap-2 flex-wrap">
+              {visit.tags?.length > 0 && (
+                <p className="text-xs text-white/30 truncate">{visit.tags.join(", ")}</p>
+              )}
+              {visit.spend_range && (
+                <span
+                  className="rounded px-1.5 py-0.5 text-[9px] font-medium"
+                  style={{
+                    background: "rgba(234,179,8,0.07)",
+                    color: "rgba(234,179,8,0.6)",
+                    border: "0.5px solid rgba(234,179,8,0.15)",
+                  }}
+                >
+                  {SPEND_LABEL[visit.spend_range] ?? visit.spend_range}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       ))}
@@ -243,6 +379,10 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const topTags = Object.entries(tagCount)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6) as [string, number][];
+
+  // Compute value score
+  const avgValueScore = computeValueScore(visits);
+  const hasDecline = detectDecline(visits);
 
   return (
     <div className="space-y-6">
@@ -358,6 +498,35 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           </div>
         )}
       </div>
+
+      {/* Indice de Valeur */}
+      {avgValueScore !== null && (
+        <div className="glass-card rounded-xl p-5 space-y-5">
+          <ValueScoreBar score={avgValueScore} />
+          <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} className="pt-5">
+            <SpendBarsChart visits={visits} />
+          </div>
+        </div>
+      )}
+
+      {/* Alerte baisse de régime */}
+      {hasDecline && (
+        <div
+          className="flex items-start gap-3 rounded-xl p-4"
+          style={{
+            background: "rgba(234,179,8,0.06)",
+            border: "0.5px solid rgba(234,179,8,0.18)",
+          }}
+        >
+          <TrendingDown className="mt-0.5 h-4 w-4 shrink-0 text-amber-400/70" />
+          <div>
+            <p className="text-sm font-medium text-amber-300/75">Baisse de régime détectée</p>
+            <p className="mt-0.5 text-xs text-amber-300/45">
+              Les 2 derniers passages sont inférieurs à la moyenne historique. Un geste attentionné pourrait être bienvenu.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Bons actifs */}
       {activeVouchers.length > 0 && (

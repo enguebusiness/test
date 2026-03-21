@@ -83,6 +83,7 @@ export interface Database {
           google_wallet_object_id: string | null;
           /** Dénormalisé par trigger handle_visit_insert */
           visit_count: number;
+          wake_up_sent_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -99,6 +100,7 @@ export interface Database {
           apple_push_token?: string | null;
           google_wallet_object_id?: string | null;
           visit_count?: number;
+          wake_up_sent_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -115,6 +117,7 @@ export interface Database {
           apple_push_token?: string | null;
           google_wallet_object_id?: string | null;
           visit_count?: number;
+          wake_up_sent_at?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -136,6 +139,8 @@ export interface Database {
           visit_count: number;
           added_by: string | null;
           store_location: string | null;
+          /** Fourchette de dépense optionnelle (migration 014) */
+          spend_range: string | null;
           created_at: string;
         };
         Insert: {
@@ -146,6 +151,7 @@ export interface Database {
           visit_count?: number;
           added_by?: string | null;
           store_location?: string | null;
+          spend_range?: string | null;
           created_at?: string;
         };
         Update: {
@@ -156,6 +162,7 @@ export interface Database {
           visit_count?: number;
           added_by?: string | null;
           store_location?: string | null;
+          spend_range?: string | null;
           created_at?: string;
         };
         Relationships: [

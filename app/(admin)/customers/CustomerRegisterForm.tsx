@@ -122,7 +122,7 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
               style={{ accentColor: "rgba(229,229,229,0.6)" }}
             />
             <span className="text-xs text-white/35">
-              Le client accepte de recevoir les offres et actualités par email
+              Le client accepte de recevoir des offres personnalisées par email et que ses habitudes d'achat soient utilisées pour adapter le programme de fidélité (RGPD)
             </span>
           </label>
 
