@@ -17,7 +17,7 @@ interface TagNode {
 function flatToTree(flat: string[]): TagNode[] {
   const map = new Map<string, Map<string, string[]>>();
   for (const tag of flat) {
-    const parts = tag.split(" > ").map((s) => s.trim()).filter(Boolean);
+    const parts = tag.split(/\s*>\s*/).map((s) => s.trim()).filter(Boolean);
     if (!parts.length) continue;
     const p = parts[0];
     if (!map.has(p)) map.set(p, new Map());
@@ -95,6 +95,7 @@ export function ShopTagsManager({ initialTags }: Props) {
   const [newGc, setNewGc] = useState("");
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -185,10 +186,16 @@ export function ShopTagsManager({ initialTags }: Props) {
       .filter(Boolean);
     if (!lines.length) { setError("La liste est vide"); return; }
     const imported = flatToTree(lines);
+    const totalLeaves = imported.reduce(
+      (acc, n) => acc + (n.children.length === 0 ? 1 : n.children.reduce((a, c) => a + Math.max(c.grandchildren.length, 1), 0)),
+      0
+    );
     setTree((prev) => mergeTree(prev, imported));
     setImportText("");
     setShowImport(false);
     setError(null);
+    setImportSuccess(`${imported.length} catégorie${imported.length > 1 ? "s" : ""} importée${imported.length > 1 ? "s" : ""} (${totalLeaves} entrée${totalLeaves > 1 ? "s" : ""})`);
+    setTimeout(() => setImportSuccess(null), 4000);
   };
 
   const save = () => {
@@ -425,6 +432,7 @@ Maroquinerie > Sacs à main`}</pre>
         </button>
       </div>
 
+      {importSuccess && <p className="text-xs text-green-400/70">{importSuccess}</p>}
       {error && <p className="text-xs text-red-400/70">{error}</p>}
 
       <button
