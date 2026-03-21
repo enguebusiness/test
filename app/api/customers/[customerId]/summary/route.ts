@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 interface RouteParams {
   params: Promise<{ customerId: string }>;
@@ -15,21 +16,23 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
+  const admin = getSupabaseAdminClient();
+
   const [customerRes, visitsRes, vouchersRes] = await Promise.all([
-    supabase
+    admin
       .from("customers")
       .select("id, first_name, email, visit_count, opted_in, unsubscribed_at")
       .eq("id", customerId)
       .eq("shop_id", shopId)
       .single(),
-    supabase
+    admin
       .from("visits")
       .select("id, visit_count, tags, created_at, added_by")
       .eq("customer_id", customerId)
       .eq("shop_id", shopId)
       .order("created_at", { ascending: false })
       .limit(3),
-    supabase
+    admin
       .from("vouchers")
       .select("id, code, discount_pct, expires_at")
       .eq("customer_id", customerId)

@@ -2,7 +2,6 @@
 
 import { useState, useTransition, useRef, useCallback } from "react";
 import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 import theme from "@/theme.config";
@@ -192,18 +191,22 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
       return;
     }
     setLoadingSearch(true);
-    const supabase = getSupabaseBrowserClient();
-    const { data } = await supabase
-      .from("customers")
-      .select("id, first_name, last_name, email, visit_count, opted_in")
-      .eq("shop_id", shopId)
-      .or(`email.ilike.%${value}%,first_name.ilike.%${value}%,last_name.ilike.%${value}%`)
-      .order("last_name", { ascending: true })
-      .limit(6);
-    setSearchResults(data ?? []);
+    try {
+      const res = await fetch(`/api/customers/search?q=${encodeURIComponent(value)}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.error("[search] HTTP", res.status, err);
+        setSearchResults([]);
+      } else {
+        setSearchResults(await res.json());
+      }
+    } catch (e) {
+      console.error("[search] fetch error", e);
+      setSearchResults([]);
+    }
     setShowDropdown(true);
     setLoadingSearch(false);
-  }, [shopId]);
+  }, []);
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
