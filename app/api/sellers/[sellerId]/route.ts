@@ -17,12 +17,16 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (!ctx) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
 
   const { sellerId } = await params;
-  const { active } = await request.json();
+  const { active, location } = await request.json();
   const admin = getSupabaseAdminClient();
+
+  const patch: Record<string, unknown> = {};
+  if (active !== undefined) patch.active = active;
+  if (location !== undefined) patch.location = location?.trim() || null;
 
   await admin
     .from("sellers")
-    .update({ active })
+    .update(patch)
     .eq("id", sellerId)
     .eq("shop_id", ctx.shopId);
 

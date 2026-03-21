@@ -12,13 +12,13 @@ export async function POST(request: NextRequest) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const { name } = await request.json();
+  const { name, location } = await request.json();
   if (!name?.trim()) return NextResponse.json({ error: "Prénom requis" }, { status: 400 });
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin
     .from("sellers")
-    .insert({ shop_id: shopId, name: name.trim() })
+    .insert({ shop_id: shopId, name: name.trim(), location: location?.trim() || null })
     .select("*")
     .single();
 

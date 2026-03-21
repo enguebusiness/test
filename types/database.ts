@@ -21,6 +21,12 @@ export interface Database {
           lng: number | null;
           visit_reward_threshold: number;
           visit_cooldown_hours: number;
+          active: boolean;
+          setup_paid: boolean;
+          plan_start_at: string | null;
+          plan_price_cents: number;
+          admin_user_id: string | null;
+          notes: string | null;
           created_at: string;
         };
         Insert: {
@@ -33,6 +39,12 @@ export interface Database {
           lng?: number | null;
           visit_reward_threshold?: number;
           visit_cooldown_hours?: number;
+          active?: boolean;
+          setup_paid?: boolean;
+          plan_start_at?: string | null;
+          plan_price_cents?: number;
+          admin_user_id?: string | null;
+          notes?: string | null;
           created_at?: string;
         };
         Update: {
@@ -45,6 +57,12 @@ export interface Database {
           lng?: number | null;
           visit_reward_threshold?: number;
           visit_cooldown_hours?: number;
+          active?: boolean;
+          setup_paid?: boolean;
+          plan_start_at?: string | null;
+          plan_price_cents?: number;
+          admin_user_id?: string | null;
+          notes?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -117,6 +135,7 @@ export interface Database {
           tags: string[];
           visit_count: number;
           added_by: string | null;
+          store_location: string | null;
           created_at: string;
         };
         Insert: {
@@ -126,6 +145,7 @@ export interface Database {
           tags?: string[];
           visit_count?: number;
           added_by?: string | null;
+          store_location?: string | null;
           created_at?: string;
         };
         Update: {
@@ -135,6 +155,7 @@ export interface Database {
           tags?: string[];
           visit_count?: number;
           added_by?: string | null;
+          store_location?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -211,6 +232,7 @@ export interface Database {
           shop_id: string;
           name: string;
           active: boolean;
+          location: string | null;
           created_at: string;
         };
         Insert: {
@@ -218,6 +240,7 @@ export interface Database {
           shop_id: string;
           name: string;
           active?: boolean;
+          location?: string | null;
           created_at?: string;
         };
         Update: {
@@ -225,6 +248,7 @@ export interface Database {
           shop_id?: string;
           name?: string;
           active?: boolean;
+          location?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -262,6 +286,79 @@ export interface Database {
           auth?: string;
         };
         Relationships: [];
+      };
+      feature_flags: {
+        Row: {
+          id: string;
+          flag_name: string;
+          shop_id: string | null;
+          enabled: boolean;
+          description: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          flag_name: string;
+          shop_id?: string | null;
+          enabled?: boolean;
+          description?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          enabled?: boolean;
+          description?: string | null;
+        };
+        Relationships: [];
+      };
+      system_config: {
+        Row: { key: string; value: string; updated_at: string };
+        Insert: { key: string; value: string; updated_at?: string };
+        Update: { value?: string; updated_at?: string };
+        Relationships: [];
+      };
+      deletion_requests: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string | null;
+          customer_email: string;
+          customer_name: string | null;
+          requested_by: string | null;
+          requested_by_name: string | null;
+          reason: string | null;
+          status: "pending" | "approved" | "rejected";
+          created_at: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id?: string | null;
+          customer_email: string;
+          customer_name?: string | null;
+          requested_by?: string | null;
+          requested_by_name?: string | null;
+          reason?: string | null;
+          status?: "pending" | "approved" | "rejected";
+          created_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Update: {
+          status?: "pending" | "approved" | "rejected";
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deletion_requests_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       campaigns: {
         Row: {
@@ -331,6 +428,8 @@ export type Voucher = Database["public"]["Tables"]["vouchers"]["Row"];
 export type Seller = Database["public"]["Tables"]["sellers"]["Row"];
 export type Campaign = Database["public"]["Tables"]["campaigns"]["Row"];
 export type PushSubscription = Database["public"]["Tables"]["push_subscriptions"]["Row"];
+export type DeletionRequest = Database["public"]["Tables"]["deletion_requests"]["Row"];
+export type FeatureFlag = Database["public"]["Tables"]["feature_flags"]["Row"];
 
 // ─── Types de rôles ───────────────────────────────────────────────────────────
 export type UserRole = "seller" | "admin";

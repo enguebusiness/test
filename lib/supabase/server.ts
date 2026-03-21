@@ -28,14 +28,20 @@ export async function getSupabaseServerClient() {
 }
 
 /**
- * Extrait le shop_id depuis les app_metadata du JWT.
- * Les admins sont provisionnés avec shop_id dans app_metadata (non modifiable par l'utilisateur).
+ * Extrait le shop_id actif.
+ * Pour les admins mono-boutique : lu depuis app_metadata.shop_id (JWT).
+ * Pour les admins multi-boutiques : lu depuis le cookie "selected_shop_id"
+ * (positionné par /api/auth/select-shop après choix sur la page /shop-select).
  */
 export async function getShopId(): Promise<string | null> {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const cookieStore = await cookies();
 
+  // Priorité 1 : boutique sélectionnée manuellement (multi-boutiques)
+  const selected = cookieStore.get("selected_shop_id")?.value;
+  if (selected) return selected;
+
+  // Priorité 2 : boutique unique dans le JWT (clients mono-boutique)
+  const supabase = await getSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
   return (user?.app_metadata?.shop_id as string) ?? null;
 }

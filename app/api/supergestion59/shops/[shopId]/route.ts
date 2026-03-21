@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
+import { logAdminAction } from "@/lib/audit";
+
+interface Params { params: Promise<{ shopId: string }> }
+
+// PATCH — modifier une boutique (active, setup_paid, notes, plan_price_cents)
+export async function PATCH(request: NextRequest, { params }: Params) {
+  const { user, response } = await requireSuperRole();
+  if (response) return response;
+
+  const { shopId } = await params;
+  const body = await request.json();
+
+  // Champs autorisés
+  const allowed = ["active", "setup_paid", "notes", "plan_price_cents"] as const;
+  const updates: Record<string, unknown> = {};
+  for (const key of allowed) {
+    if (key in body) updates[key] = body[key];
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({ error: "Aucun champ modifiable fourni" }, { status: 400 });
+  }
+
+  const admin = getSupabaseAdminClient();
+  const { error } = await admin.from("shops").update(updates).eq("id", shopId);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Audit log si c'est un kill switch
+  if ("active" in updates) {
+    logAdminAction({
+      shopId,
+      userId: user!.id,
+      userRole: "system",
+      action: updates.active ? "customer.register" : "customer.delete", // réutilise les actions proches
+      resourceType: "shop",
+      resourceId: shopId,
+      metadata: { action: updates.active ? "shop_reactivated" : "shop_suspended", by: user!.email },
+      ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
+    });
+  }
+
+  return NextResponse.json({ success: true });
+}

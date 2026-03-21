@@ -15,6 +15,7 @@ interface SellerManagerProps {
 export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) {
   const [sellers, setSellers] = useState(initial);
   const [newName, setNewName] = useState("");
+  const [newLocation, setNewLocation] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -28,12 +29,13 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
       const res = await fetch("/api/sellers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shopId, name }),
+        body: JSON.stringify({ shopId, name, location: newLocation.trim() || undefined }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); return; }
       setSellers((prev) => [...prev, data.seller].sort((a, b) => a.name.localeCompare(b.name)));
       setNewName("");
+      setNewLocation("");
       router.refresh();
     });
   };
@@ -75,13 +77,20 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
                 >
                   {seller.name[0].toUpperCase()}
                 </div>
-                <span
-                  className={`text-sm font-medium ${
-                    seller.active ? "text-gray-900" : "text-gray-400 line-through"
-                  }`}
-                >
-                  {seller.name}
-                </span>
+                <div>
+                  <span
+                    className={`text-sm font-medium ${
+                      seller.active ? "text-gray-900" : "text-gray-400 line-through"
+                    }`}
+                  >
+                    {seller.name}
+                  </span>
+                  {seller.location && (
+                    <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
+                      {seller.location}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -113,12 +122,18 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
       )}
 
       {/* Ajout */}
-      <div className="border-t border-gray-50 px-4 py-3">
+      <div className="border-t border-gray-50 px-4 py-3 space-y-2">
         <div className="flex gap-2">
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Prénom de la vendeuse"
+            onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+          />
+          <Input
+            value={newLocation}
+            onChange={(e) => setNewLocation(e.target.value)}
+            placeholder="Point de vente (optionnel)"
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
           />
           <Button

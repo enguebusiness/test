@@ -18,7 +18,7 @@ export default async function SellerSelectPage() {
   const admin = getSupabaseAdminClient();
   const { data: sellers } = await admin
     .from("sellers")
-    .select("id, name")
+    .select("id, name, location")
     .eq("shop_id", shopId)
     .eq("active", true)
     .order("name");

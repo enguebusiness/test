@@ -5,11 +5,12 @@ import { checkAntiFraud } from "@/lib/anti-fraud";
 import { sendVoucherEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
+import { logAdminAction } from "@/lib/audit";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { customerId, shopId: bodyShopId, tags = [], addedBy } = body;
+    const { customerId, shopId: bodyShopId, tags = [], addedBy, storeLocation } = body;
 
     if (!customerId) {
       return NextResponse.json({ error: "customerId requis" }, { status: 400 });
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
     // Le trigger PostgreSQL gère : visit_count dénormalisé + création du bon
     const { data: visit, error: visitError } = await admin
       .from("visits")
-      .insert({ customer_id: customerId, shop_id: shopId, tags, added_by: addedBy ?? null })
+      .insert({ customer_id: customerId, shop_id: shopId, tags, added_by: addedBy ?? null, store_location: storeLocation ?? null })
       .select("*")
       .single();
 
@@ -120,6 +121,17 @@ export async function POST(request: NextRequest) {
         shop.visit_reward_threshold
       ).catch(console.error);
     }
+
+    logAdminAction({
+      shopId,
+      userId:       user.id,
+      userRole:     (user.app_metadata?.role ?? "seller") as "admin" | "seller",
+      action:       "visit.create",
+      resourceType: "customer",
+      resourceId:   customerId,
+      metadata:     { visit_count: visitCount, tags, is_reward: isReward },
+      ip:           request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
+    });
 
     return NextResponse.json({
       success: true,

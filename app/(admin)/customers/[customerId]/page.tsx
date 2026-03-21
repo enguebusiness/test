@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { VisitForm } from "@/components/admin/VisitForm";
 import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
+import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
@@ -19,9 +21,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   if (!shopId) return null;
 
   const supabase = await getSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const role = (user?.app_metadata?.role ?? "seller") as string;
 
-  // Récupération client + visites + bons en parallèle
-  const [customerRes, visitsRes, vouchersRes] = await Promise.all([
+  // Récupération client + visites + bons + demande en attente en parallèle
+  const admin = getSupabaseAdminClient();
+  const [customerRes, visitsRes, vouchersRes, pendingReqRes] = await Promise.all([
     supabase.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
     supabase
       .from("visits")
@@ -35,6 +40,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       .eq("customer_id", customerId)
       .eq("shop_id", shopId)
       .order("issued_at", { ascending: false }),
+    admin
+      .from("deletion_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", customerId)
+      .eq("shop_id", shopId)
+      .eq("status", "pending"),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
@@ -44,6 +55,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const vouchers = vouchersRes.data ?? [];
   const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
   const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
+  const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
 
   return (
     <div className="space-y-6">
@@ -131,6 +143,17 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           />
         </Card>
       </div>
+
+      {/* Demande de suppression (vendeur) */}
+      {role === "seller" && (
+        <div className="pt-2">
+          <DeletionRequestButton
+            customerId={customer.id}
+            customerName={formatCustomerName(customer)}
+            hasPendingRequest={hasPendingDeletionRequest}
+          />
+        </div>
+      )}
 
       {/* Historique */}
       {visits.length > 0 && (

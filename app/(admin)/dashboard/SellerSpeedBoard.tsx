@@ -239,6 +239,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
     if (!selectedSummary) return;
     startTransition(async () => {
       const addedBy = sessionStorage.getItem("seller_name") ?? undefined;
+      const storeLocation = sessionStorage.getItem("seller_location") ?? undefined;
       const res = await fetch("/api/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -247,6 +248,7 @@ export function SellerSpeedBoard({ shopId }: SellerSpeedBoardProps) {
           shopId,
           tags: selectedTags,
           addedBy,
+          storeLocation,
         }),
       });
       const data = await res.json();

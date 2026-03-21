@@ -26,19 +26,45 @@ export async function proxy(request: NextRequest) {
   // Rafraîchit la session (critique pour @supabase/ssr)
   const { data: { user } } = await supabase.auth.getUser();
 
-  // Protection des routes admin
-  const isAdminRoute = request.nextUrl.pathname.startsWith("/admin");
+  const { pathname } = request.nextUrl;
+
+  // Protection des routes admin (via rewrite, elles sont réellement à /dashboard etc.)
+  const isAdminRoute = pathname.startsWith("/admin");
   if (isAdminRoute && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  // Redirection si déjà connecté
-  const isLoginPage = request.nextUrl.pathname === "/login";
+  // Protection des routes supergestion59 — rôle strict requis
+  const isSuperRoute = pathname.startsWith("/supergestion59");
+  if (isSuperRoute) {
+    if (!user) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      return NextResponse.redirect(url);
+    }
+    if (user.app_metadata?.role !== "supergestion59") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("error", "forbidden");
+      return NextResponse.redirect(url);
+    }
+  }
+
+  // Redirection si déjà connecté sur la page de login
+  const isLoginPage = pathname === "/login";
   if (isLoginPage && user) {
+    const role = user.app_metadata?.role ?? "";
     const url = request.nextUrl.clone();
-    url.pathname = "/admin/dashboard";
+    if (role === "supergestion59") {
+      url.pathname = "/supergestion59/dashboard";
+    } else if (role === "seller") {
+      url.pathname = "/seller-select";
+    } else {
+      const shopIds: string[] = user.app_metadata?.shop_ids ?? [];
+      url.pathname = shopIds.length > 1 ? "/shop-select" : "/admin/dashboard";
+    }
     return NextResponse.redirect(url);
   }
 
@@ -47,6 +73,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|api/wallet|api/customers/optin|api/customers/unsubscribe|api/push|welcome|unsubscribe|seller-select|setup-2fa).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|api/wallet|api/customers/optin|api/customers/unsubscribe|api/push|welcome|unsubscribe|seller-select|shop-select|setup-2fa|auth/callback).*)",
   ],
 };

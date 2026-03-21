@@ -16,25 +16,38 @@ export default async function AdminLayout({
 
   if (!user) redirect("/login");
 
+  // Le compte supergestion59 n'a pas de shop_id — rediriger vers son dashboard
+  if (user.app_metadata?.role === "supergestion59") redirect("/supergestion59/dashboard");
+
   const shopId = await getShopId();
   if (!shopId) redirect("/login?error=no-shop");
 
   const role = (user.app_metadata?.role ?? "seller") as UserRole;
+  const isMultiShop = Array.isArray(user.app_metadata?.shop_ids) && user.app_metadata.shop_ids.length > 1;
 
   const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin
-    .from("shops")
-    .select("id, name")
-    .eq("id", shopId)
-    .single();
+  const [shopRes, pendingRes] = await Promise.all([
+    admin.from("shops").select("id, name").eq("id", shopId).single(),
+    role === "admin"
+      ? admin
+          .from("deletion_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("shop_id", shopId)
+          .eq("status", "pending")
+      : Promise.resolve({ count: 0 }),
+  ]);
 
+  const shop = shopRes.data;
   if (!shop) redirect("/login?error=shop-not-found");
+  if (!shop.active) redirect("/login?error=suspended");
+
+  const pendingDeletions = pendingRes.count ?? 0;
 
   if (role === "admin") {
     return (
       <InactivityGuard role={role}>
         <div className="flex min-h-screen bg-[var(--color-background)]">
-          <AdminSidebar shopName={shop.name} />
+          <AdminSidebar shopName={shop.name} pendingDeletions={pendingDeletions} isMultiShop={isMultiShop} />
           <main className="flex-1 overflow-y-auto">
             <div className="mx-auto max-w-5xl px-6 py-8">
               {children}

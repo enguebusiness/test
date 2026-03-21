@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
     ],
   },
 
+  // Alias /admin/:path+ → /:path+ car le route group (admin) ne préfixe pas l'URL
+  async rewrites() {
+    return [
+      { source: "/admin/:path+", destination: "/:path+" },
+    ];
+  },
+
   async headers() {
     return [
       {

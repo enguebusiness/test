@@ -88,15 +88,22 @@ export function LoginForm() {
       return;
     }
 
-    // Récupérer le rôle depuis les app_metadata
+    // Récupérer le rôle et les boutiques depuis les app_metadata
     const { data: { user } } = await supabase.auth.getUser();
     const role = user?.app_metadata?.role as string | undefined;
 
     if (role === "seller") {
-      // Vendeuse : passer par le sélecteur de nom
       router.push("/seller-select");
+    } else if (role === "supergestion59") {
+      router.push("/supergestion59/dashboard");
     } else {
-      router.push("/admin/dashboard");
+      // Admin multi-boutiques → sélecteur de boutique
+      const shopIds: string[] = user?.app_metadata?.shop_ids ?? [];
+      if (shopIds.length > 1) {
+        router.push("/shop-select");
+      } else {
+        router.push("/admin/dashboard");
+      }
     }
   };
 

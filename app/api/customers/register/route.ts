@@ -3,6 +3,8 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendWelcomeEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
+import { logAdminAction } from "@/lib/audit";
+import { rateLimitRegister } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,6 +25,15 @@ export async function POST(request: NextRequest) {
     const shopId = await getShopId();
     if (!shopId) {
       return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+    }
+
+    // Rate limit : max 20 inscriptions par boutique par heure
+    const rl = await rateLimitRegister(shopId);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Trop d'inscriptions en peu de temps. Réessayez dans une heure." },
+        { status: 429 }
+      );
     }
 
     const admin = getSupabaseAdminClient();
@@ -57,6 +68,17 @@ export async function POST(request: NextRequest) {
       customer.email,
       process.env.OPTIN_SECRET ?? "fallback-secret"
     );
+
+    logAdminAction({
+      shopId,
+      userId:       user.id,
+      userRole:     (user.app_metadata?.role ?? "seller") as "admin" | "seller",
+      action:       "customer.register",
+      resourceType: "customer",
+      resourceId:   customer.id,
+      metadata:     { email: customer.email, name: `${customer.last_name ?? ""} ${customer.first_name ?? ""}`.trim() },
+      ip:           request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
+    });
 
     // Envoi de l'email de bienvenue (non-bloquant)
     sendWelcomeEmail({

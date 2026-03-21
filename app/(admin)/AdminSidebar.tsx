@@ -10,12 +10,18 @@ import {
   Settings,
   LogOut,
   TrendingUp,
+  Trash2,
+  Shield,
+  Store,
+  ChevronDown,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 interface AdminSidebarProps {
   shopName: string;
+  pendingDeletions?: number;
+  isMultiShop?: boolean;
 }
 
 const navItems = [
@@ -24,32 +30,51 @@ const navItems = [
   { href: "/admin/vouchers", label: "Bons de réduction", icon: Tag },
   { href: "/admin/marketing", label: "Campagnes", icon: Megaphone },
   { href: "/admin/settings", label: "Configuration", icon: Settings },
+  { href: "/admin/audit", label: "Audit", icon: Shield },
 ];
 
-export function AdminSidebar({ shopName }: AdminSidebarProps) {
+export function AdminSidebar({ shopName, pendingDeletions = 0, isMultiShop = false }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
   const handleLogout = async () => {
     const supabase = getSupabaseBrowserClient();
     await supabase.auth.signOut();
+    await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/login");
+  };
+
+  const handleSwitchShop = async () => {
+    await fetch("/api/auth/select-shop", { method: "DELETE" });
+    router.push("/shop-select");
   };
 
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-gray-100 bg-white">
       {/* Logo */}
       <div className="flex h-14 items-center border-b border-gray-100 px-5">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <TrendingUp className="h-4 w-4 shrink-0" style={{ color: "var(--color-primary)" }} />
-          <span className="text-sm font-semibold tracking-tight" style={{ color: "var(--color-primary)" }}>
+          <span className="text-sm font-semibold tracking-tight truncate" style={{ color: "var(--color-primary)" }}>
             {shopName}
           </span>
         </div>
-        <span className="ml-auto rounded bg-[var(--color-primary)] px-1.5 py-0.5 text-[10px] font-medium text-white">
+        <span className="ml-auto shrink-0 rounded bg-[var(--color-primary)] px-1.5 py-0.5 text-[10px] font-medium text-white">
           Admin
         </span>
       </div>
+
+      {/* Sélecteur multi-boutiques */}
+      {isMultiShop && (
+        <button
+          onClick={handleSwitchShop}
+          className="flex items-center gap-2 border-b border-gray-100 px-5 py-2.5 text-xs text-gray-400 hover:bg-gray-50 hover:text-gray-600 transition-colors w-full text-left"
+        >
+          <Store className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Changer de boutique</span>
+          <ChevronDown className="h-3 w-3 ml-auto shrink-0" />
+        </button>
+      )}
 
       {/* Navigation */}
       <nav className="flex flex-1 flex-col gap-0.5 px-3 py-4">
@@ -71,6 +96,33 @@ export function AdminSidebar({ shopName }: AdminSidebarProps) {
             </Link>
           );
         })}
+        {/* Demandes de suppression avec badge si en attente */}
+        {(() => {
+          const href = "/admin/deletion-requests";
+          const active = pathname.startsWith(href);
+          return (
+            <Link
+              href={href}
+              className={cn(
+                "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors",
+                active
+                  ? "bg-[var(--color-primary)] font-medium text-white"
+                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+              )}
+            >
+              <Trash2 className="h-4 w-4 shrink-0" />
+              <span className="flex-1">Suppressions</span>
+              {pendingDeletions > 0 && (
+                <span className={cn(
+                  "ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+                  active ? "bg-white/20 text-white" : "bg-red-100 text-red-600"
+                )}>
+                  {pendingDeletions}
+                </span>
+              )}
+            </Link>
+          );
+        })()}
       </nav>
 
       {/* Déconnexion */}
