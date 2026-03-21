@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles } from "lucide-react";
+import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -45,36 +45,76 @@ type VisitState =
   | { status: "success"; visitCount: number; isReward: boolean }
   | { status: "error"; message: string };
 
-// Jauge visuelle 0-10 avec ronds colorés
-function VisitDots({ count, threshold }: { count: number; threshold: number }) {
+const SPEND_RANGES = [
+  { value: "<50", label: "< 50€" },
+  { value: "50-100", label: "50–100€" },
+  { value: "100-200", label: "100–200€" },
+  { value: "200+", label: "200€ +" },
+] as const;
+
+// ─── Jauge passages ──────────────────────────────────────────────────────────
+
+function VisitGauge({ count, threshold }: { count: number; threshold: number }) {
   const progress = count % threshold;
   const isReward = count > 0 && count % threshold === 0;
+  const pct = isReward ? 100 : (progress / threshold) * 100;
 
   if (isReward) {
     return (
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-5 w-5 text-amber-400" />
-        <span className="text-sm font-semibold text-amber-300">Remise -20% disponible !</span>
+      <div
+        className="flex items-center gap-3 rounded-xl px-4 py-3"
+        style={{ background: "rgba(251,191,36,0.1)", border: "0.5px solid rgba(251,191,36,0.25)" }}
+      >
+        <Sparkles className="h-5 w-5 text-amber-400 shrink-0" />
+        <div>
+          <p className="text-sm font-semibold text-amber-300">Récompense débloquée !</p>
+          <p className="text-xs text-amber-400/60">{count} visites atteintes</p>
+        </div>
       </div>
     );
   }
 
+  const remaining = threshold - progress;
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-3xl font-bold text-white tabular-nums">{count}</span>
-        <span className="text-sm text-white/40">encore {threshold - progress} avant -20%</span>
+    <div className="space-y-3">
+      <div className="flex items-end justify-between">
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-4xl font-black text-white tabular-nums leading-none">{count}</span>
+          <span className="text-sm text-white/35 font-medium">/ {threshold}</span>
+        </div>
+        <span
+          className="text-xs font-medium rounded-full px-2.5 py-1"
+          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}
+        >
+          encore {remaining} passage{remaining > 1 ? "s" : ""}
+        </span>
       </div>
-      <div className="flex gap-1.5">
+
+      {/* Barre de progression */}
+      <div className="relative h-3 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+        <div
+          className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
+          style={{
+            width: `${pct}%`,
+            background: pct > 70
+              ? "linear-gradient(90deg, #16a34a, #22c55e)"
+              : "linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.45))",
+          }}
+        />
+      </div>
+
+      {/* Marqueurs */}
+      <div className="flex gap-1">
         {Array.from({ length: threshold }).map((_, i) => (
           <div
             key={i}
-            className={cn(
-              "h-3 flex-1 rounded-full transition-all duration-300",
-              i < progress
-                ? "bg-green-500"
-                : "bg-white/15"
-            )}
+            className="h-1.5 flex-1 rounded-full transition-all duration-300"
+            style={{
+              background: i < progress
+                ? "rgba(34,197,94,0.7)"
+                : "rgba(255,255,255,0.08)",
+            }}
           />
         ))}
       </div>
@@ -82,7 +122,8 @@ function VisitDots({ count, threshold }: { count: number; threshold: number }) {
   );
 }
 
-// Modal Nouveau client
+// ─── Modal Nouveau client (bottom-sheet) ────────────────────────────────────
+
 function NewCustomerModal({
   shopId,
   onClose,
@@ -114,42 +155,51 @@ function NewCustomerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center"
+      style={{ background: "rgba(0,0,0,0.75)" }}
+      onClick={onClose}
+    >
       <div
-        className="w-full max-w-md rounded-t-2xl bg-gray-900 border-t border-white/10 p-5 pb-8 space-y-4"
+        className="w-full max-w-lg space-y-4 rounded-t-3xl p-6 pb-10"
+        style={{ background: "#0d0d14", border: "0.5px solid rgba(229,229,229,0.1)" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-white">Nouvelle cliente</h2>
-          <button onClick={onClose} className="text-white/40 hover:text-white/70">
-            <X className="h-5 w-5" />
+        {/* Handle */}
+        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "rgba(255,255,255,0.15)" }} />
+
+        <div className="flex items-center justify-between pt-1">
+          <h2 className="text-lg font-semibold text-white">Nouvelle cliente</h2>
+          <button
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full"
+            style={{ background: "rgba(255,255,255,0.06)" }}
+          >
+            <X className="h-4 w-4 text-white/50" />
           </button>
         </div>
 
         <div className="space-y-3">
-          <input
-            type="text"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            placeholder="Prénom"
-            autoFocus
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/30 focus:border-green-500 focus:outline-none"
-          />
-          <input
-            type="text"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            placeholder="Nom de famille"
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/30 focus:border-green-500 focus:outline-none"
-          />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-base text-white placeholder:text-white/30 focus:border-green-500 focus:outline-none"
-          />
+          {[
+            { value: firstName, setter: setFirstName, placeholder: "Prénom", type: "text", autoFocus: true },
+            { value: lastName, setter: setLastName, placeholder: "Nom de famille", type: "text", autoFocus: false },
+            { value: email, setter: setEmail, placeholder: "Adresse email", type: "email", autoFocus: false },
+          ].map(({ value, setter, placeholder, type, autoFocus }) => (
+            <input
+              key={placeholder}
+              type={type}
+              value={value}
+              onChange={(e) => setter(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && placeholder === "Adresse email" && handleSubmit()}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              className="w-full rounded-xl px-4 py-4 text-base text-white placeholder:text-white/30 outline-none"
+              style={{
+                background: "rgba(255,255,255,0.05)",
+                border: "0.5px solid rgba(229,229,229,0.12)",
+              }}
+            />
+          ))}
         </div>
 
         {error && (
@@ -162,14 +212,17 @@ function NewCustomerModal({
         <button
           onClick={handleSubmit}
           disabled={isPending}
-          className="w-full rounded-xl bg-green-600 py-3.5 text-base font-semibold text-white transition-all active:scale-95 disabled:opacity-60"
+          className="w-full rounded-xl py-4 text-base font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60"
+          style={{ background: "linear-gradient(135deg, #16a34a, #15803d)" }}
         >
-          {isPending ? "Enregistrement..." : "Créer et sélectionner"}
+          {isPending ? "Enregistrement…" : "Créer et sélectionner"}
         </button>
       </div>
     </div>
   );
 }
+
+// ─── Main component ──────────────────────────────────────────────────────────
 
 export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 }: SellerSpeedBoardProps) {
   const [query, setQuery] = useState("");
@@ -184,28 +237,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [isPending, startTransition] = useTransition();
   const [showQR, setShowQR] = useState(false);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [showTagsExpanded, setShowTagsExpanded] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const search = useCallback(async (value: string) => {
-    if (value.length < 2) {
-      setSearchResults([]);
-      setShowDropdown(false);
-      return;
-    }
+    if (value.length < 2) { setSearchResults([]); setShowDropdown(false); return; }
     setLoadingSearch(true);
     try {
       const res = await fetch(`/api/customers/search?q=${encodeURIComponent(value)}`);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        console.error("[search] HTTP", res.status, err);
-        setSearchResults([]);
-      } else {
-        setSearchResults(await res.json());
-      }
-    } catch (e) {
-      console.error("[search] fetch error", e);
-      setSearchResults([]);
-    }
+      setSearchResults(res.ok ? await res.json() : []);
+    } catch { setSearchResults([]); }
     setShowDropdown(true);
     setLoadingSearch(false);
   }, []);
@@ -223,7 +264,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setSelectedTags([]);
     setSpendRange(null);
     setVisitState({ status: "idle" });
-
     const res = await fetch(`/api/customers/${customerId}/summary`);
     const data = await res.json();
     if (res.ok) setSelectedSummary(data);
@@ -236,9 +276,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   };
 
   const toggleTag = (tag: string) => {
-    setSelectedTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
+    setSelectedTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]);
   };
 
   const handleAddVisit = () => {
@@ -251,76 +289,49 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: selectedSummary.customer.id,
-          shopId,
-          tags: selectedTags,
-          addedBy,
-          storeLocation,
+          shopId, tags: selectedTags, addedBy, storeLocation,
           spendRange: spendRange ?? undefined,
         }),
       });
       const data = await res.json();
-
-      if (!res.ok) {
-        setVisitState({ status: "error", message: data.error ?? "Erreur" });
-        return;
-      }
-
-      // Vibration haptique
+      if (!res.ok) { setVisitState({ status: "error", message: data.error ?? "Erreur" }); return; }
       if (navigator.vibrate) navigator.vibrate(200);
-
       const newCount = data.visitCount as number;
       const isReward = newCount % rewardThreshold === 0;
       setVisitState({ status: "success", visitCount: newCount, isReward });
       setSelectedTags([]);
       setSpendRange(null);
-
-      // Mettre à jour le compteur local
-      setSelectedSummary((prev) =>
-        prev
-          ? {
-              ...prev,
-              customer: { ...prev.customer, visit_count: newCount },
-            }
-          : prev
-      );
+      setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
     });
-  };
-
-  const handleRewardApply = () => {
-    if (!selectedSummary) return;
-    // Réinitialiser l'état et laisser la vendeuse continuer
-    setVisitState({ status: "idle" });
-    // Rafraîchir le résumé client
-    selectCustomer(selectedSummary.customer.id);
-  };
-
-  const handleDismissSuccess = () => {
-    setVisitState({ status: "idle" });
   };
 
   const customer = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
-  const threshold = rewardThreshold;
   const hasActiveVoucher = (selectedSummary?.activeVouchers?.length ?? 0) > 0;
 
-  // Overlay récompense
+  // ─── Overlay récompense ──────────────────────────────────────────────────
+
   if (visitState.status === "success" && visitState.isReward) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-green-600 px-6 text-center">
-        <div className="text-7xl mb-6">🎉</div>
-        <h1 className="text-3xl font-bold text-white mb-2">Remise -20%<br />activée !</h1>
-        <p className="text-green-200 mb-12">
-          {visitState.visitCount} visites atteintes — le bon a été envoyé par email.
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center"
+        style={{ background: "linear-gradient(160deg, #14532d 0%, #052e16 100%)" }}>
+        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full"
+          style={{ background: "rgba(255,255,255,0.12)", fontSize: 48 }}>
+          🎉
+        </div>
+        <h1 className="text-3xl font-black text-white mb-2">Récompense<br />débloquée !</h1>
+        <p className="text-green-300/70 mb-12 text-base">
+          {visitState.visitCount} visites — le bon a été envoyé par email.
         </p>
         <button
-          onClick={handleRewardApply}
-          className="w-full max-w-xs rounded-2xl bg-white py-5 text-lg font-bold text-green-700 shadow-xl active:scale-95 transition-all"
+          onClick={() => { setVisitState({ status: "idle" }); selectCustomer(selectedSummary!.customer.id); }}
+          className="w-full max-w-xs rounded-2xl bg-white py-5 text-lg font-bold text-green-800 shadow-2xl active:scale-95 transition-all mb-4"
         >
           APPLIQUER LA REMISE
         </button>
         <button
-          onClick={handleDismissSuccess}
-          className="mt-4 text-green-200 text-sm underline underline-offset-2"
+          onClick={() => setVisitState({ status: "idle" })}
+          className="text-green-300/50 text-sm underline underline-offset-4"
         >
           Continuer sans appliquer
         </button>
@@ -328,236 +339,329 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     );
   }
 
+  const canRecord = !!selectedSummary && visitState.status !== "success";
+
   return (
-    <div className="relative flex flex-col gap-5 pb-24">
-      {/* ─── Barre de recherche ─────────────────────────────────────────── */}
-      <div className="relative flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30 pointer-events-none" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => handleQueryChange(e.target.value)}
-            onFocus={() => query.length >= 2 && setShowDropdown(true)}
-            onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
-            placeholder="Prénom ou email de la cliente…"
-            autoComplete="off"
-            className="w-full rounded-xl border border-white/10 bg-white/8 py-3.5 pl-10 pr-4 text-base text-white placeholder:text-white/25 focus:border-green-500 focus:outline-none focus:bg-white/10 transition-colors"
-          />
-          {loadingSearch && (
-            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-green-500" />
-          )}
-        </div>
+    <div className="flex min-h-screen flex-col">
+      {/* ─── Zone scrollable ─────────────────────────────────────────────── */}
+      <div className="flex-1 space-y-4 overflow-auto pb-28 pt-1">
 
-        {/* Bouton QR Code */}
-        <button
-          onClick={() => setShowQR(true)}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/8 text-white/50 transition-colors hover:bg-white/15 hover:text-white active:scale-95"
-          aria-label="Scanner QR Code"
-        >
-          <Camera className="h-5 w-5" />
-        </button>
-
-        {/* Dropdown résultats */}
-        {showDropdown && searchResults.length > 0 && (
-          <div className="absolute top-full left-0 z-40 mt-1 w-[calc(100%-56px)] rounded-xl border border-white/10 bg-gray-900 shadow-2xl overflow-hidden">
-            {searchResults.map((c) => (
-              <button
-                key={c.id}
-                onMouseDown={() => handleSelectFromSearch(c)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/5 active:bg-white/10"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-800 text-sm font-semibold text-green-200">
-                  {customerInitial(c)}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-white">
-                    {formatCustomerName(c)}
-                  </p>
-                  <p className="truncate text-xs text-white/40">{c.email}</p>
-                </div>
-                <span className="ml-auto shrink-0 text-xs font-semibold text-green-400">
-                  {c.visit_count} vis.
-                </span>
-              </button>
-            ))}
+        {/* Barre de recherche */}
+        <div className="relative flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/30 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              onFocus={() => query.length >= 2 && setShowDropdown(true)}
+              onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+              placeholder="Prénom ou email de la cliente…"
+              autoComplete="off"
+              className="w-full rounded-2xl py-4 pl-12 pr-4 text-base text-white placeholder:text-white/25 outline-none transition-colors"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "0.5px solid rgba(255,255,255,0.1)",
+              }}
+            />
+            {loadingSearch && (
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-green-500" />
+            )}
           </div>
-        )}
-        {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
-          <div className="absolute top-full left-0 z-40 mt-1 w-[calc(100%-56px)] rounded-xl border border-white/10 bg-gray-900 px-4 py-3 text-sm text-white/30">
-            Aucun résultat — créer une nouvelle cliente ?
-          </div>
-        )}
-      </div>
 
-      {/* ─── Chargement client ─────────────────────────────────────────── */}
-      {loadingCustomer && (
-        <div className="flex items-center justify-center py-12">
-          <span className="h-7 w-7 animate-spin rounded-full border-2 border-white/10 border-t-green-500" />
-        </div>
-      )}
+          {/* QR */}
+          <button
+            onClick={() => setShowQR(true)}
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors active:scale-95"
+            style={{ background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+            aria-label="Scanner QR Code"
+          >
+            <Camera className="h-6 w-6 text-white/50" />
+          </button>
 
-      {/* ─── Carte Client ──────────────────────────────────────────────── */}
-      {selectedSummary && !loadingCustomer && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 overflow-hidden">
-          {/* En-tête client */}
-          <div className="flex items-center gap-3 border-b border-white/8 px-5 py-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-800 text-lg font-bold text-green-200">
-              {customerInitial(customer!)}
-            </div>
-            <div className="min-w-0">
-              <p className="text-base font-semibold text-white truncate">
-                {formatCustomerName(customer!)}
-              </p>
-              <p className="text-xs text-white/40 truncate">{customer!.email}</p>
-            </div>
-            <button
-              onClick={() => { setSelectedSummary(null); setQuery(""); }}
-              className="ml-auto shrink-0 text-white/20 hover:text-white/50"
+          {/* Dropdown résultats */}
+          {showDropdown && searchResults.length > 0 && (
+            <div
+              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl overflow-hidden shadow-2xl"
+              style={{ background: "#0d0d14", border: "0.5px solid rgba(255,255,255,0.1)" }}
             >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Jauge */}
-          <div className="px-5 py-4">
-            <VisitDots count={currentCount} threshold={threshold} />
-          </div>
-
-          {/* 3 derniers achats */}
-          {selectedSummary.recentVisits.length > 0 && (
-            <div className="border-t border-white/8 px-5 py-3">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-white/30">
-                3 derniers passages
-              </p>
-              <div className="space-y-1.5">
-                {selectedSummary.recentVisits.map((v) => (
-                  <div key={v.id} className="flex items-center justify-between">
-                    <span className="text-xs text-white/50">
-                      {v.tags && v.tags.length > 0 ? v.tags.join(", ") : "Sans tag"}
-                    </span>
-                    <span className="text-xs text-white/25">
-                      {new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Bon actif */}
-          {hasActiveVoucher && (
-            <div className="border-t border-white/8 bg-amber-950/40 px-5 py-3">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-amber-400 shrink-0" />
-                <p className="text-sm font-semibold text-amber-300">
-                  Remise -{selectedSummary.activeVouchers[0].discount_pct}% disponible
-                </p>
-                <span className="ml-auto text-xs text-amber-500 font-mono">
-                  {selectedSummary.activeVouchers[0].code}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Tags */}
-          {visitTags.length > 0 && (
-            <div className="border-t border-white/8 px-5 py-4">
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/30">
-                Catégorie d&apos;achat
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {visitTags.map((tag) => (
-                  <button
-                    key={tag}
-                    onClick={() => toggleTag(tag)}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-sm font-medium transition-all active:scale-95",
-                      selectedTags.includes(tag)
-                        ? "border-green-500 bg-green-600 text-white"
-                        : "border-white/15 bg-white/5 text-white/60 hover:border-white/30"
-                    )}
+              {searchResults.map((c) => (
+                <button
+                  key={c.id}
+                  onMouseDown={() => handleSelectFromSearch(c)}
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/5 active:bg-white/10"
+                  style={{ borderTop: "0.5px solid rgba(255,255,255,0.06)" }}
+                >
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                    style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
                   >
-                    {tag}
+                    {customerInitial(c)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">{formatCustomerName(c)}</p>
+                    <p className="truncate text-xs text-white/35">{c.email}</p>
+                  </div>
+                  <span
+                    className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
+                    style={{ background: "rgba(34,197,94,0.1)", color: "rgba(134,239,172,0.8)" }}
+                  >
+                    {c.visit_count}v
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
+            <div
+              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl px-4 py-3 text-sm text-white/30"
+              style={{ background: "#0d0d14", border: "0.5px solid rgba(255,255,255,0.1)" }}
+            >
+              Aucun résultat — créer une nouvelle cliente ?
+            </div>
+          )}
+        </div>
+
+        {/* Chargement */}
+        {loadingCustomer && (
+          <div className="flex items-center justify-center py-16">
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-green-500" />
+          </div>
+        )}
+
+        {/* ─── Carte cliente ─────────────────────────────────────────────── */}
+        {selectedSummary && !loadingCustomer && (
+          <div className="space-y-3">
+
+            {/* En-tête + jauge */}
+            <div
+              className="rounded-2xl overflow-hidden"
+              style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+            >
+              {/* Identité */}
+              <div className="flex items-center gap-4 px-5 pt-5 pb-4">
+                <div
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-black"
+                  style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                >
+                  {customerInitial(customer!)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-bold text-white truncate leading-tight">{formatCustomerName(customer!)}</p>
+                  <p className="text-xs text-white/35 truncate mt-0.5">{customer!.email}</p>
+                </div>
+                <button
+                  onClick={() => { setSelectedSummary(null); setQuery(""); }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                  style={{ background: "rgba(255,255,255,0.06)" }}
+                >
+                  <X className="h-4 w-4 text-white/40" />
+                </button>
+              </div>
+
+              {/* Séparateur */}
+              <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
+
+              {/* Jauge */}
+              <div className="px-5 py-4">
+                <VisitGauge count={currentCount} threshold={rewardThreshold} />
+              </div>
+
+              {/* Bon actif */}
+              {hasActiveVoucher && (
+                <>
+                  <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
+                  <div
+                    className="flex items-center gap-3 px-5 py-3"
+                    style={{ background: "rgba(251,191,36,0.07)" }}
+                  >
+                    <Sparkles className="h-5 w-5 text-amber-400 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-amber-300">
+                        {selectedSummary.activeVouchers[0].discount_pct > 0
+                          ? `Remise -${selectedSummary.activeVouchers[0].discount_pct}% disponible`
+                          : "Récompense disponible"}
+                      </p>
+                      <p className="text-xs font-mono text-amber-500/70">
+                        {selectedSummary.activeVouchers[0].code}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Succès (non-reward) */}
+            {visitState.status === "success" && !visitState.isReward && (
+              <div
+                className="flex items-center gap-3 rounded-2xl px-5 py-4"
+                style={{ background: "rgba(34,197,94,0.1)", border: "0.5px solid rgba(34,197,94,0.2)" }}
+              >
+                <Check className="h-6 w-6 text-green-400 shrink-0" />
+                <div>
+                  <p className="text-sm font-bold text-green-300">Passage enregistré</p>
+                  <p className="text-xs text-green-400/60">{visitState.visitCount} visites au total</p>
+                </div>
+              </div>
+            )}
+
+            {/* Erreur */}
+            {visitState.status === "error" && (
+              <div
+                className="flex items-center gap-3 rounded-2xl px-5 py-4"
+                style={{ background: "rgba(239,68,68,0.1)", border: "0.5px solid rgba(239,68,68,0.2)" }}
+              >
+                <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
+                <p className="text-sm text-red-300">{visitState.message}</p>
+              </div>
+            )}
+
+            {/* ─── Tags ─────────────────────────────────────────────────── */}
+            {visitTags.length > 0 && (
+              <div
+                className="rounded-2xl overflow-hidden"
+                style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              >
+                <button
+                  className="flex w-full items-center justify-between px-5 py-4"
+                  onClick={() => setShowTagsExpanded((v) => !v)}
+                >
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
+                      Catégorie d&apos;achat
+                    </p>
+                    {selectedTags.length > 0 && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                      >
+                        {selectedTags.length}
+                      </span>
+                    )}
+                  </div>
+                  {showTagsExpanded
+                    ? <ChevronUp className="h-4 w-4 text-white/25" />
+                    : <ChevronDown className="h-4 w-4 text-white/25" />}
+                </button>
+
+                {showTagsExpanded && (
+                  <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-3">
+                    {visitTags.map((tag) => (
+                      <button
+                        key={tag}
+                        onClick={() => toggleTag(tag)}
+                        className="flex items-center justify-center rounded-xl py-3 text-sm font-medium transition-all active:scale-95"
+                        style={
+                          selectedTags.includes(tag)
+                            ? { background: "rgba(34,197,94,0.18)", border: "0.5px solid rgba(34,197,94,0.4)", color: "rgba(134,239,172,0.95)" }
+                            : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
+                        }
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ─── Panier estimé ────────────────────────────────────────── */}
+            <div
+              className="rounded-2xl overflow-hidden"
+              style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+            >
+              <div className="px-5 pt-4 pb-3">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
+                  Panier estimé{" "}
+                  <span style={{ color: "rgba(255,255,255,0.2)", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
+                    — optionnel
+                  </span>
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-4">
+                {SPEND_RANGES.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    onClick={() => setSpendRange(spendRange === value ? null : value)}
+                    className="flex items-center justify-center rounded-xl py-3.5 text-sm font-semibold transition-all active:scale-95"
+                    style={
+                      spendRange === value
+                        ? { background: "rgba(234,179,8,0.15)", border: "0.5px solid rgba(234,179,8,0.35)", color: "rgba(253,224,71,0.9)" }
+                        : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)" }
+                    }
+                  >
+                    {label}
                   </button>
                 ))}
               </div>
             </div>
-          )}
 
-          {/* Panier estimé */}
-          <div className="border-t border-white/8 px-5 py-4">
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-white/30">
-              Panier estimé (optionnel)
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {([
-                { value: "<50", label: "< 50€" },
-                { value: "50-100", label: "50–100€" },
-                { value: "100-200", label: "100–200€" },
-                { value: "200+", label: "200€ +" },
-              ] as const).map(({ value, label }) => (
-                <button
-                  key={value}
-                  onClick={() => setSpendRange(spendRange === value ? null : value)}
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-sm font-medium transition-all active:scale-95",
-                    spendRange === value
-                      ? "border-yellow-500/70 bg-yellow-600/30 text-yellow-300"
-                      : "border-white/15 bg-white/5 text-white/60 hover:border-white/30"
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Erreur */}
-          {visitState.status === "error" && (
-            <div className="border-t border-white/8 bg-red-950/40 px-5 py-3">
-              <p className="flex items-center gap-2 text-sm text-red-400">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                {visitState.message}
-              </p>
-            </div>
-          )}
-
-          {/* Bouton +1 PASSAGE */}
-          <div className="px-4 pb-4">
-            {visitState.status === "success" && !visitState.isReward ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl bg-green-800/40 py-5">
-                <Check className="h-6 w-6 text-green-400" />
-                <span className="text-base font-semibold text-green-300">
-                  Passage enregistré · {visitState.visitCount} visites
-                </span>
-              </div>
-            ) : (
-              <button
-                onClick={handleAddVisit}
-                disabled={isPending || visitState.status === "success"}
-                className={cn(
-                  "w-full rounded-2xl py-5 text-lg font-bold tracking-wide transition-all active:scale-95",
-                  "bg-green-600 text-white shadow-lg shadow-green-900/40",
-                  "disabled:opacity-60 disabled:active:scale-100",
-                  isPending && "animate-pulse"
-                )}
+            {/* 3 derniers passages (collapsé) */}
+            {selectedSummary.recentVisits.length > 0 && (
+              <div
+                className="rounded-2xl px-5 py-4 space-y-2"
+                style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(255,255,255,0.07)" }}
               >
-                {isPending ? "Enregistrement…" : "+1 PASSAGE"}
-              </button>
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-white/25">
+                  Derniers passages
+                </p>
+                <div className="space-y-1.5">
+                  {selectedSummary.recentVisits.map((v) => (
+                    <div key={v.id} className="flex items-center justify-between gap-3">
+                      <span className="text-xs text-white/40 truncate">
+                        {v.tags && v.tags.length > 0 ? v.tags.join(", ") : "—"}
+                      </span>
+                      <span className="text-xs text-white/20 shrink-0">
+                        {new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* ─── Bouton flottant Nouveau client ─────────────────────────────── */}
-      <button
-        onClick={() => setShowNewCustomer(true)}
-        className="fixed bottom-6 right-5 flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white shadow-2xl shadow-green-900/50 transition-all active:scale-90 hover:bg-green-500 z-30"
-        aria-label="Nouvelle cliente"
+      {/* ─── Barre d'action sticky (toujours visible) ───────────────────── */}
+      <div
+        className="fixed bottom-0 left-0 right-0 z-20 flex items-center gap-3 px-4 py-4"
+        style={{
+          background: "linear-gradient(0deg, rgba(5,5,10,0.98) 70%, transparent 100%)",
+          paddingBottom: "calc(1rem + env(safe-area-inset-bottom))",
+        }}
       >
-        <Plus className="h-6 w-6" />
-      </button>
+        {/* Nouvelle cliente */}
+        <button
+          onClick={() => setShowNewCustomer(true)}
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-all active:scale-90"
+          style={{ background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.12)" }}
+          aria-label="Nouvelle cliente"
+        >
+          <Plus className="h-6 w-6 text-white/60" />
+        </button>
+
+        {/* +1 PASSAGE */}
+        <button
+          onClick={handleAddVisit}
+          disabled={!canRecord || isPending}
+          className="flex h-14 flex-1 items-center justify-center gap-2.5 rounded-2xl text-base font-black tracking-wide transition-all active:scale-[0.97]"
+          style={
+            canRecord && !isPending
+              ? { background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#fff", boxShadow: "0 4px 24px rgba(22,163,74,0.35)" }
+              : { background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.25)", border: "0.5px solid rgba(255,255,255,0.08)" }
+          }
+        >
+          {isPending ? (
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          ) : (
+            <>
+              <Plus className="h-5 w-5" />
+              +1 PASSAGE
+            </>
+          )}
+        </button>
+      </div>
 
       {/* ─── Modals ─────────────────────────────────────────────────────── */}
       {showQR && (
@@ -569,15 +673,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           }}
         />
       )}
-
       {showNewCustomer && (
         <NewCustomerModal
           shopId={shopId}
           onClose={() => setShowNewCustomer(false)}
-          onCreated={(customerId) => {
-            setShowNewCustomer(false);
-            selectCustomer(customerId);
-          }}
+          onCreated={(customerId) => { setShowNewCustomer(false); selectCustomer(customerId); }}
         />
       )}
     </div>
