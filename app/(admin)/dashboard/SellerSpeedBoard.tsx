@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown } from "lucide-react";
+import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, Gift } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -257,6 +257,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [expandedParent, setExpandedParent] = useState<string | null>(null);
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
+  const [showProposeModal, setShowProposeModal] = useState(false);
+  const [proposeNote, setProposeNote] = useState("");
+  const [proposePending, setProposePending] = useState(false);
+  const [proposeDone, setProposeDone] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [showQR, setShowQR] = useState(false);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -362,6 +366,19 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       setExpandedParent(null);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
     });
+  };
+
+  const handlePropose = async () => {
+    if (!selectedSummary) return;
+    setProposePending(true);
+    await fetch("/api/custom-promos/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerId: selectedSummary.customer.id, note: proposeNote }),
+    });
+    setProposePending(false);
+    setProposeDone(true);
+    setTimeout(() => { setShowProposeModal(false); setProposeDone(false); setProposeNote(""); }, 2000);
   };
 
   const handleRedeem = async (voucherId: string) => {
@@ -753,6 +770,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             </div>
 
+            {/* Proposer une récompense */}
+            <button
+              onClick={() => setShowProposeModal(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all active:scale-95"
+              style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }}
+            >
+              <Gift className="h-4 w-4" />
+              Proposer une récompense à l'admin
+            </button>
+
             {/* 3 derniers passages (collapsé) */}
             {selectedSummary.recentVisits.length > 0 && (
               <div
@@ -819,6 +846,64 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
         </button>
       </div>
+
+      {/* ─── Modal proposer récompense ──────────────────────────────────── */}
+      {showProposeModal && selectedSummary && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center"
+          style={{ background: "rgba(0,0,0,0.75)" }}
+          onClick={() => !proposePending && setShowProposeModal(false)}
+        >
+          <div
+            className="w-full max-w-lg space-y-4 rounded-t-3xl p-6 pb-10"
+            style={{ background: "#0d0d14", border: "0.5px solid rgba(229,229,229,0.1)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "rgba(255,255,255,0.15)" }} />
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="text-base font-semibold text-white">Proposer une récompense</h2>
+              <button
+                onClick={() => setShowProposeModal(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full"
+                style={{ background: "rgba(255,255,255,0.06)" }}
+              >
+                <X className="h-4 w-4 text-white/50" />
+              </button>
+            </div>
+            <p className="text-sm text-white/40">
+              Pour <strong className="text-white/70">{formatCustomerName(selectedSummary.customer)}</strong> · {selectedSummary.customer.visit_count} visites
+            </p>
+            {proposeDone ? (
+              <div
+                className="flex items-center gap-3 rounded-xl px-4 py-4"
+                style={{ background: "rgba(34,197,94,0.08)", border: "0.5px solid rgba(34,197,94,0.2)" }}
+              >
+                <Check className="h-5 w-5 text-emerald-400 shrink-0" />
+                <p className="text-sm font-medium text-emerald-300/80">Demande envoyée à l'admin !</p>
+              </div>
+            ) : (
+              <>
+                <textarea
+                  value={proposeNote}
+                  onChange={(e) => setProposeNote(e.target.value)}
+                  placeholder="Pourquoi mérite-t-elle une récompense ? (optionnel)"
+                  rows={3}
+                  className="w-full resize-none rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/25 outline-none"
+                  style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
+                />
+                <button
+                  onClick={handlePropose}
+                  disabled={proposePending}
+                  className="w-full rounded-xl py-4 text-base font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60"
+                  style={{ background: "linear-gradient(135deg, rgba(229,229,229,0.12), rgba(229,229,229,0.06))", border: "0.5px solid rgba(229,229,229,0.2)" }}
+                >
+                  {proposePending ? "Envoi…" : "Envoyer la demande"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ─── Modals ─────────────────────────────────────────────────────── */}
       {showQR && (

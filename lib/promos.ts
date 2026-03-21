@@ -1,0 +1,68 @@
+import { signOptinToken } from "@/lib/utils";
+import { sendVoucherEmail } from "@/lib/email/resend";
+import { updateGoogleWalletPoints } from "@/lib/wallet/google";
+
+interface PromoPayload {
+  shop_id: string;
+  customer_id: string;
+  reward_type?: string | null;
+  discount_pct?: number | null;
+  reward_label?: string | null;
+  trigger_at_visit?: number | null;
+}
+
+export async function issueVoucherForPromo(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  shop: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  customer: any,
+  promo: PromoPayload
+) {
+  const { data: voucher } = await admin
+    .from("vouchers")
+    .insert({
+      shop_id: promo.shop_id,
+      customer_id: promo.customer_id,
+      discount_pct: promo.discount_pct ?? 0,
+      reward_label: promo.reward_label ?? null,
+      source: "manual",
+    })
+    .select("*")
+    .single();
+
+  if (!voucher) return null;
+
+  if (customer.opted_in && !customer.unsubscribed_at) {
+    const unsubToken = await signOptinToken(
+      promo.shop_id,
+      customer.email,
+      process.env.OPTIN_SECRET ?? "fallback-secret"
+    );
+    sendVoucherEmail({
+      to: customer.email,
+      firstName: customer.first_name ?? "",
+      shopName: shop.name,
+      voucherCode: voucher.code,
+      discountPct: voucher.discount_pct,
+      expiresAt: voucher.expires_at,
+      unsubscribeToken: unsubToken,
+      appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+      rewardType: (promo.reward_type ?? "voucher_pct") as "voucher_pct" | "gift",
+      rewardLabel: promo.reward_label ?? null,
+      visitThreshold: promo.trigger_at_visit ?? shop.visit_reward_threshold ?? 10,
+    }).catch(console.error);
+  }
+
+  if (customer.google_wallet_object_id) {
+    updateGoogleWalletPoints(
+      promo.customer_id,
+      promo.shop_id,
+      customer.visit_count,
+      shop.visit_reward_threshold
+    ).catch(console.error);
+  }
+
+  return voucher;
+}

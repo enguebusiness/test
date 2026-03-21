@@ -26,11 +26,18 @@ export default async function AdminLayout({
   const isMultiShop = Array.isArray(user.app_metadata?.shop_ids) && user.app_metadata.shop_ids.length > 1;
 
   const admin = getSupabaseAdminClient();
-  const [shopRes, pendingRes] = await Promise.all([
+  const [shopRes, pendingRes, pendingPromosRes] = await Promise.all([
     admin.from("shops").select("id, name, active").eq("id", shopId).single(),
     role === "admin"
       ? admin
           .from("deletion_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("shop_id", shopId)
+          .eq("status", "pending")
+      : Promise.resolve({ count: 0 }),
+    role === "admin"
+      ? admin
+          .from("custom_promo_requests")
           .select("id", { count: "exact", head: true })
           .eq("shop_id", shopId)
           .eq("status", "pending")
@@ -42,12 +49,13 @@ export default async function AdminLayout({
   if (!shop.active) redirect("/login?error=suspended");
 
   const pendingDeletions = pendingRes.count ?? 0;
+  const pendingPromos = pendingPromosRes.count ?? 0;
 
   if (role === "admin") {
     return (
       <InactivityGuard role={role}>
         <div className="admin-view flex min-h-screen">
-          <AdminSidebar shopName={shop.name} pendingDeletions={pendingDeletions} isMultiShop={isMultiShop} />
+          <AdminSidebar shopName={shop.name} pendingDeletions={pendingDeletions} pendingPromos={pendingPromos} isMultiShop={isMultiShop} />
           <main className="flex-1 overflow-y-auto">
             <div className="mx-auto max-w-5xl px-6 py-8">
               {children}

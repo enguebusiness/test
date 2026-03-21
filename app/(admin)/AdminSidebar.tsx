@@ -14,6 +14,7 @@ import {
   Shield,
   Store,
   ChevronDown,
+  Gift,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 interface AdminSidebarProps {
   shopName: string;
   pendingDeletions?: number;
+  pendingPromos?: number;
   isMultiShop?: boolean;
 }
 
@@ -33,7 +35,7 @@ const navItems = [
   { href: "/admin/audit", label: "Audit", icon: Shield },
 ];
 
-export function AdminSidebar({ shopName, pendingDeletions = 0, isMultiShop = false }: AdminSidebarProps) {
+export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0, isMultiShop = false }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -110,6 +112,38 @@ export function AdminSidebar({ shopName, pendingDeletions = 0, isMultiShop = fal
             </Link>
           );
         })}
+
+        {/* Récompenses personnalisées avec badge si demandes en attente */}
+        {(() => {
+          const href = "/admin/custom-promos";
+          const active = pathname.startsWith(href);
+          return (
+            <Link
+              href={href}
+              className={cn(
+                "flex items-center gap-2.5 rounded px-3 py-2 text-[13px] transition-colors",
+                active
+                  ? "bg-white/[0.08] text-white"
+                  : "text-white/40 hover:text-white/70 hover:bg-white/[0.04]"
+              )}
+            >
+              <Gift className="h-4 w-4 shrink-0" />
+              <span className="flex-1">Récompenses</span>
+              {pendingPromos > 0 && (
+                <span
+                  className={cn(
+                    "ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+                    active
+                      ? "bg-white/[0.12] text-white/70"
+                      : "bg-amber-500/[0.2] text-amber-400"
+                  )}
+                >
+                  {pendingPromos}
+                </span>
+              )}
+            </Link>
+          );
+        })()}
 
         {/* Demandes de suppression avec badge si en attente */}
         {(() => {

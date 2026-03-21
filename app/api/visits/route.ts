@@ -6,6 +6,7 @@ import { sendVoucherEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
 import { logAdminAction } from "@/lib/audit";
+import { issueVoucherForPromo } from "@/lib/promos";
 
 export async function POST(request: NextRequest) {
   try {
@@ -118,6 +119,24 @@ export async function POST(request: NextRequest) {
     // ─── Google Wallet ────────────────────────────────────────────────────────
     if (customer.google_wallet_object_id) {
       updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold).catch(console.error);
+    }
+
+    // ─── Récompenses personnalisées déclenchées à cette visite ───────────────
+    const { data: triggeredPromos } = await admin
+      .from("custom_promo_requests")
+      .select("*")
+      .eq("customer_id", customerId)
+      .eq("shop_id", shopId)
+      .eq("status", "approved")
+      .eq("trigger_type", "at_visit")
+      .eq("trigger_at_visit", visitCount);
+
+    for (const promo of triggeredPromos ?? []) {
+      await admin
+        .from("custom_promo_requests")
+        .update({ status: "sent" })
+        .eq("id", promo.id);
+      issueVoucherForPromo(admin, shop, customer, promo).catch(console.error);
     }
 
     logAdminAction({
