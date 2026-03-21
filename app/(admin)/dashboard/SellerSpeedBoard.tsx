@@ -42,6 +42,7 @@ interface SellerSpeedBoardProps {
 
 type VisitState =
   | { status: "idle" }
+  | { status: "requiresConfirmation"; minutesAgo: number }
   | { status: "success"; visitCount: number; isReward: boolean }
   | { status: "error"; message: string };
 
@@ -279,7 +280,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setSelectedTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]);
   };
 
-  const handleAddVisit = () => {
+  const handleAddVisit = (force = false) => {
     if (!selectedSummary) return;
     startTransition(async () => {
       const addedBy = sessionStorage.getItem("seller_name") ?? undefined;
@@ -291,10 +292,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           customerId: selectedSummary.customer.id,
           shopId, tags: selectedTags, addedBy, storeLocation,
           spendRange: spendRange ?? undefined,
+          force,
         }),
       });
       const data = await res.json();
       if (!res.ok) { setVisitState({ status: "error", message: data.error ?? "Erreur" }); return; }
+      if (data.requiresConfirmation) {
+        setVisitState({ status: "requiresConfirmation", minutesAgo: data.minutesAgo ?? 0 });
+        return;
+      }
       if (navigator.vibrate) navigator.vibrate(200);
       const newCount = data.visitCount as number;
       const isReward = newCount % rewardThreshold === 0;
@@ -339,7 +345,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     );
   }
 
-  const canRecord = !!selectedSummary && visitState.status !== "success";
+  const canRecord = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -505,6 +511,41 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             )}
 
+            {/* Confirmation doublon */}
+            {visitState.status === "requiresConfirmation" && (
+              <div
+                className="rounded-2xl px-5 py-4 space-y-3"
+                style={{ background: "rgba(234,179,8,0.1)", border: "0.5px solid rgba(234,179,8,0.3)" }}
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-amber-400 shrink-0" />
+                  <p className="text-sm font-semibold text-amber-300">
+                    Déjà enregistrée il y a {visitState.minutesAgo} min
+                  </p>
+                </div>
+                <p className="text-xs text-amber-400/60">
+                  Vous êtes sûr de vouloir comptabiliser un deuxième passage ?
+                </p>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => setVisitState({ status: "idle" })}
+                    className="flex-1 rounded-xl py-3 text-sm font-medium transition-all active:scale-95"
+                    style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    onClick={() => handleAddVisit(true)}
+                    disabled={isPending}
+                    className="flex-1 rounded-xl py-3 text-sm font-bold transition-all active:scale-95 disabled:opacity-60"
+                    style={{ background: "rgba(234,179,8,0.2)", border: "0.5px solid rgba(234,179,8,0.4)", color: "rgba(253,224,71,0.95)" }}
+                  >
+                    {isPending ? "…" : "Confirmer"}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Erreur */}
             {visitState.status === "error" && (
               <div
@@ -643,7 +684,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
         {/* +1 PASSAGE */}
         <button
-          onClick={handleAddVisit}
+          onClick={() => handleAddVisit()}
           disabled={!canRecord || isPending}
           className="flex h-14 flex-1 items-center justify-center gap-2.5 rounded-2xl text-base font-black tracking-wide transition-all active:scale-[0.97]"
           style={

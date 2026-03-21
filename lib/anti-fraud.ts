@@ -1,24 +1,28 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
-interface AntiFraudResult {
-  allowed: boolean;
-  nextAllowedAt?: Date;
+const SOFT_WARN_MINUTES = 30;
+
+export interface AntiFraudResult {
+  /** Toujours true — plus de blocage dur. */
+  allowed: true;
+  /** Si true : la vendeuse doit confirmer explicitement avant d'enregistrer. */
+  requiresConfirmation: boolean;
+  /** ISO string de la dernière visite (présent si requiresConfirmation). */
+  lastVisitAt?: string;
 }
 
 /**
- * Vérifie l'anti-fraude : une seule visite autorisée par client par intervalle de cooldown.
- * Double protection : vérification applicative + index unique PostgreSQL.
+ * Vérifie si le client a déjà un passage dans les 30 dernières minutes.
+ * Ne bloque plus : retourne requiresConfirmation=true pour laisser la vendeuse décider.
  */
 export async function checkAntiFraud(
   customerId: string,
   shopId: string,
-  cooldownHours = 3
 ): Promise<AntiFraudResult> {
   const supabase = getSupabaseAdminClient();
+  const cutoff = new Date(Date.now() - SOFT_WARN_MINUTES * 60 * 1000).toISOString();
 
-  const cutoff = new Date(Date.now() - cooldownHours * 60 * 60 * 1000).toISOString();
-
-  const { data, error } = await supabase
+  const { data } = await supabase
     .from("visits")
     .select("created_at")
     .eq("customer_id", customerId)
@@ -28,18 +32,9 @@ export async function checkAntiFraud(
     .limit(1)
     .maybeSingle();
 
-  if (error) {
-    console.error("[anti-fraud] Erreur requête:", error);
-    // En cas d'erreur DB, on bloque par sécurité
-    return { allowed: false };
-  }
-
   if (!data) {
-    return { allowed: true };
+    return { allowed: true, requiresConfirmation: false };
   }
 
-  const lastVisit = new Date(data.created_at);
-  const nextAllowedAt = new Date(lastVisit.getTime() + cooldownHours * 60 * 60 * 1000);
-
-  return { allowed: false, nextAllowedAt };
+  return { allowed: true, requiresConfirmation: true, lastVisitAt: data.created_at };
 }

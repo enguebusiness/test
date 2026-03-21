@@ -35,6 +35,7 @@ export function VisitForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [newCount, setNewCount] = useState<number | null>(null);
+  const [confirmationMinutes, setConfirmationMinutes] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -48,8 +49,9 @@ export function VisitForm({
     );
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = (force = false) => {
     setError(null);
+    setConfirmationMinutes(null);
     startTransition(async () => {
       const addedBy = sessionStorage.getItem("seller_name") ?? undefined;
       const res = await fetch("/api/visits", {
@@ -61,6 +63,7 @@ export function VisitForm({
           tags: selectedTags,
           addedBy,
           spendRange: spendRange ?? undefined,
+          force,
         }),
       });
 
@@ -68,6 +71,11 @@ export function VisitForm({
 
       if (!res.ok) {
         setError(data.error ?? "Une erreur est survenue");
+        return;
+      }
+
+      if (data.requiresConfirmation) {
+        setConfirmationMinutes(data.minutesAgo ?? 0);
         return;
       }
 
@@ -231,6 +239,43 @@ export function VisitForm({
         </div>
       </div>
 
+      {/* Confirmation doublon */}
+      {confirmationMinutes !== null && (
+        <div
+          className="rounded-lg p-4 space-y-3"
+          style={{ background: "rgba(234,179,8,0.08)", border: "0.5px solid rgba(234,179,8,0.22)" }}
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400/80" />
+            <div>
+              <p className="text-sm font-semibold text-amber-300/80">
+                Passage enregistré il y a {confirmationMinutes} min
+              </p>
+              <p className="text-xs text-amber-300/50 mt-0.5">
+                Vous êtes sûr de vouloir comptabiliser un deuxième passage ?
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setConfirmationMinutes(null)}
+              className="flex-1 rounded py-2 text-xs font-medium transition-all"
+              style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }}
+            >
+              Annuler
+            </button>
+            <button
+              onClick={() => handleSubmit(true)}
+              disabled={isPending}
+              className="flex-1 rounded py-2 text-xs font-bold transition-all disabled:opacity-50"
+              style={{ background: "rgba(234,179,8,0.12)", border: "0.5px solid rgba(234,179,8,0.3)", color: "rgba(253,224,71,0.85)" }}
+            >
+              {isPending ? "…" : "Confirmer quand même"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Erreur */}
       {error && (
         <div
@@ -247,7 +292,7 @@ export function VisitForm({
 
       {/* Bouton */}
       <button
-        onClick={handleSubmit}
+        onClick={() => handleSubmit()}
         disabled={isPending}
         className="w-full flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-medium transition-all disabled:opacity-50"
         style={{
