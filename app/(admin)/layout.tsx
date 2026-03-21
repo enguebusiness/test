@@ -27,7 +27,7 @@ export default async function AdminLayout({
 
   const admin = getSupabaseAdminClient();
   const [shopRes, pendingRes] = await Promise.all([
-    admin.from("shops").select("id, name").eq("id", shopId).single(),
+    admin.from("shops").select("id, name, active").eq("id", shopId).single(),
     role === "admin"
       ? admin
           .from("deletion_requests")
