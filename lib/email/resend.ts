@@ -1,0 +1,101 @@
+import { Resend } from "resend";
+import { render } from "@react-email/render";
+import { WelcomeEmail } from "@/emails/WelcomeEmail";
+import { VoucherEmail } from "@/emails/VoucherEmail";
+import { MonthlyReportEmail } from "@/emails/MonthlyReportEmail";
+
+// Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
+function getResend() {
+  return new Resend(process.env.RESEND_API_KEY ?? "");
+}
+function getFrom() {
+  return process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
+}
+
+interface WelcomeEmailParams {
+  to: string;
+  firstName: string;
+  shopName: string;
+  optinToken: string;
+  appUrl: string;
+}
+
+export async function sendWelcomeEmail(params: WelcomeEmailParams) {
+  const html = await render(
+    WelcomeEmail({
+      firstName: params.firstName,
+      shopName: params.shopName,
+      optinToken: params.optinToken,
+      appUrl: params.appUrl,
+    })
+  );
+
+  return getResend().emails.send({
+    from: getFrom(),
+    to: params.to,
+    subject: `Bienvenue chez ${params.shopName} — Votre carte de fidélité`,
+    html,
+  });
+}
+
+interface VoucherEmailParams {
+  to: string;
+  firstName: string;
+  shopName: string;
+  voucherCode: string;
+  discountPct: number;
+  expiresAt: string;
+  unsubscribeToken: string;
+  appUrl: string;
+}
+
+export async function sendVoucherEmail(params: VoucherEmailParams) {
+  const html = await render(
+    VoucherEmail({
+      firstName: params.firstName,
+      shopName: params.shopName,
+      voucherCode: params.voucherCode,
+      discountPct: params.discountPct,
+      expiresAt: params.expiresAt,
+      unsubscribeToken: params.unsubscribeToken,
+      appUrl: params.appUrl,
+    })
+  );
+
+  return getResend().emails.send({
+    from: getFrom(),
+    to: params.to,
+    subject: `${params.shopName} — Votre remise -${params.discountPct}% est disponible !`,
+    html,
+  });
+}
+
+interface MonthlyReportParams {
+  to: string;
+  shopName: string;
+  month: string;
+  newCustomers: number;
+  totalVisits: number;
+  vouchersIssued: number;
+  vouchersRedeemed: number;
+}
+
+export async function sendMonthlyReport(params: MonthlyReportParams) {
+  const html = await render(
+    MonthlyReportEmail({
+      shopName: params.shopName,
+      month: params.month,
+      newCustomers: params.newCustomers,
+      totalVisits: params.totalVisits,
+      vouchersIssued: params.vouchersIssued,
+      vouchersRedeemed: params.vouchersRedeemed,
+    })
+  );
+
+  return getResend().emails.send({
+    from: getFrom(),
+    to: params.to,
+    subject: `${params.shopName} — Rapport de fidélité ${params.month}`,
+    html,
+  });
+}
