@@ -37,7 +37,7 @@ export function logAdminAction(params: LogParams): void {
       action:        params.action,
       resource_type: params.resourceType ?? null,
       resource_id:   params.resourceId ?? null,
-      metadata:      params.metadata ?? null,
+      metadata:      (params.metadata ?? null) as import("@/types/database").Json | null,
       ip:            params.ip ?? null,
     })
     .then(({ error }) => {
