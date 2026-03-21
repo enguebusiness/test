@@ -4,10 +4,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { VisitForm } from "@/components/admin/VisitForm";
 import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
-import { formatDateShort, formatCustomerName, customerInitial } from "@/lib/utils";
+import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar } from "lucide-react";
 import Link from "next/link";
 
@@ -15,26 +13,175 @@ interface PageProps {
   params: Promise<{ customerId: string }>;
 }
 
+function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff / 60_000);
+  if (min < 2) return "À l'instant";
+  if (min < 60) return `Il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `Il y a ${h}h`;
+  const d = Math.floor(h / 24);
+  if (d === 1) return "Hier";
+  if (d < 30) return `Il y a ${d}j`;
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+// ─── Radar chart (tag preferences) ─────────────────────────────────────────
+
+function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
+  if (tagCounts.length < 3) return null;
+
+  const n = Math.min(tagCounts.length, 6);
+  const top = tagCounts.slice(0, n);
+  const maxCount = Math.max(...top.map(([, c]) => c), 1);
+
+  const cx = 80;
+  const cy = 80;
+  const r = 52;
+  const labelR = r + 18;
+
+  const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
+  const pt = (radius: number, i: number) => ({
+    x: cx + radius * Math.cos(angle(i)),
+    y: cy + radius * Math.sin(angle(i)),
+  });
+
+  const webLevels = [0.33, 0.66, 1].map((scale) =>
+    top.map((_, i) => pt(r * scale, i)).map((p) => `${p.x},${p.y}`).join(" ")
+  );
+
+  const dataPolygon = top
+    .map(([, count], i) => pt((count / maxCount) * r, i))
+    .map((p) => `${p.x},${p.y}`)
+    .join(" ");
+
+  return (
+    <svg viewBox="0 0 160 160" width={140} height={140} className="shrink-0">
+      {/* Web rings */}
+      {webLevels.map((pts, l) => (
+        <polygon
+          key={l}
+          points={pts}
+          fill="none"
+          stroke="rgba(229,229,229,0.07)"
+          strokeWidth="0.5"
+        />
+      ))}
+      {/* Axes */}
+      {top.map((_, i) => {
+        const p = pt(r, i);
+        return (
+          <line
+            key={i}
+            x1={cx}
+            y1={cy}
+            x2={p.x}
+            y2={p.y}
+            stroke="rgba(229,229,229,0.07)"
+            strokeWidth="0.5"
+          />
+        );
+      })}
+      {/* Data polygon */}
+      <polygon
+        points={dataPolygon}
+        fill="rgba(229,229,229,0.07)"
+        stroke="rgba(229,229,229,0.35)"
+        strokeWidth="1"
+      />
+      {/* Labels */}
+      {top.map(([label], i) => {
+        const p = pt(labelR, i);
+        const short = label.length > 9 ? label.slice(0, 9) + "…" : label;
+        return (
+          <text
+            key={i}
+            x={p.x}
+            y={p.y}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fontSize="7.5"
+            fill="rgba(229,229,229,0.4)"
+          >
+            {short}
+          </text>
+        );
+      })}
+    </svg>
+  );
+}
+
+// ─── Visit timeline ─────────────────────────────────────────────────────────
+
+function VisitTimeline({ visits }: { visits: any[] }) {
+  return (
+    <div className="space-y-0">
+      {visits.map((visit, idx) => (
+        <div key={visit.id} className="flex gap-3 relative">
+          {/* Vertical line between dots */}
+          {idx < visits.length - 1 && (
+            <div
+              className="absolute left-[13px] top-7 w-px"
+              style={{
+                height: "calc(100% - 4px)",
+                background: "rgba(229,229,229,0.07)",
+              }}
+            />
+          )}
+          {/* Dot */}
+          <div
+            className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-medium"
+            style={{
+              background: "rgba(229,229,229,0.06)",
+              color: "rgba(229,229,229,0.4)",
+              border: "0.5px solid rgba(229,229,229,0.1)",
+            }}
+          >
+            {visit.visit_count}
+          </div>
+          {/* Content */}
+          <div className="pb-4 pt-1 min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-sm text-white/60">Visite n°{visit.visit_count}</p>
+              <p className="text-xs text-white/25 shrink-0">{relativeTime(visit.created_at)}</p>
+            </div>
+            {visit.tags?.length > 0 && (
+              <p className="mt-0.5 text-xs text-white/30 truncate">{visit.tags.join(", ")}</p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Page ───────────────────────────────────────────────────────────────────
+
 export default async function CustomerDetailPage({ params }: PageProps) {
   const { customerId } = await params;
   const shopId = await getShopId();
   if (!shopId) return null;
 
   const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
-  // Récupération client + visites + bons + demande en attente en parallèle
   const admin = getSupabaseAdminClient();
   const [customerRes, visitsRes, vouchersRes, pendingReqRes] = await Promise.all([
-    supabase.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
-    supabase
+    admin.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
+    admin
       .from("visits")
       .select("*")
       .eq("customer_id", customerId)
       .eq("shop_id", shopId)
       .order("created_at", { ascending: false }),
-    supabase
+    admin
       .from("vouchers")
       .select("*")
       .eq("customer_id", customerId)
@@ -53,73 +200,163 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const customer = customerRes.data;
   const visits = visitsRes.data ?? [];
   const vouchers = vouchersRes.data ?? [];
-  const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
-  const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
+  const currentVisitCount =
+    visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
+  const activeVouchers = vouchers.filter(
+    (v) => !v.redeemed_at && new Date(v.expires_at) > new Date()
+  );
   const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
+  const isPrestige = (customer.visit_count ?? 0) >= 8;
+
+  // Compute tag counts for radar
+  const tagCount: Record<string, number> = {};
+  for (const visit of visits) {
+    for (const tag of (visit.tags as string[] | null) ?? []) {
+      tagCount[tag] = (tagCount[tag] ?? 0) + 1;
+    }
+  }
+  const topTags = Object.entries(tagCount)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6) as [string, number][];
 
   return (
     <div className="space-y-6">
       {/* Retour */}
-      <Link href="/admin/customers" className="inline-flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600">
+      <Link
+        href="/admin/customers"
+        className="inline-flex items-center gap-1.5 text-sm text-white/35 hover:text-white/60 transition-colors"
+      >
         <ArrowLeft className="h-3.5 w-3.5" />
         Clients
       </Link>
 
       {/* En-tête client */}
       <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white text-lg font-semibold">
+        <div
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-semibold"
+          style={{
+            background: isPrestige ? "rgba(229,229,229,0.12)" : "rgba(229,229,229,0.07)",
+            color: isPrestige ? "rgba(229,229,229,0.8)" : "rgba(229,229,229,0.45)",
+          }}
+        >
           {customerInitial(customer)}
         </div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-gray-900">
-            {formatCustomerName(customer)}
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 text-xs text-gray-500">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="serif text-xl font-semibold text-white">
+              {formatCustomerName(customer)}
+            </h1>
+            {isPrestige && (
+              <span
+                className="rounded px-1.5 py-0.5 text-[9px] font-medium tracking-wide"
+                style={{
+                  background: "rgba(229,229,229,0.07)",
+                  color: "rgba(229,229,229,0.5)",
+                  border: "0.5px solid rgba(229,229,229,0.15)",
+                }}
+              >
+                PRESTIGE
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <span className="flex items-center gap-1 text-xs text-white/35">
               <Mail className="h-3 w-3" />
               {customer.email}
             </span>
-            <span className="flex items-center gap-1 text-xs text-gray-500">
+            <span className="flex items-center gap-1 text-xs text-white/35">
               <Calendar className="h-3 w-3" />
-              Inscrit le {formatDateShort(customer.created_at)}
+              Inscrit {relativeTime(customer.created_at)}
             </span>
           </div>
-          <div className="mt-2 flex gap-1.5">
+          <div className="mt-2 flex gap-1.5 flex-wrap">
             {customer.opted_in ? (
-              <Badge variant="success">Opt-in confirmé</Badge>
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                style={{
+                  background: "rgba(34,197,94,0.1)",
+                  color: "rgba(74,222,128,0.8)",
+                  border: "0.5px solid rgba(34,197,94,0.2)",
+                }}
+              >
+                Opt-in confirmé
+              </span>
             ) : (
-              <Badge variant="warning">Confirmation en attente</Badge>
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                style={{
+                  background: "rgba(234,179,8,0.1)",
+                  color: "rgba(234,179,8,0.7)",
+                  border: "0.5px solid rgba(234,179,8,0.2)",
+                }}
+              >
+                Confirmation en attente
+              </span>
             )}
             {customer.unsubscribed_at && (
-              <Badge variant="danger">Désinscrit</Badge>
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                style={{
+                  background: "rgba(239,68,68,0.1)",
+                  color: "rgba(252,165,165,0.8)",
+                  border: "0.5px solid rgba(239,68,68,0.2)",
+                }}
+              >
+                Désinscrit
+              </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Compteur de visites */}
-      <Card>
-        <VisitCountBadge count={currentVisitCount} />
-      </Card>
+      {/* Compteur visites + Radar */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="glass-card rounded-xl p-5">
+          <VisitCountBadge count={currentVisitCount} />
+        </div>
+
+        {topTags.length >= 3 && (
+          <div className="glass-card rounded-xl p-5">
+            <p className="serif text-sm font-medium text-white mb-4">Préférences style</p>
+            <div className="flex items-center gap-4">
+              <TagRadar tagCounts={topTags} />
+              <div className="flex flex-col gap-2 min-w-0">
+                {topTags.map(([tag, count]) => (
+                  <div key={tag} className="flex items-center gap-2 text-xs">
+                    <span className="text-white/50 truncate">{tag}</span>
+                    <span className="ml-auto text-white/25 tabular-nums shrink-0">
+                      ×{count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Bons actifs */}
       {activeVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">
-            Bons de réduction actifs
+          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+            Bons actifs
           </p>
           <div className="space-y-2">
             {activeVouchers.map((voucher) => (
               <div
                 key={voucher.id}
-                className="flex items-center justify-between rounded border border-amber-200 bg-amber-50 px-4 py-3"
+                className="flex items-center justify-between rounded-xl px-4 py-3"
+                style={{
+                  background: "rgba(234,179,8,0.06)",
+                  border: "0.5px solid rgba(234,179,8,0.2)",
+                }}
               >
                 <div>
-                  <p className="text-sm font-semibold text-amber-900">
-                    -{voucher.discount_pct}% — Code : {voucher.code}
+                  <p className="text-sm font-semibold text-yellow-300/80">
+                    -{voucher.discount_pct}% — {voucher.code}
                   </p>
-                  <p className="text-xs text-amber-700">
-                    Expire le {formatDateShort(voucher.expires_at)}
+                  <p className="text-xs text-yellow-300/40">
+                    Expire {relativeTime(voucher.expires_at)}
                   </p>
                 </div>
                 <VoucherRedeemButton voucherId={voucher.id} />
@@ -129,19 +366,19 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Formulaire ajout de visite */}
+      {/* Formulaire ajout visite */}
       <div>
-        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-400">
+        <p className="mb-3 text-[10px] font-medium uppercase tracking-widest text-white/30">
           Enregistrer une visite
         </p>
-        <Card>
+        <div className="glass-card rounded-xl p-5">
           <VisitForm
             customerId={customer.id}
             shopId={shopId}
             currentVisitCount={currentVisitCount}
             hasActiveVoucher={activeVouchers.length > 0}
           />
-        </Card>
+        </div>
       </div>
 
       {/* Demande de suppression (vendeur) */}
@@ -155,27 +392,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Historique */}
+      {/* Timeline visites */}
       {visits.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">
-            Historique ({visits.length} visite{visits.length > 1 ? "s" : ""})
+          <p className="mb-4 text-[10px] font-medium uppercase tracking-widest text-white/30">
+            Historique — {visits.length} visite{visits.length > 1 ? "s" : ""}
           </p>
-          <div className="divide-y divide-gray-50 rounded border border-gray-100 bg-white">
-            {visits.map((visit) => (
-              <div key={visit.id} className="flex items-center justify-between px-4 py-3">
-                <div>
-                  <p className="text-sm font-medium text-gray-700">
-                    Visite n°{visit.visit_count}
-                  </p>
-                  {visit.tags?.length > 0 && (
-                    <p className="text-xs text-gray-400">{visit.tags.join(", ")}</p>
-                  )}
-                </div>
-                <p className="text-xs text-gray-400">{formatDateShort(visit.created_at)}</p>
-              </div>
-            ))}
-          </div>
+          <VisitTimeline visits={visits} />
         </div>
       )}
     </div>

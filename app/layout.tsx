@@ -1,6 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import theme from "@/theme.config";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair",
+});
 
 export const metadata: Metadata = {
   title: theme.shopName,
@@ -43,7 +54,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr" className="h-full">
+    <html lang="fr" className={`h-full ${inter.variable} ${playfair.variable}`}>
       <head>
         <style dangerouslySetInnerHTML={{ __html: getThemeVars() }} />
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />

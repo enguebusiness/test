@@ -2,11 +2,9 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CampaignForm } from "./CampaignForm";
-import { Badge } from "@/components/ui/badge";
-import { formatDateShort } from "@/lib/utils";
 import { Sparkles, ArrowRight } from "lucide-react";
 
-export const metadata = { title: "Marketing" };
+export const metadata = { title: "Campagnes" };
 
 interface TagInsight {
   tag: string;
@@ -17,8 +15,6 @@ interface TagInsight {
 
 async function computePredictions(shopId: string): Promise<TagInsight[]> {
   const admin = getSupabaseAdminClient();
-
-  // Récupérer toutes les visites avec tags des 6 derniers mois
   const sixMonthsAgo = new Date();
   sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
@@ -31,57 +27,48 @@ async function computePredictions(shopId: string): Promise<TagInsight[]> {
 
   if (!visits || visits.length === 0) return [];
 
-  // Grouper par tag → liste de (customer_id, dates)
   const tagMap = new Map<string, Map<string, Date[]>>();
-
   for (const v of visits) {
-    if (!v.tags || v.tags.length === 0) continue;
+    if (!v.tags?.length) continue;
     for (const tag of v.tags) {
       if (!tagMap.has(tag)) tagMap.set(tag, new Map());
-      const customerMap = tagMap.get(tag)!;
-      if (!customerMap.has(v.customer_id)) customerMap.set(v.customer_id, []);
-      customerMap.get(v.customer_id)!.push(new Date(v.created_at));
+      const cm = tagMap.get(tag)!;
+      if (!cm.has(v.customer_id)) cm.set(v.customer_id, []);
+      cm.get(v.customer_id)!.push(new Date(v.created_at));
     }
   }
 
   const insights: TagInsight[] = [];
-
-  for (const [tag, customerMap] of tagMap.entries()) {
-    if (customerMap.size < 2) continue; // pas assez de données
-
-    let totalVisits = 0;
+  for (const [tag, cm] of tagMap.entries()) {
+    if (cm.size < 2) continue;
+    let total = 0;
     const intervals: number[] = [];
-
-    for (const dates of customerMap.values()) {
-      totalVisits += dates.length;
-      if (dates.length >= 2) {
-        for (let i = 1; i < dates.length; i++) {
-          const diff = (dates[i].getTime() - dates[i - 1].getTime()) / (1000 * 60 * 60 * 24);
-          if (diff > 0 && diff < 180) intervals.push(diff);
-        }
+    for (const dates of cm.values()) {
+      total += dates.length;
+      for (let i = 1; i < dates.length; i++) {
+        const diff = (dates[i].getTime() - dates[i - 1].getTime()) / 86_400_000;
+        if (diff > 0 && diff < 180) intervals.push(diff);
       }
     }
-
-    const avgDaysBetween =
-      intervals.length > 0
-        ? Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length)
-        : null;
-
     insights.push({
       tag,
-      customerCount: customerMap.size,
-      avgVisits: Math.round(totalVisits / customerMap.size),
-      avgDaysBetween,
+      customerCount: cm.size,
+      avgVisits: Math.round(total / cm.size),
+      avgDaysBetween:
+        intervals.length > 0
+          ? Math.round(intervals.reduce((a, b) => a + b) / intervals.length)
+          : null,
     });
   }
 
-  // Trier par nombre de clientes (les plus populaires d'abord)
   return insights.sort((a, b) => b.customerCount - a.customerCount).slice(0, 4);
 }
 
 export default async function MarketingPage() {
   const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
 
@@ -90,26 +77,39 @@ export default async function MarketingPage() {
 
   const admin = getSupabaseAdminClient();
 
-  const [campaignsRes, tagsRes, audienceRes, predictions] = await Promise.all([
-    admin
-      .from("campaigns")
-      .select("*")
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    admin
-      .from("visits")
-      .select("tags")
-      .eq("shop_id", shopId)
-      .limit(500),
-    admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null),
-    computePredictions(shopId),
-  ]);
+  const sixtyDaysAgo = new Date();
+  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+
+  const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, predictions] =
+    await Promise.all([
+      admin
+        .from("campaigns")
+        .select("*")
+        .eq("shop_id", shopId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      admin.from("visits").select("tags").eq("shop_id", shopId).limit(500),
+      admin
+        .from("customers")
+        .select("id", { count: "exact", head: true })
+        .eq("shop_id", shopId)
+        .eq("opted_in", true)
+        .is("unsubscribed_at", null),
+      // Customers who visited in last 60 days
+      admin
+        .from("visits")
+        .select("customer_id")
+        .eq("shop_id", shopId)
+        .gte("created_at", sixtyDaysAgo.toISOString()),
+      // All opted-in customers (for segment counts)
+      admin
+        .from("customers")
+        .select("id, visit_count")
+        .eq("shop_id", shopId)
+        .eq("opted_in", true)
+        .is("unsubscribed_at", null),
+      computePredictions(shopId),
+    ]);
 
   const allTags = new Set<string>();
   tagsRes.data?.forEach((v) => v.tags?.forEach((t: string) => allTags.add(t)));
@@ -117,53 +117,116 @@ export default async function MarketingPage() {
   const campaigns = campaignsRes.data ?? [];
   const totalAudience = audienceRes.count ?? 0;
 
+  // Compute segment counts
+  const recentVisitorIds = new Set(
+    (activeVisitorsRes.data ?? []).map((v) => v.customer_id)
+  );
+  const allCustomers = customersRes.data ?? [];
+  const sleepingCount = allCustomers.filter((c) => !recentVisitorIds.has(c.id)).length;
+  const almostRewardCount = allCustomers.filter((c) => (c.visit_count % 10) === 9).length;
+
+  const segments = [
+    {
+      id: "sleeping",
+      label: "Clientes endormies",
+      description: "Aucune visite depuis +60 jours",
+      count: sleepingCount,
+      type: "sleeping" as const,
+    },
+    {
+      id: "almost_reward",
+      label: "Presque récompensées",
+      description: "À 1 visite d'un bon -20%",
+      count: almostRewardCount,
+      type: "almost_reward" as const,
+    },
+  ];
+
   return (
-    <div className="space-y-8">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">Marketing</h1>
-          <p className="mt-0.5 text-sm text-gray-500">
-            {totalAudience} client{totalAudience > 1 ? "e" : "e"} dans votre audience
+    <div className="space-y-10">
+      {/* En-tête */}
+      <div>
+        <h1 className="serif text-2xl font-semibold text-white">Campagnes</h1>
+        <p className="mt-0.5 text-sm text-white/35">
+          {totalAudience} cliente{totalAudience > 1 ? "s" : ""} dans votre audience
+        </p>
+      </div>
+
+      {/* Segments Or */}
+      <div>
+        <div className="mb-4 flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-yellow-400/60" />
+          <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+            Segments Or — Recommandés
           </p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {segments.map((seg) => (
+            <div
+              key={seg.id}
+              className="rounded-xl p-4"
+              style={{
+                background: "rgba(229,179,0,0.04)",
+                border: "0.5px solid rgba(229,179,0,0.15)",
+              }}
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-yellow-300/70">{seg.label}</p>
+                  <p className="mt-0.5 text-xs text-yellow-300/40">{seg.description}</p>
+                </div>
+                <span
+                  className="text-lg font-bold tabular-nums"
+                  style={{ color: "rgba(229,179,0,0.6)" }}
+                >
+                  {seg.count}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* ─── Prédictions ────────────────────────────────────────────────── */}
+      {/* Prédictions */}
       {predictions.length > 0 && (
         <div>
-          <div className="mb-3 flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+          <div className="mb-4 flex items-center gap-2">
+            <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
               Insights — Habitudes d'achat
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {predictions.map((p) => (
-              <div
-                key={p.tag}
-                className="rounded-xl border border-amber-100 bg-amber-50 p-4"
-              >
+              <div key={p.tag} className="glass-card rounded-xl p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-amber-900">{p.tag}</p>
-                    <p className="mt-0.5 text-xs text-amber-700">
-                      {p.customerCount} cliente{p.customerCount > 1 ? "s" : ""} · {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
+                    <p className="text-sm font-medium text-white/75">{p.tag}</p>
+                    <p className="mt-0.5 text-xs text-white/35">
+                      {p.customerCount} cliente{p.customerCount > 1 ? "s" : ""} ·{" "}
+                      {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
                       {p.avgDaysBetween && (
-                        <> · reviennent <strong>tous les {p.avgDaysBetween} jours</strong></>
+                        <> · tous les <strong className="text-white/50">{p.avgDaysBetween}j</strong></>
                       )}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                  <span
+                    className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-medium"
+                    style={{
+                      background: "rgba(229,229,229,0.06)",
+                      color: "rgba(229,229,229,0.4)",
+                      border: "0.5px solid rgba(229,229,229,0.12)",
+                    }}
+                  >
                     {p.avgDaysBetween && p.avgDaysBetween < 30 ? "Fidèles" : "Occasionnelles"}
                   </span>
                 </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <p className="text-xs text-amber-600 italic">
+                  <p className="text-xs text-white/30 italic">
                     {p.avgDaysBetween && p.avgDaysBetween < 30
-                      ? `Vos clientes "${p.tag}" sont vos plus fidèles — pensez à leur envoyer un avant-goût de votre prochain arrivage.`
-                      : `Vos clientes "${p.tag}" reviennent tous les ${p.avgDaysBetween ?? "?"} jours — relancez-les avec une offre ciblée.`}
+                      ? `Vos clientes "${p.tag}" sont vos plus fidèles.`
+                      : `Relancez vos clientes "${p.tag}" avec une offre ciblée.`}
                   </p>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <ArrowRight className="h-3 w-3 shrink-0 text-white/20" />
                 </div>
               </div>
             ))}
@@ -171,47 +234,70 @@ export default async function MarketingPage() {
         </div>
       )}
 
-      {/* ─── Nouvelle campagne ───────────────────────────────────────────── */}
+      {/* Nouvelle campagne */}
       <div>
-        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-400">
+        <p className="mb-4 text-[10px] font-medium uppercase tracking-widest text-white/30">
           Nouvelle campagne
         </p>
-        <CampaignForm shopId={shopId} availableTags={[...allTags]} totalAudience={totalAudience} />
+        <CampaignForm
+          shopId={shopId}
+          availableTags={[...allTags]}
+          totalAudience={totalAudience}
+          segments={segments}
+        />
       </div>
 
-      {/* ─── Historique ─────────────────────────────────────────────────── */}
+      {/* Historique */}
       {campaigns.length > 0 && (
         <div>
-          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-400">
+          <p className="mb-4 text-[10px] font-medium uppercase tracking-widest text-white/30">
             Historique
           </p>
-          <div className="divide-y divide-gray-50 rounded-xl border border-gray-100 bg-white">
-            {campaigns.map((c) => (
-              <div key={c.id} className="flex items-start justify-between px-4 py-3">
+          <div className="glass-card rounded-xl overflow-hidden">
+            {campaigns.map((c, idx) => (
+              <div
+                key={c.id}
+                className="flex items-start justify-between px-4 py-3"
+                style={
+                  idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.06)" } : undefined
+                }
+              >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{c.title}</p>
-                  <p className="mt-0.5 text-xs text-gray-500 truncate">{c.message}</p>
+                  <p className="text-sm font-medium text-white/70 truncate">{c.title}</p>
+                  <p className="mt-0.5 text-xs text-white/35 truncate">{c.message}</p>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <Badge variant={c.status === "sent" ? "success" : "outline"}>
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10px] font-medium"
+                      style={
+                        c.status === "sent"
+                          ? {
+                              background: "rgba(34,197,94,0.08)",
+                              color: "rgba(74,222,128,0.7)",
+                              border: "0.5px solid rgba(34,197,94,0.15)",
+                            }
+                          : {
+                              background: "rgba(255,255,255,0.04)",
+                              color: "rgba(229,229,229,0.3)",
+                              border: "0.5px solid rgba(229,229,229,0.08)",
+                            }
+                      }
+                    >
                       {c.status === "sent" ? "Envoyée" : "Brouillon"}
-                    </Badge>
-                    {c.target_tags && c.target_tags.length > 0 && (
-                      <span className="text-xs text-gray-400">
-                        Ciblage : {c.target_tags.join(", ")}
+                    </span>
+                    {(c.target_tags as string[] | null)?.length && (
+                      <span className="text-[10px] text-white/25">
+                        {(c.target_tags as string[]).join(", ")}
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="ml-4 shrink-0 text-right">
-                  {c.status === "sent" && (
-                    <>
-                      <p className="text-sm font-semibold" style={{ color: "var(--color-primary)" }}>
-                        {c.sent_count} envoi{c.sent_count > 1 ? "s" : ""}
-                      </p>
-                      <p className="text-xs text-gray-400">{formatDateShort(c.sent_at!)}</p>
-                    </>
-                  )}
-                </div>
+                {c.status === "sent" && (
+                  <div className="ml-4 shrink-0 text-right">
+                    <p className="text-sm font-semibold text-white/60 tabular-nums">
+                      {c.sent_count} envoi{c.sent_count > 1 ? "s" : ""}
+                    </p>
+                  </div>
+                )}
               </div>
             ))}
           </div>

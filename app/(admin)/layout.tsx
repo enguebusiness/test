@@ -46,7 +46,7 @@ export default async function AdminLayout({
   if (role === "admin") {
     return (
       <InactivityGuard role={role}>
-        <div className="flex min-h-screen bg-[var(--color-background)]">
+        <div className="admin-view flex min-h-screen">
           <AdminSidebar shopName={shop.name} pendingDeletions={pendingDeletions} isMultiShop={isMultiShop} />
           <main className="flex-1 overflow-y-auto">
             <div className="mx-auto max-w-5xl px-6 py-8">

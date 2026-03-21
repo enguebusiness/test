@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, X } from "lucide-react";
+import { Trash2, X, Mail } from "lucide-react";
 
 interface DeletionReviewButtonsProps {
   requestId: string;
+  customerEmail?: string;
 }
 
-export function DeletionReviewButtons({ requestId }: DeletionReviewButtonsProps) {
+export function DeletionReviewButtons({ requestId, customerEmail }: DeletionReviewButtonsProps) {
   const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -35,27 +36,52 @@ export function DeletionReviewButtons({ requestId }: DeletionReviewButtonsProps)
     }
   };
 
+  const btnBase = {
+    border: "0.5px solid rgba(229,229,229,0.13)",
+    background: "rgba(255,255,255,0.04)",
+  };
+
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    <div className="flex shrink-0 flex-col items-end gap-2">
       <div className="flex gap-2">
+        {/* Contacter */}
+        {customerEmail && (
+          <a
+            href={`mailto:${customerEmail}`}
+            className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs text-white/40 hover:text-white/70 transition-colors"
+            style={btnBase}
+            title="Contacter le client"
+          >
+            <Mail className="h-3.5 w-3.5" />
+            Contacter
+          </a>
+        )}
+        {/* Refuser */}
         <button
           onClick={() => handle("reject")}
           disabled={!!loading}
-          className="flex items-center gap-1 rounded border border-gray-200 px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+          className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs text-white/40 hover:text-white/70 disabled:opacity-40 transition-colors"
+          style={btnBase}
         >
           <X className="h-3.5 w-3.5" />
           {loading === "reject" ? "…" : "Refuser"}
         </button>
+        {/* Confirmer suppression */}
         <button
           onClick={() => handle("approve")}
           disabled={!!loading}
-          className="flex items-center gap-1 rounded bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
+          className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium disabled:opacity-40 transition-colors"
+          style={{
+            background: "rgba(239,68,68,0.12)",
+            border: "0.5px solid rgba(239,68,68,0.25)",
+            color: "rgba(252,165,165,0.85)",
+          }}
         >
-          <Check className="h-3.5 w-3.5" />
-          {loading === "approve" ? "…" : "Approuver"}
+          <Trash2 className="h-3.5 w-3.5" />
+          {loading === "approve" ? "…" : "Confirmer suppression"}
         </button>
       </div>
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-red-400">{error}</p>}
     </div>
   );
 }
