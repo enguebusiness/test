@@ -135,6 +135,7 @@ export function Setup2FAForm() {
             2. Entrer le code généré
           </p>
           <Input
+            light
             type="text"
             inputMode="numeric"
             value={code}

@@ -112,6 +112,7 @@ export function LoginForm() {
       {step === "credentials" ? (
         <form onSubmit={handleCredentials} className="space-y-4">
           <Input
+            light
             label="Email"
             type="email"
             value={email}
@@ -124,6 +125,7 @@ export function LoginForm() {
 
           <div className="relative">
             <Input
+            light
               label="Mot de passe"
               type={showPassword ? "text" : "password"}
               value={password}
@@ -159,6 +161,7 @@ export function LoginForm() {
           </div>
 
           <Input
+            light
             label="Code 2FA"
             type="text"
             inputMode="numeric"

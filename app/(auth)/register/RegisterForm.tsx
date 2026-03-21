@@ -70,6 +70,7 @@ export function RegisterForm({ token, shopName, role, presetEmail }: RegisterFor
       </div>
 
       <Input
+          light
         label="Email"
         type="email"
         value={email}
@@ -83,6 +84,7 @@ export function RegisterForm({ token, shopName, role, presetEmail }: RegisterFor
 
       <div className="relative">
         <Input
+          light
           label="Mot de passe"
           type={showPassword ? "text" : "password"}
           value={password}
@@ -103,6 +105,7 @@ export function RegisterForm({ token, shopName, role, presetEmail }: RegisterFor
       </div>
 
       <Input
+          light
         label="Confirmer le mot de passe"
         type={showPassword ? "text" : "password"}
         value={confirm}
