@@ -1,3 +1,4 @@
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { RegisterForm } from "./RegisterForm";
 
 export const metadata = { title: "Créer mon compte — Récurrence" };
@@ -13,16 +14,26 @@ export default async function RegisterPage({ searchParams }: PageProps) {
     return <RegisterError message="Lien invalide. Demandez un nouveau lien à votre administrateur." />;
   }
 
-  // Valider le token côté serveur
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-  const res = await fetch(`${appUrl}/api/register?token=${token}`, { cache: "no-store" });
+  // Valider le token directement en DB (pas de self-fetch)
+  const admin = getSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("registration_tokens")
+    .select("role, email, expires_at, used_at, shop_id, shops(name)")
+    .eq("token", token)
+    .single();
 
-  if (!res.ok) {
-    const { error } = await res.json().catch(() => ({ error: "Lien invalide ou expiré" }));
-    return <RegisterError message={error} />;
+  if (error || !data) {
+    return <RegisterError message="Lien invalide ou introuvable." />;
+  }
+  if (data.used_at) {
+    return <RegisterError message="Ce lien a déjà été utilisé." />;
+  }
+  if (new Date(data.expires_at) < new Date()) {
+    return <RegisterError message="Ce lien a expiré. Demandez un nouveau lien." />;
   }
 
-  const { shopName, role, email } = await res.json();
+  const shopName = (data.shops as { name: string } | null)?.name ?? "";
+  const role = data.role as "admin" | "seller";
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 bg-gray-50">
@@ -44,7 +55,7 @@ export default async function RegisterPage({ searchParams }: PageProps) {
             token={token}
             shopName={shopName}
             role={role}
-            presetEmail={email}
+            presetEmail={data.email}
           />
         </div>
       </div>
