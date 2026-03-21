@@ -42,12 +42,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Campagne introuvable ou déjà envoyée" }, { status: 404 });
     }
 
+    const c = campaign as typeof campaign & { target_customer_ids: string[] | null };
+
     const { data: shop } = await admin.from("shops").select("name, admin_email").eq("id", shopId).single();
 
     // ─── Déterminer les clients ciblés ────────────────────────────────────────
     let customerIds: string[];
 
-    if (campaign.target_tags && campaign.target_tags.length > 0) {
+    if (c.target_customer_ids && c.target_customer_ids.length > 0) {
+      // Sélection individuelle — filtrer quand même les désinscrits
+      const { data: customers } = await admin
+        .from("customers")
+        .select("id")
+        .eq("shop_id", shopId)
+        .eq("opted_in", true)
+        .is("unsubscribed_at", null)
+        .in("id", c.target_customer_ids);
+
+      customerIds = customers?.map((c) => c.id) ?? [];
+    } else if (campaign.target_tags && campaign.target_tags.length > 0) {
       // Clients ayant au moins une visite avec l'un des tags ciblés
       const { data: visits } = await admin
         .from("visits")

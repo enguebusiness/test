@@ -101,13 +101,15 @@ export default async function MarketingPage() {
         .select("customer_id")
         .eq("shop_id", shopId)
         .gte("created_at", sixtyDaysAgo.toISOString()),
-      // All opted-in customers (for segment counts)
+      // All opted-in customers (for segment counts + individual picker)
       admin
         .from("customers")
-        .select("id, visit_count")
+        .select("id, first_name, last_name, email, visit_count")
         .eq("shop_id", shopId)
         .eq("opted_in", true)
-        .is("unsubscribed_at", null),
+        .is("unsubscribed_at", null)
+        .order("last_name", { ascending: true })
+        .limit(300),
       computePredictions(shopId),
     ]);
 
@@ -121,7 +123,13 @@ export default async function MarketingPage() {
   const recentVisitorIds = new Set(
     (activeVisitorsRes.data ?? []).map((v) => v.customer_id)
   );
-  const allCustomers = customersRes.data ?? [];
+  const allCustomers = (customersRes.data ?? []) as {
+    id: string;
+    first_name: string | null;
+    last_name: string | null;
+    email: string;
+    visit_count: number;
+  }[];
   const sleepingCount = allCustomers.filter((c) => !recentVisitorIds.has(c.id)).length;
   const almostRewardCount = allCustomers.filter((c) => (c.visit_count % 10) === 9).length;
 
@@ -244,6 +252,7 @@ export default async function MarketingPage() {
           availableTags={[...allTags]}
           totalAudience={totalAudience}
           segments={segments}
+          customers={allCustomers}
         />
       </div>
 
