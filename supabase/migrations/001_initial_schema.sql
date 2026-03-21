@@ -71,12 +71,19 @@ CREATE INDEX IF NOT EXISTS visits_customer_created_idx ON visits (customer_id, c
 CREATE INDEX IF NOT EXISTS visits_shop_created_idx ON visits (shop_id, created_at DESC);
 
 -- ─── Index anti-fraude (base de données) ────────────────────────────────────
--- Empêche deux visites dans la même fenêtre de 3h (par tranches de 1h30)
--- La protection applicative dans anti-fraud.ts est redondante avec ceci
--- floor(epoch / 10800) : bucket de 3h (10800 = 3 × 3600 s)
--- extract(epoch from timestamptz) est IMMUTABLE (toujours UTC)
+-- PostgreSQL exige IMMUTABLE pour les expressions d'index.
+-- extract(epoch from timestamptz) est STABLE, pas IMMUTABLE.
+-- Solution standard : wrapper IMMUTABLE qui asserte explicitement l'immutabilité.
+CREATE OR REPLACE FUNCTION antifraud_time_bucket(ts TIMESTAMPTZ)
+RETURNS BIGINT LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+  SELECT (extract(epoch from ts)::bigint / 10800)
+$$;
+
+COMMENT ON FUNCTION antifraud_time_bucket(TIMESTAMPTZ) IS
+  'Bucket de 3h pour l index anti-fraude (10800 = 3 × 3600 secondes)';
+
 CREATE UNIQUE INDEX IF NOT EXISTS visits_antifraud_3h_idx
-  ON visits (shop_id, customer_id, CAST(floor(extract(epoch from created_at) / 10800) AS bigint));
+  ON visits (shop_id, customer_id, antifraud_time_bucket(created_at));
 
 COMMENT ON INDEX visits_antifraud_3h_idx IS 'Anti-fraude : 1 visite max par fenêtre de 3h par client';
 
