@@ -326,11 +326,12 @@ async function getAdminStats(shopId: string) {
     heatmapGrid[dow][slot]++;
   }
 
-  // Top catégories (30j)
+  // Top catégories (30j) — regroupées par catégorie parente
   const tagCount: Record<string, number> = {};
   for (const v of allVisits.filter((v) => new Date(v.created_at) >= thirtyDaysAgo)) {
     for (const tag of (v.tags as string[] | null) ?? []) {
-      tagCount[tag] = (tagCount[tag] ?? 0) + 1;
+      const parent = tag.split(/\s*>\s*/)[0].trim();
+      tagCount[parent] = (tagCount[parent] ?? 0) + 1;
     }
   }
   const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 5) as [string, number][];

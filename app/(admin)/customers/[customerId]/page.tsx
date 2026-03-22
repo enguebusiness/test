@@ -369,11 +369,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
   const isPrestige = (customer.visit_count ?? 0) >= 8;
 
-  // Compute tag counts for radar
+  // Compute tag counts for radar — nom feuille uniquement
   const tagCount: Record<string, number> = {};
   for (const visit of visits) {
     for (const tag of (visit.tags as string[] | null) ?? []) {
-      tagCount[tag] = (tagCount[tag] ?? 0) + 1;
+      const parts = tag.split(/\s*>\s*/);
+      const leaf = parts[parts.length - 1].trim();
+      tagCount[leaf] = (tagCount[leaf] ?? 0) + 1;
     }
   }
   const topTags = Object.entries(tagCount)
