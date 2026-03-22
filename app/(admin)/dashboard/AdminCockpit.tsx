@@ -81,53 +81,7 @@ function KpiCard({
 
 // ─── Heatmap ────────────────────────────────────────────────────────────────
 
-function VisitHeatmap({ grid }: { grid: number[][] }) {
-  const days = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-  const slots = ["Matin", "Aprèm", "Soir"];
-  const maxVal = Math.max(...grid.flat(), 1);
-
-  return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-8 gap-1">
-        <div />
-        {days.map((d) => (
-          <div key={d} className="text-center text-[10px] font-medium text-white/25">{d}</div>
-        ))}
-      </div>
-      {slots.map((slot, s) => (
-        <div key={slot} className="grid grid-cols-8 gap-1">
-          <div className="flex items-center text-[10px] text-white/25 pr-1">{slot}</div>
-          {grid.map((dayData, d) => {
-            const intensity = dayData[s] / maxVal;
-            const alpha = Math.max(0.04, intensity);
-            const isHot = intensity > 0.6;
-            const isMed = intensity > 0.3;
-            const bg = isHot
-              ? `rgba(34,197,94,${(0.15 + intensity * 0.5).toFixed(2)})`
-              : isMed
-              ? `rgba(134,239,172,${(0.08 + intensity * 0.25).toFixed(2)})`
-              : `rgba(229,229,229,${(alpha * 0.3).toFixed(3)})`;
-            return (
-              <div
-                key={d}
-                className="h-8 rounded-md transition-colors"
-                style={{ background: bg }}
-                title={`${days[d]} ${slot} : ${dayData[s]} visite(s)`}
-              />
-            );
-          })}
-        </div>
-      ))}
-      <div className="flex items-center gap-1.5 pt-2">
-        <span className="text-[9px] text-white/20">Faible</span>
-        {["rgba(229,229,229,0.06)", "rgba(134,239,172,0.12)", "rgba(34,197,94,0.25)", "rgba(34,197,94,0.45)", "rgba(34,197,94,0.65)"].map((bg, i) => (
-          <div key={i} className="h-2.5 w-5 rounded-sm" style={{ background: bg }} />
-        ))}
-        <span className="text-[9px] text-white/20">Fort</span>
-      </div>
-    </div>
-  );
-}
+import { VisitHeatmap } from "./VisitHeatmap";
 
 // ─── Donut catégories ───────────────────────────────────────────────────────
 

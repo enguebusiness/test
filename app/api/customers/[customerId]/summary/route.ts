@@ -48,7 +48,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       .limit(20),
     admin
       .from("vouchers")
-      .select("id, code, discount_pct, expires_at")
+      .select("id, code, discount_pct, expires_at, reward_label")
       .eq("customer_id", customerId)
       .eq("shop_id", shopId)
       .is("redeemed_at", null)

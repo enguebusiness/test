@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { VisitForm } from "@/components/admin/VisitForm";
 import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
@@ -355,8 +354,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     reward_type?: "voucher_pct" | "gift";
     reward_label?: string | null;
   } | null;
-  const shopVisitTags: string[] = shopData?.visit_tags ?? [];
-  const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const rewardType = shopData?.reward_type ?? "voucher_pct";
   const rewardLabel = shopData?.reward_label ?? null;
   const visits = visitsRes.data ?? [];
@@ -366,6 +363,9 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const activeVouchers = vouchers.filter(
     (v) => !v.redeemed_at && new Date(v.expires_at) > new Date()
   );
+  const redeemedVouchers = vouchers
+    .filter((v) => v.redeemed_at)
+    .sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
   const isPrestige = (customer.visit_count ?? 0) >= 8;
 
@@ -575,21 +575,51 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Formulaire ajout visite */}
-      <div>
-        <p className="mb-3 text-[10px] font-medium uppercase tracking-widest text-white/30">
-          Enregistrer une visite
-        </p>
-        <div className="glass-card rounded-xl p-5">
-          <VisitForm
-            customerId={customer.id}
-            shopId={shopId}
-            currentVisitCount={currentVisitCount}
-            rewardThreshold={rewardThreshold}
-            availableTags={shopVisitTags}
-          />
+      {/* Bons utilisés */}
+      {redeemedVouchers.length > 0 && (
+        <div>
+          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+            Bons utilisés
+          </p>
+          <div className="space-y-1.5">
+            {redeemedVouchers.map((voucher) => (
+              <div
+                key={voucher.id}
+                className="flex items-center justify-between rounded-xl px-4 py-3"
+                style={{
+                  background: "rgba(255,255,255,0.02)",
+                  border: "0.5px solid rgba(229,229,229,0.07)",
+                }}
+              >
+                <div>
+                  <p className="text-sm text-white/40 line-through">
+                    {voucher.reward_label
+                      ? voucher.reward_label
+                      : voucher.discount_pct > 0
+                      ? `-${voucher.discount_pct}%`
+                      : "Récompense"}
+                  </p>
+                  <p className="text-xs text-white/25">
+                    Utilisé le{" "}
+                    {new Intl.DateTimeFormat("fr-FR", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    }).format(new Date(voucher.redeemed_at!))}
+                  </p>
+                </div>
+                <span
+                  className="text-[10px] rounded px-2 py-0.5"
+                  style={{ background: "rgba(255,255,255,0.04)", color: "rgba(229,229,229,0.25)" }}
+                >
+                  Utilisé
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+
 
       {/* Demande de suppression (vendeur) */}
       {role === "seller" && (

@@ -286,6 +286,8 @@ export function CampaignForm({
   const [message, setMessage] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
+  const [filterParent, setFilterParent] = useState<string | null>(null);
+  const [filterChild, setFilterChild] = useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = useState<Segment | null>(null);
   const [selectedCustomerIds, setSelectedCustomerIds] = useState<Set<string>>(new Set());
   const [channel, setChannel] = useState<Channel>("email");
@@ -385,6 +387,49 @@ export function CampaignForm({
       setAudiencePreview(null);
       router.refresh();
     });
+  };
+
+  // ─── Tag tree parsing ──────────────────────────────────────────────────────
+  const tagTree = useMemo(() => {
+    const map = new Map<string, Map<string, string[]>>();
+    for (const tag of availableTags) {
+      const parts = tag.split(/\s*>\s*/).map((s) => s.trim()).filter(Boolean);
+      if (!parts.length) continue;
+      const p = parts[0];
+      if (!map.has(p)) map.set(p, new Map());
+      if (parts.length === 2) {
+        const c = parts[1];
+        if (!map.get(p)!.has(c)) map.get(p)!.set(c, []);
+      } else if (parts.length >= 3) {
+        const c = parts[1];
+        const g = parts.slice(2).join(" > ");
+        if (!map.get(p)!.has(c)) map.get(p)!.set(c, []);
+        if (!map.get(p)!.get(c)!.includes(g)) map.get(p)!.get(c)!.push(g);
+      }
+    }
+    return Array.from(map.entries()).map(([parent, childMap]) => ({
+      parent,
+      children: Array.from(childMap.entries()).map(([name, grandchildren]) => ({ name, grandchildren })),
+    }));
+  }, [availableTags]);
+
+  const visibleTags = useMemo(() => {
+    if (!filterParent) return availableTags;
+    const node = tagTree.find((n) => n.parent === filterParent);
+    if (!node) return [];
+    if (!filterChild) return availableTags.filter((t) => t === filterParent || t.startsWith(filterParent + " > "));
+    const prefix = `${filterParent} > ${filterChild}`;
+    return availableTags.filter((t) => t === prefix || t.startsWith(prefix + " > "));
+  }, [availableTags, tagTree, filterParent, filterChild]);
+
+  const activeChildren = useMemo(() => {
+    if (!filterParent) return [];
+    return tagTree.find((n) => n.parent === filterParent)?.children ?? [];
+  }, [tagTree, filterParent]);
+
+  const leafName = (tag: string) => {
+    const parts = tag.split(/\s*>\s*/);
+    return parts[parts.length - 1];
   };
 
   const estimatedAudience = hasIndividualSelection
@@ -569,13 +614,75 @@ export function CampaignForm({
 
               {/* Tags */}
               {availableTags.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-2 mb-2">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
                     <Tag className="h-3 w-3 text-white/25" />
                     <p className="text-[10px] text-white/25">Par catégorie</p>
                   </div>
+
+                  {/* Filtre parent */}
                   <div className="flex flex-wrap gap-1.5">
-                    {availableTags.map((tag) => (
+                    <button
+                      onClick={() => { setFilterParent(null); setFilterChild(null); }}
+                      disabled={hasIndividualSelection}
+                      className="rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
+                      style={!filterParent
+                        ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.25)", color: "rgba(229,229,229,0.8)" }
+                        : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.35)" }
+                      }
+                    >
+                      Toutes
+                    </button>
+                    {tagTree.map(({ parent }) => (
+                      <button
+                        key={parent}
+                        onClick={() => { setFilterParent(parent); setFilterChild(null); }}
+                        disabled={hasIndividualSelection}
+                        className="rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
+                        style={filterParent === parent
+                          ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.25)", color: "rgba(229,229,229,0.8)" }
+                          : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.35)" }
+                        }
+                      >
+                        {parent}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Filtre enfant */}
+                  {activeChildren.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pl-2">
+                      <button
+                        onClick={() => setFilterChild(null)}
+                        disabled={hasIndividualSelection}
+                        className="rounded px-2 py-0.5 text-[11px] transition-all disabled:opacity-30"
+                        style={!filterChild
+                          ? { background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.2)", color: "rgba(229,229,229,0.7)" }
+                          : { background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)", color: "rgba(229,229,229,0.3)" }
+                        }
+                      >
+                        Tout
+                      </button>
+                      {activeChildren.map(({ name }) => (
+                        <button
+                          key={name}
+                          onClick={() => setFilterChild(name)}
+                          disabled={hasIndividualSelection}
+                          className="rounded px-2 py-0.5 text-[11px] transition-all disabled:opacity-30"
+                          style={filterChild === name
+                            ? { background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.2)", color: "rgba(229,229,229,0.7)" }
+                            : { background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)", color: "rgba(229,229,229,0.3)" }
+                          }
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Chips feuilles */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {visibleTags.map((tag) => (
                       <button
                         key={tag}
                         onClick={() => toggleTag(tag)}
@@ -587,15 +694,16 @@ export function CampaignForm({
                             : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
                         }
                       >
-                        {tag}
+                        {leafName(tag)}
                       </button>
                     ))}
                   </div>
+
                   {selectedTags.length > 0 && !hasIndividualSelection && (
                     <button
                       onClick={handlePreview}
                       disabled={loadingPreview}
-                      className="mt-2 text-xs text-white/30 underline underline-offset-2 hover:text-white/55 disabled:opacity-50"
+                      className="text-xs text-white/30 underline underline-offset-2 hover:text-white/55 disabled:opacity-50"
                     >
                       {loadingPreview ? "Calcul…" : "Estimer l'audience"}
                     </button>
