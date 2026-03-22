@@ -14,7 +14,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const body = await request.json();
 
   // Champs autorisés
-  const allowed = ["active", "setup_paid", "notes", "plan_price_cents"] as const;
+  const allowed = [
+    "active", "setup_paid", "notes", "plan_price_cents",
+    "wallet_bg_color", "wallet_fg_color", "wallet_label_color",
+    "wallet_logo_url", "wallet_strip_url", "wallet_logo_text",
+    "wallet_tagline", "wallet_program_name",
+  ] as const;
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];

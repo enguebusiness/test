@@ -3,6 +3,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatDateShort } from "@/lib/utils";
 import Link from "next/link";
 import { ShopDetailActions } from "./ShopDetailActions";
+import { WalletDesignForm } from "./WalletDesignForm";
 
 interface PageProps {
   params: Promise<{ shopId: string }>;
@@ -102,6 +103,25 @@ export default async function ShopDetailPage({ params }: PageProps) {
             </div>
           )}
         </dl>
+      </div>
+
+      {/* Design carte Wallet */}
+      <div className="rounded-xl border border-gray-800 bg-gray-900 p-5 space-y-4">
+        <h2 className="text-sm font-medium text-gray-300">Design carte Wallet</h2>
+        <WalletDesignForm
+          shopId={shopId}
+          shopName={shop.name}
+          initial={{
+            bgColor: (shop as any).wallet_bg_color ?? "#1a1a2e",
+            fgColor: (shop as any).wallet_fg_color ?? "#ffffff",
+            labelColor: (shop as any).wallet_label_color ?? "#e8c547",
+            logoUrl: (shop as any).wallet_logo_url ?? null,
+            stripUrl: (shop as any).wallet_strip_url ?? null,
+            logoText: (shop as any).wallet_logo_text ?? shop.name,
+            tagline: (shop as any).wallet_tagline ?? null,
+            programName: (shop as any).wallet_program_name ?? null,
+          }}
+        />
       </div>
 
       {/* Historique tokens */}

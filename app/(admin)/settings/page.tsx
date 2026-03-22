@@ -6,6 +6,7 @@ import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
 import { ShopTagsManager } from "./ShopTagsManager";
 import { LoyaltySettings } from "./LoyaltySettings";
+import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/WalletCardPreview";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
@@ -57,18 +58,38 @@ export default async function SettingsPage() {
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
     admin
       .from("shops")
-      .select("visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label")
+      .select("name, visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name")
       .eq("id", shopId)
       .single(),
   ]);
 
   const shopData = shopRes.data as {
+    name?: string;
     visit_tags?: string[];
     visit_reward_threshold?: number;
     visit_reward_discount_pct?: number;
     reward_type?: "voucher_pct" | "gift";
     reward_label?: string | null;
+    wallet_bg_color?: string | null;
+    wallet_fg_color?: string | null;
+    wallet_label_color?: string | null;
+    wallet_logo_url?: string | null;
+    wallet_strip_url?: string | null;
+    wallet_logo_text?: string | null;
+    wallet_tagline?: string | null;
+    wallet_program_name?: string | null;
   } | null;
+
+  const walletDesign = {
+    bgColor: shopData?.wallet_bg_color ?? "#1a1a2e",
+    fgColor: shopData?.wallet_fg_color ?? "#ffffff",
+    labelColor: shopData?.wallet_label_color ?? "#e8c547",
+    logoUrl: shopData?.wallet_logo_url ?? null,
+    stripUrl: shopData?.wallet_strip_url ?? null,
+    logoText: shopData?.wallet_logo_text ?? shopData?.name ?? "",
+    tagline: shopData?.wallet_tagline ?? null,
+    programName: shopData?.wallet_program_name ?? null,
+  };
 
   const visitTags: string[] = shopData?.visit_tags ?? [
     "Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie", "Autre",
@@ -117,9 +138,31 @@ export default async function SettingsPage() {
 
       <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
 
-      {/* 3 — Équipe */}
+      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
+
+      {/* 3 — Aperçu carte fidélité */}
       <SectionCard
         number="3"
+        title="Carte de fidélité"
+        description="Aperçu de la carte reçue par vos clientes. Le design est configuré par votre prestataire."
+      >
+        <div className="space-y-6">
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-white/25 mb-3">Apple Wallet</p>
+            <AppleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-white/25 mb-3">Google Wallet</p>
+            <GoogleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
+          </div>
+        </div>
+      </SectionCard>
+
+      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
+
+      {/* 4 — Équipe */}
+      <SectionCard
+        number="4"
         title="Mon équipe"
         description="Ajoutez vos vendeuses et générez un lien d'accès pour qu'elles puissent se connecter à leur espace."
       >

@@ -7,6 +7,12 @@ interface CustomerForPass {
   email: string;
 }
 
+function hexToRgbString(hex: string): string {
+  const m = hex.replace("#", "").match(/^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+  if (!m) return hex;
+  return `rgb(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)})`;
+}
+
 /**
  * Génère un .pkpass Apple Wallet pour un client.
  *
@@ -23,8 +29,9 @@ export async function generateApplePass(
   customer: CustomerForPass,
   shop: Shop,
   visitCount: number,
-  hasActiveVoucher: boolean
+  _hasActiveVoucher: boolean
 ): Promise<Uint8Array> {
+  const s = shop as any;
   const wwdr = Buffer.from(process.env.APPLE_WWDR_CERTIFICATE!, "base64");
   const signerCert = Buffer.from(process.env.APPLE_SIGNER_CERTIFICATE!, "base64");
   const signerKey = Buffer.from(process.env.APPLE_SIGNER_KEY!, "base64");
@@ -52,12 +59,12 @@ export async function generateApplePass(
       organizationName: shop.name,
       passTypeIdentifier: process.env.APPLE_PASS_TYPE_IDENTIFIER!,
       teamIdentifier: process.env.APPLE_TEAM_IDENTIFIER!,
-      logoText: shop.name,
+      logoText: s.wallet_logo_text ?? shop.name,
       webServiceURL: `${process.env.NEXT_PUBLIC_APP_URL}/api/wallet/apple/push`,
       authenticationToken: customer.id,
-      backgroundColor: "rgb(26, 26, 46)",
-      foregroundColor: "rgb(255, 255, 255)",
-      labelColor: "rgb(232, 197, 71)",
+      backgroundColor: s.wallet_bg_color ? hexToRgbString(s.wallet_bg_color) : "rgb(26, 26, 46)",
+      foregroundColor: s.wallet_fg_color ? hexToRgbString(s.wallet_fg_color) : "rgb(255, 255, 255)",
+      labelColor: s.wallet_label_color ? hexToRgbString(s.wallet_label_color) : "rgb(232, 197, 71)",
     }
   );
 
