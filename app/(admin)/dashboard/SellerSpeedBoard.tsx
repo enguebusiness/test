@@ -27,6 +27,7 @@ interface Voucher {
   code: string;
   discount_pct: number;
   expires_at: string;
+  reward_label: string | null;
 }
 
 interface CustomerSummary {
@@ -307,6 +308,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [tagSearch, setTagSearch] = useState("");
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
+  const [confirmRedeemId, setConfirmRedeemId] = useState<string | null>(null);
   const [showProposeModal, setShowProposeModal] = useState(false);
   const [proposeNote, setProposeNote] = useState("");
   const [proposePending, setProposePending] = useState(false);
@@ -657,33 +659,62 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
 
               {/* Bons actifs */}
-              {selectedSummary.activeVouchers.map((voucher) => (
-                <div key={voucher.id}>
-                  <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
-                  <div
-                    className="flex items-center gap-3 px-5 py-3"
-                    style={{ background: "rgba(251,191,36,0.07)" }}
-                  >
-                    <Sparkles className="h-4 w-4 text-amber-400 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-amber-300">
-                        {voucher.discount_pct > 0
-                          ? `Remise -${voucher.discount_pct}% disponible`
-                          : "Récompense disponible"}
-                      </p>
-                      <p className="text-xs font-mono text-amber-500/70">{voucher.code}</p>
-                    </div>
-                    <button
-                      onClick={() => handleRedeem(voucher.id)}
-                      disabled={redeemingVoucherId === voucher.id}
-                      className="shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition-all active:scale-95 disabled:opacity-50"
-                      style={{ background: "rgba(251,191,36,0.15)", border: "0.5px solid rgba(251,191,36,0.35)", color: "rgba(253,224,71,0.95)" }}
+              {selectedSummary.activeVouchers.map((voucher) => {
+                const label = voucher.discount_pct > 0
+                  ? `-${voucher.discount_pct}% de réduction`
+                  : voucher.reward_label ?? "Cadeau offert";
+                const isConfirming = confirmRedeemId === voucher.id;
+                const isRedeeming = redeemingVoucherId === voucher.id;
+                const daysLeft = Math.ceil((new Date(voucher.expires_at).getTime() - Date.now()) / 86400000);
+                return (
+                  <div key={voucher.id}>
+                    <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
+                    <div
+                      className="px-5 py-4 space-y-3"
+                      style={{ background: "rgba(251,191,36,0.07)" }}
                     >
-                      {redeemingVoucherId === voucher.id ? "…" : "Utiliser"}
-                    </button>
+                      {/* Ligne titre */}
+                      <div className="flex items-start gap-3">
+                        <Sparkles className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-amber-300 leading-snug">{label}</p>
+                          <p className="text-xs text-amber-500/60 mt-0.5">
+                            {daysLeft <= 1 ? "Expire demain" : `Valable encore ${daysLeft} jours`}
+                          </p>
+                        </div>
+                      </div>
+                      {/* Boutons */}
+                      {isConfirming ? (
+                        <div className="flex gap-2 pl-7">
+                          <button
+                            onClick={() => setConfirmRedeemId(null)}
+                            className="flex-1 rounded-xl py-2 text-xs transition-all"
+                            style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(229,229,229,0.45)" }}
+                          >
+                            Annuler
+                          </button>
+                          <button
+                            onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }}
+                            disabled={isRedeeming}
+                            className="flex-1 rounded-xl py-2 text-xs font-bold transition-all disabled:opacity-50"
+                            style={{ background: "rgba(251,191,36,0.2)", border: "0.5px solid rgba(251,191,36,0.4)", color: "rgba(253,224,71,0.95)" }}
+                          >
+                            {isRedeeming ? "…" : "Confirmer l'utilisation"}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmRedeemId(voucher.id)}
+                          className="ml-7 w-[calc(100%-1.75rem)] rounded-xl py-2 text-xs font-semibold transition-all active:scale-95"
+                          style={{ background: "rgba(251,191,36,0.13)", border: "0.5px solid rgba(251,191,36,0.3)", color: "rgba(253,224,71,0.85)" }}
+                        >
+                          Marquer comme utilisé
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Succès (non-reward) */}
@@ -1021,10 +1052,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           {isPending ? (
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
           ) : (
-            <>
-              <Plus className="h-5 w-5" />
-              1 PASSAGE
-            </>
+            "+1 PASSAGE"
           )}
         </button>
       </div>

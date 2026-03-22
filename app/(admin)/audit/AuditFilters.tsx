@@ -216,12 +216,12 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
       <div className="glass-card rounded-xl overflow-hidden">
         {/* Header */}
         <div
-          className="grid grid-cols-[auto_80px_1fr_140px_120px] gap-0 px-4 py-2.5 text-[10px] font-medium uppercase tracking-widest text-white/25"
+          className="grid grid-cols-[auto_1fr_120px_140px_100px] gap-0 px-4 py-2.5 text-[10px] font-medium uppercase tracking-widest text-white/25"
           style={{ borderBottom: "0.5px solid rgba(229,229,229,0.08)" }}
         >
           <span className="pr-4">Action</span>
-          <span>Rôle</span>
-          <span>Détail</span>
+          <span>Cliente</span>
+          <span>Vendeuse</span>
           <span>Date</span>
           <span>IP</span>
         </div>
@@ -235,22 +235,20 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
         {filtered.map((log, idx) => {
           const style = ACTION_LABELS[log.action] ?? { label: log.action, dot: "bg-white/20" };
           const meta = (log.metadata as Record<string, unknown>) ?? {};
-          const baseDetail =
+          const clientDetail =
             (meta.customer_email as string) ??
             (meta.email as string) ??
             (meta.name as string) ??
             (log.resource_id ? log.resource_id.slice(0, 12) + "…" : "—");
-          const sellerParts = [meta.added_by, meta.store_location].filter(Boolean);
-          const detail = sellerParts.length
-            ? `${baseDetail} — ${sellerParts.join(", ")}`
-            : baseDetail;
+          const sellerName = (meta.added_by as string) ?? null;
+          const sellerCity = (meta.store_location as string) ?? null;
 
           const isAlert = log.action === "alert.mass_delete";
 
           return (
             <div
               key={log.id}
-              className="grid grid-cols-[auto_80px_1fr_140px_120px] items-center gap-0 px-4 py-3"
+              className="grid grid-cols-[auto_1fr_120px_140px_100px] items-center gap-0 px-4 py-3"
               style={{
                 borderTop: idx > 0 ? "0.5px solid rgba(229,229,229,0.06)" : undefined,
                 background: isAlert ? "rgba(239,68,68,0.05)" : undefined,
@@ -261,10 +259,20 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
                 <div className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} />
                 <span className="text-[11px] text-white/60 whitespace-nowrap">{style.label}</span>
               </div>
-              {/* Rôle */}
-              <span className="text-[11px] text-white/35">{log.user_role ?? "—"}</span>
-              {/* Détail */}
-              <span className="text-[11px] text-white/55 truncate pr-4">{detail}</span>
+              {/* Cliente */}
+              <span className="text-[11px] text-white/55 truncate pr-4">{clientDetail}</span>
+              {/* Vendeuse */}
+              <div className="pr-3 min-w-0">
+                {sellerName ? (
+                  <p className="text-[11px] text-white/60 truncate">{sellerName}</p>
+                ) : null}
+                {sellerCity ? (
+                  <p className="text-[10px] text-white/25 truncate">{sellerCity}</p>
+                ) : null}
+                {!sellerName && !sellerCity && (
+                  <span className="text-[11px] text-white/20">—</span>
+                )}
+              </div>
               {/* Date */}
               <span className="text-[11px] text-white/30 whitespace-nowrap">
                 {relativeTime(log.created_at)}
