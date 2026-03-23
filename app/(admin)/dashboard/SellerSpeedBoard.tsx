@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Camera, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, Gift, MailX } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, Gift, MailX, QrCode } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -66,170 +66,21 @@ const SPEND_RANGES = [
   { value: "200+", label: "200€ +" },
 ] as const;
 
-// ─── Jauge passages ──────────────────────────────────────────────────────────
-
-function VisitGauge({ count, threshold }: { count: number; threshold: number }) {
-  const progress = count % threshold;
-  const isReward = count > 0 && count % threshold === 0;
-  const pct = isReward ? 100 : (progress / threshold) * 100;
-
-  if (isReward) {
-    return (
-      <div
-        className="flex items-center gap-3 rounded-xl px-4 py-3"
-        style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
-      >
-        <Sparkles className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
-        <div>
-          <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Récompense débloquée !</p>
-          <p className="text-xs" style={{ color: "#B45309" }}>{count} visites atteintes</p>
-        </div>
-      </div>
-    );
-  }
-
-  const remaining = threshold - progress;
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-end justify-between">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-4xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{count}</span>
-          <span className="text-sm font-medium" style={{ color: "#AEAEB2" }}>/ {threshold}</span>
-        </div>
-        <span
-          className="text-xs font-medium rounded-full px-2.5 py-1"
-          style={{ background: "#F2F2F7", color: "#8E8E93" }}
-        >
-          encore {remaining} passage{remaining > 1 ? "s" : ""}
-        </span>
-      </div>
-
-      {/* Barre de progression */}
-      <div className="relative h-3 rounded-full overflow-hidden" style={{ background: "#F2F2F7" }}>
-        <div
-          className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
-          style={{
-            width: `${pct}%`,
-            background: pct > 70
-              ? "linear-gradient(90deg, #34C759, #30D158)"
-              : "linear-gradient(90deg, #5865F2, #818CF8)",
-          }}
-        />
-      </div>
-
-      {/* Marqueurs */}
-      <div className="flex gap-1">
-        {Array.from({ length: threshold }).map((_, i) => (
-          <div
-            key={i}
-            className="h-1.5 flex-1 rounded-full transition-all duration-300"
-            style={{ background: i < progress ? "#5865F2" : "#E5E5EA" }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── Modal Nouveau client (bottom-sheet) ────────────────────────────────────
-
-function NewCustomerModal({
-  shopId,
-  onClose,
-  onCreated,
-}: {
-  shopId: string;
-  onClose: () => void;
-  onCreated: (customerId: string) => void;
-}) {
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = () => {
-    if (!email) { setError("L'email est requis"); return; }
-    setError(null);
-    startTransition(async () => {
-      const res = await fetch("/api/customers/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email, marketingAccepted: true }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "Erreur"); return; }
-      onCreated(data.customerId);
-    });
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg space-y-4 rounded-t-3xl p-6 pb-10"
-        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Handle */}
-        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
-
-        <div className="flex items-center justify-between pt-1">
-          <h2 className="text-lg font-semibold" style={{ color: "#1C1C1E" }}>Nouvelle cliente</h2>
-          <button
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
-            style={{ color: "#8E8E93" }}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {[
-            { value: firstName, setter: setFirstName, placeholder: "Prénom", type: "text", autoFocus: true },
-            { value: lastName, setter: setLastName, placeholder: "Nom de famille", type: "text", autoFocus: false },
-            { value: email, setter: setEmail, placeholder: "Adresse email", type: "email", autoFocus: false },
-          ].map(({ value, setter, placeholder, type, autoFocus }) => (
-            <input
-              key={placeholder}
-              type={type}
-              value={value}
-              onChange={(e) => setter(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && placeholder === "Adresse email" && handleSubmit()}
-              placeholder={placeholder}
-              autoFocus={autoFocus}
-              className="w-full rounded-xl px-4 py-4 text-base outline-none placeholder:text-[#AEAEB2]"
-              style={{
-                background: "#FAFAFA",
-                border: "1px solid #E5E5EA",
-                color: "#1C1C1E",
-              }}
-            />
-          ))}
-        </div>
-
-        {error && (
-          <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}>
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {error}
-          </p>
-        )}
-
-        <button
-          onClick={handleSubmit}
-          disabled={isPending}
-          className="w-full rounded-xl py-4 text-base font-bold transition-all active:scale-[0.98] disabled:opacity-60"
-          style={{ background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }}
-        >
-          {isPending ? "Enregistrement…" : "Créer et sélectionner"}
-        </button>
-      </div>
-    </div>
-  );
+function getTagEmoji(tag: string): string {
+  const t = tag.toLowerCase();
+  if (/haut|top|shirt|pull|chemise|t-shirt|tshirt|blouse/.test(t)) return "👕";
+  if (/robe|combinaison/.test(t)) return "👗";
+  if (/bas|pantalon|jean|short|jupe/.test(t)) return "👖";
+  if (/veste|manteau|blouson|cardigan|parka/.test(t)) return "🧥";
+  if (/chaussure|botte|sneaker|escarpin|ballerine/.test(t)) return "👟";
+  if (/sac|maroquin|pochette|cabas/.test(t)) return "👜";
+  if (/bijou|collier|bracelet|bague|montre/.test(t)) return "💍";
+  if (/accessoire|ceinture|foulard|écharpe|chapeau/.test(t)) return "🧣";
+  if (/parfum|beauté|cosmétique|maquillage|soin/.test(t)) return "💄";
+  if (/cadeau|gift|carte/.test(t)) return "🎁";
+  if (/lingerie|sous-vêtement/.test(t)) return "👙";
+  if (/sport|yoga|fitness/.test(t)) return "🏋️";
+  return "🛍️";
 }
 
 // ─── Tag tree (3 niveaux) ────────────────────────────────────────────────────
@@ -267,25 +118,91 @@ function parseTagTree(tags: string[]): TagTreeNode[] {
   }));
 }
 
-// Tous les tags sous forme plate pour la recherche
-function allLeafTags(tree: TagTreeNode[]): string[] {
-  const result: string[] = [];
-  for (const { parent, children } of tree) {
-    if (children.length === 0) {
-      result.push(parent);
-    } else {
-      for (const { name: child, grandchildren } of children) {
-        if (grandchildren.length === 0) {
-          result.push(`${parent} > ${child}`);
-        } else {
-          for (const gc of grandchildren) {
-            result.push(`${parent} > ${child} > ${gc}`);
-          }
-        }
-      }
-    }
-  }
-  return result;
+// ─── Modal Nouvelle cliente ──────────────────────────────────────────────────
+
+function NewCustomerModal({
+  shopId,
+  onClose,
+  onCreated,
+}: {
+  shopId: string;
+  onClose: () => void;
+  onCreated: (customerId: string) => void;
+}) {
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = () => {
+    if (!email) { setError("L'email est requis"); return; }
+    setError(null);
+    startTransition(async () => {
+      const res = await fetch("/api/customers/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName, lastName, email, marketingAccepted: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Erreur"); return; }
+      onCreated(data.customerId);
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div
+        className="w-full max-w-lg space-y-4 rounded-t-3xl p-6 pb-10"
+        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+        <div className="flex items-center justify-between pt-1">
+          <h2 className="text-lg font-semibold" style={{ color: "#1C1C1E" }}>Nouvelle cliente</h2>
+          <button
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F2F2F7]"
+            style={{ color: "#8E8E93" }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="space-y-3">
+          {[
+            { value: firstName, setter: setFirstName, placeholder: "Prénom", type: "text", autoFocus: true },
+            { value: lastName, setter: setLastName, placeholder: "Nom de famille", type: "text", autoFocus: false },
+            { value: email, setter: setEmail, placeholder: "Adresse email", type: "email", autoFocus: false },
+          ].map(({ value, setter, placeholder, type, autoFocus }) => (
+            <input
+              key={placeholder}
+              type={type}
+              value={value}
+              onChange={(e) => setter(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && placeholder === "Adresse email" && handleSubmit()}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              className="w-full rounded-xl px-4 py-4 text-base outline-none placeholder:text-[#AEAEB2]"
+              style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+            />
+          ))}
+        </div>
+        {error && (
+          <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}>
+            <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+          </p>
+        )}
+        <button
+          onClick={handleSubmit}
+          disabled={isPending}
+          className="w-full rounded-full py-4 text-base font-bold transition-all disabled:opacity-60"
+          style={{ background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }}
+        >
+          {isPending ? "Enregistrement…" : "Créer et sélectionner"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // ─── Main component ──────────────────────────────────────────────────────────
@@ -301,7 +218,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [spendRange, setSpendRange] = useState<string | null>(null);
   const [expandedParent, setExpandedParent] = useState<string | null>(null);
   const [expandedChild, setExpandedChild] = useState<string | null>(null);
-  const [tagSearch, setTagSearch] = useState("");
   const [visitState, setVisitState] = useState<VisitState>({ status: "idle" });
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId] = useState<string | null>(null);
@@ -339,7 +255,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setSpendRange(null);
     setExpandedParent(null);
     setExpandedChild(null);
-    setTagSearch("");
     setVisitState({ status: "idle" });
     const res = await fetch(`/api/customers/${customerId}/summary`);
     const data = await res.json();
@@ -353,15 +268,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   };
 
   const tagTree = parseTagTree(visitTags);
-  const allTags = allLeafTags(tagTree);
-  const filteredTags = tagSearch.trim().length >= 1
-    ? allTags.filter((t) => t.toLowerCase().includes(tagSearch.toLowerCase()))
-    : [];
 
-  const isTagActive = (tag: string) =>
-    selectedTags.some((t) => t === tag || t.startsWith(`${tag} > `));
-
-  const isParentActive = (parent: string) => isTagActive(parent);
+  const isParentActive = (parent: string) =>
+    selectedTags.some((t) => t === parent || t.startsWith(`${parent} > `));
 
   const isChildActive = (parent: string, child: string) => {
     const prefix = `${parent} > ${child}`;
@@ -401,13 +310,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     );
   };
 
-  const selectTagDirect = (tag: string) => {
-    setSelectedTags((prev) => {
-      const isOn = prev.includes(tag);
-      return isOn ? prev.filter((t) => t !== tag) : [...prev, tag];
-    });
-  };
-
   const handleAddVisit = (force = false) => {
     if (!selectedSummary) return;
     startTransition(async () => {
@@ -436,7 +338,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       setSelectedTags([]);
       setSpendRange(null);
       setExpandedParent(null);
-      setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
+      setSelectedSummary((prev) =>
+        prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev
+      );
     });
   };
 
@@ -470,27 +374,33 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
   const customer = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
+  const progress = currentCount % rewardThreshold;
+  const isReward = currentCount > 0 && currentCount % rewardThreshold === 0;
+  const canRecord = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation";
+  const hasVoucher = (selectedSummary?.activeVouchers.length ?? 0) > 0;
 
   // ─── Overlay récompense ──────────────────────────────────────────────────
 
   if (visitState.status === "success" && visitState.isReward) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center"
-        style={{ background: "#FFF9E6" }}>
-        <div
-          className="mb-6 flex h-24 w-24 items-center justify-center rounded-full"
-          style={{ background: "#FDE68A", fontSize: 48 }}
-        >
+      <div
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center"
+        style={{ background: "#FFF9E6" }}
+      >
+        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full text-5xl"
+          style={{ background: "#FDE68A" }}>
           🎉
         </div>
-        <h1 className="text-3xl font-black mb-2" style={{ color: "#92610A" }}>Récompense<br />débloquée !</h1>
-        <p className="mb-12 text-base" style={{ color: "#B45309" }}>
-          {visitState.visitCount} visites — le bon a été envoyé par email.
+        <h1 className="text-3xl font-black mb-2" style={{ color: "#92610A" }}>
+          Récompense<br />débloquée !
+        </h1>
+        <p className="mb-12" style={{ color: "#B45309" }}>
+          {visitState.visitCount} visites — le bon a été envoyé.
         </p>
         <button
           onClick={() => { setVisitState({ status: "idle" }); selectCustomer(selectedSummary!.customer.id); }}
-          className="w-full max-w-xs rounded-2xl py-5 text-lg font-bold shadow-lg active:scale-95 transition-all mb-4"
-          style={{ background: "#FFFFFF", border: "1px solid #FDE68A", color: "#92610A" }}
+          className="w-full max-w-xs rounded-full py-5 text-lg font-black text-white mb-4"
+          style={{ background: "linear-gradient(90deg, #22C55E, #16A34A)" }}
         >
           APPLIQUER LA REMISE
         </button>
@@ -505,31 +415,42 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     );
   }
 
-  const canRecord = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation";
-
   return (
-    <div className="flex h-full flex-col">
-      {/* ─── Zone scrollable ─────────────────────────────────────────────── */}
-      <div className="flex-1 space-y-4 overflow-y-auto overscroll-none pb-28 pt-1">
+    <div className="relative flex h-full flex-col">
+      {/* Décoration de fond */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <svg className="absolute -top-16 -left-16 h-56 w-56 opacity-[0.05]" viewBox="0 0 224 224" fill="none">
+          {[95, 72, 49, 26].map((r) => (
+            <circle key={r} cx="112" cy="112" r={r} stroke="#1C1C1E" strokeWidth="1.5" />
+          ))}
+        </svg>
+        <svg className="absolute -bottom-16 -right-16 h-56 w-56 opacity-[0.05]" viewBox="0 0 224 224" fill="none">
+          {[95, 72, 49, 26].map((r) => (
+            <circle key={r} cx="112" cy="112" r={r} stroke="#1C1C1E" strokeWidth="1.5" />
+          ))}
+        </svg>
+      </div>
 
-        {/* Barre de recherche */}
+      {/* Zone scrollable */}
+      <div className="relative z-10 flex-1 overflow-y-auto overscroll-none space-y-4 pb-6">
+
+        {/* Barre de recherche + SCANNER */}
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 pointer-events-none" style={{ color: "#AEAEB2" }} />
+            <Search
+              className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
+              style={{ color: "#AEAEB2" }}
+            />
             <input
               type="search"
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
               onFocus={() => query.length >= 2 && setShowDropdown(true)}
               onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
-              placeholder="Prénom ou email de la cliente…"
+              placeholder="Rechercher un client…"
               autoComplete="off"
-              className="w-full rounded-2xl py-4 pl-12 pr-4 text-base outline-none transition-colors placeholder:text-[#AEAEB2]"
-              style={{
-                background: "#FAFAFA",
-                border: "1px solid #E5E5EA",
-                color: "#1C1C1E",
-              }}
+              className="w-full rounded-full py-3 pl-10 pr-4 text-sm outline-none placeholder:text-[#AEAEB2] bg-white"
+              style={{ border: "1px solid #E5E5EA", color: "#1C1C1E" }}
             />
             {loadingSearch && (
               <span
@@ -539,20 +460,20 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             )}
           </div>
 
-          {/* QR */}
+          {/* Bouton SCANNER */}
           <button
             onClick={() => setShowQR(true)}
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors hover:bg-[#F2F2F7] active:scale-95"
-            style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
-            aria-label="Scanner QR Code"
+            className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95"
+            style={{ background: "#1C1C1E" }}
           >
-            <Camera className="h-6 w-6" style={{ color: "#8E8E93" }} />
+            <QrCode className="h-4 w-4" />
+            <span className="hidden xs:inline">SCANNER</span>
           </button>
 
           {/* Dropdown résultats */}
           {showDropdown && searchResults.length > 0 && (
             <div
-              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl overflow-hidden"
+              className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl overflow-hidden"
               style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}
             >
               {searchResults.map((c, idx) => (
@@ -563,17 +484,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
                 >
                   <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold"
                     style={{ background: "#EEF0FF", color: "#5865F2" }}
                   >
                     {customerInitial(c)}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{formatCustomerName(c)}</p>
                     <p className="truncate text-xs" style={{ color: "#8E8E93" }}>{c.email}</p>
                   </div>
                   <span
-                    className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
+                    className="rounded-full px-2 py-0.5 text-[10px] font-bold"
                     style={{ background: "#EEF0FF", color: "#5865F2" }}
                   >
                     {c.visit_count}v
@@ -584,8 +505,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
           {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
             <div
-              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl px-4 py-3 text-sm"
-              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: "#8E8E93" }}
+              className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl px-4 py-3 text-sm bg-white"
+              style={{ border: "1px solid #E5E5EA", color: "#8E8E93" }}
             >
               Aucun résultat — créer une nouvelle cliente ?
             </div>
@@ -594,7 +515,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
         {/* Chargement */}
         {loadingCustomer && (
-          <div className="flex items-center justify-center py-16">
+          <div className="flex justify-center py-12">
             <span
               className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
               style={{ borderColor: "#E5E5EA", borderTopColor: "#5865F2" }}
@@ -602,134 +523,186 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           </div>
         )}
 
-        {/* ─── Carte cliente ─────────────────────────────────────────────── */}
-        {selectedSummary && !loadingCustomer && (
-          <div className="space-y-3">
-
-            {/* En-tête + jauge */}
+        {/* État vide */}
+        {!selectedSummary && !loadingCustomer && (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
             <div
-              className="rounded-2xl overflow-hidden"
-              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+              className="mb-4 flex h-16 w-16 items-center justify-center rounded-full"
+              style={{ background: "#EEF0FF" }}
             >
-              {/* Identité */}
-              <div className="flex items-center gap-4 px-5 pt-5 pb-4">
-                <div
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-black"
-                  style={{ background: "#EEF0FF", color: "#5865F2" }}
-                >
-                  {customerInitial(customer!)}
+              <Search className="h-7 w-7" style={{ color: "#5865F2" }} />
+            </div>
+            <p className="text-sm font-medium" style={{ color: "#8E8E93" }}>
+              Recherchez ou scannez une cliente
+            </p>
+          </div>
+        )}
+
+        {/* ─── Contenu cliente ───────────────────────────────────────── */}
+        {selectedSummary && !loadingCustomer && (
+          <div className="space-y-4">
+
+            {/* Ligne 1 : Carte cliente + Bon / Jauge points */}
+            <div className="grid grid-cols-2 gap-3">
+
+              {/* Carte cliente */}
+              <div className="bento-card p-4">
+                <div className="flex items-start justify-between mb-3">
+                  <p className="text-[9px] font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                    ID client
+                  </p>
+                  <button
+                    onClick={() => { setSelectedSummary(null); setQuery(""); setVisitState({ status: "idle" }); }}
+                    className="flex h-5 w-5 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7] -mr-1 -mt-1"
+                    style={{ color: "#AEAEB2" }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-lg font-bold truncate leading-tight" style={{ color: "#1C1C1E" }}>{formatCustomerName(customer!)}</p>
-                  <p className="text-xs truncate mt-0.5" style={{ color: "#8E8E93" }}>{customer!.email}</p>
-                </div>
-                <button
-                  onClick={() => { setSelectedSummary(null); setQuery(""); }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
-                  style={{ color: "#8E8E93" }}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              {(customer!.unsubscribed_at || selectedSummary.avgValueScore != null) && (
-                <div className="px-5 pb-3 flex flex-wrap gap-1.5">
-                  {customer!.unsubscribed_at && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium"
-                      style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}
-                    >
-                      <MailX className="h-3 w-3" />
-                      Désinscrite — aucun email ne sera envoyé
-                    </span>
-                  )}
+
+                <div className="flex flex-col items-center text-center gap-2">
+                  <div
+                    className="flex h-14 w-14 items-center justify-center rounded-full text-2xl font-black text-white"
+                    style={{ background: "#5865F2" }}
+                  >
+                    {customerInitial(customer!)}
+                  </div>
+                  <div className="leading-tight">
+                    {customer!.last_name && (
+                      <p className="font-black text-base" style={{ color: "#1C1C1E" }}>
+                        {customer!.last_name.toUpperCase()}
+                      </p>
+                    )}
+                    <p className="font-semibold text-sm" style={{ color: "#48484A" }}>
+                      {customer!.first_name ?? customer!.email.split("@")[0]}
+                    </p>
+                  </div>
+
                   {selectedSummary.avgValueScore != null && (() => {
                     const tier = getValueTier(selectedSummary.avgValueScore!);
                     return (
                       <span
-                        className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold"
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
                         style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}
                       >
-                        {tier.label}
+                        ◈ {tier.label}
                       </span>
                     );
                   })()}
+
+                  {customer!.unsubscribed_at && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium"
+                      style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}
+                    >
+                      <MailX className="h-2.5 w-2.5" /> Désinscrite
+                    </span>
+                  )}
                 </div>
-              )}
-
-              {/* Séparateur */}
-              <div style={{ borderTop: "1px solid #E5E5EA" }} />
-
-              {/* Jauge */}
-              <div className="px-5 py-4">
-                <VisitGauge count={currentCount} threshold={rewardThreshold} />
               </div>
 
-              {/* Bons actifs */}
-              {selectedSummary.activeVouchers.map((voucher) => {
+              {/* Bon actif (dark navy) ou jauge points */}
+              {hasVoucher ? (() => {
+                const voucher = selectedSummary.activeVouchers[0];
                 const label = voucher.discount_pct > 0
                   ? `-${voucher.discount_pct}% de réduction`
                   : voucher.reward_label ?? "Cadeau offert";
                 const isConfirming = confirmRedeemId === voucher.id;
                 const isRedeeming = redeemingVoucherId === voucher.id;
-                const daysLeft = Math.ceil((new Date(voucher.expires_at).getTime() - Date.now()) / 86400000);
                 return (
-                  <div key={voucher.id}>
-                    <div style={{ borderTop: "1px solid #E5E5EA" }} />
-                    <div
-                      className="px-5 py-4 space-y-3"
-                      style={{ background: "#FFF9E6" }}
-                    >
-                      {/* Ligne titre */}
-                      <div className="flex items-start gap-3">
-                        <Sparkles className="h-4 w-4 shrink-0 mt-0.5" style={{ color: "#FF9500" }} />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold leading-snug" style={{ color: "#92610A" }}>{label}</p>
-                          <p className="text-xs mt-0.5" style={{ color: "#B45309" }}>
-                            {daysLeft <= 1 ? "Expire demain" : `Valable encore ${daysLeft} jours`}
-                          </p>
-                        </div>
-                      </div>
-                      {/* Boutons */}
-                      {isConfirming ? (
-                        <div className="flex gap-2 pl-7">
+                  <div className="flex flex-col rounded-2xl p-4" style={{ background: "#0F172A" }}>
+                    <div className="flex items-start justify-between mb-1">
+                      <span className="text-2xl">🎁</span>
+                    </div>
+                    <p className="flex-1 text-sm font-black leading-tight text-white my-2">
+                      {label} !
+                    </p>
+                    {isConfirming ? (
+                      <div className="space-y-2">
+                        <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                        <div className="flex gap-1">
                           <button
                             onClick={() => setConfirmRedeemId(null)}
-                            className="flex-1 rounded-xl py-2 text-xs transition-all"
-                            style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
+                            className="flex-1 rounded-full py-1.5 text-[10px] font-medium"
+                            style={{ border: "1px solid rgba(255,255,255,0.2)", color: "rgba(255,255,255,0.5)" }}
                           >
-                            Annuler
+                            Non
                           </button>
                           <button
                             onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }}
                             disabled={isRedeeming}
-                            className="flex-1 rounded-xl py-2 text-xs font-bold transition-all disabled:opacity-50"
-                            style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}
+                            className="flex-1 rounded-full py-1.5 text-[10px] font-black text-[#1C1C1E] disabled:opacity-50"
+                            style={{ background: "#F59E0B" }}
                           >
-                            {isRedeeming ? "…" : "Confirmer l'utilisation"}
+                            Oui
                           </button>
                         </div>
-                      ) : (
-                        <button
-                          onClick={() => setConfirmRedeemId(voucher.id)}
-                          className="ml-7 w-[calc(100%-1.75rem)] rounded-xl py-2 text-xs font-semibold transition-all active:scale-95"
-                          style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}
-                        >
-                          Marquer comme utilisé
-                        </button>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmRedeemId(voucher.id)}
+                        className="w-full rounded-full py-2.5 text-[11px] font-black uppercase tracking-wide text-[#1C1C1E]"
+                        style={{ background: "#F59E0B" }}
+                      >
+                        MARQUER DONNÉ
+                      </button>
+                    )}
                   </div>
                 );
-              })}
+              })() : (
+                isReward ? (
+                  <div
+                    className="bento-card flex flex-col items-center justify-center gap-2 p-4 text-center"
+                    style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}
+                  >
+                    <Sparkles className="h-8 w-8" style={{ color: "#FF9500" }} />
+                    <p className="text-sm font-black leading-tight" style={{ color: "#92610A" }}>
+                      Remise<br />disponible !
+                    </p>
+                  </div>
+                ) : (
+                  <div className="bento-card flex flex-col p-4">
+                    <p className="mb-1 text-[9px] font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                      Points
+                    </p>
+                    <div className="flex items-baseline gap-0.5 mb-0.5">
+                      <span className="text-4xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>
+                        {progress}
+                      </span>
+                      <span className="text-lg font-black" style={{ color: "#AEAEB2" }}>
+                        /{rewardThreshold}
+                      </span>
+                    </div>
+                    <p className="mb-3 text-xs" style={{ color: "#8E8E93" }}>points</p>
+                    {(() => {
+                      const blocks = Math.min(rewardThreshold, 10);
+                      const filled = rewardThreshold <= 10
+                        ? progress
+                        : Math.round((progress / rewardThreshold) * blocks);
+                      return (
+                        <div className="mt-auto flex gap-0.5">
+                          {Array.from({ length: blocks }).map((_, i) => (
+                            <div
+                              key={i}
+                              className="h-2.5 flex-1 rounded-sm transition-colors"
+                              style={{ background: i < filled ? "#5865F2" : "#E5E5EA" }}
+                            />
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )
+              )}
             </div>
 
-            {/* Succès (non-reward) */}
+            {/* Messages de statut */}
             {visitState.status === "success" && !visitState.isReward && (
               <div
-                className="flex items-center gap-3 rounded-2xl px-5 py-4"
+                className="flex items-center gap-3 rounded-2xl px-4 py-3.5"
                 style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
               >
-                <Check className="h-6 w-6 shrink-0" style={{ color: "#34C759" }} />
+                <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
                 <div>
                   <p className="text-sm font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
                   <p className="text-xs" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
@@ -737,10 +710,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             )}
 
-            {/* Confirmation doublon */}
             {visitState.status === "requiresConfirmation" && (
               <div
-                className="rounded-2xl px-5 py-4 space-y-3"
+                className="rounded-2xl px-4 py-4 space-y-3"
                 style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
               >
                 <div className="flex items-center gap-2">
@@ -749,13 +721,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                     Déjà enregistrée il y a {visitState.minutesAgo} min
                   </p>
                 </div>
-                <p className="text-xs" style={{ color: "#B45309" }}>
-                  Vous êtes sûr de vouloir comptabiliser un deuxième passage ?
-                </p>
-                <div className="flex gap-2 pt-1">
+                <p className="text-xs" style={{ color: "#B45309" }}>Confirmer un 2ème passage ?</p>
+                <div className="flex gap-2">
                   <button
                     onClick={() => setVisitState({ status: "idle" })}
-                    className="flex-1 rounded-xl py-3 text-sm font-medium transition-all active:scale-95"
+                    className="flex-1 rounded-full py-2.5 text-sm font-medium"
                     style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
                   >
                     Annuler
@@ -763,7 +733,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   <button
                     onClick={() => handleAddVisit(true)}
                     disabled={isPending}
-                    className="flex-1 rounded-xl py-3 text-sm font-bold transition-all active:scale-95 disabled:opacity-60"
+                    className="flex-1 rounded-full py-2.5 text-sm font-bold disabled:opacity-60"
                     style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}
                   >
                     {isPending ? "…" : "Confirmer"}
@@ -772,10 +742,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             )}
 
-            {/* Erreur */}
             {visitState.status === "error" && (
               <div
-                className="flex items-center gap-3 rounded-2xl px-5 py-4"
+                className="flex items-center gap-3 rounded-2xl px-4 py-3.5"
                 style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
               >
                 <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
@@ -783,205 +752,139 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             )}
 
-            {/* ─── Catégorie d'achat (méga-menu 3 niveaux) ─────────────── */}
+            {/* Grille catégories */}
             {tagTree.length > 0 && (
-              <div
-                className="rounded-2xl overflow-hidden"
-                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-              >
-                {/* Header */}
-                <div className="flex items-center justify-between px-5 py-3.5">
-                  <div className="flex items-center gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-                      Catégorie d&apos;achat
-                    </p>
-                    {selectedTags.length > 0 && (
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                        style={{ background: "#EEF0FF", color: "#5865F2" }}
+              <div className="bento-card p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                    Achats catégorisés
+                  </p>
+                  {selectedTags.length > 0 && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                      style={{ background: "#EEF0FF", color: "#5865F2" }}
+                    >
+                      {selectedTags.length}
+                    </span>
+                  )}
+                </div>
+
+                {/* Niveau 1 — grille boutons carrés avec emoji */}
+                <div className="grid grid-cols-3 gap-2">
+                  {tagTree.map(({ parent, children }) => {
+                    const active = isParentActive(parent);
+                    const expanded = expandedParent === parent;
+                    return (
+                      <button
+                        key={parent}
+                        onClick={() => toggleParent(parent, children.length > 0)}
+                        className="flex flex-col items-center justify-center gap-1 rounded-xl p-2.5 transition-all active:scale-95"
+                        style={{
+                          aspectRatio: "1",
+                          background: active ? "#5865F2" : "#FAFAFA",
+                          border: active ? "none" : "1px solid #E5E5EA",
+                        }}
                       >
-                        {selectedTags.length}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px]" style={{ color: "#AEAEB2" }}>optionnel</span>
+                        <span className="text-xl leading-none">{getTagEmoji(parent)}</span>
+                        <span
+                          className="w-full truncate px-0.5 text-center text-[10px] font-semibold leading-tight"
+                          style={{ color: active ? "#FFFFFF" : "#1C1C1E" }}
+                        >
+                          {parent}
+                        </span>
+                        {children.length > 0 && (
+                          <ChevronDown
+                            className={cn("h-2.5 w-2.5 -mt-0.5 transition-transform", expanded && "rotate-180")}
+                            style={{ color: active ? "rgba(255,255,255,0.6)" : "#AEAEB2" }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Barre de recherche */}
-                <div className="px-4 pb-3">
-                  <input
-                    type="text"
-                    value={tagSearch}
-                    onChange={(e) => setTagSearch(e.target.value)}
-                    placeholder="Rechercher une catégorie…"
-                    className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none placeholder:text-[#AEAEB2]"
-                    style={{
-                      background: "#FAFAFA",
-                      border: "1px solid #E5E5EA",
-                      color: "#1C1C1E",
-                    }}
-                  />
-                </div>
-
-                {/* Mode recherche : liste plate filtrée */}
-                {tagSearch.trim().length >= 1 ? (
-                  <div
-                    className="px-4 pb-4"
-                    style={{ borderTop: "1px solid #F2F2F7" }}
-                  >
-                    {filteredTags.length === 0 ? (
-                      <p className="text-xs py-2" style={{ color: "#AEAEB2" }}>Aucun résultat</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2 pt-3">
-                        {filteredTags.map((tag) => {
-                          const active = selectedTags.includes(tag);
+                {/* Niveau 2 — sous-catégories */}
+                {expandedParent && (() => {
+                  const parentNode = tagTree.find((n) => n.parent === expandedParent);
+                  if (!parentNode?.children.length) return null;
+                  return (
+                    <div className="mt-3 pt-3" style={{ borderTop: "1px solid #F2F2F7" }}>
+                      <p className="mb-2 text-[9px] font-medium" style={{ color: "#AEAEB2" }}>
+                        {expandedParent} <span style={{ color: "#E5E5EA" }}>›</span>
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {parentNode.children.map(({ name: child, grandchildren }) => {
+                          const active = isChildActive(expandedParent, child);
                           return (
                             <button
-                              key={tag}
-                              onClick={() => selectTagDirect(tag)}
-                              className="rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95"
-                              style={
-                                active
-                                  ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
-                                  : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
-                              }
+                              key={child}
+                              onClick={() => toggleChild(expandedParent, child, grandchildren.length > 0)}
+                              className="rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+                              style={active
+                                ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
+                                : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
                             >
-                              {tag}
+                              {child}
+                              {grandchildren.length > 0 && (
+                                <ChevronDown
+                                  className={cn("ml-1 inline h-2.5 w-2.5 transition-transform", expandedChild === child && "rotate-180")}
+                                />
+                              )}
                             </button>
                           );
                         })}
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    {/* Niveau 1 : Grille parents */}
-                    <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-3">
-                      {tagTree.map(({ parent, children }) => {
-                        const active = isParentActive(parent);
-                        const expanded = expandedParent === parent;
-                        return (
-                          <button
-                            key={parent}
-                            onClick={() => toggleParent(parent, children.length > 0)}
-                            className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition-all active:scale-95"
-                            style={
-                              active
-                                ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
-                                : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
-                            }
-                          >
-                            <span className="truncate">{parent}</span>
-                            {children.length > 0 && (
-                              <ChevronDown
-                                className={cn(
-                                  "h-3.5 w-3.5 shrink-0 ml-1.5 transition-transform duration-200",
-                                  expanded && "rotate-180"
-                                )}
-                              />
-                            )}
-                          </button>
-                        );
-                      })}
                     </div>
+                  );
+                })()}
 
-                    {/* Niveau 2 : Sous-catégories */}
-                    {expandedParent && (() => {
-                      const parentNode = tagTree.find((n) => n.parent === expandedParent);
-                      if (!parentNode || !parentNode.children.length) return null;
-                      return (
-                        <div className="px-4 pb-3 pt-3" style={{ borderTop: "1px solid #F2F2F7" }}>
-                          <p className="mb-2.5 text-[10px] font-medium" style={{ color: "#AEAEB2" }}>
-                            {expandedParent} <span style={{ color: "#E5E5EA" }}>›</span>
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {parentNode.children.map(({ name: child, grandchildren }) => {
-                              const active = isChildActive(expandedParent, child);
-                              const expanded2 = expandedChild === child;
-                              return (
-                                <button
-                                  key={child}
-                                  onClick={() => toggleChild(expandedParent, child, grandchildren.length > 0)}
-                                  className="flex items-center gap-1 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all active:scale-95"
-                                  style={
-                                    active
-                                      ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
-                                      : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
-                                  }
-                                >
-                                  {child}
-                                  {grandchildren.length > 0 && (
-                                    <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", expanded2 && "rotate-180")} />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Niveau 3 : Petits-enfants */}
-                    {expandedParent && expandedChild && (() => {
-                      const parentNode = tagTree.find((n) => n.parent === expandedParent);
-                      const childNode = parentNode?.children.find((c) => c.name === expandedChild);
-                      if (!childNode || !childNode.grandchildren.length) return null;
-                      return (
-                        <div className="px-4 pb-4 pt-3" style={{ borderTop: "1px solid #F2F2F7" }}>
-                          <p className="mb-2.5 text-[10px] font-medium" style={{ color: "#AEAEB2" }}>
-                            {expandedParent} <span style={{ color: "#E5E5EA" }}>›</span> {expandedChild} <span style={{ color: "#E5E5EA" }}>›</span>
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {childNode.grandchildren.map((gc) => {
-                              const active = isGrandchildActive(expandedParent, expandedChild, gc);
-                              return (
-                                <button
-                                  key={gc}
-                                  onClick={() => toggleGrandchild(expandedParent, expandedChild, gc)}
-                                  className="rounded-full px-3 py-1 text-xs font-medium transition-all active:scale-95"
-                                  style={
-                                    active
-                                      ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
-                                      : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
-                                  }
-                                >
-                                  {gc}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </>
-                )}
+                {/* Niveau 3 — petits-enfants */}
+                {expandedParent && expandedChild && (() => {
+                  const parentNode = tagTree.find((n) => n.parent === expandedParent);
+                  const childNode = parentNode?.children.find((c) => c.name === expandedChild);
+                  if (!childNode?.grandchildren.length) return null;
+                  return (
+                    <div className="mt-2 pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
+                      <p className="mb-2 text-[9px] font-medium" style={{ color: "#AEAEB2" }}>
+                        {expandedParent} <span style={{ color: "#E5E5EA" }}>›</span> {expandedChild} <span style={{ color: "#E5E5EA" }}>›</span>
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {childNode.grandchildren.map((gc) => {
+                          const active = isGrandchildActive(expandedParent, expandedChild, gc);
+                          return (
+                            <button
+                              key={gc}
+                              onClick={() => toggleGrandchild(expandedParent, expandedChild, gc)}
+                              className="rounded-full px-2.5 py-1 text-[11px] font-medium transition-all"
+                              style={active
+                                ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
+                                : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
+                            >
+                              {gc}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
-            {/* ─── Panier estimé ────────────────────────────────────────── */}
-            <div
-              className="rounded-2xl overflow-hidden"
-              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-            >
-              <div className="px-5 pt-4 pb-3">
-                <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-                  Panier estimé{" "}
-                  <span style={{ color: "#AEAEB2", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
-                    — optionnel
-                  </span>
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:grid-cols-4">
+            {/* Panier estimé — pills ovales */}
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                Panier estimé
+              </p>
+              <div className="flex gap-2">
                 {SPEND_RANGES.map(({ value, label }) => (
                   <button
                     key={value}
                     onClick={() => setSpendRange(spendRange === value ? null : value)}
-                    className="flex items-center justify-center rounded-xl py-3.5 text-sm font-semibold transition-all active:scale-95"
-                    style={
-                      spendRange === value
-                        ? { background: "#FFF9E6", border: "1px solid #FDE68A", color: "#92610A" }
-                        : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
-                    }
+                    className="flex-1 rounded-full py-2.5 text-sm font-semibold transition-all active:scale-95 border-2"
+                    style={spendRange === value
+                      ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
+                      : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
                   >
                     {label}
                   </button>
@@ -992,81 +895,71 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {/* Proposer une récompense */}
             <button
               onClick={() => setShowProposeModal(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all active:scale-95 hover:bg-[#F2F2F7]"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]"
               style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
             >
               <Gift className="h-4 w-4" />
               Proposer une récompense à l&apos;admin
             </button>
 
-            {/* 3 derniers passages (collapsé) */}
-            {selectedSummary.recentVisits.length > 0 && (
-              <div
-                className="rounded-2xl px-5 py-4 space-y-2"
-                style={{ background: "#FAFAFA", border: "1px solid #F2F2F7" }}
-              >
-                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-                  Derniers passages
-                </p>
-                <div className="space-y-1.5">
-                  {selectedSummary.recentVisits.map((v) => (
-                    <div key={v.id} className="flex items-center justify-between gap-3">
-                      <span className="text-xs truncate" style={{ color: "#8E8E93" }}>
-                        {v.tags && v.tags.length > 0 ? v.tags.join(", ") : "—"}
-                      </span>
-                      <span className="text-xs shrink-0" style={{ color: "#AEAEB2" }}>
-                        {new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
 
-      {/* ─── Barre d'action sticky (toujours visible) ───────────────────── */}
+      {/* ─── Barre CTA fixe en bas ────────────────────────────────────── */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-20 flex items-center gap-3 px-4 py-4"
-        style={{
-          background: "linear-gradient(0deg, rgba(255,255,255,0.98) 70%, transparent 100%)",
-          paddingBottom: "calc(1rem + env(safe-area-inset-bottom))",
-        }}
+        className="relative z-10 pt-2"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        {/* Nouvelle cliente */}
-        <button
-          onClick={() => setShowNewCustomer(true)}
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-all hover:bg-[#F2F2F7] active:scale-90"
-          style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
-          aria-label="Nouvelle cliente"
-        >
-          <Plus className="h-6 w-6" style={{ color: "#8E8E93" }} />
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Nouvelle cliente */}
+          <button
+            onClick={() => setShowNewCustomer(true)}
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition-all active:scale-90"
+            style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+            aria-label="Nouvelle cliente"
+          >
+            <Plus className="h-6 w-6" style={{ color: "#8E8E93" }} />
+          </button>
 
-        {/* +1 PASSAGE */}
-        <button
-          onClick={() => handleAddVisit()}
-          disabled={!canRecord || isPending}
-          className="flex h-14 flex-1 items-center justify-center gap-2.5 rounded-2xl text-base font-black tracking-wide transition-all active:scale-[0.97]"
-          style={
-            canRecord && !isPending
-              ? { background: "#5865F2", color: "#FFFFFF", boxShadow: "0 4px 24px rgba(88,101,242,0.35)" }
-              : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #E5E5EA" }
-          }
-        >
-          {isPending ? (
-            <span
-              className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
-              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#FFFFFF" }}
-            />
-          ) : (
-            "+1 PASSAGE"
-          )}
-        </button>
+          {/* +1 PASSAGE */}
+          <button
+            onClick={() => handleAddVisit()}
+            disabled={!canRecord || isPending}
+            className="flex h-14 flex-1 items-center justify-between rounded-full px-5 transition-all active:scale-[0.97]"
+            style={canRecord && !isPending
+              ? { background: "linear-gradient(90deg, #22C55E 0%, #16A34A 100%)", color: "#FFFFFF" }
+              : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #E5E5EA" }}
+          >
+            <span className="font-black text-sm">
+              {isPending ? "Enregistrement…" : (
+                <>
+                  +1 PASSAGE
+                  {selectedTags.length > 0 && (
+                    <span className="ml-1 text-xs font-normal opacity-75">
+                      (+ {selectedTags[0]}{selectedTags.length > 1 ? ` +${selectedTags.length - 1}` : ""})
+                    </span>
+                  )}
+                </>
+              )}
+            </span>
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-full"
+              style={{ background: canRecord && !isPending ? "rgba(255,255,255,0.25)" : "#E5E5EA" }}
+            >
+              {isPending
+                ? <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
+                    style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#FFFFFF" }}
+                  />
+                : <Plus className="h-4 w-4" style={{ color: canRecord ? "#FFFFFF" : "#AEAEB2" }} />
+              }
+            </div>
+          </button>
+        </div>
       </div>
 
-      {/* ─── Modal proposer récompense ──────────────────────────────────── */}
+      {/* ─── Modal proposer récompense ────────────────────────────────── */}
       {showProposeModal && selectedSummary && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
@@ -1082,14 +975,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               <h2 className="text-base font-semibold" style={{ color: "#1C1C1E" }}>Proposer une récompense</h2>
               <button
                 onClick={() => setShowProposeModal(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
+                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]"
                 style={{ color: "#8E8E93" }}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <p className="text-sm" style={{ color: "#8E8E93" }}>
-              Pour <strong style={{ color: "#1C1C1E" }}>{formatCustomerName(selectedSummary.customer)}</strong> · {selectedSummary.customer.visit_count} visites
+              Pour <strong style={{ color: "#1C1C1E" }}>{formatCustomerName(selectedSummary.customer)}</strong>{" "}
+              · {selectedSummary.customer.visit_count} visites
             </p>
             {proposeDone ? (
               <div
@@ -1112,7 +1006,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 <button
                   onClick={handlePropose}
                   disabled={proposePending}
-                  className="w-full rounded-xl py-4 text-base font-bold transition-all active:scale-[0.98] disabled:opacity-60"
+                  className="w-full rounded-full py-4 text-base font-bold transition-all disabled:opacity-60"
                   style={{ background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }}
                 >
                   {proposePending ? "Envoi…" : "Envoyer la demande"}
@@ -1123,7 +1017,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         </div>
       )}
 
-      {/* ─── Modals ─────────────────────────────────────────────────────── */}
+      {/* ─── QR Scanner ───────────────────────────────────────────────── */}
       {showQR && (
         <QRScanner
           onClose={() => setShowQR(false)}
@@ -1133,6 +1027,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           }}
         />
       )}
+
+      {/* ─── Modal nouvelle cliente ───────────────────────────────────── */}
       {showNewCustomer && (
         <NewCustomerModal
           shopId={shopId}
