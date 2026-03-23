@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserCheck, UserX } from "lucide-react";
 import type { Seller } from "@/types/database";
 
-interface SellerManagerProps {
-  shopId: string;
-  sellers: Seller[];
-}
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
 
-export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) {
+const inputStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text };
+
+export function SellerManager({ shopId, sellers: initial }: { shopId: string; sellers: Seller[] }) {
   const [sellers, setSellers] = useState(initial);
   const [newName, setNewName] = useState("");
   const [newLocation, setNewLocation] = useState("");
@@ -22,32 +24,19 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
     const name = newName.trim();
     if (!name) return;
     setError(null);
-
     startTransition(async () => {
-      const res = await fetch("/api/sellers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shopId, name, location: newLocation.trim() || undefined }),
-      });
+      const res = await fetch("/api/sellers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shopId, name, location: newLocation.trim() || undefined }) });
       const data = await res.json();
       if (!res.ok) { setError(data.error); return; }
       setSellers((prev) => [...prev, data.seller].sort((a, b) => a.name.localeCompare(b.name)));
-      setNewName("");
-      setNewLocation("");
-      router.refresh();
+      setNewName(""); setNewLocation(""); router.refresh();
     });
   };
 
   const handleToggle = (seller: Seller) => {
     startTransition(async () => {
-      await fetch(`/api/sellers/${seller.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ active: !seller.active }),
-      });
-      setSellers((prev) =>
-        prev.map((s) => (s.id === seller.id ? { ...s, active: !s.active } : s))
-      );
+      await fetch(`/api/sellers/${seller.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: !seller.active }) });
+      setSellers((prev) => prev.map((s) => (s.id === seller.id ? { ...s, active: !s.active } : s)));
     });
   };
 
@@ -58,29 +47,22 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
     });
   };
 
-  const inputStyle = {
-    background: "rgba(255,255,255,0.04)",
-    border: "0.5px solid rgba(229,229,229,0.13)",
-    color: "rgba(229,229,229,0.8)",
-  };
-
   return (
-    <div className="glass-card rounded-xl overflow-hidden">
-      {/* Liste */}
+    <div className="bento-card overflow-hidden">
       {sellers.length > 0 ? (
         <div>
           {sellers.map((seller, idx) => (
             <div
               key={seller.id}
               className="flex items-center justify-between px-4 py-3"
-              style={idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.07)" } : undefined}
+              style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
             >
               <div className="flex items-center gap-3">
                 <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
                   style={{
-                    background: seller.active ? "rgba(229,229,229,0.1)" : "rgba(229,229,229,0.04)",
-                    color: seller.active ? "rgba(229,229,229,0.6)" : "rgba(229,229,229,0.2)",
+                    background: seller.active ? T.accentLight : "#F2F2F7",
+                    color: seller.active ? T.accent : T.textQ,
                   }}
                 >
                   {seller.name[0].toUpperCase()}
@@ -88,22 +70,12 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
                 <div>
                   <span
                     className="text-sm font-medium"
-                    style={{
-                      color: seller.active ? "rgba(229,229,229,0.75)" : "rgba(229,229,229,0.3)",
-                      textDecoration: seller.active ? "none" : "line-through",
-                    }}
+                    style={{ color: seller.active ? T.text : T.textQ, textDecoration: seller.active ? "none" : "line-through" }}
                   >
                     {seller.name}
                   </span>
                   {seller.location && (
-                    <span
-                      className="ml-2 rounded px-1.5 py-0.5 text-[10px]"
-                      style={{
-                        background: "rgba(229,229,229,0.05)",
-                        color: "rgba(229,229,229,0.3)",
-                        border: "0.5px solid rgba(229,229,229,0.1)",
-                      }}
-                    >
+                    <span className="ml-2 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textTer }}>
                       {seller.location}
                     </span>
                   )}
@@ -112,14 +84,16 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => handleToggle(seller)}
-                  className="rounded p-1.5 text-white/25 hover:text-white/60 transition-colors"
+                  className="rounded-lg p-1.5 transition-colors hover:bg-[#F2F2F7]"
+                  style={{ color: T.textQ }}
                   title={seller.active ? "Désactiver" : "Réactiver"}
                 >
                   {seller.active ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
                 </button>
                 <button
                   onClick={() => handleDelete(seller)}
-                  className="rounded p-1.5 text-white/25 hover:text-red-400/70 transition-colors"
+                  className="rounded-lg p-1.5 transition-colors hover:bg-[#FFF5F5]"
+                  style={{ color: T.textQ }}
                   title="Supprimer"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -129,52 +103,39 @@ export function SellerManager({ shopId, sellers: initial }: SellerManagerProps) 
           ))}
         </div>
       ) : (
-        <div className="px-4 py-8 text-center text-sm text-white/25">
+        <div className="px-4 py-8 text-center text-sm" style={{ color: T.textQ }}>
           Aucune vendeuse configurée
         </div>
       )}
 
-      {/* Ajout */}
-      <div
-        className="px-4 py-3 space-y-2"
-        style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }}
-      >
+      <div className="px-4 py-3 space-y-2" style={{ borderTop: "1px solid #F2F2F7" }}>
         <div className="flex gap-2">
           <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
+            value={newName} onChange={(e) => setNewName(e.target.value)}
             placeholder="Prénom de la vendeuse"
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-            className="flex-1 rounded-lg px-3 py-2 text-sm outline-none placeholder:text-white/20"
+            className="flex-1 rounded-xl px-3 py-2 text-sm outline-none placeholder:text-[#AEAEB2]"
             style={inputStyle}
           />
           <input
-            value={newLocation}
-            onChange={(e) => setNewLocation(e.target.value)}
+            value={newLocation} onChange={(e) => setNewLocation(e.target.value)}
             placeholder="Point de vente (optionnel)"
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-            className="flex-1 rounded-lg px-3 py-2 text-sm outline-none placeholder:text-white/20"
+            className="flex-1 rounded-xl px-3 py-2 text-sm outline-none placeholder:text-[#AEAEB2]"
             style={inputStyle}
           />
           <button
-            onClick={handleAdd}
-            disabled={isPending}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50"
-            style={{
-              background: "rgba(229,229,229,0.07)",
-              border: "0.5px solid rgba(229,229,229,0.15)",
-              color: "rgba(229,229,229,0.6)",
-            }}
+            onClick={handleAdd} disabled={isPending}
+            className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition-all disabled:opacity-50"
+            style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
           >
-            {isPending ? (
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
+            {isPending
+              ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              : <Plus className="h-4 w-4" />}
             Ajouter
           </button>
         </div>
-        {error && <p className="mt-1.5 text-xs text-red-400/80">{error}</p>}
+        {error && <p className="mt-1.5 text-xs" style={{ color: "#DC2626" }}>{error}</p>}
       </div>
     </div>
   );

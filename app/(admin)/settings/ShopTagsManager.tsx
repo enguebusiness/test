@@ -57,7 +57,6 @@ function treeToFlat(tree: TagNode[]): string[] {
   return flat;
 }
 
-// Fusionne un arbre importé dans l'arbre existant (union, pas remplacement)
 function mergeTree(base: TagNode[], incoming: TagNode[]): TagNode[] {
   const result = [...base];
   for (const inc of incoming) {
@@ -85,6 +84,14 @@ function mergeTree(base: TagNode[], incoming: TagNode[]): TagNode[] {
 }
 
 // ─── Composant ───────────────────────────────────────────────────────────────
+
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
+const inputStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text };
+const btnStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer };
 
 export function ShopTagsManager({ initialTags }: Props) {
   const [tree, setTree] = useState<TagNode[]>(() => flatToTree(initialTags));
@@ -180,10 +187,7 @@ export function ShopTagsManager({ initialTags }: Props) {
   };
 
   const handleImport = () => {
-    const lines = importText
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
+    const lines = importText.split("\n").map((l) => l.trim()).filter(Boolean);
     if (!lines.length) { setError("La liste est vide"); return; }
     const imported = flatToTree(lines);
     const totalLeaves = imported.reduce(
@@ -216,31 +220,17 @@ export function ShopTagsManager({ initialTags }: Props) {
     });
   };
 
-  const inputStyle = {
-    background: "rgba(255,255,255,0.04)",
-    border: "0.5px solid rgba(229,229,229,0.13)",
-    color: "rgba(229,229,229,0.8)",
-  };
-
-  const btnStyle = {
-    background: "rgba(255,255,255,0.05)",
-    border: "0.5px solid rgba(229,229,229,0.14)",
-    color: "rgba(229,229,229,0.45)",
-  };
-
   return (
-    <div
-      className="rounded-xl p-5 space-y-4"
-      style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)" }}
-    >
+    <div className="bento-card p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[10px] text-white/25 leading-relaxed flex-1">
-          Jusqu'à 3 niveaux : <span className="text-white/40">Catégorie → Sous-catégorie → Détail</span>.
+        <p className="text-xs leading-relaxed flex-1" style={{ color: T.textQ }}>
+          Jusqu'à 3 niveaux :{" "}
+          <span style={{ color: T.textTer }}>Catégorie → Sous-catégorie → Détail</span>.
           Le menu vendeuse s'ouvre en cascade.
         </p>
         <button
           onClick={() => { setShowImport((v) => !v); setError(null); }}
-          className="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-colors shrink-0"
+          className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] whitespace-nowrap transition-colors shrink-0"
           style={btnStyle}
         >
           <ClipboardList className="h-3.5 w-3.5" />
@@ -250,16 +240,15 @@ export function ShopTagsManager({ initialTags }: Props) {
 
       {/* ── Import par collage ── */}
       {showImport && (
-        <div
-          className="rounded-lg p-4 space-y-3"
-          style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)" }}
-        >
-          <p className="text-[10px] text-white/40 leading-relaxed">
-            Collez une liste, une entrée par ligne. Utilisez <code className="text-white/60 bg-white/5 px-1 rounded">{">"}</code> pour les sous-niveaux.
+        <div className="rounded-xl p-4 space-y-3" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
+          <p className="text-[10px] leading-relaxed" style={{ color: T.textTer }}>
+            Collez une liste, une entrée par ligne. Utilisez{" "}
+            <code className="rounded px-1" style={{ background: "#F2F2F7", color: T.textSec }}>{">"}</code>{" "}
+            pour les sous-niveaux.
           </p>
           <pre
-            className="text-[10px] text-white/25 leading-relaxed font-mono"
-            style={{ background: "rgba(255,255,255,0.03)", borderRadius: 4, padding: "6px 8px" }}
+            className="text-[10px] leading-relaxed font-mono rounded-lg px-3 py-2"
+            style={{ background: "#F2F2F7", color: T.textQ }}
           >{`Prêt-à-porter
 Prêt-à-porter > Robes
 Prêt-à-porter > Robes > Longues
@@ -269,21 +258,21 @@ Maroquinerie > Sacs à main`}</pre>
             onChange={(e) => { setImportText(e.target.value); setError(null); }}
             placeholder="Collez votre liste ici…"
             rows={6}
-            className="w-full rounded px-3 py-2.5 text-sm font-mono outline-none resize-y"
+            className="w-full rounded-xl px-3 py-2.5 text-sm font-mono outline-none resize-y placeholder:text-[#AEAEB2]"
             style={inputStyle}
           />
           <div className="flex gap-2">
             <button
               onClick={() => { setShowImport(false); setImportText(""); }}
-              className="flex-1 rounded py-2 text-xs transition-colors"
+              className="flex-1 rounded-xl py-2 text-xs transition-colors"
               style={btnStyle}
             >
               Annuler
             </button>
             <button
               onClick={handleImport}
-              className="flex-1 rounded py-2 text-xs font-medium transition-colors"
-              style={{ background: "rgba(229,229,229,0.09)", border: "0.5px solid rgba(229,229,229,0.2)", color: "rgba(229,229,229,0.7)" }}
+              className="flex-1 rounded-xl py-2 text-xs font-semibold transition-colors"
+              style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
             >
               Importer et fusionner
             </button>
@@ -296,20 +285,20 @@ Maroquinerie > Sacs à main`}</pre>
         {tree.map((node) => (
           <div
             key={node.parent}
-            className="rounded-lg overflow-hidden"
-            style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)" }}
+            className="rounded-xl overflow-hidden"
+            style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}
           >
             {/* Niveau 1 : Parent */}
             <div className="flex items-center gap-2 px-3 py-2.5">
-              <ChevronRight className="h-3 w-3 shrink-0 text-white/20" />
-              <span className="flex-1 text-sm font-semibold text-white/75">{node.parent}</span>
+              <ChevronRight className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
+              <span className="flex-1 text-sm font-semibold" style={{ color: T.text }}>{node.parent}</span>
               <button
                 onClick={() => {
                   setAddingChildFor(addingChildFor === node.parent ? null : node.parent);
                   setAddingGcFor(null);
                   setNewChild(""); setError(null);
                 }}
-                className="flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors"
+                className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] transition-colors"
                 style={btnStyle}
               >
                 <Plus className="h-3 w-3" />
@@ -317,7 +306,8 @@ Maroquinerie > Sacs à main`}</pre>
               </button>
               <button
                 onClick={() => removeParent(node.parent)}
-                className="flex h-6 w-6 items-center justify-center rounded text-white/20 hover:text-red-400/60 transition-colors"
+                className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-[#FFE5E5]"
+                style={{ color: T.textQ }}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -325,7 +315,7 @@ Maroquinerie > Sacs à main`}</pre>
 
             {/* Input ajout sous-catégorie */}
             {addingChildFor === node.parent && (
-              <div className="flex items-center gap-2 px-3 pb-2.5 pt-2" style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }}>
+              <div className="flex items-center gap-2 px-3 pb-2.5 pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
                 <input
                   type="text" value={newChild} autoFocus
                   onChange={(e) => { setNewChild(e.target.value); setError(null); }}
@@ -334,22 +324,22 @@ Maroquinerie > Sacs à main`}</pre>
                     if (e.key === "Escape") { setAddingChildFor(null); setNewChild(""); }
                   }}
                   placeholder={`Sous-catégorie de "${node.parent}"…`}
-                  className="flex-1 rounded px-2.5 py-1.5 text-sm outline-none"
+                  className="flex-1 rounded-xl px-2.5 py-1.5 text-sm outline-none placeholder:text-[#AEAEB2]"
                   style={inputStyle}
                 />
-                <button onClick={() => addChild(node.parent)} className="rounded px-2.5 py-1.5 text-xs transition-colors" style={btnStyle}>OK</button>
-                <button onClick={() => { setAddingChildFor(null); setNewChild(""); }} className="text-white/20 hover:text-white/50"><X className="h-4 w-4" /></button>
+                <button onClick={() => addChild(node.parent)} className="rounded-lg px-2.5 py-1.5 text-xs transition-colors" style={btnStyle}>OK</button>
+                <button onClick={() => { setAddingChildFor(null); setNewChild(""); }} style={{ color: T.textQ }} className="hover:text-[#1C1C1E]"><X className="h-4 w-4" /></button>
               </div>
             )}
 
             {/* Niveau 2 : Enfants */}
             {node.children.length > 0 && (
-              <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }}>
+              <div style={{ borderTop: "1px solid #F2F2F7" }}>
                 {node.children.map((child) => (
                   <div key={child.name}>
                     <div className="flex items-center gap-2 pl-6 pr-3 py-2">
-                      <ChevronRight className="h-3 w-3 shrink-0 text-white/15" />
-                      <span className="flex-1 text-sm text-white/55">{child.name}</span>
+                      <ChevronRight className="h-3 w-3 shrink-0" style={{ color: "#D1D1D6" }} />
+                      <span className="flex-1 text-sm" style={{ color: T.textSec }}>{child.name}</span>
                       <button
                         onClick={() => {
                           const key = { parent: node.parent, child: child.name };
@@ -358,7 +348,7 @@ Maroquinerie > Sacs à main`}</pre>
                           setAddingChildFor(null);
                           setNewGc(""); setError(null);
                         }}
-                        className="flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors"
+                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] transition-colors"
                         style={btnStyle}
                       >
                         <Plus className="h-3 w-3" />
@@ -366,7 +356,8 @@ Maroquinerie > Sacs à main`}</pre>
                       </button>
                       <button
                         onClick={() => removeChild(node.parent, child.name)}
-                        className="flex h-6 w-6 items-center justify-center rounded text-white/15 hover:text-red-400/60 transition-colors"
+                        className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-[#FFE5E5]"
+                        style={{ color: T.textQ }}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -374,7 +365,7 @@ Maroquinerie > Sacs à main`}</pre>
 
                     {/* Input ajout petit-enfant */}
                     {addingGcFor?.parent === node.parent && addingGcFor?.child === child.name && (
-                      <div className="flex items-center gap-2 pl-9 pr-3 pb-2 pt-1.5" style={{ borderTop: "0.5px solid rgba(229,229,229,0.06)" }}>
+                      <div className="flex items-center gap-2 pl-9 pr-3 pb-2 pt-1.5" style={{ borderTop: "1px solid #F2F2F7" }}>
                         <input
                           type="text" value={newGc} autoFocus
                           onChange={(e) => { setNewGc(e.target.value); setError(null); }}
@@ -383,25 +374,25 @@ Maroquinerie > Sacs à main`}</pre>
                             if (e.key === "Escape") { setAddingGcFor(null); setNewGc(""); }
                           }}
                           placeholder={`Détail de "${child.name}"…`}
-                          className="flex-1 rounded px-2.5 py-1.5 text-sm outline-none"
+                          className="flex-1 rounded-xl px-2.5 py-1.5 text-sm outline-none placeholder:text-[#AEAEB2]"
                           style={inputStyle}
                         />
-                        <button onClick={() => addGc(node.parent, child.name)} className="rounded px-2.5 py-1.5 text-xs transition-colors" style={btnStyle}>OK</button>
-                        <button onClick={() => { setAddingGcFor(null); setNewGc(""); }} className="text-white/20 hover:text-white/50"><X className="h-4 w-4" /></button>
+                        <button onClick={() => addGc(node.parent, child.name)} className="rounded-lg px-2.5 py-1.5 text-xs transition-colors" style={btnStyle}>OK</button>
+                        <button onClick={() => { setAddingGcFor(null); setNewGc(""); }} style={{ color: T.textQ }} className="hover:text-[#1C1C1E]"><X className="h-4 w-4" /></button>
                       </div>
                     )}
 
                     {/* Niveau 3 : Petits-enfants */}
                     {child.grandchildren.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pl-10 pr-3 pb-2.5" style={{ borderTop: "0.5px solid rgba(229,229,229,0.05)" }}>
+                      <div className="flex flex-wrap gap-1.5 pl-10 pr-3 pb-2.5" style={{ borderTop: "1px solid #F2F2F7" }}>
                         {child.grandchildren.map((gc) => (
                           <div
                             key={gc}
-                            className="flex items-center gap-1 rounded px-2 py-0.5"
-                            style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.08)" }}
+                            className="flex items-center gap-1 rounded-full px-2 py-0.5"
+                            style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
                           >
-                            <span className="text-xs text-white/40">{gc}</span>
-                            <button onClick={() => removeGc(node.parent, child.name, gc)} className="text-white/15 hover:text-red-400/60 transition-colors">
+                            <span className="text-xs" style={{ color: T.textTer }}>{gc}</span>
+                            <button onClick={() => removeGc(node.parent, child.name, gc)} className="transition-colors hover:text-[#FF3B30]" style={{ color: T.textQ }}>
                               <X className="h-3 w-3" />
                             </button>
                           </div>
@@ -423,26 +414,24 @@ Maroquinerie > Sacs à main`}</pre>
           onChange={(e) => { setNewParent(e.target.value); setError(null); }}
           onKeyDown={(e) => e.key === "Enter" && addParent()}
           placeholder="Nouvelle catégorie principale…"
-          className="flex-1 rounded px-3 py-2 text-sm outline-none"
+          className="flex-1 rounded-xl px-3 py-2 text-sm outline-none placeholder:text-[#AEAEB2]"
           style={inputStyle}
         />
-        <button onClick={addParent} className="flex items-center gap-1.5 rounded px-3 py-2 text-sm whitespace-nowrap transition-colors" style={btnStyle}>
+        <button onClick={addParent} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm whitespace-nowrap font-semibold transition-colors" style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}>
           <Plus className="h-3.5 w-3.5" />
           Ajouter
         </button>
       </div>
 
-      {importSuccess && <p className="text-xs text-green-400/70">{importSuccess}</p>}
-      {error && <p className="text-xs text-red-400/70">{error}</p>}
+      {importSuccess && <p className="text-xs" style={{ color: "#15803D" }}>{importSuccess}</p>}
+      {error && <p className="text-xs" style={{ color: "#DC2626" }}>{error}</p>}
 
       <button
         onClick={save} disabled={isPending}
-        className="w-full rounded py-2 text-sm font-medium transition-all disabled:opacity-40"
-        style={{
-          background: saved ? "rgba(34,197,94,0.09)" : "rgba(229,229,229,0.07)",
-          border: saved ? "0.5px solid rgba(34,197,94,0.2)" : "0.5px solid rgba(229,229,229,0.15)",
-          color: saved ? "rgba(134,239,172,0.8)" : "rgba(229,229,229,0.6)",
-        }}
+        className="w-full rounded-xl py-2.5 text-sm font-semibold transition-all disabled:opacity-40"
+        style={saved
+          ? { background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }
+          : { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
       >
         {isPending ? "Enregistrement…" : saved ? "Enregistré ✓" : "Enregistrer les catégories"}
       </button>

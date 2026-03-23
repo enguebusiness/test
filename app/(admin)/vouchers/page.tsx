@@ -1,8 +1,14 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata = { title: "Bons de réduction" };
+export const metadata: Metadata = { title: "Bons de réduction" };
+
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  border: "1px solid #E5E5EA", accent: "#5865F2", accentLight: "#EEF0FF",
+};
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -10,9 +16,7 @@ function relativeTime(iso: string): string {
   if (d === 0) return "Aujourd'hui";
   if (d === 1) return "Hier";
   if (d < 30) return `Il y a ${d}j`;
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(
-    new Date(iso)
-  );
+  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(iso));
 }
 
 function formatExpiry(iso: string): string {
@@ -48,10 +52,9 @@ export default async function VouchersPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Bons de réduction</h1>
-        <p className="mt-0.5 text-sm text-white/35">
-          {active.length} actif{active.length !== 1 ? "s" : ""} · {used.length} utilisé
-          {used.length !== 1 ? "s" : ""}
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Bons de réduction</h1>
+        <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
+          {active.length} actif{active.length !== 1 ? "s" : ""} · {used.length} utilisé{used.length !== 1 ? "s" : ""}
         </p>
       </div>
 
@@ -60,10 +63,7 @@ export default async function VouchersPage() {
       {expired.length > 0 && <VoucherSection title="Expirés" count={expired.length} vouchers={expired} status="expired" />}
 
       {(!vouchers || vouchers.length === 0) && (
-        <div
-          className="rounded-xl px-4 py-10 text-center text-sm text-white/25"
-          style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)" }}
-        >
+        <div className="bento-card px-4 py-10 text-center text-sm" style={{ color: T.textQ }}>
           Aucun bon généré pour l'instant
         </div>
       )}
@@ -71,68 +71,50 @@ export default async function VouchersPage() {
   );
 }
 
-function VoucherSection({
-  title,
-  count,
-  vouchers,
-  status,
-}: {
-  title: string;
-  count: number;
-  vouchers: any[];
-  status: "active" | "used" | "expired";
+function VoucherSection({ title, count, vouchers, status }: {
+  title: string; count: number; vouchers: any[]; status: "active" | "used" | "expired";
 }) {
   return (
     <div>
-      <p className="mb-3 text-[10px] font-medium uppercase tracking-widest text-white/30">
+      <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
         {title} ({count})
       </p>
-      <div className="glass-card rounded-xl overflow-hidden">
+      <div className="bento-card overflow-hidden">
         {vouchers.map((v, idx) => {
           const customer = v.customer as any;
           const initial = (customer?.first_name?.[0] ?? customer?.email?.[0] ?? "?").toUpperCase();
           const name = customer?.first_name ?? customer?.email ?? "—";
+          const dimmed = status !== "active";
 
           return (
             <Link
               key={v.id}
               href={`/admin/customers/${customer?.id ?? ""}`}
-              className="flex items-center justify-between px-4 py-3 transition-colors hover:bg-white/[0.03]"
-              style={idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.07)" } : undefined}
+              className="flex items-center justify-between px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
+              style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                   style={{
-                    background: status === "active" ? "rgba(229,229,229,0.08)" : "rgba(229,229,229,0.04)",
-                    color: status === "active" ? "rgba(229,229,229,0.5)" : "rgba(229,229,229,0.25)",
+                    background: dimmed ? "#F2F2F7" : T.accentLight,
+                    color: dimmed ? "#AEAEB2" : T.accent,
                   }}
                 >
                   {initial}
                 </div>
                 <div className="min-w-0">
-                  <p
-                    className="truncate text-sm font-medium"
-                    style={{ color: status === "active" ? "rgba(229,229,229,0.75)" : "rgba(229,229,229,0.4)" }}
-                  >
+                  <p className="truncate text-sm font-medium" style={{ color: dimmed ? T.textQ : T.text }}>
                     {name}
                   </p>
-                  <p className="font-mono text-xs text-white/25">{v.code}</p>
+                  <p className="font-mono text-xs" style={{ color: T.textQ }}>{v.code}</p>
                 </div>
               </div>
               <div className="ml-4 shrink-0 text-right">
-                <p
-                  className="text-sm font-semibold tabular-nums"
-                  style={{
-                    color:
-                      status === "active"
-                        ? "rgba(229,229,229,0.7)"
-                        : "rgba(229,229,229,0.3)",
-                  }}
-                >
+                <p className="text-sm font-bold tabular-nums" style={{ color: dimmed ? T.textQ : T.text }}>
                   {discountLabel(v.discount_pct)}
                 </p>
-                <p className="text-xs text-white/25">
+                <p className="text-xs" style={{ color: T.textQ }}>
                   {status === "used"
                     ? `Utilisé ${relativeTime(v.redeemed_at)}`
                     : status === "expired"

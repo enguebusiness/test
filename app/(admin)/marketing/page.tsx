@@ -3,14 +3,17 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CampaignForm } from "./CampaignForm";
 import { Sparkles, ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
 
-export const metadata = { title: "Campagnes" };
+export const metadata: Metadata = { title: "Campagnes" };
+
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  border: "1px solid #E5E5EA", accent: "#5865F2", accentLight: "#EEF0FF",
+};
 
 interface TagInsight {
-  tag: string;
-  customerCount: number;
-  avgVisits: number;
-  avgDaysBetween: number | null;
+  tag: string; customerCount: number; avgVisits: number; avgDaysBetween: number | null;
 }
 
 async function computePredictions(shopId: string): Promise<TagInsight[]> {
@@ -19,10 +22,8 @@ async function computePredictions(shopId: string): Promise<TagInsight[]> {
   sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
   const { data: visits } = await admin
-    .from("visits")
-    .select("customer_id, tags, created_at")
-    .eq("shop_id", shopId)
-    .gte("created_at", sixMonthsAgo.toISOString())
+    .from("visits").select("customer_id, tags, created_at")
+    .eq("shop_id", shopId).gte("created_at", sixMonthsAgo.toISOString())
     .order("created_at", { ascending: true });
 
   if (!visits || visits.length === 0) return [];
@@ -51,71 +52,34 @@ async function computePredictions(shopId: string): Promise<TagInsight[]> {
       }
     }
     insights.push({
-      tag,
-      customerCount: cm.size,
-      avgVisits: Math.round(total / cm.size),
-      avgDaysBetween:
-        intervals.length > 0
-          ? Math.round(intervals.reduce((a, b) => a + b) / intervals.length)
-          : null,
+      tag, customerCount: cm.size, avgVisits: Math.round(total / cm.size),
+      avgDaysBetween: intervals.length > 0
+        ? Math.round(intervals.reduce((a, b) => a + b) / intervals.length) : null,
     });
   }
-
   return insights.sort((a, b) => b.customerCount - a.customerCount).slice(0, 4);
 }
 
 export default async function MarketingPage() {
   const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { data: { user } } = await supabase.auth.getUser();
   if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
 
   const shopId = await getShopId();
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-
   const sixtyDaysAgo = new Date();
   sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
 
   const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, predictions] =
     await Promise.all([
-      admin
-        .from("campaigns")
-        .select("*")
-        .eq("shop_id", shopId)
-        .order("created_at", { ascending: false })
-        .limit(20),
+      admin.from("campaigns").select("*").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(20),
       admin.from("visits").select("tags").eq("shop_id", shopId).limit(500),
-      admin
-        .from("customers")
-        .select("id", { count: "exact", head: true })
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null),
-      // Customers who visited in last 60 days
-      admin
-        .from("visits")
-        .select("customer_id")
-        .eq("shop_id", shopId)
-        .gte("created_at", sixtyDaysAgo.toISOString()),
-      // All opted-in customers (for segment counts + individual picker)
-      admin
-        .from("customers")
-        .select("id, first_name, last_name, email, visit_count")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .order("last_name", { ascending: true })
-        .limit(300),
-      // Villes disponibles (store_location des visites)
-      admin
-        .from("visits")
-        .select("customer_id, store_location")
-        .eq("shop_id", shopId)
-        .not("store_location", "is", null),
+      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null),
+      admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()),
+      admin.from("customers").select("id, first_name, last_name, email, visit_count").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).order("last_name", { ascending: true }).limit(300),
+      admin.from("visits").select("customer_id, store_location").eq("shop_id", shopId).not("store_location", "is", null),
       computePredictions(shopId),
     ]);
 
@@ -124,20 +88,9 @@ export default async function MarketingPage() {
 
   const campaigns = campaignsRes.data ?? [];
   const totalAudience = audienceRes.count ?? 0;
+  const recentVisitorIds = new Set((activeVisitorsRes.data ?? []).map((v) => v.customer_id));
+  const allCustomers = (customersRes.data ?? []) as { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number; }[];
 
-  // Compute segment counts
-  const recentVisitorIds = new Set(
-    (activeVisitorsRes.data ?? []).map((v) => v.customer_id)
-  );
-  const allCustomers = (customersRes.data ?? []) as {
-    id: string;
-    first_name: string | null;
-    last_name: string | null;
-    email: string;
-    visit_count: number;
-  }[];
-
-  // Compute cities: customers (opted-in) who visited each city at least once
   const allCustomerIdSet = new Set(allCustomers.map((c) => c.id));
   const cityMap = new Map<string, Set<string>>();
   for (const v of cityVisitsRes.data ?? []) {
@@ -147,35 +100,21 @@ export default async function MarketingPage() {
     if (allCustomerIdSet.has(v.customer_id)) cityMap.get(loc)!.add(v.customer_id);
   }
   const availableCities = Array.from(cityMap.entries())
-    .map(([city, ids]) => ({ city, count: ids.size }))
-    .filter((c) => c.count > 0)
-    .sort((a, b) => b.count - a.count);
+    .map(([city, ids]) => ({ city, count: ids.size })).filter((c) => c.count > 0).sort((a, b) => b.count - a.count);
+
   const sleepingCount = allCustomers.filter((c) => !recentVisitorIds.has(c.id)).length;
   const almostRewardCount = allCustomers.filter((c) => (c.visit_count % 10) === 9).length;
 
   const segments = [
-    {
-      id: "sleeping",
-      label: "Clientes endormies",
-      description: "Aucune visite depuis +60 jours",
-      count: sleepingCount,
-      type: "sleeping" as const,
-    },
-    {
-      id: "almost_reward",
-      label: "Presque récompensées",
-      description: "À 1 visite d'un bon -20%",
-      count: almostRewardCount,
-      type: "almost_reward" as const,
-    },
+    { id: "sleeping", label: "Clientes endormies", description: "Aucune visite depuis +60 jours", count: sleepingCount, type: "sleeping" as const },
+    { id: "almost_reward", label: "Presque récompensées", description: "À 1 visite d'un bon -20%", count: almostRewardCount, type: "almost_reward" as const },
   ];
 
   return (
     <div className="space-y-10">
-      {/* En-tête */}
       <div>
-        <h1 className="text-2xl font-semibold text-white">Campagnes</h1>
-        <p className="mt-0.5 text-sm text-white/35">
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Campagnes</h1>
+        <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
           {totalAudience} cliente{totalAudience > 1 ? "s" : ""} dans votre audience
         </p>
       </div>
@@ -183,30 +122,20 @@ export default async function MarketingPage() {
       {/* Segments Or */}
       <div>
         <div className="mb-4 flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-yellow-400/60" />
-          <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <Sparkles className="h-3.5 w-3.5" style={{ color: "#FF9500" }} />
+          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Segments Or — Recommandés
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {segments.map((seg) => (
-            <div
-              key={seg.id}
-              className="rounded-xl p-4"
-              style={{
-                background: "rgba(229,179,0,0.04)",
-                border: "0.5px solid rgba(229,179,0,0.15)",
-              }}
-            >
+            <div key={seg.id} className="rounded-2xl p-4" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-sm font-medium text-yellow-300/70">{seg.label}</p>
-                  <p className="mt-0.5 text-xs text-yellow-300/40">{seg.description}</p>
+                  <p className="text-sm font-semibold" style={{ color: "#92610A" }}>{seg.label}</p>
+                  <p className="mt-0.5 text-xs" style={{ color: "#B07A20" }}>{seg.description}</p>
                 </div>
-                <span
-                  className="text-lg font-bold tabular-nums"
-                  style={{ color: "rgba(229,179,0,0.6)" }}
-                >
+                <span className="text-2xl font-black tabular-nums" style={{ color: "#FF9500" }}>
                   {seg.count}
                 </span>
               </div>
@@ -215,46 +144,40 @@ export default async function MarketingPage() {
         </div>
       </div>
 
-      {/* Prédictions */}
+      {/* Insights */}
       {predictions.length > 0 && (
         <div>
-          <div className="mb-4 flex items-center gap-2">
-            <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
-              Insights — Habitudes d'achat
-            </p>
-          </div>
+          <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+            Insights — Habitudes d'achat
+          </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {predictions.map((p) => (
-              <div key={p.tag} className="glass-card rounded-xl p-4">
+              <div key={p.tag} className="bento-card p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm font-medium text-white/75">{p.tag}</p>
-                    <p className="mt-0.5 text-xs text-white/35">
+                    <p className="text-sm font-semibold" style={{ color: T.text }}>{p.tag}</p>
+                    <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>
                       {p.customerCount} cliente{p.customerCount > 1 ? "s" : ""} ·{" "}
                       {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
                       {p.avgDaysBetween && (
-                        <> · tous les <strong className="text-white/50">{p.avgDaysBetween}j</strong></>
+                        <> · tous les <strong style={{ color: T.textSec }}>{p.avgDaysBetween}j</strong></>
                       )}
                     </p>
                   </div>
                   <span
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-medium"
-                    style={{
-                      background: "rgba(229,229,229,0.06)",
-                      color: "rgba(229,229,229,0.4)",
-                      border: "0.5px solid rgba(229,229,229,0.12)",
-                    }}
+                    className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                    style={{ background: "#EEF0FF", color: "#5865F2" }}
                   >
                     {p.avgDaysBetween && p.avgDaysBetween < 30 ? "Fidèles" : "Occasionnelles"}
                   </span>
                 </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <p className="text-xs text-white/30 italic">
+                  <p className="text-xs italic" style={{ color: T.textTer }}>
                     {p.avgDaysBetween && p.avgDaysBetween < 30
                       ? `Vos clientes "${p.tag}" sont vos plus fidèles.`
                       : `Relancez vos clientes "${p.tag}" avec une offre ciblée.`}
                   </p>
-                  <ArrowRight className="h-3 w-3 shrink-0 text-white/20" />
+                  <ArrowRight className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
                 </div>
               </div>
             ))}
@@ -264,7 +187,7 @@ export default async function MarketingPage() {
 
       {/* Nouvelle campagne */}
       <div>
-        <p className="mb-4 text-[10px] font-medium uppercase tracking-widest text-white/30">
+        <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Nouvelle campagne
         </p>
         <CampaignForm
@@ -280,42 +203,30 @@ export default async function MarketingPage() {
       {/* Historique */}
       {campaigns.length > 0 && (
         <div>
-          <p className="mb-4 text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Historique
           </p>
-          <div className="glass-card rounded-xl overflow-hidden">
+          <div className="bento-card overflow-hidden">
             {campaigns.map((c, idx) => (
               <div
                 key={c.id}
                 className="flex items-start justify-between px-4 py-3"
-                style={
-                  idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.06)" } : undefined
-                }
+                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-white/70 truncate">{c.title}</p>
-                  <p className="mt-0.5 text-xs text-white/35 truncate">{c.message}</p>
+                  <p className="text-sm font-medium truncate" style={{ color: T.text }}>{c.title}</p>
+                  <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{c.message}</p>
                   <div className="mt-1.5 flex items-center gap-2">
                     <span
-                      className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                      style={
-                        c.status === "sent"
-                          ? {
-                              background: "rgba(34,197,94,0.08)",
-                              color: "rgba(74,222,128,0.7)",
-                              border: "0.5px solid rgba(34,197,94,0.15)",
-                            }
-                          : {
-                              background: "rgba(255,255,255,0.04)",
-                              color: "rgba(229,229,229,0.3)",
-                              border: "0.5px solid rgba(229,229,229,0.08)",
-                            }
-                      }
+                      className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                      style={c.status === "sent"
+                        ? { background: "#E8FAF0", color: "#15803D" }
+                        : { background: "#F2F2F7", color: T.textTer }}
                     >
                       {c.status === "sent" ? "Envoyée" : "Brouillon"}
                     </span>
                     {(c.target_tags as string[] | null)?.length && (
-                      <span className="text-[10px] text-white/25">
+                      <span className="text-[10px]" style={{ color: T.textQ }}>
                         {(c.target_tags as string[]).join(", ")}
                       </span>
                     )}
@@ -323,7 +234,7 @@ export default async function MarketingPage() {
                 </div>
                 {c.status === "sent" && (
                   <div className="ml-4 shrink-0 text-right">
-                    <p className="text-sm font-semibold text-white/60 tabular-nums">
+                    <p className="text-sm font-bold tabular-nums" style={{ color: T.text }}>
                       {c.sent_count} envoi{c.sent_count > 1 ? "s" : ""}
                     </p>
                   </div>

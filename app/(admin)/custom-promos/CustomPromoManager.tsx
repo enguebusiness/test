@@ -45,6 +45,15 @@ interface CustomPromoRequest {
   customer: Customer;
 }
 
+// ─── Design tokens ────────────────────────────────────────────────────────────
+
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
+const inputStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text };
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function relativeTime(iso: string): string {
@@ -71,7 +80,7 @@ function RewardForm({
     <div className="space-y-4">
       {/* Type */}
       <div>
-        <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Type de récompense
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -83,8 +92,8 @@ function RewardForm({
               className="flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition-all"
               style={
                 form.rewardType === t
-                  ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.3)", color: "rgba(229,229,229,0.9)" }
-                  : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
+                  ? { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }
+                  : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }
               }
             >
               {t === "voucher_pct" ? <Percent className="h-4 w-4 shrink-0" /> : <Gift className="h-4 w-4 shrink-0" />}
@@ -97,25 +106,22 @@ function RewardForm({
       {/* Montant ou label */}
       {form.rewardType === "voucher_pct" ? (
         <div>
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Pourcentage de remise
           </p>
           <div className="flex items-center gap-2">
             <input
-              type="number"
-              min={1}
-              max={100}
-              value={form.discountPct}
+              type="number" min={1} max={100} value={form.discountPct}
               onChange={(e) => onChange({ ...form, discountPct: e.target.value })}
-              className="w-24 rounded-xl px-4 py-3 text-base text-white outline-none tabular-nums"
-              style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
+              className="w-24 rounded-xl px-4 py-3 text-base outline-none tabular-nums"
+              style={inputStyle}
             />
-            <span className="text-lg font-semibold text-white/40">%</span>
+            <span className="text-lg font-semibold" style={{ color: T.textQ }}>%</span>
           </div>
         </div>
       ) : (
         <div className="space-y-2">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Description du cadeau
           </p>
           <input
@@ -123,8 +129,8 @@ function RewardForm({
             value={form.rewardLabel}
             onChange={(e) => onChange({ ...form, rewardLabel: e.target.value })}
             placeholder="ex : Un soin visage offert"
-            className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/25 outline-none"
-            style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
+            className="w-full rounded-xl px-4 py-3 text-sm outline-none placeholder:text-[#AEAEB2]"
+            style={inputStyle}
           />
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -142,8 +148,8 @@ function RewardForm({
                 className="rounded-full px-2.5 py-1 text-[11px] transition-all"
                 style={
                   form.rewardLabel === preset
-                    ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.3)", color: "rgba(229,229,229,0.85)" }
-                    : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
+                    ? { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }
+                    : { background: "#F2F2F7", border: "1px solid #E5E5EA", color: T.textTer }
                 }
               >
                 {preset}
@@ -155,7 +161,7 @@ function RewardForm({
 
       {/* Déclenchement */}
       <div>
-        <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Déclenchement
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -167,8 +173,8 @@ function RewardForm({
               className="flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium transition-all"
               style={
                 form.triggerType === t
-                  ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.3)", color: "rgba(229,229,229,0.9)" }
-                  : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
+                  ? { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }
+                  : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }
               }
             >
               {t === "now" ? <Sparkles className="h-4 w-4 shrink-0" /> : <Clock className="h-4 w-4 shrink-0" />}
@@ -179,22 +185,20 @@ function RewardForm({
 
         {form.triggerType === "at_visit" && (
           <div className="mt-3">
-            <p className="mb-2 text-[10px] font-medium text-white/30">
+            <p className="mb-2 text-[10px]" style={{ color: T.textQ }}>
               Déclencher à la visite n°
               {customerVisitCount !== undefined && (
-                <span className="ml-1 text-white/20">
+                <span className="ml-1" style={{ color: "#D1D1D6" }}>
                   (actuellement à {customerVisitCount})
                 </span>
               )}
             </p>
             <input
-              type="number"
-              min={1}
-              value={form.triggerAtVisit}
+              type="number" min={1} value={form.triggerAtVisit}
               onChange={(e) => onChange({ ...form, triggerAtVisit: e.target.value })}
               placeholder="ex : 15"
-              className="w-32 rounded-xl px-4 py-3 text-base text-white outline-none tabular-nums"
-              style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
+              className="w-32 rounded-xl px-4 py-3 text-base outline-none tabular-nums placeholder:text-[#AEAEB2]"
+              style={inputStyle}
             />
           </div>
         )}
@@ -222,17 +226,17 @@ function RequestCard({
   if (done) {
     return (
       <div
-        className="flex items-center gap-3 rounded-xl px-4 py-3"
+        className="flex items-center gap-3 rounded-2xl px-4 py-3"
         style={{
-          background: done === "approved" ? "rgba(34,197,94,0.06)" : "rgba(255,255,255,0.03)",
-          border: `0.5px solid ${done === "approved" ? "rgba(34,197,94,0.15)" : "rgba(229,229,229,0.07)"}`,
-          opacity: 0.6,
+          background: done === "approved" ? "#E8FAF0" : "#F2F2F7",
+          border: `1px solid ${done === "approved" ? "#BBF7D0" : "#E5E5EA"}`,
+          opacity: 0.7,
         }}
       >
         {done === "approved"
-          ? <Check className="h-4 w-4 text-emerald-400 shrink-0" />
-          : <X className="h-4 w-4 text-white/30 shrink-0" />}
-        <span className="text-sm text-white/40">
+          ? <Check className="h-4 w-4 shrink-0" style={{ color: "#34C759" }} />
+          : <X className="h-4 w-4 shrink-0" style={{ color: T.textQ }} />}
+        <span className="text-sm" style={{ color: done === "approved" ? "#15803D" : T.textTer }}>
           {done === "approved" ? "Approuvé — bon envoyé" : "Refusé"}
         </span>
       </div>
@@ -243,21 +247,18 @@ function RequestCard({
   const initial = (c.first_name?.[0] ?? c.email[0]).toUpperCase();
 
   return (
-    <div
-      className="rounded-xl overflow-hidden"
-      style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)" }}
-    >
+    <div className="bento-card overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3">
         <div
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-          style={{ background: "rgba(229,229,229,0.07)", color: "rgba(229,229,229,0.45)" }}
+          style={{ background: T.accentLight, color: T.accent }}
         >
           {initial}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-white truncate">{formatCustomerName(c)}</p>
-          <p className="text-xs text-white/30">{c.visit_count} visite{c.visit_count !== 1 ? "s" : ""} · {relativeTime(req.created_at)}</p>
+          <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{formatCustomerName(c)}</p>
+          <p className="text-xs" style={{ color: T.textQ }}>{c.visit_count} visite{c.visit_count !== 1 ? "s" : ""} · {relativeTime(req.created_at)}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -268,15 +269,15 @@ function RequestCard({
               });
             }}
             disabled={isPending}
-            className="rounded-lg px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50"
-            style={{ background: "rgba(239,68,68,0.08)", border: "0.5px solid rgba(239,68,68,0.2)", color: "rgba(252,165,165,0.7)" }}
+            className="rounded-xl px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50"
+            style={{ background: "#FFE5E5", border: "1px solid #FECACA", color: "#DC2626" }}
           >
             Refuser
           </button>
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-all"
-            style={{ background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.18)", color: "rgba(229,229,229,0.75)" }}
+            className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
+            style={{ background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }}
           >
             Approuver
             {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
@@ -287,35 +288,28 @@ function RequestCard({
       {/* Avertissement désinscrit */}
       {c.unsubscribed_at && (
         <div
-          className="mx-4 mb-2 flex items-center gap-2 rounded-lg px-3 py-2"
-          style={{ background: "rgba(239,68,68,0.07)", border: "0.5px solid rgba(239,68,68,0.15)" }}
+          className="mx-4 mb-2 flex items-center gap-2 rounded-xl px-3 py-2"
+          style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
         >
-          <MailX className="h-3.5 w-3.5 shrink-0 text-red-400/80" />
-          <p className="text-xs text-red-400/70">Désinscrite — le bon ne sera pas envoyé par email.</p>
+          <MailX className="h-3.5 w-3.5 shrink-0" style={{ color: "#DC2626" }} />
+          <p className="text-xs" style={{ color: "#DC2626" }}>Désinscrite — le bon ne sera pas envoyé par email.</p>
         </div>
       )}
 
       {/* Note vendeuse */}
       {req.note && (
         <div
-          className="mx-4 mb-3 rounded-lg px-3 py-2"
-          style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.07)" }}
+          className="mx-4 mb-3 rounded-xl px-3 py-2"
+          style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}
         >
-          <p className="text-xs text-white/40 italic">« {req.note} »</p>
+          <p className="text-xs italic" style={{ color: T.textTer }}>« {req.note} »</p>
         </div>
       )}
 
       {/* Formulaire d'approbation */}
       {expanded && (
-        <div
-          className="px-4 pb-4 pt-1 space-y-4"
-          style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }}
-        >
-          <RewardForm
-            form={form}
-            onChange={setForm}
-            customerVisitCount={c.visit_count}
-          />
+        <div className="px-4 pb-4 pt-1 space-y-4" style={{ borderTop: "1px solid #F2F2F7" }}>
+          <RewardForm form={form} onChange={setForm} customerVisitCount={c.visit_count} />
           <button
             onClick={() => {
               startTransition(async () => {
@@ -325,7 +319,7 @@ function RequestCard({
             }}
             disabled={isPending || (form.rewardType === "gift" && !form.rewardLabel.trim())}
             className="w-full rounded-xl py-3 text-sm font-bold transition-all disabled:opacity-40"
-            style={{ background: "rgba(34,197,94,0.15)", border: "0.5px solid rgba(34,197,94,0.3)", color: "rgba(134,239,172,0.9)" }}
+            style={{ background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }}
           >
             {isPending ? "Envoi…" : form.triggerType === "now" ? "Approuver et envoyer le bon" : "Approuver (déclenchement différé)"}
           </button>
@@ -390,11 +384,11 @@ function CreateForm({ shopId }: { shopId: string }) {
   if (success) {
     return (
       <div
-        className="flex items-center gap-3 rounded-xl px-4 py-4"
-        style={{ background: "rgba(34,197,94,0.08)", border: "0.5px solid rgba(34,197,94,0.2)" }}
+        className="flex items-center gap-3 rounded-2xl px-4 py-4"
+        style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
       >
-        <Check className="h-5 w-5 text-emerald-400 shrink-0" />
-        <p className="text-sm font-medium text-emerald-300/80">Récompense créée et envoyée !</p>
+        <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
+        <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Récompense créée et envoyée !</p>
       </div>
     );
   }
@@ -403,11 +397,11 @@ function CreateForm({ shopId }: { shopId: string }) {
     <div className="space-y-5">
       {/* Recherche cliente */}
       <div>
-        <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Cliente
         </p>
         <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/30 pointer-events-none" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: T.textQ }} />
           <input
             type="search"
             value={query}
@@ -415,13 +409,13 @@ function CreateForm({ shopId }: { shopId: string }) {
             onFocus={() => results.length > 0 && setShowDropdown(true)}
             onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
             placeholder="Prénom ou email…"
-            className="w-full rounded-xl py-3 pl-11 pr-4 text-sm text-white placeholder:text-white/25 outline-none"
-            style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
+            className="w-full rounded-xl py-3 pl-11 pr-4 text-sm outline-none placeholder:text-[#AEAEB2]"
+            style={inputStyle}
           />
           {showDropdown && results.length > 0 && (
             <div
-              className="absolute top-full left-0 z-40 mt-1.5 w-full rounded-xl overflow-hidden shadow-2xl"
-              style={{ background: "#0d0d14", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              className="absolute top-full left-0 z-40 mt-1.5 w-full rounded-2xl overflow-hidden"
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}
             >
               {results.map((c, i) => (
                 <button
@@ -431,20 +425,20 @@ function CreateForm({ shopId }: { shopId: string }) {
                     setQuery(formatCustomerName(c));
                     setShowDropdown(false);
                   }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-white/5"
-                  style={i > 0 ? { borderTop: "0.5px solid rgba(255,255,255,0.06)" } : undefined}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#F2F2F7] transition-colors"
+                  style={i > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
                 >
                   <div
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                    style={{ background: "rgba(229,229,229,0.08)", color: "rgba(229,229,229,0.5)" }}
+                    style={{ background: T.accentLight, color: T.accent }}
                   >
                     {customerInitial(c)}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm text-white">{formatCustomerName(c)}</p>
-                    <p className="truncate text-xs text-white/35">{c.email}</p>
+                    <p className="truncate text-sm font-medium" style={{ color: T.text }}>{formatCustomerName(c)}</p>
+                    <p className="truncate text-xs" style={{ color: T.textTer }}>{c.email}</p>
                   </div>
-                  <span className="ml-auto shrink-0 text-xs text-white/25">{c.visit_count}v</span>
+                  <span className="ml-auto shrink-0 text-xs" style={{ color: T.textQ }}>{c.visit_count}v</span>
                 </button>
               ))}
             </div>
@@ -452,16 +446,16 @@ function CreateForm({ shopId }: { shopId: string }) {
         </div>
         {selectedCustomer && (
           <div className="mt-1.5 space-y-1">
-            <p className="text-xs text-white/35">
+            <p className="text-xs" style={{ color: T.textTer }}>
               {selectedCustomer.visit_count} visite{selectedCustomer.visit_count !== 1 ? "s" : ""} au total
             </p>
             {selectedCustomer.unsubscribed_at && (
               <div
-                className="flex items-center gap-2 rounded-lg px-3 py-2"
-                style={{ background: "rgba(239,68,68,0.07)", border: "0.5px solid rgba(239,68,68,0.18)" }}
+                className="flex items-center gap-2 rounded-xl px-3 py-2"
+                style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
               >
-                <MailX className="h-3.5 w-3.5 shrink-0 text-red-400" />
-                <p className="text-xs text-red-400/80">
+                <MailX className="h-3.5 w-3.5 shrink-0" style={{ color: "#DC2626" }} />
+                <p className="text-xs" style={{ color: "#DC2626" }}>
                   Cliente désinscrite — le bon sera créé mais aucun email ne sera envoyé.
                 </p>
               </div>
@@ -471,19 +465,15 @@ function CreateForm({ shopId }: { shopId: string }) {
       </div>
 
       {/* Formulaire récompense */}
-      <RewardForm
-        form={form}
-        onChange={setForm}
-        customerVisitCount={selectedCustomer?.visit_count}
-      />
+      <RewardForm form={form} onChange={setForm} customerVisitCount={selectedCustomer?.visit_count} />
 
       {error && (
         <div
-          className="flex items-center gap-2 rounded-lg px-3 py-2.5"
-          style={{ background: "rgba(239,68,68,0.07)", border: "0.5px solid rgba(239,68,68,0.18)" }}
+          className="flex items-center gap-2 rounded-xl px-3 py-2.5"
+          style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-          <p className="text-sm text-red-400/80">{error}</p>
+          <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "#DC2626" }} />
+          <p className="text-sm" style={{ color: "#DC2626" }}>{error}</p>
         </div>
       )}
 
@@ -496,7 +486,7 @@ function CreateForm({ shopId }: { shopId: string }) {
           (form.triggerType === "at_visit" && !form.triggerAtVisit)
         }
         className="w-full rounded-xl py-3 text-sm font-bold transition-all disabled:opacity-40"
-        style={{ background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.18)", color: "rgba(229,229,229,0.8)" }}
+        style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
       >
         {isPending ? "Envoi…" : form.triggerType === "now" ? "Créer et envoyer le bon" : "Planifier la récompense"}
       </button>
@@ -546,7 +536,10 @@ export function CustomPromoManager({
   return (
     <div className="space-y-6">
       {/* Tabs */}
-      <div className="flex gap-1 rounded-xl p-1" style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(229,229,229,0.08)" }}>
+      <div
+        className="flex gap-1 rounded-2xl p-1"
+        style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
+      >
         {([
           ["requests", "Demandes vendeuses", requests.length],
           ["create", "Créer une offre", 0],
@@ -554,18 +547,18 @@ export function CustomPromoManager({
           <button
             key={key}
             onClick={() => setTab(key as typeof tab)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-all"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition-all"
             style={
               tab === key
-                ? { background: "rgba(229,229,229,0.09)", color: "rgba(229,229,229,0.85)" }
-                : { color: "rgba(229,229,229,0.35)" }
+                ? { background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.text }
+                : { color: T.textTer }
             }
           >
             {label}
             {count > 0 && (
               <span
                 className="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold"
-                style={{ background: "rgba(251,191,36,0.2)", color: "rgba(253,224,71,0.9)" }}
+                style={{ background: "#FFF9E6", color: "#92610A" }}
               >
                 {count}
               </span>
@@ -578,10 +571,7 @@ export function CustomPromoManager({
       {tab === "requests" && (
         <div className="space-y-3">
           {requests.length === 0 ? (
-            <div
-              className="rounded-xl px-4 py-10 text-center text-sm text-white/25"
-              style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.07)" }}
-            >
+            <div className="bento-card px-4 py-10 text-center text-sm" style={{ color: T.textQ }}>
               Aucune demande en attente
             </div>
           ) : (
@@ -598,10 +588,7 @@ export function CustomPromoManager({
       )}
 
       {tab === "create" && (
-        <div
-          className="rounded-xl p-5"
-          style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)" }}
-        >
+        <div className="bento-card p-5">
           <CreateForm shopId={shopId} />
         </div>
       )}

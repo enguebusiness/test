@@ -13,38 +13,47 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
       <div className="grid grid-cols-8 gap-1">
         <div />
         {days.map((d) => (
-          <div key={d} className="text-center text-[10px] font-medium text-white/25">{d}</div>
+          <div key={d} className="text-center text-[10px] font-semibold" style={{ color: "#AEAEB2" }}>{d}</div>
         ))}
       </div>
       {slots.map((slot, s) => (
         <div key={slot} className="grid grid-cols-8 gap-1">
-          <div className="flex items-center text-[10px] text-white/25 pr-1">{slot}</div>
+          <div className="flex items-center text-[10px] pr-1" style={{ color: "#AEAEB2" }}>{slot}</div>
           {grid.map((dayData, d) => {
             const count = dayData[s];
             const intensity = count / maxVal;
-            const alpha = Math.max(0.04, intensity);
             const isHot = intensity > 0.6;
             const isMed = intensity > 0.3;
             const isSelected = selected?.d === d && selected?.s === s;
+
             const bg = isHot
-              ? `rgba(34,197,94,${(0.15 + intensity * 0.5).toFixed(2)})`
+              ? `rgba(88,101,242,${(0.2 + intensity * 0.5).toFixed(2)})`
               : isMed
-              ? `rgba(134,239,172,${(0.08 + intensity * 0.25).toFixed(2)})`
-              : `rgba(229,229,229,${(alpha * 0.3).toFixed(3)})`;
+              ? `rgba(88,101,242,${(0.08 + intensity * 0.2).toFixed(2)})`
+              : count > 0
+              ? `rgba(88,101,242,${(0.04 + intensity * 0.06).toFixed(3)})`
+              : "#F2F2F7";
+
             return (
               <div
                 key={d}
                 onClick={() => setSelected(isSelected ? null : { d, s })}
-                className="relative h-8 rounded-md transition-all cursor-pointer"
+                className="relative h-8 rounded-lg transition-all cursor-pointer"
                 style={{
                   background: bg,
-                  outline: isSelected ? "1.5px solid rgba(229,229,229,0.4)" : "none",
+                  outline: isSelected ? `2px solid #5865F2` : "none",
+                  outlineOffset: "1px",
                 }}
               >
                 {isSelected && (
                   <div
-                    className="absolute -top-7 left-1/2 -translate-x-1/2 rounded px-2 py-1 text-[10px] font-semibold whitespace-nowrap z-10"
-                    style={{ background: "rgba(20,20,20,0.95)", border: "0.5px solid rgba(229,229,229,0.15)", color: "rgba(229,229,229,0.85)" }}
+                    className="absolute -top-8 left-1/2 -translate-x-1/2 rounded-lg px-2 py-1 text-[10px] font-semibold whitespace-nowrap z-10"
+                    style={{
+                      background: "#FFFFFF",
+                      color: "#1C1C1E",
+                      border: "1px solid #E5E5EA",
+                      boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+                    }}
                   >
                     {count} passage{count !== 1 ? "s" : ""}
                   </div>
@@ -55,11 +64,21 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
         </div>
       ))}
       <div className="flex items-center gap-1.5 pt-2">
-        <span className="text-[9px] text-white/20">Faible</span>
-        {["rgba(229,229,229,0.06)", "rgba(134,239,172,0.12)", "rgba(34,197,94,0.25)", "rgba(34,197,94,0.45)", "rgba(34,197,94,0.65)"].map((bg, i) => (
-          <div key={i} className="h-2.5 w-5 rounded-sm" style={{ background: bg }} />
+        <span className="text-[9px]" style={{ color: "#AEAEB2" }}>Faible</span>
+        {[
+          "#F2F2F7",
+          "rgba(88,101,242,0.08)",
+          "rgba(88,101,242,0.2)",
+          "rgba(88,101,242,0.4)",
+          "rgba(88,101,242,0.65)",
+        ].map((bg, i) => (
+          <div
+            key={i}
+            className="h-2.5 w-5 rounded-sm"
+            style={{ background: bg, border: "1px solid rgba(88,101,242,0.1)" }}
+          />
         ))}
-        <span className="text-[9px] text-white/20">Fort</span>
+        <span className="text-[9px]" style={{ color: "#AEAEB2" }}>Fort</span>
       </div>
     </div>
   );

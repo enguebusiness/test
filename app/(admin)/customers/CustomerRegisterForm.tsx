@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { UserPlus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
+const T = {
+  text: "#1C1C1E", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
 interface CustomerRegisterFormProps {
   shopId: string;
 }
@@ -47,18 +52,12 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
     router.refresh();
   };
 
-  const btnBase = {
-    background: "rgba(255,255,255,0.04)",
-    border: "0.5px solid rgba(229,229,229,0.13)",
-    color: "rgba(229,229,229,0.5)",
-  };
-
   if (!open) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:text-white/70"
-        style={btnBase}
+        className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
+        style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
       >
         <UserPlus className="h-3.5 w-3.5" />
         Nouveau client
@@ -67,22 +66,20 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div
-        className="w-full max-w-sm rounded-2xl shadow-2xl"
-        style={{
-          background: "#0d0d1a",
-          border: "0.5px solid rgba(229,229,229,0.13)",
-        }}
+        className="w-full max-w-sm rounded-2xl"
+        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
       >
         <div
           className="flex items-center justify-between px-5 py-4"
-          style={{ borderBottom: "0.5px solid rgba(229,229,229,0.08)" }}
+          style={{ borderBottom: "1px solid #F2F2F7" }}
         >
-          <h2 className="text-sm font-semibold text-white/80">Nouveau client</h2>
+          <h2 className="text-sm font-semibold" style={{ color: T.text }}>Nouveau client</h2>
           <button
             onClick={() => setOpen(false)}
-            className="text-white/30 hover:text-white/60 transition-colors"
+            className="rounded-lg p-1 transition-colors hover:bg-[#F2F2F7]"
+            style={{ color: T.textQ }}
           >
             <X className="h-4 w-4" />
           </button>
@@ -119,16 +116,16 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
               checked={marketing}
               onChange={(e) => setMarketing(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded"
-              style={{ accentColor: "rgba(229,229,229,0.6)" }}
+              style={{ accentColor: T.accent }}
             />
-            <span className="text-xs text-white/35">
+            <span className="text-xs" style={{ color: T.textTer }}>
               Le client accepte de recevoir des offres personnalisées par email et que ses habitudes d'achat soient utilisées pour adapter le programme de fidélité (RGPD)
             </span>
           </label>
 
-          {error && <p className="text-xs text-red-400/80">{error}</p>}
+          {error && <p className="text-xs" style={{ color: "#DC2626" }}>{error}</p>}
 
-          <p className="text-xs text-white/20">
+          <p className="text-xs" style={{ color: T.textQ }}>
             Un email de confirmation avec le lien de carte de fidélité sera envoyé automatiquement.
           </p>
 
@@ -136,20 +133,16 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="flex-1 rounded-lg py-2 text-sm transition-colors hover:text-white/60"
-              style={btnBase}
+              className="flex-1 rounded-xl py-2 text-sm transition-colors hover:bg-[#F2F2F7]"
+              style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }}
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 rounded-lg py-2 text-sm font-medium transition-colors disabled:opacity-50"
-              style={{
-                background: "rgba(229,229,229,0.09)",
-                border: "0.5px solid rgba(229,229,229,0.2)",
-                color: "rgba(229,229,229,0.75)",
-              }}
+              className="flex-1 rounded-xl py-2 text-sm font-semibold transition-all disabled:opacity-50"
+              style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
             >
               {loading ? (
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />

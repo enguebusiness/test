@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { Link2, Copy, Check, RefreshCw } from "lucide-react";
 
+const T = {
+  text: "#1C1C1E", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
 export function SellerInviteLink() {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,25 +34,17 @@ export function SellerInviteLink() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const cardStyle = {
-    background: "rgba(255,255,255,0.03)",
-    border: "0.5px solid rgba(229,229,229,0.1)",
-  };
-
   return (
-    <div className="glass-card rounded-xl p-4 space-y-3">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-white/70">Lien d'accès vendeuses</p>
-          <p className="text-xs text-white/30 mt-0.5">
-            Lien à usage unique, valable 7 jours. Partagez-le avec vos vendeuses.
-          </p>
-        </div>
+        <p className="text-xs" style={{ color: T.textQ }}>
+          Lien à usage unique, valable 7 jours.
+        </p>
         <button
           onClick={handleGenerate}
           disabled={loading}
-          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white/40 hover:text-white/70 disabled:opacity-50 transition-colors"
-          style={cardStyle}
+          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50"
+          style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           {url ? "Régénérer" : "Générer"}
@@ -56,18 +53,19 @@ export function SellerInviteLink() {
 
       {url && (
         <div
-          className="flex items-center gap-2 rounded-lg px-3 py-2"
-          style={cardStyle}
+          className="flex items-center gap-2 rounded-xl px-3 py-2"
+          style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}
         >
-          <Link2 className="h-3.5 w-3.5 shrink-0 text-white/25" />
-          <span className="flex-1 truncate font-mono text-xs text-white/45">{url}</span>
+          <Link2 className="h-3.5 w-3.5 shrink-0" style={{ color: T.textQ }} />
+          <span className="flex-1 truncate font-mono text-xs" style={{ color: T.textTer }}>{url}</span>
           <button
             onClick={handleCopy}
-            className="shrink-0 rounded p-1 text-white/30 hover:text-white/60 transition-colors"
+            className="shrink-0 rounded-lg p-1 transition-colors hover:bg-[#F2F2F7]"
+            style={{ color: T.textQ }}
             title="Copier"
           >
             {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-400/70" />
+              <Check className="h-3.5 w-3.5" style={{ color: "#34C759" }} />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
@@ -75,7 +73,7 @@ export function SellerInviteLink() {
         </div>
       )}
 
-      {error && <p className="text-xs text-red-400/80">{error}</p>}
+      {error && <p className="text-xs" style={{ color: "#DC2626" }}>{error}</p>}
     </div>
   );
 }

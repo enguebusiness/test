@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { Trash2, X } from "lucide-react";
 
+const T = {
+  text: "#1C1C1E", textTer: "#8E8E93", textQ: "#AEAEB2",
+};
+
 interface DeletionRequestButtonProps {
   customerId: string;
   customerName: string;
@@ -45,7 +49,7 @@ export function DeletionRequestButton({
 
   if (done) {
     return (
-      <p className="text-xs text-yellow-400/60">
+      <p className="text-xs" style={{ color: "#FF9500" }}>
         Demande de suppression envoyée — en attente de validation admin
       </p>
     );
@@ -55,7 +59,8 @@ export function DeletionRequestButton({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 text-xs text-red-400/60 hover:text-red-400/90 transition-colors"
+        className="flex items-center gap-1.5 text-xs transition-colors hover:opacity-70"
+        style={{ color: "#FF3B30" }}
       >
         <Trash2 className="h-3.5 w-3.5" />
         Demander la suppression
@@ -63,41 +68,34 @@ export function DeletionRequestButton({
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/60"
-            onClick={() => setOpen(false)}
-          />
+          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
 
-          {/* Modal */}
           <div
-            className="relative w-full rounded-t-2xl p-6 shadow-2xl sm:max-w-md sm:rounded-2xl"
-            style={{
-              background: "#0d0d1a",
-              border: "0.5px solid rgba(229,229,229,0.13)",
-            }}
+            className="relative w-full rounded-t-2xl p-6 sm:max-w-md sm:rounded-2xl"
+            style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
           >
             <div className="mb-4 flex items-start justify-between">
               <div>
-                <p className="font-semibold text-white/80">Demande de suppression</p>
-                <p className="mt-0.5 text-sm text-white/40">{customerName}</p>
+                <p className="font-semibold" style={{ color: T.text }}>Demande de suppression</p>
+                <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>{customerName}</p>
               </div>
               <button
                 onClick={() => setOpen(false)}
-                className="text-white/30 hover:text-white/60 transition-colors"
+                className="rounded-lg p-1 transition-colors hover:bg-[#F2F2F7]"
+                style={{ color: T.textQ }}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="mb-4 text-sm text-white/40">
+            <p className="mb-4 text-sm" style={{ color: T.textTer }}>
               Cette demande sera transmise à l'administrateur pour vérification avant
               toute suppression. Conformément au RGPD, le compte et toutes les données
               associées seront définitivement effacés si la demande est approuvée.
             </p>
 
             <div className="mb-4">
-              <label className="mb-1.5 block text-[10px] font-medium uppercase tracking-widest text-white/30">
+              <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
                 Motif (facultatif)
               </label>
               <textarea
@@ -105,40 +103,26 @@ export function DeletionRequestButton({
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
                 placeholder="Ex : demande explicite de la cliente"
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none placeholder:text-white/20"
-                style={{
-                  background: "rgba(255,255,255,0.04)",
-                  border: "0.5px solid rgba(229,229,229,0.13)",
-                  color: "rgba(229,229,229,0.75)",
-                }}
+                className="w-full rounded-xl px-3 py-2 text-sm outline-none resize-none placeholder:text-[#AEAEB2]"
+                style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text }}
               />
             </div>
 
-            {error && (
-              <p className="mb-3 text-sm text-red-400/80">{error}</p>
-            )}
+            {error && <p className="mb-3 text-sm" style={{ color: "#DC2626" }}>{error}</p>}
 
             <div className="flex gap-2">
               <button
                 onClick={() => setOpen(false)}
-                className="flex-1 rounded-lg py-2 text-sm transition-colors"
-                style={{
-                  background: "rgba(255,255,255,0.04)",
-                  border: "0.5px solid rgba(229,229,229,0.13)",
-                  color: "rgba(229,229,229,0.45)",
-                }}
+                className="flex-1 rounded-xl py-2 text-sm transition-colors hover:bg-[#F2F2F7]"
+                style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }}
               >
                 Annuler
               </button>
               <button
                 onClick={handleSubmit}
                 disabled={loading}
-                className="flex-1 rounded-lg py-2 text-sm font-medium disabled:opacity-50 transition-colors"
-                style={{
-                  background: "rgba(239,68,68,0.12)",
-                  border: "0.5px solid rgba(239,68,68,0.25)",
-                  color: "rgba(252,165,165,0.85)",
-                }}
+                className="flex-1 rounded-xl py-2 text-sm font-semibold disabled:opacity-50 transition-all hover:opacity-80"
+                style={{ background: "#FFE5E5", border: "1px solid #FECACA", color: "#DC2626" }}
               >
                 {loading ? "Envoi…" : "Envoyer la demande"}
               </button>

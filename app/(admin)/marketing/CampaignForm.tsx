@@ -32,6 +32,13 @@ interface CampaignFormProps {
 
 type Channel = "email" | "push" | "both";
 
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
+const inputStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text };
+
 // ─── Modèles flash ────────────────────────────────────────────────────────────
 
 const FLASH_TEMPLATES: {
@@ -89,22 +96,16 @@ function IphonePreview({ title, message }: { title: string; message: string }) {
           style={{
             background: "#111",
             border: "5px solid #2a2a2a",
-            boxShadow: "0 20px 40px rgba(0,0,0,0.5)",
+            boxShadow: "0 20px 40px rgba(0,0,0,0.3)",
           }}
         >
-          <div
-            className="absolute top-2 left-1/2 -translate-x-1/2 h-4 w-14 rounded-full"
-            style={{ background: "#0a0a0a" }}
-          />
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 h-4 w-14 rounded-full" style={{ background: "#0a0a0a" }} />
           <div
             className="rounded-[14px] p-3 space-y-1"
             style={{ background: "rgba(255,255,255,0.1)", backdropFilter: "blur(8px)" }}
           >
             <div className="flex items-center gap-1.5">
-              <div
-                className="h-5 w-5 rounded-md flex items-center justify-center text-[7px] font-bold text-white"
-                style={{ background: "#1a1a2e" }}
-              >
+              <div className="h-5 w-5 rounded-md flex items-center justify-center text-[7px] font-bold text-white" style={{ background: T.accent }}>
                 R
               </div>
               <span className="text-[9px] font-medium text-white/60 flex-1">Récurrence</span>
@@ -117,10 +118,7 @@ function IphonePreview({ title, message }: { title: string; message: string }) {
               {message || "Le message de votre notification apparaît ici."}
             </p>
           </div>
-          <div
-            className="mx-auto mt-4 h-0.5 w-12 rounded-full"
-            style={{ background: "rgba(255,255,255,0.15)" }}
-          />
+          <div className="mx-auto mt-4 h-0.5 w-12 rounded-full" style={{ background: "rgba(255,255,255,0.15)" }} />
         </div>
       </div>
     </div>
@@ -169,50 +167,33 @@ function CustomerPicker({
 
   return (
     <div className="space-y-2">
-      {/* Barre de recherche + actions */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5"
-            style={{ color: "rgba(229,229,229,0.25)" }}
-          />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" style={{ color: T.textQ }} />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher…"
-            className="w-full rounded-lg py-2 pl-8 pr-3 text-xs outline-none placeholder:text-white/20"
-            style={{
-              background: "rgba(255,255,255,0.04)",
-              border: "0.5px solid rgba(229,229,229,0.1)",
-              color: "rgba(229,229,229,0.7)",
-            }}
+            className="w-full rounded-xl py-2 pl-8 pr-3 text-xs outline-none placeholder:text-[#AEAEB2]"
+            style={inputStyle}
           />
         </div>
         <button
           onClick={allFilteredSelected ? clearAll : selectAll}
-          className="shrink-0 rounded-lg px-2.5 py-2 text-[11px] transition-colors"
-          style={{
-            background: "rgba(255,255,255,0.04)",
-            border: "0.5px solid rgba(229,229,229,0.1)",
-            color: "rgba(229,229,229,0.4)",
-          }}
+          className="shrink-0 rounded-xl px-2.5 py-2 text-[11px] transition-colors"
+          style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }}
         >
           {allFilteredSelected ? "Tout décocher" : "Tout cocher"}
         </button>
       </div>
 
-      {/* Liste */}
       <div
         className="overflow-y-auto rounded-xl"
-        style={{
-          maxHeight: 240,
-          background: "rgba(255,255,255,0.02)",
-          border: "0.5px solid rgba(229,229,229,0.09)",
-        }}
+        style={{ maxHeight: 240, background: "#FAFAFA", border: "1px solid #E5E5EA" }}
       >
         {filtered.length === 0 && (
-          <p className="px-4 py-6 text-center text-xs text-white/25">Aucun résultat</p>
+          <p className="px-4 py-6 text-center text-xs" style={{ color: T.textQ }}>Aucun résultat</p>
         )}
         {filtered.map((c, idx) => {
           const isChecked = selected.has(c.id);
@@ -221,51 +202,33 @@ function CustomerPicker({
             <button
               key={c.id}
               onClick={() => toggle(c.id)}
-              className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.03]"
-              style={idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.05)" } : undefined}
+              className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[#F2F2F7]"
+              style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
             >
-              {/* Checkbox */}
-              <div className="shrink-0" style={{ color: isChecked ? "rgba(229,229,229,0.7)" : "rgba(229,229,229,0.2)" }}>
-                {isChecked ? (
-                  <CheckSquare className="h-4 w-4" />
-                ) : (
-                  <Square className="h-4 w-4" />
-                )}
+              <div className="shrink-0" style={{ color: isChecked ? T.accent : T.textQ }}>
+                {isChecked ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
               </div>
-              {/* Avatar */}
               <div
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
-                style={{
-                  background: isChecked ? "rgba(229,229,229,0.1)" : "rgba(229,229,229,0.05)",
-                  color: isChecked ? "rgba(229,229,229,0.6)" : "rgba(229,229,229,0.25)",
-                }}
+                style={
+                  isChecked
+                    ? { background: T.accentLight, color: T.accent }
+                    : { background: "#F2F2F7", color: T.textQ }
+                }
               >
                 {(c.first_name?.[0] ?? c.email[0]).toUpperCase()}
               </div>
-              {/* Info */}
               <div className="min-w-0 flex-1">
-                <p
-                  className="truncate text-xs font-medium"
-                  style={{ color: isChecked ? "rgba(229,229,229,0.75)" : "rgba(229,229,229,0.45)" }}
-                >
-                  {name}
-                </p>
-                <p className="truncate text-[10px] text-white/25">{c.email}</p>
+                <p className="truncate text-xs font-medium" style={{ color: isChecked ? T.text : T.textSec }}>{name}</p>
+                <p className="truncate text-[10px]" style={{ color: T.textQ }}>{c.email}</p>
               </div>
-              {/* Visit count */}
-              <span
-                className="shrink-0 text-[10px] tabular-nums"
-                style={{ color: isChecked ? "rgba(229,229,229,0.4)" : "rgba(229,229,229,0.2)" }}
-              >
-                {c.visit_count}v
-              </span>
+              <span className="shrink-0 text-[10px] tabular-nums" style={{ color: T.textQ }}>{c.visit_count}v</span>
             </button>
           );
         })}
       </div>
 
-      {/* Compteur */}
-      <p className="text-[10px] text-white/25">
+      <p className="text-[10px]" style={{ color: T.textQ }}>
         {selected.size} sélectionnée{selected.size !== 1 ? "s" : ""} sur {customers.length}
       </p>
     </div>
@@ -302,7 +265,7 @@ export function CampaignForm({
   const hasIndividualSelection = selectedCustomerIds.size > 0;
 
   const toggleTag = (tag: string) => {
-    if (hasIndividualSelection) return; // individual selection takes priority
+    if (hasIndividualSelection) return;
     setSelectedSegment(null);
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
@@ -356,9 +319,7 @@ export function CampaignForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          shopId,
-          title,
-          message,
+          shopId, title, message,
           targetTags: !hasIndividualSelection && selectedTags.length > 0 ? selectedTags : null,
           targetCustomerIds: hasIndividualSelection ? [...selectedCustomerIds] : null,
           targetCity: !hasIndividualSelection ? (selectedCity ?? null) : null,
@@ -378,13 +339,9 @@ export function CampaignForm({
       if (sendError) { setError(sendError); return; }
 
       setSuccess(`Campagne envoyée à ${sentCount} client${sentCount > 1 ? "s" : ""}.`);
-      setTitle("");
-      setMessage("");
-      setSelectedTags([]);
-      setSelectedCity(null);
-      setSelectedSegment(null);
-      setSelectedCustomerIds(new Set());
-      setAudiencePreview(null);
+      setTitle(""); setMessage(""); setSelectedTags([]);
+      setSelectedCity(null); setSelectedSegment(null);
+      setSelectedCustomerIds(new Set()); setAudiencePreview(null);
       router.refresh();
     });
   };
@@ -436,26 +393,18 @@ export function CampaignForm({
     ? selectedCustomerIds.size
     : audiencePreview ?? (selectedTags.length === 0 && !selectedSegment && !selectedCity ? totalAudience : null);
 
-  const inputStyle = {
-    background: "rgba(255,255,255,0.04)",
-    border: "0.5px solid rgba(229,229,229,0.13)",
-    color: "rgba(229,229,229,0.8)",
-  };
+  const chipActive = { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent };
+  const chipInactive = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer };
 
   return (
-    <div className="glass-card rounded-xl p-5 space-y-5">
+    <div className="bento-card p-5 space-y-5">
       {success ? (
-        <div
-          className="rounded-xl p-4 text-center"
-          style={{
-            background: "rgba(34,197,94,0.07)",
-            border: "0.5px solid rgba(34,197,94,0.2)",
-          }}
-        >
-          <p className="text-sm font-medium text-emerald-300/80">{success}</p>
+        <div className="rounded-2xl p-4 text-center" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
+          <p className="text-sm font-semibold" style={{ color: "#15803D" }}>{success}</p>
           <button
             onClick={() => setSuccess(null)}
-            className="mt-2 text-xs text-emerald-400/60 underline underline-offset-2 hover:text-emerald-400/90"
+            className="mt-2 text-xs underline underline-offset-2"
+            style={{ color: "#34C759" }}
           >
             Nouvelle campagne
           </button>
@@ -466,7 +415,7 @@ export function CampaignForm({
           <div className="space-y-5">
             {/* Modèles flash */}
             <div>
-              <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/35">
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
                 Modèles rapides
               </p>
               <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -475,13 +424,11 @@ export function CampaignForm({
                     key={t.label}
                     type="button"
                     onClick={() => { setTitle(t.title); setMessage(t.message); setChannel(t.channel); }}
-                    className="flex shrink-0 flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left transition-all hover:bg-white/[0.07] active:scale-95"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(229,229,229,0.1)", minWidth: 120 }}
+                    className="flex shrink-0 flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left transition-all hover:bg-[#F2F2F7] active:scale-95"
+                    style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", minWidth: 120 }}
                   >
                     <span className="text-lg leading-none">{t.emoji}</span>
-                    <span className="text-[11px] font-medium" style={{ color: "rgba(229,229,229,0.6)" }}>
-                      {t.label}
-                    </span>
+                    <span className="text-[11px] font-medium" style={{ color: T.textSec }}>{t.label}</span>
                   </button>
                 ))}
               </div>
@@ -489,21 +436,21 @@ export function CampaignForm({
 
             {/* Titre */}
             <div>
-              <label className="block text-[10px] font-medium uppercase tracking-widest text-white/35 mb-1.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: T.textQ }}>
                 Titre / Objet
               </label>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Soldes privées — -20% ce week-end"
-                className="w-full rounded-lg px-3 py-2.5 text-sm placeholder:text-white/20 outline-none"
+                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none placeholder:text-[#AEAEB2]"
                 style={inputStyle}
               />
             </div>
 
             {/* Message */}
             <div>
-              <label className="block text-[10px] font-medium uppercase tracking-widest text-white/35 mb-1.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: T.textQ }}>
                 Message
               </label>
               <textarea
@@ -511,26 +458,22 @@ export function CampaignForm({
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Bonsoir ! À l'occasion de nos soldes privées, profitez de -20% sur toute la collection ce week-end."
                 rows={4}
-                className="w-full rounded-lg px-3 py-2.5 text-sm placeholder:text-white/20 resize-none outline-none"
+                className="w-full rounded-xl px-3 py-2.5 text-sm resize-none outline-none placeholder:text-[#AEAEB2]"
                 style={inputStyle}
               />
-              <p className="mt-1 text-right text-[10px] text-white/20">{message.length} car.</p>
+              <p className="mt-1 text-right text-[10px]" style={{ color: T.textQ }}>{message.length} car.</p>
             </div>
 
             {/* Canal */}
             <div>
-              <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/35">Canal</p>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Canal</p>
               <div className="flex gap-2">
                 {(["email", "push", "both"] as Channel[]).map((c) => (
                   <button
                     key={c}
                     onClick={() => setChannel(c)}
-                    className="rounded px-3 py-1.5 text-xs transition-all"
-                    style={
-                      channel === c
-                        ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.25)", color: "rgba(229,229,229,0.85)" }
-                        : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.35)" }
-                    }
+                    className="rounded-xl px-3 py-1.5 text-xs font-medium transition-all"
+                    style={channel === c ? chipActive : chipInactive}
                   >
                     {c === "email" ? "Email" : c === "push" ? "Notification" : "Les deux"}
                   </button>
@@ -539,32 +482,29 @@ export function CampaignForm({
             </div>
 
             {/* ── Audience ── */}
-            <div
-              className="rounded-xl p-4 space-y-4"
-              style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)" }}
-            >
-              <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+            <div className="rounded-2xl p-4 space-y-4" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
+              <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
                 Audience cible
               </p>
 
               {/* Segments */}
               {segments.length > 0 && (
                 <div>
-                  <p className="mb-2 text-[10px] text-white/25">Segments prédéfinis</p>
+                  <p className="mb-2 text-[10px]" style={{ color: T.textTer }}>Segments prédéfinis</p>
                   <div className="flex flex-wrap gap-2">
                     {segments.map((seg) => (
                       <button
                         key={seg.id}
                         onClick={() => selectSegment(seg)}
                         disabled={hasIndividualSelection}
-                        className="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs transition-all disabled:opacity-30"
+                        className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all disabled:opacity-30"
                         style={
                           selectedSegment?.id === seg.id
-                            ? { background: "rgba(229,179,0,0.1)", border: "0.5px solid rgba(229,179,0,0.3)", color: "rgba(229,179,0,0.8)" }
-                            : { background: "rgba(229,179,0,0.04)", border: "0.5px solid rgba(229,179,0,0.12)", color: "rgba(229,179,0,0.5)" }
+                            ? { background: "#FFF9E6", border: "1px solid #FDE68A", color: "#92610A" }
+                            : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }
                         }
                       >
-                        {seg.label} <span className="opacity-60">({seg.count})</span>
+                        {seg.label} <span style={{ opacity: 0.6 }}>({seg.count})</span>
                       </button>
                     ))}
                   </div>
@@ -575,8 +515,8 @@ export function CampaignForm({
               {availableCities.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <MapPin className="h-3 w-3 text-white/25" />
-                    <p className="text-[10px] text-white/25">Par ville</p>
+                    <MapPin className="h-3 w-3" style={{ color: T.textQ }} />
+                    <p className="text-[10px]" style={{ color: T.textTer }}>Par ville</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {availableCities.map(({ city, count }) => (
@@ -588,15 +528,11 @@ export function CampaignForm({
                           setAudiencePreview(null);
                         }}
                         disabled={hasIndividualSelection}
-                        className="flex items-center gap-1 rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
-                        style={
-                          selectedCity === city
-                            ? { background: "rgba(147,197,253,0.12)", border: "0.5px solid rgba(147,197,253,0.35)", color: "rgba(147,197,253,0.9)" }
-                            : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
-                        }
+                        className="flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all disabled:opacity-30"
+                        style={selectedCity === city ? chipActive : chipInactive}
                       >
                         {city}
-                        <span className="opacity-50">({count})</span>
+                        <span style={{ opacity: 0.5 }}>({count})</span>
                       </button>
                     ))}
                   </div>
@@ -604,7 +540,8 @@ export function CampaignForm({
                     <button
                       onClick={handlePreview}
                       disabled={loadingPreview}
-                      className="mt-2 text-xs text-white/30 underline underline-offset-2 hover:text-white/55 disabled:opacity-50"
+                      className="mt-2 text-xs underline underline-offset-2 disabled:opacity-50"
+                      style={{ color: T.accent }}
                     >
                       {loadingPreview ? "Calcul…" : "Estimer l'audience"}
                     </button>
@@ -616,8 +553,8 @@ export function CampaignForm({
               {availableTags.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <Tag className="h-3 w-3 text-white/25" />
-                    <p className="text-[10px] text-white/25">Par catégorie</p>
+                    <Tag className="h-3 w-3" style={{ color: T.textQ }} />
+                    <p className="text-[10px]" style={{ color: T.textTer }}>Par catégorie</p>
                   </div>
 
                   {/* Filtre parent */}
@@ -625,11 +562,8 @@ export function CampaignForm({
                     <button
                       onClick={() => { setFilterParent(null); setFilterChild(null); }}
                       disabled={hasIndividualSelection}
-                      className="rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
-                      style={!filterParent
-                        ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.25)", color: "rgba(229,229,229,0.8)" }
-                        : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.35)" }
-                      }
+                      className="rounded-xl px-2.5 py-1 text-xs font-medium transition-all disabled:opacity-30"
+                      style={!filterParent ? chipActive : chipInactive}
                     >
                       Toutes
                     </button>
@@ -638,11 +572,8 @@ export function CampaignForm({
                         key={parent}
                         onClick={() => { setFilterParent(parent); setFilterChild(null); }}
                         disabled={hasIndividualSelection}
-                        className="rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
-                        style={filterParent === parent
-                          ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.25)", color: "rgba(229,229,229,0.8)" }
-                          : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.35)" }
-                        }
+                        className="rounded-xl px-2.5 py-1 text-xs font-medium transition-all disabled:opacity-30"
+                        style={filterParent === parent ? chipActive : chipInactive}
                       >
                         {parent}
                       </button>
@@ -655,10 +586,10 @@ export function CampaignForm({
                       <button
                         onClick={() => setFilterChild(null)}
                         disabled={hasIndividualSelection}
-                        className="rounded px-2 py-0.5 text-[11px] transition-all disabled:opacity-30"
+                        className="rounded-xl px-2 py-0.5 text-[11px] font-medium transition-all disabled:opacity-30"
                         style={!filterChild
-                          ? { background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.2)", color: "rgba(229,229,229,0.7)" }
-                          : { background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)", color: "rgba(229,229,229,0.3)" }
+                          ? { background: "#F2F2F7", border: "1px solid #E5E5EA", color: T.textSec }
+                          : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textQ }
                         }
                       >
                         Tout
@@ -668,10 +599,10 @@ export function CampaignForm({
                           key={name}
                           onClick={() => setFilterChild(name)}
                           disabled={hasIndividualSelection}
-                          className="rounded px-2 py-0.5 text-[11px] transition-all disabled:opacity-30"
+                          className="rounded-xl px-2 py-0.5 text-[11px] font-medium transition-all disabled:opacity-30"
                           style={filterChild === name
-                            ? { background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.2)", color: "rgba(229,229,229,0.7)" }
-                            : { background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)", color: "rgba(229,229,229,0.3)" }
+                            ? { background: "#F2F2F7", border: "1px solid #E5E5EA", color: T.textSec }
+                            : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textQ }
                           }
                         >
                           {name}
@@ -687,12 +618,8 @@ export function CampaignForm({
                         key={tag}
                         onClick={() => toggleTag(tag)}
                         disabled={hasIndividualSelection}
-                        className="rounded px-2.5 py-1 text-xs transition-all disabled:opacity-30"
-                        style={
-                          selectedTags.includes(tag)
-                            ? { background: "rgba(229,229,229,0.1)", border: "0.5px solid rgba(229,229,229,0.25)", color: "rgba(229,229,229,0.8)" }
-                            : { background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }
-                        }
+                        className="rounded-xl px-2.5 py-1 text-xs font-medium transition-all disabled:opacity-30"
+                        style={selectedTags.includes(tag) ? chipActive : chipInactive}
                       >
                         {leafName(tag)}
                       </button>
@@ -703,7 +630,8 @@ export function CampaignForm({
                     <button
                       onClick={handlePreview}
                       disabled={loadingPreview}
-                      className="text-xs text-white/30 underline underline-offset-2 hover:text-white/55 disabled:opacity-50"
+                      className="text-xs underline underline-offset-2 disabled:opacity-50"
+                      style={{ color: T.accent }}
                     >
                       {loadingPreview ? "Calcul…" : "Estimer l'audience"}
                     </button>
@@ -715,16 +643,12 @@ export function CampaignForm({
               {customers.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <Users className="h-3 w-3 text-white/25" />
-                    <p className="text-[10px] text-white/25">Sélection individuelle</p>
+                    <Users className="h-3 w-3" style={{ color: T.textQ }} />
+                    <p className="text-[10px]" style={{ color: T.textTer }}>Sélection individuelle</p>
                     {hasIndividualSelection && (
                       <span
-                        className="ml-auto rounded px-1.5 py-0.5 text-[9px] font-medium"
-                        style={{
-                          background: "rgba(229,229,229,0.08)",
-                          color: "rgba(229,229,229,0.5)",
-                          border: "0.5px solid rgba(229,229,229,0.15)",
-                        }}
+                        className="ml-auto rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
+                        style={{ background: T.accentLight, color: T.accent, border: "1px solid #C7CCFF" }}
                       >
                         Actif — segments ignorés
                       </span>
@@ -741,8 +665,8 @@ export function CampaignForm({
               {/* Résumé audience */}
               {estimatedAudience !== null && (
                 <div className="flex items-center gap-2 pt-1">
-                  <Users className="h-3.5 w-3.5 text-white/25" />
-                  <span className="text-xs text-white/40">
+                  <Users className="h-3.5 w-3.5" style={{ color: T.textQ }} />
+                  <span className="text-xs" style={{ color: T.textTer }}>
                     {estimatedAudience} cliente{estimatedAudience !== 1 ? "s" : ""} concernée
                     {estimatedAudience !== 1 ? "s" : ""}
                   </span>
@@ -753,11 +677,11 @@ export function CampaignForm({
             {/* Error */}
             {error && (
               <div
-                className="flex items-center gap-2 rounded-lg p-3"
-                style={{ background: "rgba(239,68,68,0.07)", border: "0.5px solid rgba(239,68,68,0.2)" }}
+                className="flex items-center gap-2 rounded-xl p-3"
+                style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
               >
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-                <p className="text-sm text-red-400/80">{error}</p>
+                <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "#DC2626" }} />
+                <p className="text-sm" style={{ color: "#DC2626" }}>{error}</p>
               </div>
             )}
 
@@ -765,8 +689,8 @@ export function CampaignForm({
             <button
               onClick={handleSend}
               disabled={isPending}
-              className="w-full flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-medium transition-all disabled:opacity-50"
-              style={{ background: "rgba(229,229,229,0.08)", border: "0.5px solid rgba(229,229,229,0.18)", color: "rgba(229,229,229,0.7)" }}
+              className="w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all disabled:opacity-50"
+              style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
             >
               {isPending ? (
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -781,8 +705,8 @@ export function CampaignForm({
           {showPhonePreview && (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <Smartphone className="h-3.5 w-3.5 text-white/25" />
-                <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+                <Smartphone className="h-3.5 w-3.5" style={{ color: T.textQ }} />
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
                   Aperçu notification
                 </p>
               </div>

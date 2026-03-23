@@ -128,6 +128,11 @@ export async function generateApplePass(
       label: "Données personnelles",
       value:
         "Vos données sont utilisées uniquement dans le cadre de ce programme de fidélité.",
+    },
+    {
+      key: "powered_by",
+      label: "Propulsé par",
+      value: "Récurrence — hooklab.fr",
     }
   );
 

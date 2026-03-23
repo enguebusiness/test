@@ -12,6 +12,11 @@ interface PageProps {
   params: Promise<{ customerId: string }>;
 }
 
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.floor(diff / 60_000);
@@ -23,9 +28,7 @@ function relativeTime(iso: string): string {
   if (d === 1) return "Hier";
   if (d < 30) return `Il y a ${d}j`;
   return new Intl.DateTimeFormat("fr-FR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
+    day: "numeric", month: "short", year: "numeric",
   }).format(new Date(iso));
 }
 
@@ -54,10 +57,10 @@ function computeValueScore(visits: { spend_range: string | null }[]): number | n
   return scored.reduce((acc, v) => acc + SPEND_WEIGHTS[v.spend_range!], 0) / scored.length;
 }
 
-function valueTier(score: number): { label: string; color: string; bg: string } {
-  if (score >= 4.5) return { label: "Ambassadrice", color: "rgba(229,229,229,0.85)", bg: "rgba(229,229,229,0.1)" };
-  if (score >= 2.5) return { label: "Précieuse", color: "rgba(234,179,8,0.85)", bg: "rgba(234,179,8,0.08)" };
-  return { label: "Flux", color: "rgba(147,197,253,0.7)", bg: "rgba(147,197,253,0.06)" };
+function valueTier(score: number): { label: string; color: string; bg: string; border: string } {
+  if (score >= 4.5) return { label: "Ambassadrice", color: T.accent, bg: T.accentLight, border: "#C7CCFF" };
+  if (score >= 2.5) return { label: "Précieuse", color: "#92610A", bg: "#FFF9E6", border: "#FDE68A" };
+  return { label: "Flux", color: T.textTer, bg: "#F2F2F7", border: "#E5E5EA" };
 }
 
 function detectDecline(visits: { spend_range: string | null; created_at: string }[]): boolean {
@@ -66,44 +69,37 @@ function detectDecline(visits: { spend_range: string | null; created_at: string 
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   if (scored.length < 4) return false;
   const allAvg = scored.reduce((s, v) => s + SPEND_WEIGHTS[v.spend_range!], 0) / scored.length;
-  const recentAvg =
-    (SPEND_WEIGHTS[scored[0].spend_range!] + SPEND_WEIGHTS[scored[1].spend_range!]) / 2;
+  const recentAvg = (SPEND_WEIGHTS[scored[0].spend_range!] + SPEND_WEIGHTS[scored[1].spend_range!]) / 2;
   return allAvg >= 3 && recentAvg <= 1.5;
 }
 
-// Barre mince Découverte → Ambassadrice avec curseur ◆
+// Barre Découverte → Ambassadrice
 function ValueScoreBar({ score }: { score: number }) {
   const pct = Math.round(((score - 1) / (6 - 1)) * 100);
   const tier = valueTier(score);
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[10px] font-medium uppercase tracking-widest text-white/30">
+        <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Indice de valeur
         </p>
         <span
-          className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
-          style={{ background: tier.bg, color: tier.color, border: `0.5px solid ${tier.color.replace("0.85", "0.25").replace("0.7", "0.2")}` }}
+          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+          style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}
         >
           {tier.label}
         </span>
       </div>
       <div className="relative">
+        <div className="h-1.5 w-full rounded-full" style={{ background: "#F2F2F7" }} />
         <div
-          className="h-px w-full rounded-full"
-          style={{ background: "rgba(229,229,229,0.12)" }}
+          className="absolute top-0 left-0 h-1.5 rounded-full transition-all"
+          style={{ width: `${pct}%`, background: tier.color }}
         />
-        {/* Curseur diamant */}
-        <div
-          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-[10px] leading-none"
-          style={{ left: `${pct}%`, color: tier.color }}
-        >
-          ◆
-        </div>
       </div>
       <div className="mt-1.5 flex justify-between">
-        <span className="text-[9px] text-white/20">Découverte</span>
-        <span className="text-[9px] text-white/20">Ambassadrice</span>
+        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Découverte</span>
+        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Ambassadrice</span>
       </div>
     </div>
   );
@@ -115,40 +111,39 @@ function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }
   if (last10.length === 0) return null;
   return (
     <div>
-      <p className="mb-3 text-[10px] font-medium uppercase tracking-widest text-white/30">
+      <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
         Évolution du panier
       </p>
       <div className="flex items-end gap-1 h-8">
         {last10.map((v, i) => {
           const w = v.spend_range ? SPEND_WEIGHTS[v.spend_range] ?? 0 : 0;
           const heightPct = w > 0 ? (w / 6) * 100 : 10;
-          const opacity = w === 6 ? 0.65 : w === 4 ? 0.45 : w === 2 ? 0.3 : w === 1 ? 0.2 : 0.07;
+          const opacity = w === 6 ? 1 : w === 4 ? 0.7 : w === 2 ? 0.45 : w === 1 ? 0.3 : 0.12;
           return (
             <div
               key={i}
               className="flex-1 rounded-sm transition-all"
               style={{
                 height: `${heightPct}%`,
-                background: `rgba(229,229,229,${opacity})`,
+                background: `rgba(88,101,242,${opacity})`,
                 minHeight: "2px",
               }}
             />
           );
         })}
-        {/* Remplir jusqu'à 10 si moins de visites */}
         {Array.from({ length: Math.max(0, 10 - last10.length) }).map((_, i) => (
           <div
             key={`empty-${i}`}
             className="flex-1 rounded-sm"
-            style={{ height: "10%", background: "rgba(229,229,229,0.04)", minHeight: "2px" }}
+            style={{ height: "10%", background: "#F2F2F7", minHeight: "2px" }}
           />
         ))}
       </div>
       <div className="mt-1 flex justify-between">
-        <span className="text-[9px] text-white/15">
+        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>
           {last10.length < 10 ? "1ère visite" : "-10 visites"}
         </span>
-        <span className="text-[9px] text-white/15">Dernière</span>
+        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Dernière</span>
       </div>
     </div>
   );
@@ -163,11 +158,7 @@ function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
   const top = tagCounts.slice(0, n);
   const maxCount = Math.max(...top.map(([, c]) => c), 1);
 
-  const cx = 80;
-  const cy = 80;
-  const r = 52;
-  const labelR = r + 18;
-
+  const cx = 80, cy = 80, r = 52, labelR = r + 18;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
   const pt = (radius: number, i: number) => ({
     x: cx + radius * Math.cos(angle(i)),
@@ -185,52 +176,24 @@ function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
 
   return (
     <svg viewBox="0 0 160 160" width={140} height={140} className="shrink-0">
-      {/* Web rings */}
       {webLevels.map((pts, l) => (
-        <polygon
-          key={l}
-          points={pts}
-          fill="none"
-          stroke="rgba(229,229,229,0.07)"
-          strokeWidth="0.5"
-        />
+        <polygon key={l} points={pts} fill="none" stroke="#E5E5EA" strokeWidth="0.5" />
       ))}
-      {/* Axes */}
       {top.map((_, i) => {
         const p = pt(r, i);
-        return (
-          <line
-            key={i}
-            x1={cx}
-            y1={cy}
-            x2={p.x}
-            y2={p.y}
-            stroke="rgba(229,229,229,0.07)"
-            strokeWidth="0.5"
-          />
-        );
+        return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="#E5E5EA" strokeWidth="0.5" />;
       })}
-      {/* Data polygon */}
       <polygon
         points={dataPolygon}
-        fill="rgba(229,229,229,0.07)"
-        stroke="rgba(229,229,229,0.35)"
+        fill="rgba(88,101,242,0.1)"
+        stroke="rgba(88,101,242,0.5)"
         strokeWidth="1"
       />
-      {/* Labels */}
       {top.map(([label], i) => {
         const p = pt(labelR, i);
         const short = label.length > 9 ? label.slice(0, 9) + "…" : label;
         return (
-          <text
-            key={i}
-            x={p.x}
-            y={p.y}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fontSize="7.5"
-            fill="rgba(229,229,229,0.4)"
-          >
+          <text key={i} x={p.x} y={p.y} textAnchor="middle" dominantBaseline="middle" fontSize="7.5" fill={T.textTer}>
             {short}
           </text>
         );
@@ -253,45 +216,31 @@ function VisitTimeline({ visits }: { visits: any[] }) {
     <div className="space-y-0">
       {visits.map((visit, idx) => (
         <div key={visit.id} className="flex gap-3 relative">
-          {/* Vertical line between dots */}
           {idx < visits.length - 1 && (
             <div
               className="absolute left-[13px] top-7 w-px"
-              style={{
-                height: "calc(100% - 4px)",
-                background: "rgba(229,229,229,0.07)",
-              }}
+              style={{ height: "calc(100% - 4px)", background: "#E5E5EA" }}
             />
           )}
-          {/* Dot */}
           <div
             className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-medium"
-            style={{
-              background: "rgba(229,229,229,0.06)",
-              color: "rgba(229,229,229,0.4)",
-              border: "0.5px solid rgba(229,229,229,0.1)",
-            }}
+            style={{ background: "#F2F2F7", color: T.textQ, border: "1px solid #E5E5EA" }}
           >
             {visit.visit_count}
           </div>
-          {/* Content */}
           <div className="pb-4 pt-1 min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="text-sm text-white/60">Visite n°{visit.visit_count}</p>
-              <p className="text-xs text-white/25 shrink-0">{relativeTime(visit.created_at)}</p>
+              <p className="text-sm" style={{ color: T.textSec }}>Visite n°{visit.visit_count}</p>
+              <p className="text-xs shrink-0" style={{ color: T.textQ }}>{relativeTime(visit.created_at)}</p>
             </div>
             <div className="mt-0.5 flex items-center gap-2 flex-wrap">
               {visit.tags?.length > 0 && (
-                <p className="text-xs text-white/30 truncate">{visit.tags.join(", ")}</p>
+                <p className="text-xs truncate" style={{ color: T.textTer }}>{visit.tags.join(", ")}</p>
               )}
               {visit.spend_range && (
                 <span
-                  className="rounded px-1.5 py-0.5 text-[9px] font-medium"
-                  style={{
-                    background: "rgba(234,179,8,0.07)",
-                    color: "rgba(234,179,8,0.6)",
-                    border: "0.5px solid rgba(234,179,8,0.15)",
-                  }}
+                  className="rounded-full px-1.5 py-0.5 text-[9px] font-medium"
+                  style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
                 >
                   {SPEND_LABEL[visit.spend_range] ?? visit.spend_range}
                 </span>
@@ -312,37 +261,16 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   if (!shopId) return null;
 
   const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
   const [customerRes, visitsRes, vouchersRes, pendingReqRes, shopRes] = await Promise.all([
     admin.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
-    admin
-      .from("visits")
-      .select("*")
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false }),
-    admin
-      .from("vouchers")
-      .select("*")
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId)
-      .order("issued_at", { ascending: false }),
-    admin
-      .from("deletion_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId)
-      .eq("status", "pending"),
-    admin
-      .from("shops")
-      .select("visit_tags, visit_reward_threshold, reward_type, reward_label")
-      .eq("id", shopId)
-      .single(),
+    admin.from("visits").select("*").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }),
+    admin.from("vouchers").select("*").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }),
+    admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
+    admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label").eq("id", shopId).single(),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
@@ -358,18 +286,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const rewardLabel = shopData?.reward_label ?? null;
   const visits = visitsRes.data ?? [];
   const vouchers = vouchersRes.data ?? [];
-  const currentVisitCount =
-    visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
-  const activeVouchers = vouchers.filter(
-    (v) => !v.redeemed_at && new Date(v.expires_at) > new Date()
-  );
-  const redeemedVouchers = vouchers
-    .filter((v) => v.redeemed_at)
-    .sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
+  const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
+  const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
+  const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
   const isPrestige = (customer.visit_count ?? 0) >= 8;
 
-  // Compute tag counts for radar — nom feuille uniquement
   const tagCount: Record<string, number> = {};
   for (const visit of visits) {
     for (const tag of (visit.tags as string[] | null) ?? []) {
@@ -378,15 +300,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       tagCount[leaf] = (tagCount[leaf] ?? 0) + 1;
     }
   }
-  const topTags = Object.entries(tagCount)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6) as [string, number][];
+  const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
 
-  // Compute value score
   const avgValueScore = computeValueScore(visits);
   const hasDecline = detectDecline(visits);
 
-  // Ville principale : store_location majoritaire dans les visites
   const locationCount: Record<string, number> = {};
   for (const v of visits) {
     const loc = (v as { store_location?: string | null }).store_location;
@@ -399,7 +317,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Retour */}
       <Link
         href="/admin/customers"
-        className="inline-flex items-center gap-1.5 text-sm text-white/35 hover:text-white/60 transition-colors"
+        className="inline-flex items-center gap-1.5 text-sm transition-colors hover:opacity-70"
+        style={{ color: T.textTer }}
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Clients
@@ -409,42 +328,39 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       <div className="flex items-start gap-4">
         <div
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-semibold"
-          style={{
-            background: isPrestige ? "rgba(229,229,229,0.12)" : "rgba(229,229,229,0.07)",
-            color: isPrestige ? "rgba(229,229,229,0.8)" : "rgba(229,229,229,0.45)",
-          }}
+          style={
+            isPrestige
+              ? { background: "#FFF9E6", color: "#92610A" }
+              : { background: T.accentLight, color: T.accent }
+          }
         >
           {customerInitial(customer)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-semibold text-white">
+            <h1 className="text-xl font-bold" style={{ color: T.text }}>
               {formatCustomerName(customer)}
             </h1>
             {isPrestige && (
               <span
-                className="rounded px-1.5 py-0.5 text-[9px] font-medium tracking-wide"
-                style={{
-                  background: "rgba(229,229,229,0.07)",
-                  color: "rgba(229,229,229,0.5)",
-                  border: "0.5px solid rgba(229,229,229,0.15)",
-                }}
+                className="rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide"
+                style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
               >
                 PRESTIGE
               </span>
             )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-1 text-xs text-white/35">
+            <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
               <Mail className="h-3 w-3" />
               {customer.email}
             </span>
-            <span className="flex items-center gap-1 text-xs text-white/35">
+            <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
               <Calendar className="h-3 w-3" />
-              Inscrit {relativeTime(customer.created_at)}
+              Inscrite {relativeTime(customer.created_at)}
             </span>
             {dominantCity && (
-              <span className="flex items-center gap-1 text-xs text-white/35">
+              <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
                 <MapPin className="h-3 w-3" />
                 {dominantCity}
               </span>
@@ -452,36 +368,15 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           </div>
           <div className="mt-2 flex gap-1.5 flex-wrap">
             {customer.unsubscribed_at ? (
-              <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                style={{
-                  background: "rgba(239,68,68,0.1)",
-                  color: "rgba(252,165,165,0.8)",
-                  border: "0.5px solid rgba(239,68,68,0.2)",
-                }}
-              >
-                Désinscrit — n'envoie plus d'emails
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
+                Désinscrite — n'envoie plus d'emails
               </span>
             ) : customer.opted_in ? (
-              <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                style={{
-                  background: "rgba(34,197,94,0.1)",
-                  color: "rgba(74,222,128,0.8)",
-                  border: "0.5px solid rgba(34,197,94,0.2)",
-                }}
-              >
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#E8FAF0", color: "#15803D", border: "1px solid #BBF7D0" }}>
                 Opt-in confirmé
               </span>
             ) : (
-              <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                style={{
-                  background: "rgba(234,179,8,0.1)",
-                  color: "rgba(234,179,8,0.7)",
-                  border: "0.5px solid rgba(234,179,8,0.2)",
-                }}
-              >
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 Confirmation en attente
               </span>
             )}
@@ -491,22 +386,20 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
       {/* Compteur visites + Radar */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="glass-card rounded-xl p-5">
+        <div className="bento-card p-5">
           <VisitCountBadge count={currentVisitCount} />
         </div>
 
         {topTags.length >= 3 && (
-          <div className="glass-card rounded-xl p-5">
-            <p className="text-sm font-medium text-white mb-4">Préférences style</p>
+          <div className="bento-card p-5">
+            <p className="text-sm font-semibold mb-4" style={{ color: T.text }}>Préférences style</p>
             <div className="flex items-center gap-4">
               <TagRadar tagCounts={topTags} />
               <div className="flex flex-col gap-2 min-w-0">
                 {topTags.map(([tag, count]) => (
                   <div key={tag} className="flex items-center gap-2 text-xs">
-                    <span className="text-white/50 truncate">{tag}</span>
-                    <span className="ml-auto text-white/25 tabular-nums shrink-0">
-                      ×{count}
-                    </span>
+                    <span className="truncate" style={{ color: T.textSec }}>{tag}</span>
+                    <span className="ml-auto tabular-nums shrink-0" style={{ color: T.textQ }}>×{count}</span>
                   </div>
                 ))}
               </div>
@@ -517,9 +410,9 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
       {/* Indice de Valeur */}
       {avgValueScore !== null && (
-        <div className="glass-card rounded-xl p-5 space-y-5">
+        <div className="bento-card p-5 space-y-5">
           <ValueScoreBar score={avgValueScore} />
-          <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} className="pt-5">
+          <div style={{ borderTop: "1px solid #F2F2F7" }} className="pt-5">
             <SpendBarsChart visits={visits} />
           </div>
         </div>
@@ -528,16 +421,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Alerte baisse de régime */}
       {hasDecline && (
         <div
-          className="flex items-start gap-3 rounded-xl p-4"
-          style={{
-            background: "rgba(234,179,8,0.06)",
-            border: "0.5px solid rgba(234,179,8,0.18)",
-          }}
+          className="flex items-start gap-3 rounded-2xl p-4"
+          style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
         >
-          <TrendingDown className="mt-0.5 h-4 w-4 shrink-0 text-amber-400/70" />
+          <TrendingDown className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "#FF9500" }} />
           <div>
-            <p className="text-sm font-medium text-amber-300/75">Baisse de régime détectée</p>
-            <p className="mt-0.5 text-xs text-amber-300/45">
+            <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Baisse de régime détectée</p>
+            <p className="mt-0.5 text-xs" style={{ color: "#B45309" }}>
               Les 2 derniers passages sont inférieurs à la moyenne historique. Un geste attentionné pourrait être bienvenu.
             </p>
           </div>
@@ -547,28 +437,23 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Bons actifs */}
       {activeVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Bons actifs
           </p>
           <div className="space-y-2">
             {activeVouchers.map((voucher) => (
               <div
                 key={voucher.id}
-                className="flex items-center justify-between rounded-xl px-4 py-3"
-                style={{
-                  background: "rgba(234,179,8,0.06)",
-                  border: "0.5px solid rgba(234,179,8,0.2)",
-                }}
+                className="flex items-center justify-between rounded-2xl px-4 py-3"
+                style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
               >
                 <div>
-                  <p className="text-sm font-semibold text-yellow-300/80">
+                  <p className="text-sm font-semibold" style={{ color: "#92610A" }}>
                     {rewardType === "gift"
                       ? `${rewardLabel ?? "Cadeau"} — ${voucher.code}`
                       : `-${voucher.discount_pct}% — ${voucher.code}`}
                   </p>
-                  <p className="text-xs text-yellow-300/40">
-                    {formatExpiry(voucher.expires_at)}
-                  </p>
+                  <p className="text-xs" style={{ color: "#B45309" }}>{formatExpiry(voucher.expires_at)}</p>
                 </div>
                 <VoucherRedeemButton voucherId={voucher.id} />
               </div>
@@ -580,40 +465,30 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Bons utilisés */}
       {redeemedVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Bons utilisés
           </p>
-          <div className="space-y-1.5">
-            {redeemedVouchers.map((voucher) => (
+          <div className="bento-card overflow-hidden">
+            {redeemedVouchers.map((voucher, idx) => (
               <div
                 key={voucher.id}
-                className="flex items-center justify-between rounded-xl px-4 py-3"
-                style={{
-                  background: "rgba(255,255,255,0.02)",
-                  border: "0.5px solid rgba(229,229,229,0.07)",
-                }}
+                className="flex items-center justify-between px-4 py-3"
+                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
               >
                 <div>
-                  <p className="text-sm text-white/40 line-through">
+                  <p className="text-sm line-through" style={{ color: T.textQ }}>
                     {voucher.reward_label
                       ? voucher.reward_label
                       : voucher.discount_pct > 0
                       ? `-${voucher.discount_pct}%`
                       : "Récompense"}
                   </p>
-                  <p className="text-xs text-white/25">
+                  <p className="text-xs" style={{ color: T.textQ }}>
                     Utilisé le{" "}
-                    {new Intl.DateTimeFormat("fr-FR", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    }).format(new Date(voucher.redeemed_at!))}
+                    {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(voucher.redeemed_at!))}
                   </p>
                 </div>
-                <span
-                  className="text-[10px] rounded px-2 py-0.5"
-                  style={{ background: "rgba(255,255,255,0.04)", color: "rgba(229,229,229,0.25)" }}
-                >
+                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>
                   Utilisé
                 </span>
               </div>
@@ -621,7 +496,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           </div>
         </div>
       )}
-
 
       {/* Demande de suppression (vendeur) */}
       {role === "seller" && (
@@ -637,7 +511,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Timeline visites */}
       {visits.length > 0 && (
         <div>
-          <p className="mb-4 text-[10px] font-medium uppercase tracking-widest text-white/30">
+          <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Historique — {visits.length} visite{visits.length > 1 ? "s" : ""}
           </p>
           <VisitTimeline visits={visits} />

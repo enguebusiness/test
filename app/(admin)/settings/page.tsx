@@ -10,33 +10,26 @@ import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/Wal
 
 export const metadata: Metadata = { title: "Paramètres" };
 
-function SectionCard({
-  number,
-  title,
-  description,
-  children,
-}: {
-  number: string;
-  title: string;
-  description: string;
-  children: React.ReactNode;
+const T = {
+  text: "#1C1C1E", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
+
+function SectionCard({ number, title, description, children }: {
+  number: string; title: string; description: string; children: React.ReactNode;
 }) {
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-4">
         <div
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-          style={{
-            background: "rgba(229,229,229,0.06)",
-            border: "0.5px solid rgba(229,229,229,0.14)",
-            color: "rgba(229,229,229,0.4)",
-          }}
+          style={{ background: T.accentLight, color: T.accent }}
         >
           {number}
         </div>
         <div>
-          <p className="text-sm font-semibold text-white/70">{title}</p>
-          <p className="mt-0.5 text-xs text-white/30">{description}</p>
+          <p className="text-sm font-semibold" style={{ color: T.text }}>{title}</p>
+          <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>{description}</p>
         </div>
       </div>
       <div className="pl-12">{children}</div>
@@ -47,7 +40,6 @@ function SectionCard({
 export default async function SettingsPage() {
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
-
   if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
 
   const shopId = await getShopId();
@@ -56,28 +48,15 @@ export default async function SettingsPage() {
   const admin = getSupabaseAdminClient();
   const [sellersRes, shopRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
-    admin
-      .from("shops")
-      .select("name, visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name")
-      .eq("id", shopId)
-      .single(),
+    admin.from("shops").select("name, visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
   ]);
 
   const shopData = shopRes.data as {
-    name?: string;
-    visit_tags?: string[];
-    visit_reward_threshold?: number;
-    visit_reward_discount_pct?: number;
-    reward_type?: "voucher_pct" | "gift";
-    reward_label?: string | null;
-    wallet_bg_color?: string | null;
-    wallet_fg_color?: string | null;
-    wallet_label_color?: string | null;
-    wallet_logo_url?: string | null;
-    wallet_strip_url?: string | null;
-    wallet_logo_text?: string | null;
-    wallet_tagline?: string | null;
-    wallet_program_name?: string | null;
+    name?: string; visit_tags?: string[]; visit_reward_threshold?: number;
+    visit_reward_discount_pct?: number; reward_type?: "voucher_pct" | "gift"; reward_label?: string | null;
+    wallet_bg_color?: string | null; wallet_fg_color?: string | null; wallet_label_color?: string | null;
+    wallet_logo_url?: string | null; wallet_strip_url?: string | null; wallet_logo_text?: string | null;
+    wallet_tagline?: string | null; wallet_program_name?: string | null;
   } | null;
 
   const walletDesign = {
@@ -91,9 +70,7 @@ export default async function SettingsPage() {
     programName: shopData?.wallet_program_name ?? null,
   };
 
-  const visitTags: string[] = shopData?.visit_tags ?? [
-    "Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie", "Autre",
-  ];
+  const visitTags: string[] = shopData?.visit_tags ?? ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie", "Autre"];
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const rewardDiscountPct: number = shopData?.visit_reward_discount_pct ?? 20;
   const rewardType: "voucher_pct" | "gift" = shopData?.reward_type ?? "voucher_pct";
@@ -102,77 +79,46 @@ export default async function SettingsPage() {
   return (
     <div className="max-w-2xl space-y-12">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Paramètres</h1>
-        <p className="mt-1 text-sm text-white/30">
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Paramètres</h1>
+        <p className="mt-1 text-sm" style={{ color: T.textTer }}>
           Configurez votre programme de fidélité et gérez votre équipe.
         </p>
       </div>
 
-      {/* Séparateur */}
-      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      {/* 1 — Programme de fidélité */}
-      <SectionCard
-        number="1"
-        title="Programme de fidélité"
-        description="Définissez combien de passages déclenchent une récompense, et ce que reçoit la cliente."
-      >
-        <LoyaltySettings
-          initialThreshold={rewardThreshold}
-          initialDiscountPct={rewardDiscountPct}
-          initialRewardType={rewardType}
-          initialRewardLabel={rewardLabel}
-        />
+      <SectionCard number="1" title="Programme de fidélité" description="Définissez combien de passages déclenchent une récompense, et ce que reçoit la cliente.">
+        <LoyaltySettings initialThreshold={rewardThreshold} initialDiscountPct={rewardDiscountPct} initialRewardType={rewardType} initialRewardLabel={rewardLabel} />
       </SectionCard>
 
-      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      {/* 2 — Catégories d'achat */}
-      <SectionCard
-        number="2"
-        title="Catégories d'achat"
-        description="Les catégories que vos vendeuses sélectionnent à chaque passage. Organisez-les en sous-catégories pour plus de précision."
-      >
+      <SectionCard number="2" title="Catégories d'achat" description="Les catégories que vos vendeuses sélectionnent à chaque passage.">
         <ShopTagsManager initialTags={visitTags} />
       </SectionCard>
 
-      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
-
-      {/* 3 — Aperçu carte fidélité */}
-      <SectionCard
-        number="3"
-        title="Carte de fidélité"
-        description="Aperçu de la carte reçue par vos clientes. Le design est configuré par votre prestataire."
-      >
+      <SectionCard number="3" title="Carte de fidélité" description="Aperçu de la carte reçue par vos clientes. Le design est configuré par votre prestataire.">
         <div className="space-y-6">
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-white/25 mb-3">Apple Wallet</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Apple Wallet</p>
             <AppleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
           </div>
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-white/25 mb-3">Google Wallet</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Google Wallet</p>
             <GoogleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
           </div>
         </div>
       </SectionCard>
 
-      <div style={{ borderTop: "0.5px solid rgba(229,229,229,0.07)" }} />
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      {/* 4 — Équipe */}
-      <SectionCard
-        number="4"
-        title="Mon équipe"
-        description="Ajoutez vos vendeuses et générez un lien d'accès pour qu'elles puissent se connecter à leur espace."
-      >
+      <SectionCard number="4" title="Mon équipe" description="Ajoutez vos vendeuses et générez un lien d'accès pour qu'elles puissent se connecter.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
-          <div
-            className="rounded-xl p-4"
-            style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(229,229,229,0.08)" }}
-          >
-            <p className="mb-3 text-xs font-medium text-white/35">
+          <div className="bento-card p-4">
+            <p className="mb-3 text-xs font-medium" style={{ color: T.textTer }}>
               Lien d'inscription — à envoyer à une nouvelle vendeuse
             </p>
             <SellerInviteLink />

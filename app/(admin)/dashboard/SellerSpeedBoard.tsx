@@ -38,9 +38,9 @@ interface CustomerSummary {
 }
 
 const VALUE_TIER_MAP = [
-  { min: 4.5, label: "Ambassadrice", color: "rgba(229,229,229,0.8)", bg: "rgba(229,229,229,0.08)", border: "rgba(229,229,229,0.18)" },
-  { min: 2.5, label: "Précieuse", color: "rgba(234,179,8,0.85)", bg: "rgba(234,179,8,0.1)", border: "rgba(234,179,8,0.25)" },
-  { min: 0, label: "Flux", color: "rgba(147,197,253,0.65)", bg: "rgba(147,197,253,0.06)", border: "rgba(147,197,253,0.15)" },
+  { min: 4.5, label: "Ambassadrice", color: "#1C1C1E", bg: "#F2F2F7", border: "#E5E5EA" },
+  { min: 2.5, label: "Précieuse", color: "#92610A", bg: "#FFF9E6", border: "#FDE68A" },
+  { min: 0, label: "Flux", color: "#5865F2", bg: "#EEF0FF", border: "#C7CCFF" },
 ] as const;
 
 function getValueTier(score: number) {
@@ -77,12 +77,12 @@ function VisitGauge({ count, threshold }: { count: number; threshold: number }) 
     return (
       <div
         className="flex items-center gap-3 rounded-xl px-4 py-3"
-        style={{ background: "rgba(251,191,36,0.1)", border: "0.5px solid rgba(251,191,36,0.25)" }}
+        style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
       >
-        <Sparkles className="h-5 w-5 text-amber-400 shrink-0" />
+        <Sparkles className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
         <div>
-          <p className="text-sm font-semibold text-amber-300">Récompense débloquée !</p>
-          <p className="text-xs text-amber-400/60">{count} visites atteintes</p>
+          <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Récompense débloquée !</p>
+          <p className="text-xs" style={{ color: "#B45309" }}>{count} visites atteintes</p>
         </div>
       </div>
     );
@@ -94,26 +94,26 @@ function VisitGauge({ count, threshold }: { count: number; threshold: number }) 
     <div className="space-y-3">
       <div className="flex items-end justify-between">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-4xl font-black text-white tabular-nums leading-none">{count}</span>
-          <span className="text-sm text-white/35 font-medium">/ {threshold}</span>
+          <span className="text-4xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{count}</span>
+          <span className="text-sm font-medium" style={{ color: "#AEAEB2" }}>/ {threshold}</span>
         </div>
         <span
           className="text-xs font-medium rounded-full px-2.5 py-1"
-          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}
+          style={{ background: "#F2F2F7", color: "#8E8E93" }}
         >
           encore {remaining} passage{remaining > 1 ? "s" : ""}
         </span>
       </div>
 
       {/* Barre de progression */}
-      <div className="relative h-3 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+      <div className="relative h-3 rounded-full overflow-hidden" style={{ background: "#F2F2F7" }}>
         <div
           className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
           style={{
             width: `${pct}%`,
             background: pct > 70
-              ? "linear-gradient(90deg, #16a34a, #22c55e)"
-              : "linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.45))",
+              ? "linear-gradient(90deg, #34C759, #30D158)"
+              : "linear-gradient(90deg, #5865F2, #818CF8)",
           }}
         />
       </div>
@@ -124,11 +124,7 @@ function VisitGauge({ count, threshold }: { count: number; threshold: number }) 
           <div
             key={i}
             className="h-1.5 flex-1 rounded-full transition-all duration-300"
-            style={{
-              background: i < progress
-                ? "rgba(34,197,94,0.7)"
-                : "rgba(255,255,255,0.08)",
-            }}
+            style={{ background: i < progress ? "#5865F2" : "#E5E5EA" }}
           />
         ))}
       </div>
@@ -170,26 +166,25 @@ function NewCustomerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center"
-      style={{ background: "rgba(0,0,0,0.75)" }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
       onClick={onClose}
     >
       <div
         className="w-full max-w-lg space-y-4 rounded-t-3xl p-6 pb-10"
-        style={{ background: "#0d0d14", border: "0.5px solid rgba(229,229,229,0.1)" }}
+        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Handle */}
-        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "rgba(255,255,255,0.15)" }} />
+        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
 
         <div className="flex items-center justify-between pt-1">
-          <h2 className="text-lg font-semibold text-white">Nouvelle cliente</h2>
+          <h2 className="text-lg font-semibold" style={{ color: "#1C1C1E" }}>Nouvelle cliente</h2>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full"
-            style={{ background: "rgba(255,255,255,0.06)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
+            style={{ color: "#8E8E93" }}
           >
-            <X className="h-4 w-4 text-white/50" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -207,17 +202,18 @@ function NewCustomerModal({
               onKeyDown={(e) => e.key === "Enter" && placeholder === "Adresse email" && handleSubmit()}
               placeholder={placeholder}
               autoFocus={autoFocus}
-              className="w-full rounded-xl px-4 py-4 text-base text-white placeholder:text-white/30 outline-none"
+              className="w-full rounded-xl px-4 py-4 text-base outline-none placeholder:text-[#AEAEB2]"
               style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "0.5px solid rgba(229,229,229,0.12)",
+                background: "#FAFAFA",
+                border: "1px solid #E5E5EA",
+                color: "#1C1C1E",
               }}
             />
           ))}
         </div>
 
         {error && (
-          <p className="flex items-center gap-2 text-sm text-red-400">
+          <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}>
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </p>
@@ -226,8 +222,8 @@ function NewCustomerModal({
         <button
           onClick={handleSubmit}
           disabled={isPending}
-          className="w-full rounded-xl py-4 text-base font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60"
-          style={{ background: "linear-gradient(135deg, #16a34a, #15803d)" }}
+          className="w-full rounded-xl py-4 text-base font-bold transition-all active:scale-[0.98] disabled:opacity-60"
+          style={{ background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }}
         >
           {isPending ? "Enregistrement…" : "Créer et sélectionner"}
         </button>
@@ -389,7 +385,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const toggleChild = (parent: string, child: string, hasGrandchildren: boolean) => {
     const fullTag = `${parent} > ${child}`;
     if (hasGrandchildren) {
-      // Ouvre/ferme le panneau petits-enfants sans modifier la sélection
       setExpandedChild((prev) => (prev === child ? null : child));
     } else {
       const isActive = selectedTags.includes(fullTag);
@@ -481,24 +476,28 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   if (visitState.status === "success" && visitState.isReward) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center"
-        style={{ background: "linear-gradient(160deg, #14532d 0%, #052e16 100%)" }}>
-        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full"
-          style={{ background: "rgba(255,255,255,0.12)", fontSize: 48 }}>
+        style={{ background: "#FFF9E6" }}>
+        <div
+          className="mb-6 flex h-24 w-24 items-center justify-center rounded-full"
+          style={{ background: "#FDE68A", fontSize: 48 }}
+        >
           🎉
         </div>
-        <h1 className="text-3xl font-black text-white mb-2">Récompense<br />débloquée !</h1>
-        <p className="text-green-300/70 mb-12 text-base">
+        <h1 className="text-3xl font-black mb-2" style={{ color: "#92610A" }}>Récompense<br />débloquée !</h1>
+        <p className="mb-12 text-base" style={{ color: "#B45309" }}>
           {visitState.visitCount} visites — le bon a été envoyé par email.
         </p>
         <button
           onClick={() => { setVisitState({ status: "idle" }); selectCustomer(selectedSummary!.customer.id); }}
-          className="w-full max-w-xs rounded-2xl bg-white py-5 text-lg font-bold text-green-800 shadow-2xl active:scale-95 transition-all mb-4"
+          className="w-full max-w-xs rounded-2xl py-5 text-lg font-bold shadow-lg active:scale-95 transition-all mb-4"
+          style={{ background: "#FFFFFF", border: "1px solid #FDE68A", color: "#92610A" }}
         >
           APPLIQUER LA REMISE
         </button>
         <button
           onClick={() => setVisitState({ status: "idle" })}
-          className="text-green-300/50 text-sm underline underline-offset-4"
+          className="text-sm underline underline-offset-4"
+          style={{ color: "#B45309" }}
         >
           Continuer sans appliquer
         </button>
@@ -516,7 +515,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         {/* Barre de recherche */}
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/30 pointer-events-none" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 pointer-events-none" style={{ color: "#AEAEB2" }} />
             <input
               type="search"
               value={query}
@@ -525,53 +524,57 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
               placeholder="Prénom ou email de la cliente…"
               autoComplete="off"
-              className="w-full rounded-2xl py-4 pl-12 pr-4 text-base text-white placeholder:text-white/25 outline-none transition-colors"
+              className="w-full rounded-2xl py-4 pl-12 pr-4 text-base outline-none transition-colors placeholder:text-[#AEAEB2]"
               style={{
-                background: "rgba(255,255,255,0.06)",
-                border: "0.5px solid rgba(255,255,255,0.1)",
+                background: "#FAFAFA",
+                border: "1px solid #E5E5EA",
+                color: "#1C1C1E",
               }}
             />
             {loadingSearch && (
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-green-500" />
+              <span
+                className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
+                style={{ borderColor: "#E5E5EA", borderTopColor: "#5865F2" }}
+              />
             )}
           </div>
 
           {/* QR */}
           <button
             onClick={() => setShowQR(true)}
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors active:scale-95"
-            style={{ background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors hover:bg-[#F2F2F7] active:scale-95"
+            style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
             aria-label="Scanner QR Code"
           >
-            <Camera className="h-6 w-6 text-white/50" />
+            <Camera className="h-6 w-6" style={{ color: "#8E8E93" }} />
           </button>
 
           {/* Dropdown résultats */}
           {showDropdown && searchResults.length > 0 && (
             <div
-              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl overflow-hidden shadow-2xl"
-              style={{ background: "#0d0d14", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl overflow-hidden"
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", boxShadow: "0 8px 24px rgba(0,0,0,0.08)" }}
             >
-              {searchResults.map((c) => (
+              {searchResults.map((c, idx) => (
                 <button
                   key={c.id}
                   onMouseDown={() => handleSelectFromSearch(c)}
-                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/5 active:bg-white/10"
-                  style={{ borderTop: "0.5px solid rgba(255,255,255,0.06)" }}
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#F2F2F7]"
+                  style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
                 >
                   <div
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
-                    style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                    style={{ background: "#EEF0FF", color: "#5865F2" }}
                   >
                     {customerInitial(c)}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">{formatCustomerName(c)}</p>
-                    <p className="truncate text-xs text-white/35">{c.email}</p>
+                    <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{formatCustomerName(c)}</p>
+                    <p className="truncate text-xs" style={{ color: "#8E8E93" }}>{c.email}</p>
                   </div>
                   <span
                     className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
-                    style={{ background: "rgba(34,197,94,0.1)", color: "rgba(134,239,172,0.8)" }}
+                    style={{ background: "#EEF0FF", color: "#5865F2" }}
                   >
                     {c.visit_count}v
                   </span>
@@ -581,8 +584,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
           {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
             <div
-              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl px-4 py-3 text-sm text-white/30"
-              style={{ background: "#0d0d14", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              className="absolute top-full left-0 z-40 mt-2 w-[calc(100%-64px)] rounded-2xl px-4 py-3 text-sm"
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: "#8E8E93" }}
             >
               Aucun résultat — créer une nouvelle cliente ?
             </div>
@@ -592,7 +595,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         {/* Chargement */}
         {loadingCustomer && (
           <div className="flex items-center justify-center py-16">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-green-500" />
+            <span
+              className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: "#E5E5EA", borderTopColor: "#5865F2" }}
+            />
           </div>
         )}
 
@@ -603,26 +609,26 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {/* En-tête + jauge */}
             <div
               className="rounded-2xl overflow-hidden"
-              style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
             >
               {/* Identité */}
               <div className="flex items-center gap-4 px-5 pt-5 pb-4">
                 <div
                   className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-xl font-black"
-                  style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                  style={{ background: "#EEF0FF", color: "#5865F2" }}
                 >
                   {customerInitial(customer!)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-lg font-bold text-white truncate leading-tight">{formatCustomerName(customer!)}</p>
-                  <p className="text-xs text-white/35 truncate mt-0.5">{customer!.email}</p>
+                  <p className="text-lg font-bold truncate leading-tight" style={{ color: "#1C1C1E" }}>{formatCustomerName(customer!)}</p>
+                  <p className="text-xs truncate mt-0.5" style={{ color: "#8E8E93" }}>{customer!.email}</p>
                 </div>
                 <button
                   onClick={() => { setSelectedSummary(null); setQuery(""); }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                  style={{ background: "rgba(255,255,255,0.06)" }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
+                  style={{ color: "#8E8E93" }}
                 >
-                  <X className="h-4 w-4 text-white/40" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
               {(customer!.unsubscribed_at || selectedSummary.avgValueScore != null) && (
@@ -630,7 +636,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   {customer!.unsubscribed_at && (
                     <span
                       className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium"
-                      style={{ background: "rgba(239,68,68,0.1)", color: "rgba(252,165,165,0.75)", border: "0.5px solid rgba(239,68,68,0.2)" }}
+                      style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}
                     >
                       <MailX className="h-3 w-3" />
                       Désinscrite — aucun email ne sera envoyé
@@ -641,7 +647,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                     return (
                       <span
                         className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold"
-                        style={{ background: tier.bg, color: tier.color, border: `0.5px solid ${tier.border}` }}
+                        style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}
                       >
                         {tier.label}
                       </span>
@@ -651,7 +657,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               )}
 
               {/* Séparateur */}
-              <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
+              <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
               {/* Jauge */}
               <div className="px-5 py-4">
@@ -668,17 +674,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 const daysLeft = Math.ceil((new Date(voucher.expires_at).getTime() - Date.now()) / 86400000);
                 return (
                   <div key={voucher.id}>
-                    <div style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }} />
+                    <div style={{ borderTop: "1px solid #E5E5EA" }} />
                     <div
                       className="px-5 py-4 space-y-3"
-                      style={{ background: "rgba(251,191,36,0.07)" }}
+                      style={{ background: "#FFF9E6" }}
                     >
                       {/* Ligne titre */}
                       <div className="flex items-start gap-3">
-                        <Sparkles className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                        <Sparkles className="h-4 w-4 shrink-0 mt-0.5" style={{ color: "#FF9500" }} />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-amber-300 leading-snug">{label}</p>
-                          <p className="text-xs text-amber-500/60 mt-0.5">
+                          <p className="text-sm font-bold leading-snug" style={{ color: "#92610A" }}>{label}</p>
+                          <p className="text-xs mt-0.5" style={{ color: "#B45309" }}>
                             {daysLeft <= 1 ? "Expire demain" : `Valable encore ${daysLeft} jours`}
                           </p>
                         </div>
@@ -689,7 +695,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                           <button
                             onClick={() => setConfirmRedeemId(null)}
                             className="flex-1 rounded-xl py-2 text-xs transition-all"
-                            style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(229,229,229,0.45)" }}
+                            style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
                           >
                             Annuler
                           </button>
@@ -697,7 +703,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                             onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }}
                             disabled={isRedeeming}
                             className="flex-1 rounded-xl py-2 text-xs font-bold transition-all disabled:opacity-50"
-                            style={{ background: "rgba(251,191,36,0.2)", border: "0.5px solid rgba(251,191,36,0.4)", color: "rgba(253,224,71,0.95)" }}
+                            style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}
                           >
                             {isRedeeming ? "…" : "Confirmer l'utilisation"}
                           </button>
@@ -706,7 +712,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                         <button
                           onClick={() => setConfirmRedeemId(voucher.id)}
                           className="ml-7 w-[calc(100%-1.75rem)] rounded-xl py-2 text-xs font-semibold transition-all active:scale-95"
-                          style={{ background: "rgba(251,191,36,0.13)", border: "0.5px solid rgba(251,191,36,0.3)", color: "rgba(253,224,71,0.85)" }}
+                          style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}
                         >
                           Marquer comme utilisé
                         </button>
@@ -721,12 +727,12 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {visitState.status === "success" && !visitState.isReward && (
               <div
                 className="flex items-center gap-3 rounded-2xl px-5 py-4"
-                style={{ background: "rgba(34,197,94,0.1)", border: "0.5px solid rgba(34,197,94,0.2)" }}
+                style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
               >
-                <Check className="h-6 w-6 text-green-400 shrink-0" />
+                <Check className="h-6 w-6 shrink-0" style={{ color: "#34C759" }} />
                 <div>
-                  <p className="text-sm font-bold text-green-300">Passage enregistré</p>
-                  <p className="text-xs text-green-400/60">{visitState.visitCount} visites au total</p>
+                  <p className="text-sm font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
+                  <p className="text-xs" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
                 </div>
               </div>
             )}
@@ -735,22 +741,22 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {visitState.status === "requiresConfirmation" && (
               <div
                 className="rounded-2xl px-5 py-4 space-y-3"
-                style={{ background: "rgba(234,179,8,0.1)", border: "0.5px solid rgba(234,179,8,0.3)" }}
+                style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
               >
                 <div className="flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 text-amber-400 shrink-0" />
-                  <p className="text-sm font-semibold text-amber-300">
+                  <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
+                  <p className="text-sm font-semibold" style={{ color: "#92610A" }}>
                     Déjà enregistrée il y a {visitState.minutesAgo} min
                   </p>
                 </div>
-                <p className="text-xs text-amber-400/60">
+                <p className="text-xs" style={{ color: "#B45309" }}>
                   Vous êtes sûr de vouloir comptabiliser un deuxième passage ?
                 </p>
                 <div className="flex gap-2 pt-1">
                   <button
                     onClick={() => setVisitState({ status: "idle" })}
                     className="flex-1 rounded-xl py-3 text-sm font-medium transition-all active:scale-95"
-                    style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+                    style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
                   >
                     Annuler
                   </button>
@@ -758,7 +764,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                     onClick={() => handleAddVisit(true)}
                     disabled={isPending}
                     className="flex-1 rounded-xl py-3 text-sm font-bold transition-all active:scale-95 disabled:opacity-60"
-                    style={{ background: "rgba(234,179,8,0.2)", border: "0.5px solid rgba(234,179,8,0.4)", color: "rgba(253,224,71,0.95)" }}
+                    style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}
                   >
                     {isPending ? "…" : "Confirmer"}
                   </button>
@@ -770,10 +776,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {visitState.status === "error" && (
               <div
                 className="flex items-center gap-3 rounded-2xl px-5 py-4"
-                style={{ background: "rgba(239,68,68,0.1)", border: "0.5px solid rgba(239,68,68,0.2)" }}
+                style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
               >
-                <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
-                <p className="text-sm text-red-300">{visitState.message}</p>
+                <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
+                <p className="text-sm" style={{ color: "#DC2626" }}>{visitState.message}</p>
               </div>
             )}
 
@@ -781,24 +787,24 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {tagTree.length > 0 && (
               <div
                 className="rounded-2xl overflow-hidden"
-                style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
               >
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-3.5">
                   <div className="flex items-center gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
                       Catégorie d&apos;achat
                     </p>
                     {selectedTags.length > 0 && (
                       <span
                         className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                        style={{ background: "rgba(34,197,94,0.15)", color: "rgba(134,239,172,0.9)" }}
+                        style={{ background: "#EEF0FF", color: "#5865F2" }}
                       >
                         {selectedTags.length}
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] text-white/20">optionnel</span>
+                  <span className="text-[10px]" style={{ color: "#AEAEB2" }}>optionnel</span>
                 </div>
 
                 {/* Barre de recherche */}
@@ -808,11 +814,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                     value={tagSearch}
                     onChange={(e) => setTagSearch(e.target.value)}
                     placeholder="Rechercher une catégorie…"
-                    className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none"
+                    className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none placeholder:text-[#AEAEB2]"
                     style={{
-                      background: "rgba(255,255,255,0.05)",
-                      border: "0.5px solid rgba(255,255,255,0.1)",
-                      color: "rgba(255,255,255,0.7)",
+                      background: "#FAFAFA",
+                      border: "1px solid #E5E5EA",
+                      color: "#1C1C1E",
                     }}
                   />
                 </div>
@@ -821,10 +827,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 {tagSearch.trim().length >= 1 ? (
                   <div
                     className="px-4 pb-4"
-                    style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}
+                    style={{ borderTop: "1px solid #F2F2F7" }}
                   >
                     {filteredTags.length === 0 ? (
-                      <p className="text-xs text-white/25 py-2">Aucun résultat</p>
+                      <p className="text-xs py-2" style={{ color: "#AEAEB2" }}>Aucun résultat</p>
                     ) : (
                       <div className="flex flex-wrap gap-2 pt-3">
                         {filteredTags.map((tag) => {
@@ -836,8 +842,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                               className="rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95"
                               style={
                                 active
-                                  ? { background: "rgba(34,197,94,0.2)", border: "0.5px solid rgba(34,197,94,0.45)", color: "rgba(134,239,172,0.95)" }
-                                  : { background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
+                                  ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
+                                  : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
                               }
                             >
                               {tag}
@@ -861,8 +867,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                             className="flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition-all active:scale-95"
                             style={
                               active
-                                ? { background: "rgba(34,197,94,0.18)", border: "0.5px solid rgba(34,197,94,0.4)", color: "rgba(134,239,172,0.95)" }
-                                : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)" }
+                                ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
+                                : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
                             }
                           >
                             <span className="truncate">{parent}</span>
@@ -884,9 +890,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                       const parentNode = tagTree.find((n) => n.parent === expandedParent);
                       if (!parentNode || !parentNode.children.length) return null;
                       return (
-                        <div className="px-4 pb-3 pt-3" style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}>
-                          <p className="mb-2.5 text-[10px] font-medium text-white/30">
-                            {expandedParent} <span className="text-white/20">›</span>
+                        <div className="px-4 pb-3 pt-3" style={{ borderTop: "1px solid #F2F2F7" }}>
+                          <p className="mb-2.5 text-[10px] font-medium" style={{ color: "#AEAEB2" }}>
+                            {expandedParent} <span style={{ color: "#E5E5EA" }}>›</span>
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {parentNode.children.map(({ name: child, grandchildren }) => {
@@ -899,8 +905,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                                   className="flex items-center gap-1 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all active:scale-95"
                                   style={
                                     active
-                                      ? { background: "rgba(34,197,94,0.22)", border: "0.5px solid rgba(34,197,94,0.5)", color: "rgba(134,239,172,0.95)" }
-                                      : { background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.55)" }
+                                      ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
+                                      : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
                                   }
                                 >
                                   {child}
@@ -921,9 +927,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                       const childNode = parentNode?.children.find((c) => c.name === expandedChild);
                       if (!childNode || !childNode.grandchildren.length) return null;
                       return (
-                        <div className="px-4 pb-4 pt-3" style={{ borderTop: "0.5px solid rgba(255,255,255,0.07)" }}>
-                          <p className="mb-2.5 text-[10px] font-medium text-white/25">
-                            {expandedParent} <span className="text-white/15">›</span> {expandedChild} <span className="text-white/15">›</span>
+                        <div className="px-4 pb-4 pt-3" style={{ borderTop: "1px solid #F2F2F7" }}>
+                          <p className="mb-2.5 text-[10px] font-medium" style={{ color: "#AEAEB2" }}>
+                            {expandedParent} <span style={{ color: "#E5E5EA" }}>›</span> {expandedChild} <span style={{ color: "#E5E5EA" }}>›</span>
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {childNode.grandchildren.map((gc) => {
@@ -935,8 +941,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                                   className="rounded-full px-3 py-1 text-xs font-medium transition-all active:scale-95"
                                   style={
                                     active
-                                      ? { background: "rgba(34,197,94,0.2)", border: "0.5px solid rgba(34,197,94,0.45)", color: "rgba(134,239,172,0.95)" }
-                                      : { background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)" }
+                                      ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }
+                                      : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
                                   }
                                 >
                                   {gc}
@@ -955,12 +961,12 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {/* ─── Panier estimé ────────────────────────────────────────── */}
             <div
               className="rounded-2xl overflow-hidden"
-              style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)" }}
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
             >
               <div className="px-5 pt-4 pb-3">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
+                <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
                   Panier estimé{" "}
-                  <span style={{ color: "rgba(255,255,255,0.2)", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
+                  <span style={{ color: "#AEAEB2", fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>
                     — optionnel
                   </span>
                 </p>
@@ -973,8 +979,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                     className="flex items-center justify-center rounded-xl py-3.5 text-sm font-semibold transition-all active:scale-95"
                     style={
                       spendRange === value
-                        ? { background: "rgba(234,179,8,0.15)", border: "0.5px solid rgba(234,179,8,0.35)", color: "rgba(253,224,71,0.9)" }
-                        : { background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)" }
+                        ? { background: "#FFF9E6", border: "1px solid #FDE68A", color: "#92610A" }
+                        : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }
                     }
                   >
                     {label}
@@ -986,29 +992,29 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {/* Proposer une récompense */}
             <button
               onClick={() => setShowProposeModal(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all active:scale-95"
-              style={{ background: "rgba(255,255,255,0.03)", border: "0.5px solid rgba(229,229,229,0.1)", color: "rgba(229,229,229,0.4)" }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all active:scale-95 hover:bg-[#F2F2F7]"
+              style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
             >
               <Gift className="h-4 w-4" />
-              Proposer une récompense à l'admin
+              Proposer une récompense à l&apos;admin
             </button>
 
             {/* 3 derniers passages (collapsé) */}
             {selectedSummary.recentVisits.length > 0 && (
               <div
                 className="rounded-2xl px-5 py-4 space-y-2"
-                style={{ background: "rgba(255,255,255,0.02)", border: "0.5px solid rgba(255,255,255,0.07)" }}
+                style={{ background: "#FAFAFA", border: "1px solid #F2F2F7" }}
               >
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-white/25">
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
                   Derniers passages
                 </p>
                 <div className="space-y-1.5">
                   {selectedSummary.recentVisits.map((v) => (
                     <div key={v.id} className="flex items-center justify-between gap-3">
-                      <span className="text-xs text-white/40 truncate">
+                      <span className="text-xs truncate" style={{ color: "#8E8E93" }}>
                         {v.tags && v.tags.length > 0 ? v.tags.join(", ") : "—"}
                       </span>
-                      <span className="text-xs text-white/20 shrink-0">
+                      <span className="text-xs shrink-0" style={{ color: "#AEAEB2" }}>
                         {new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
                       </span>
                     </div>
@@ -1024,18 +1030,18 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       <div
         className="fixed bottom-0 left-0 right-0 z-20 flex items-center gap-3 px-4 py-4"
         style={{
-          background: "linear-gradient(0deg, rgba(5,5,10,0.98) 70%, transparent 100%)",
+          background: "linear-gradient(0deg, rgba(255,255,255,0.98) 70%, transparent 100%)",
           paddingBottom: "calc(1rem + env(safe-area-inset-bottom))",
         }}
       >
         {/* Nouvelle cliente */}
         <button
           onClick={() => setShowNewCustomer(true)}
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-all active:scale-90"
-          style={{ background: "rgba(255,255,255,0.06)", border: "0.5px solid rgba(255,255,255,0.12)" }}
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-all hover:bg-[#F2F2F7] active:scale-90"
+          style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
           aria-label="Nouvelle cliente"
         >
-          <Plus className="h-6 w-6 text-white/60" />
+          <Plus className="h-6 w-6" style={{ color: "#8E8E93" }} />
         </button>
 
         {/* +1 PASSAGE */}
@@ -1045,12 +1051,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           className="flex h-14 flex-1 items-center justify-center gap-2.5 rounded-2xl text-base font-black tracking-wide transition-all active:scale-[0.97]"
           style={
             canRecord && !isPending
-              ? { background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#fff", boxShadow: "0 4px 24px rgba(22,163,74,0.35)" }
-              : { background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.25)", border: "0.5px solid rgba(255,255,255,0.08)" }
+              ? { background: "#5865F2", color: "#FFFFFF", boxShadow: "0 4px 24px rgba(88,101,242,0.35)" }
+              : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #E5E5EA" }
           }
         >
           {isPending ? (
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            <span
+              className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#FFFFFF" }}
+            />
           ) : (
             "+1 PASSAGE"
           )}
@@ -1060,36 +1069,35 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       {/* ─── Modal proposer récompense ──────────────────────────────────── */}
       {showProposeModal && selectedSummary && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center"
-          style={{ background: "rgba(0,0,0,0.75)" }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={() => !proposePending && setShowProposeModal(false)}
         >
           <div
             className="w-full max-w-lg space-y-4 rounded-t-3xl p-6 pb-10"
-            style={{ background: "#0d0d14", border: "0.5px solid rgba(229,229,229,0.1)" }}
+            style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "rgba(255,255,255,0.15)" }} />
+            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
             <div className="flex items-center justify-between pt-1">
-              <h2 className="text-base font-semibold text-white">Proposer une récompense</h2>
+              <h2 className="text-base font-semibold" style={{ color: "#1C1C1E" }}>Proposer une récompense</h2>
               <button
                 onClick={() => setShowProposeModal(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full"
-                style={{ background: "rgba(255,255,255,0.06)" }}
+                className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
+                style={{ color: "#8E8E93" }}
               >
-                <X className="h-4 w-4 text-white/50" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-sm text-white/40">
-              Pour <strong className="text-white/70">{formatCustomerName(selectedSummary.customer)}</strong> · {selectedSummary.customer.visit_count} visites
+            <p className="text-sm" style={{ color: "#8E8E93" }}>
+              Pour <strong style={{ color: "#1C1C1E" }}>{formatCustomerName(selectedSummary.customer)}</strong> · {selectedSummary.customer.visit_count} visites
             </p>
             {proposeDone ? (
               <div
                 className="flex items-center gap-3 rounded-xl px-4 py-4"
-                style={{ background: "rgba(34,197,94,0.08)", border: "0.5px solid rgba(34,197,94,0.2)" }}
+                style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
               >
-                <Check className="h-5 w-5 text-emerald-400 shrink-0" />
-                <p className="text-sm font-medium text-emerald-300/80">Demande envoyée à l'admin !</p>
+                <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
+                <p className="text-sm font-medium" style={{ color: "#15803D" }}>Demande envoyée à l&apos;admin !</p>
               </div>
             ) : (
               <>
@@ -1098,14 +1106,14 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   onChange={(e) => setProposeNote(e.target.value)}
                   placeholder="Pourquoi mérite-t-elle une récompense ? (optionnel)"
                   rows={3}
-                  className="w-full resize-none rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/25 outline-none"
-                  style={{ background: "rgba(255,255,255,0.05)", border: "0.5px solid rgba(229,229,229,0.12)" }}
+                  className="w-full resize-none rounded-xl px-4 py-3 text-sm outline-none placeholder:text-[#AEAEB2]"
+                  style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
                 />
                 <button
                   onClick={handlePropose}
                   disabled={proposePending}
-                  className="w-full rounded-xl py-4 text-base font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60"
-                  style={{ background: "linear-gradient(135deg, rgba(229,229,229,0.12), rgba(229,229,229,0.06))", border: "0.5px solid rgba(229,229,229,0.2)" }}
+                  className="w-full rounded-xl py-4 text-base font-bold transition-all active:scale-[0.98] disabled:opacity-60"
+                  style={{ background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" }}
                 >
                   {proposePending ? "Envoi…" : "Envoyer la demande"}
                 </button>

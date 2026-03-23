@@ -38,12 +38,12 @@ body {
 /* ─── Scrollbar discrète ─────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(229,229,229,0.12); border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(229,229,229,0.25); }
+::-webkit-scrollbar-thumb { background: #D1D1D6; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #8E8E93; }
 
 /* ─── Focus visible accessible ───────────────────────────────────────────── */
 :focus-visible {
-  outline: 1px solid rgba(229,229,229,0.4);
+  outline: 2px solid #5865F2;
   outline-offset: 2px;
 }
 
@@ -59,12 +59,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .seller-view input,
 .seller-view textarea { color-scheme: dark; }
 
-/* ─── Vue admin : Midnight & Platinum ────────────────────────────────────── */
+/* ─── Vue admin : Néo-Brutalisme Minimaliste ─────────────────────────────── */
 .admin-view {
-  background: #050505;
-  color: #ffffff;
+  background: #F2F2F7;
+  color: #1C1C1E;
   font-family: var(--font-inter, system-ui, sans-serif);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .admin-view h1,
@@ -72,17 +72,19 @@ button, a { -webkit-tap-highlight-color: transparent; }
   letter-spacing: -0.02em;
 }
 
-/* Glass card */
-.glass-card {
-  background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%);
-  border: 0.5px solid rgba(229,229,229,0.13);
-  backdrop-filter: blur(12px);
+/* Bento card */
+.bento-card {
+  background: #FFFFFF;
+  border: 1px solid #E5E5EA;
+  border-radius: 24px;
 }
 
-/* Platinum border utility */
-.border-platinum { border-color: rgba(229,229,229,0.13); }
-.border-platinum-strong { border-color: rgba(229,229,229,0.25); }
+/* Focus visible pour thème clair */
+.admin-view :focus-visible {
+  outline: 2px solid #5865F2;
+  outline-offset: 2px;
+}
 
-/* Admin scrollbar */
-.admin-view ::-webkit-scrollbar-thumb { background: rgba(229,229,229,0.08); }
-.admin-view ::-webkit-scrollbar-thumb:hover { background: rgba(229,229,229,0.18); }
+/* Admin scrollbar light */
+.admin-view ::-webkit-scrollbar-thumb { background: #D1D1D6; border-radius: 4px; }
+.admin-view ::-webkit-scrollbar-thumb:hover { background: #8E8E93; }

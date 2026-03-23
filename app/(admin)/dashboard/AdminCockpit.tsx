@@ -1,7 +1,7 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, ShoppingBag, Crown } from "lucide-react";
+import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, ShoppingBag, Crown, Zap } from "lucide-react";
 import Link from "next/link";
 
 // ─── Types internes ─────────────────────────────────────────────────────────
@@ -17,16 +17,28 @@ interface TopSpenderItem {
 // ─── Constantes panier ──────────────────────────────────────────────────────
 
 const SPEND_META = [
-  { range: "<50",     label: "< 50€",    color: "rgba(99,102,241,0.75)"  },
-  { range: "50-100",  label: "50–100€",  color: "rgba(251,191,36,0.75)"  },
-  { range: "100-200", label: "100–200€", color: "rgba(249,115,22,0.75)"  },
-  { range: "200+",    label: "200€ +",   color: "rgba(34,197,94,0.8)"    },
+  { range: "<50",     label: "< 50€",    color: "#5865F2" },
+  { range: "50-100",  label: "50–100€",  color: "#34C759" },
+  { range: "100-200", label: "100–200€", color: "#FF9500" },
+  { range: "200+",    label: "200€ +",   color: "#FF375F" },
 ];
 const SPEND_SCORE: Record<string, number> = { "<50": 1, "50-100": 2, "100-200": 3, "200+": 4 };
 
-function dimColor(rgba: string, alpha: number) {
-  return rgba.replace(/[\d.]+\)$/, `${alpha})`);
-}
+// ─── Design tokens ───────────────────────────────────────────────────────────
+const T = {
+  bg: "#F2F2F7",
+  surface: "#FFFFFF",
+  border: "#E5E5EA",
+  text: "#1C1C1E",
+  textSec: "#48484A",
+  textTer: "#8E8E93",
+  textQuaternary: "#AEAEB2",
+  accent: "#5865F2",
+  accentLight: "#EEF0FF",
+  radius: "24px",
+  radiusSm: "12px",
+  radiusXs: "8px",
+};
 
 // ─── Relative time ──────────────────────────────────────────────────────────
 
@@ -46,33 +58,38 @@ function relativeTime(iso: string): string {
 // ─── KPI Card ───────────────────────────────────────────────────────────────
 
 function KpiCard({
-  label, value, sub, icon, accent,
+  label, value, sub, icon,
 }: {
   label: string; value: string | number; sub?: string;
-  icon: React.ReactNode; accent?: string;
+  icon: React.ReactNode;
 }) {
   return (
-    <div
-      className="relative overflow-hidden rounded-2xl p-5"
-      style={{
-        background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
-        border: "0.5px solid rgba(229,229,229,0.1)",
-      }}
-    >
-      {accent && (
-        <div className="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl" style={{ background: accent }} />
-      )}
+    <div className="bento-card p-5">
       <div className="flex items-start justify-between">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-white/35">{label}</p>
-          <p className="mt-2.5 text-3xl font-black text-white tabular-nums leading-none">{value}</p>
-          {sub && <p className="mt-1.5 text-[11px] text-white/30 leading-tight">{sub}</p>}
+          <p
+            className="text-[10px] font-semibold uppercase tracking-widest"
+            style={{ color: T.textTer }}
+          >
+            {label}
+          </p>
+          <p
+            className="mt-2.5 text-3xl font-black tabular-nums leading-none"
+            style={{ color: T.text }}
+          >
+            {value}
+          </p>
+          {sub && (
+            <p className="mt-1.5 text-[11px] leading-tight" style={{ color: T.textQuaternary }}>
+              {sub}
+            </p>
+          )}
         </div>
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-          style={{ background: accent ? dimColor(accent, 0.15) : "rgba(255,255,255,0.05)" }}
+          className="flex h-9 w-9 shrink-0 items-center justify-center"
+          style={{ background: T.accentLight, borderRadius: T.radiusSm }}
         >
-          <span style={{ color: accent ?? "rgba(229,229,229,0.3)" }}>{icon}</span>
+          <span style={{ color: T.accent }}>{icon}</span>
         </div>
       </div>
     </div>
@@ -89,16 +106,13 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
   if (tags.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-6 gap-2">
-        <Tag className="h-8 w-8 text-white/10" />
-        <p className="text-sm text-white/25">Aucun tag ce mois-ci</p>
+        <Tag className="h-8 w-8" style={{ color: T.border }} />
+        <p className="text-sm" style={{ color: T.textQuaternary }}>Aucun tag ce mois-ci</p>
       </div>
     );
   }
 
-  const palette = [
-    "rgba(229,229,229,0.85)", "rgba(134,239,172,0.75)", "rgba(99,102,241,0.7)",
-    "rgba(251,191,36,0.65)", "rgba(244,114,182,0.6)",
-  ];
+  const palette = ["#5865F2", "#34C759", "#FF9500", "#FF375F", "#AF52DE"];
   const total = tags.reduce((s, [, n]) => s + n, 0) || 1;
   const r = 40; const cx = 56; const cy = 56;
   const circumference = 2 * Math.PI * r;
@@ -116,7 +130,7 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
     <div className="flex items-center gap-5">
       <div className="relative shrink-0">
         <svg viewBox="0 0 112 112" width={100} height={100}>
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={12} />
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke="#F2F2F7" strokeWidth={12} />
           {segments.map((seg, i) => (
             <circle
               key={i} cx={cx} cy={cy} r={r} fill="none"
@@ -125,17 +139,17 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
               strokeDashoffset={circumference / 4 - seg.offset}
             />
           ))}
-          <circle cx={cx} cy={cy} r={28} fill="#050505" />
-          <text x={cx} y={cy - 5} textAnchor="middle" fontSize="13" fontWeight="700" fill="rgba(229,229,229,0.7)">{total}</text>
-          <text x={cx} y={cy + 8} textAnchor="middle" fontSize="7" fill="rgba(229,229,229,0.3)">tags</text>
+          <circle cx={cx} cy={cy} r={28} fill={T.surface} />
+          <text x={cx} y={cy - 5} textAnchor="middle" fontSize="13" fontWeight="700" fill={T.text}>{total}</text>
+          <text x={cx} y={cy + 8} textAnchor="middle" fontSize="7" fill={T.textTer}>tags</text>
         </svg>
       </div>
       <div className="flex flex-col gap-2 min-w-0 flex-1">
         {segments.map((seg, i) => (
           <div key={i} className="flex items-center gap-2 min-w-0">
             <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: seg.color }} />
-            <span className="truncate text-xs text-white/50 flex-1">{seg.label}</span>
-            <span className="shrink-0 text-xs font-semibold tabular-nums" style={{ color: seg.color }}>
+            <span className="truncate text-xs flex-1" style={{ color: T.textSec }}>{seg.label}</span>
+            <span className="shrink-0 text-xs font-bold tabular-nums" style={{ color: seg.color }}>
               {Math.round(seg.pct * 100)}%
             </span>
           </div>
@@ -148,33 +162,36 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
 // ─── Rétention cohorte ──────────────────────────────────────────────────────
 
 function CohortBar({ lastMonthTotal, retained, rate }: { lastMonthTotal: number; retained: number; rate: number }) {
-  const color = rate >= 60 ? "rgba(34,197,94,0.8)" : rate >= 35 ? "rgba(251,191,36,0.7)" : "rgba(244,114,182,0.6)";
+  const color = rate >= 60 ? "#34C759" : rate >= 35 ? "#FF9500" : "#FF3B30";
+  const bgColor = rate >= 60 ? "#E8FAF0" : rate >= 35 ? "#FFF3E0" : "#FFE5E5";
+  const label = rate >= 60 ? "Excellent" : rate >= 35 ? "Moyen" : "À améliorer";
 
   return (
     <div className="space-y-4">
       <div className="flex items-end justify-between">
         <div>
           <p className="text-4xl font-black tabular-nums leading-none" style={{ color }}>{rate}%</p>
-          <p className="mt-1 text-xs text-white/35">{retained} sur {lastMonthTotal} revenues ce mois-ci</p>
+          <p className="mt-1 text-xs" style={{ color: T.textTer }}>
+            {retained} sur {lastMonthTotal} revenues ce mois-ci
+          </p>
         </div>
         <div
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold"
-          style={{
-            background: rate >= 60 ? "rgba(34,197,94,0.1)" : "rgba(255,255,255,0.05)",
-            color: rate >= 60 ? "rgba(134,239,172,0.8)" : "rgba(229,229,229,0.3)",
-          }}
+          style={{ background: bgColor, color }}
         >
           <TrendingUp className="h-3 w-3" />
-          {rate >= 60 ? "Excellent" : rate >= 35 ? "Moyen" : "À améliorer"}
+          {label}
         </div>
       </div>
-      <div className="relative h-2 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}>
+      <div className="relative h-2 overflow-hidden rounded-full" style={{ background: "#F2F2F7" }}>
         <div
           className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
           style={{ width: `${Math.min(rate, 100)}%`, background: color }}
         />
       </div>
-      <p className="text-[11px] text-white/25">Clientes venues le mois dernier et revenues ce mois-ci</p>
+      <p className="text-[11px]" style={{ color: T.textQuaternary }}>
+        Clientes venues le mois dernier et revenues ce mois-ci
+      </p>
     </div>
   );
 }
@@ -185,9 +202,9 @@ function SpendBar({ dist, total }: { dist: SpendDistItem[]; total: number }) {
   if (total === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-8 gap-2">
-        <ShoppingBag className="h-8 w-8 text-white/10" />
-        <p className="text-sm text-white/25">Aucune donnée de panier</p>
-        <p className="text-[11px] text-white/15">Les tranches apparaîtront au fil des passages</p>
+        <ShoppingBag className="h-8 w-8" style={{ color: T.border }} />
+        <p className="text-sm" style={{ color: T.textQuaternary }}>Aucune donnée de panier</p>
+        <p className="text-[11px]" style={{ color: "#D1D1D6" }}>Les tranches apparaîtront au fil des passages</p>
       </div>
     );
   }
@@ -199,13 +216,13 @@ function SpendBar({ dist, total }: { dist: SpendDistItem[]; total: number }) {
         return (
           <div key={range}>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs text-white/55">{label}</span>
+              <span className="text-xs" style={{ color: T.textSec }}>{label}</span>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-xs font-bold tabular-nums" style={{ color: meta.color }}>{pct}%</span>
-                <span className="text-[10px] text-white/25">({count})</span>
+                <span className="text-[10px]" style={{ color: T.textQuaternary }}>({count})</span>
               </div>
             </div>
-            <div className="relative h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.06)" }}>
+            <div className="relative h-2 rounded-full overflow-hidden" style={{ background: "#F2F2F7" }}>
               <div
                 className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
                 style={{ width: `${pct}%`, background: meta.color }}
@@ -214,7 +231,9 @@ function SpendBar({ dist, total }: { dist: SpendDistItem[]; total: number }) {
           </div>
         );
       })}
-      <p className="text-[10px] text-white/20">{total} passage{total > 1 ? "s" : ""} avec panier renseigné</p>
+      <p className="text-[10px]" style={{ color: T.textQuaternary }}>
+        {total} passage{total > 1 ? "s" : ""} avec panier renseigné
+      </p>
     </div>
   );
 }
@@ -223,55 +242,125 @@ function SpendBar({ dist, total }: { dist: SpendDistItem[]; total: number }) {
 
 function TopSpendersList({ spenders }: { spenders: TopSpenderItem[] }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {spenders.map((s, i) => {
         const topRange = [...SPEND_META].reverse().find((m) => (s.rangeCount[m.range] ?? 0) > 0);
-        const rankColor = i === 0 ? "rgba(251,191,36,0.9)" : i === 1 ? "rgba(229,229,229,0.5)" : i === 2 ? "rgba(205,127,50,0.7)" : "rgba(255,255,255,0.2)";
+        const rankColors = ["#FF9500", "#8E8E93", "#A0522D", T.textQuaternary, T.textQuaternary];
+        const rankColor = rankColors[i] ?? T.textQuaternary;
 
         return (
           <Link
             key={s.customer.id}
             href={`/admin/customers/${s.customer.id}`}
-            className="flex items-center gap-3 rounded-xl px-4 py-3 transition-colors hover:bg-white/[0.03] active:bg-white/[0.05]"
-            style={{ border: "0.5px solid rgba(229,229,229,0.07)" }}
+            className="flex items-center gap-3 rounded-2xl px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
           >
-            {/* Rang */}
             <span className="w-5 shrink-0 text-center text-[11px] font-black tabular-nums" style={{ color: rankColor }}>
               #{i + 1}
             </span>
-
-            {/* Avatar */}
             <div
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold"
-              style={{ background: "rgba(34,197,94,0.1)", color: "rgba(134,239,172,0.8)" }}
+              style={{ background: T.accentLight, color: T.accent }}
             >
               {customerInitial(s.customer)}
             </div>
-
-            {/* Nom + stats */}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white/80">{formatCustomerName(s.customer)}</p>
-              <p className="text-[11px] text-white/30">{s.visits} visite{s.visits > 1 ? "s" : ""} tracées</p>
+              <p className="truncate text-sm font-semibold" style={{ color: T.text }}>{formatCustomerName(s.customer)}</p>
+              <p className="text-[11px]" style={{ color: T.textTer }}>{s.visits} visite{s.visits > 1 ? "s" : ""} tracées</p>
             </div>
-
-            {/* Panier habituel */}
             {topRange && (
               <span
                 className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
                 style={{
-                  background: dimColor(topRange.color, 0.12),
+                  background: `${topRange.color}18`,
                   color: topRange.color,
-                  border: `0.5px solid ${dimColor(topRange.color, 0.3)}`,
+                  border: `1px solid ${topRange.color}30`,
                 }}
               >
                 {topRange.label}
               </span>
             )}
-
-            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-white/20" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textQuaternary }} />
           </Link>
         );
       })}
+    </div>
+  );
+}
+
+// ─── Impact programme ───────────────────────────────────────────────────────
+
+function ProgramImpact({
+  visitsThisMonth,
+  loyalVisitsThisMonth,
+  estimatedRevenue,
+  vouchersThisMonth,
+}: {
+  visitsThisMonth: number;
+  loyalVisitsThisMonth: number;
+  estimatedRevenue: number;
+  vouchersThisMonth: number;
+}) {
+  const loyalPct = visitsThisMonth > 0 ? Math.round((loyalVisitsThisMonth / visitsThisMonth) * 100) : 0;
+
+  return (
+    <div
+      className="rounded-3xl p-5"
+      style={{ background: T.accentLight, border: `1px solid #C7CCFF` }}
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div
+            className="flex h-7 w-7 items-center justify-center rounded-lg"
+            style={{ background: T.accent }}
+          >
+            <Zap className="h-3.5 w-3.5 text-white" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold" style={{ color: T.accent }}>Impact programme fidélité</p>
+            <p className="text-[11px]" style={{ color: "#7B87F8" }}>Ce mois-ci</p>
+          </div>
+        </div>
+        {loyalPct > 0 && (
+          <span
+            className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+            style={{ background: T.accent, color: "#FFFFFF" }}
+          >
+            {loyalPct}% de retours
+          </span>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-4">
+        <div>
+          <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
+            {visitsThisMonth}
+          </p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
+            passages
+          </p>
+          {loyalVisitsThisMonth > 0 && (
+            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>dont {loyalVisitsThisMonth} revenues</p>
+          )}
+        </div>
+        <div>
+          <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
+            {estimatedRevenue > 0 ? `~${estimatedRevenue.toLocaleString("fr-FR")} €` : "—"}
+          </p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
+            CA estimé
+          </p>
+          {estimatedRevenue > 0 && (
+            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>paniers tracés</p>
+          )}
+        </div>
+        <div>
+          <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
+            {vouchersThisMonth}
+          </p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
+            remises
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -301,11 +390,10 @@ async function getAdminStats(shopId: string) {
         .order("created_at", { ascending: false })
         .limit(8),
       admin.from("visits")
-        .select("created_at, customer_id, tags, spend_range")
+        .select("created_at, customer_id, tags, spend_range, visit_count")
         .eq("shop_id", shopId)
         .gte("created_at", ninetyDaysAgo.toISOString())
         .limit(2000),
-      // Visites avec panier renseigné pour le classement acheteuses
       admin.from("visits")
         .select("customer_id, spend_range, customer:customers(id, first_name, last_name, email)")
         .eq("shop_id", shopId)
@@ -346,7 +434,7 @@ async function getAdminStats(shopId: string) {
   const retained = [...lastMonthVisitors].filter((id) => thisMonthVisitors.has(id)).length;
   const retentionCohort = lastMonthVisitors.size > 0 ? Math.round((retained / lastMonthVisitors.size) * 100) : 0;
 
-  // ─── Répartition paniers ──────────────────────────────────────────────────
+  // Répartition paniers
   const allWithSpend = allVisits.filter((v) => v.spend_range);
   const spendTotal = allWithSpend.length;
   const spendDistribution: SpendDistItem[] = SPEND_META.map(({ range, label }) => {
@@ -354,7 +442,7 @@ async function getAdminStats(shopId: string) {
     return { range, label, count, pct: spendTotal > 0 ? Math.round((count / spendTotal) * 100) : 0 };
   });
 
-  // ─── Top acheteuses (90j) ─────────────────────────────────────────────────
+  // Top acheteuses (90j)
   const spendVisits = (spendVisitsRes.data ?? []) as any[];
   const customerMap: Record<string, TopSpenderItem> = {};
   for (const v of spendVisits) {
@@ -372,6 +460,12 @@ async function getAdminStats(shopId: string) {
     .sort((a, b) => b.score - a.score || b.visits - a.visits)
     .slice(0, 5);
 
+  // Impact programme ce mois
+  const SPEND_MID: Record<string, number> = { "<50": 35, "50-100": 75, "100-200": 150, "200+": 260 };
+  const visitsThisMonth = allVisits.filter((v) => new Date(v.created_at) >= startOfMonth);
+  const loyalVisitsThisMonth = visitsThisMonth.filter((v) => (v.visit_count ?? 0) > 1).length;
+  const estimatedRevenue = visitsThisMonth.reduce((sum, v) => sum + (SPEND_MID[v.spend_range as string] ?? 0), 0);
+
   const total = totalRes.count ?? 0;
   const returners = returnerRes.count ?? 0;
   const walletCount = walletRes.count ?? 0;
@@ -388,6 +482,12 @@ async function getAdminStats(shopId: string) {
     spendDistribution,
     spendTotal,
     topSpenders,
+    programImpact: {
+      visitsThisMonth: visitsThisMonth.length,
+      loyalVisitsThisMonth,
+      estimatedRevenue,
+      vouchersThisMonth: vouchersRes.count ?? 0,
+    },
   };
 }
 
@@ -404,17 +504,21 @@ export async function AdminCockpit() {
   }).format(new Date());
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {/* En-tête */}
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Vue d&apos;ensemble</h1>
-          <p className="mt-0.5 text-sm text-white/30 capitalize">{today}</p>
+          <h1 className="text-2xl font-bold" style={{ color: T.text }}>Vue d&apos;ensemble</h1>
+          <p className="mt-0.5 text-sm capitalize" style={{ color: T.textTer }}>{today}</p>
         </div>
         <Link
           href="/admin/customers"
-          className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-white/40 transition-colors hover:text-white/70"
-          style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(229,229,229,0.08)" }}
+          className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-all hover:opacity-80"
+          style={{
+            background: T.accentLight,
+            color: T.accent,
+            border: `1px solid #C7CCFF`,
+          }}
         >
           Toutes les clientes <ArrowRight className="h-3 w-3" />
         </Link>
@@ -426,74 +530,55 @@ export async function AdminCockpit() {
           label="Total clientes"
           value={stats.total}
           icon={<Users className="h-4 w-4" />}
-          accent="rgba(99,102,241,0.7)"
         />
         <KpiCard
           label="Taux de retour"
           value={`${stats.retentionRate}%`}
           sub="revenues 3× ou +"
           icon={<Repeat2 className="h-4 w-4" />}
-          accent="rgba(34,197,94,0.7)"
         />
         <KpiCard
           label="Remises ce mois"
           value={stats.vouchersThisMonth}
           sub="bons générés"
           icon={<Tag className="h-4 w-4" />}
-          accent="rgba(251,191,36,0.7)"
         />
         <KpiCard
           label="Wallet actif"
           value={`${stats.walletRate}%`}
           sub="push activées"
           icon={<Smartphone className="h-4 w-4" />}
-          accent="rgba(244,114,182,0.7)"
         />
       </div>
 
-      {/* ─── Heatmap + Top catégories ──────────────────────────────────────── */}
-      <div className="grid gap-4 lg:grid-cols-5">
-        <div
-          className="rounded-2xl p-5 lg:col-span-3"
-          style={{
-            background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
-            border: "0.5px solid rgba(229,229,229,0.1)",
-          }}
-        >
+      {/* Impact programme */}
+      <ProgramImpact {...stats.programImpact} />
+
+      {/* Heatmap + Top catégories */}
+      <div className="grid gap-3 lg:grid-cols-5">
+        <div className="bento-card p-5 lg:col-span-3">
           <div className="mb-5">
-            <p className="text-sm font-semibold text-white/80">Intensité des passages</p>
-            <p className="mt-0.5 text-[11px] text-white/30">Répartition jour × créneau — 90 jours</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Intensité des passages</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Répartition jour × créneau — 90 jours</p>
           </div>
           <VisitHeatmap grid={stats.heatmapGrid} />
         </div>
 
-        <div
-          className="rounded-2xl p-5 lg:col-span-2"
-          style={{
-            background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
-            border: "0.5px solid rgba(229,229,229,0.1)",
-          }}
-        >
+        <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
-            <p className="text-sm font-semibold text-white/80">Top catégories</p>
-            <p className="mt-0.5 text-[11px] text-white/30">30 derniers jours</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Top catégories</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>30 derniers jours</p>
           </div>
           <TagDonut tags={stats.topTags} />
         </div>
       </div>
 
-      {/* ─── Rétention + Répartition paniers ──────────────────────────────── */}
-      <div className="grid gap-4 lg:grid-cols-5">
-        <div
-          className="rounded-2xl p-5 lg:col-span-2"
-          style={{
-            background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
-            border: "0.5px solid rgba(229,229,229,0.1)",
-          }}
-        >
+      {/* Rétention + Répartition paniers */}
+      <div className="grid gap-3 lg:grid-cols-5">
+        <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
-            <p className="text-sm font-semibold text-white/80">Rétention mensuelle</p>
-            <p className="mt-0.5 text-[11px] text-white/30">Cohorte mois précédent → ce mois</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Rétention mensuelle</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Cohorte mois précédent → ce mois</p>
           </div>
           <CohortBar
             lastMonthTotal={stats.cohort.lastMonthTotal}
@@ -502,22 +587,16 @@ export async function AdminCockpit() {
           />
         </div>
 
-        <div
-          className="rounded-2xl p-5 lg:col-span-3"
-          style={{
-            background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
-            border: "0.5px solid rgba(229,229,229,0.1)",
-          }}
-        >
+        <div className="bento-card p-5 lg:col-span-3">
           <div className="mb-5 flex items-start justify-between">
             <div>
-              <p className="text-sm font-semibold text-white/80">Répartition des paniers</p>
-              <p className="mt-0.5 text-[11px] text-white/30">90 derniers jours — tranches de dépense</p>
+              <p className="text-sm font-semibold" style={{ color: T.text }}>Répartition des paniers</p>
+              <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>90 derniers jours — tranches de dépense</p>
             </div>
             {stats.spendTotal > 0 && (
               <div
                 className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                style={{ background: "rgba(34,197,94,0.1)", color: "rgba(134,239,172,0.7)" }}
+                style={{ background: "#E8FAF0", color: "#34C759" }}
               >
                 {stats.spendTotal} tracés
               </div>
@@ -527,23 +606,23 @@ export async function AdminCockpit() {
         </div>
       </div>
 
-      {/* ─── Meilleures acheteuses ─────────────────────────────────────────── */}
+      {/* Meilleures acheteuses */}
       {stats.topSpenders.length > 0 && (
-        <div>
+        <div className="bento-card p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <Crown className="h-4 w-4 text-amber-400/70" />
-                <p className="text-sm font-semibold text-white/80">Meilleures acheteuses</p>
+                <Crown className="h-4 w-4" style={{ color: "#FF9500" }} />
+                <p className="text-sm font-semibold" style={{ color: T.text }}>Meilleures acheteuses</p>
               </div>
-              <p className="mt-0.5 text-[11px] text-white/30 pl-6">
+              <p className="mt-0.5 text-[11px] pl-6" style={{ color: T.textTer }}>
                 Classées par panier moyen — 90 jours
               </p>
             </div>
             <Link
               href="/admin/marketing"
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-medium text-white/40 transition-colors hover:text-white/70"
-              style={{ background: "rgba(255,255,255,0.04)", border: "0.5px solid rgba(229,229,229,0.08)" }}
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-medium transition-all"
+              style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >
               Créer une offre <ArrowRight className="h-3 w-3" />
             </Link>
@@ -552,54 +631,53 @@ export async function AdminCockpit() {
         </div>
       )}
 
-      {/* ─── Derniers passages ─────────────────────────────────────────────── */}
+      {/* Derniers passages */}
       {stats.recentVisits.length > 0 && (
-        <div>
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-white/30">
+        <div className="bento-card overflow-hidden">
+          <div
+            className="flex items-center justify-between px-5 py-4"
+            style={{ borderBottom: `1px solid #F2F2F7` }}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>
               Derniers passages
             </p>
             <Link
               href="/admin/customers"
-              className="flex items-center gap-1 text-[11px] text-white/30 hover:text-white/60 transition-colors"
+              className="flex items-center gap-1 text-[11px] font-medium transition-colors"
+              style={{ color: T.accent }}
             >
               Voir tout <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
-          <div
-            className="rounded-2xl overflow-hidden"
-            style={{ background: "rgba(255,255,255,0.025)", border: "0.5px solid rgba(229,229,229,0.09)" }}
-          >
-            {stats.recentVisits.map((visit: any, idx: number) => (
-              <Link
-                key={visit.id}
-                href={`/admin/customers/${visit.customer?.id ?? ""}`}
-                className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.03] active:bg-white/[0.05]"
-                style={idx > 0 ? { borderTop: "0.5px solid rgba(229,229,229,0.06)" } : undefined}
+          {stats.recentVisits.map((visit: any, idx: number) => (
+            <Link
+              key={visit.id}
+              href={`/admin/customers/${visit.customer?.id ?? ""}`}
+              className="flex items-center gap-3 px-5 py-3.5 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
+              style={idx > 0 ? { borderTop: `1px solid #F2F2F7` } : undefined}
+            >
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                style={{ background: T.accentLight, color: T.accent }}
               >
-                <div
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                  style={{ background: "rgba(229,229,229,0.07)", color: "rgba(229,229,229,0.5)" }}
-                >
-                  {visit.customer ? customerInitial(visit.customer) : "?"}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-white/75">
-                    {visit.customer ? formatCustomerName(visit.customer) : "—"}
-                  </p>
-                  {visit.tags?.length > 0 && (
-                    <p className="mt-0.5 truncate text-[11px] text-white/30">{visit.tags.join(" · ")}</p>
-                  )}
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-[11px] text-white/30">{relativeTime(visit.created_at)}</p>
-                  <p className="mt-0.5 text-[10px] font-semibold tabular-nums" style={{ color: "rgba(229,229,229,0.4)" }}>
-                    #{visit.visit_count}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
+                {visit.customer ? customerInitial(visit.customer) : "?"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
+                  {visit.customer ? formatCustomerName(visit.customer) : "—"}
+                </p>
+                {visit.tags?.length > 0 && (
+                  <p className="mt-0.5 truncate text-[11px]" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[11px]" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
+                <p className="mt-0.5 text-[10px] font-bold tabular-nums" style={{ color: T.textQuaternary }}>
+                  #{visit.visit_count}
+                </p>
+              </div>
+            </Link>
+          ))}
         </div>
       )}
     </div>

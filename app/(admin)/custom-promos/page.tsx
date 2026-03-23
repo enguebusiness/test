@@ -1,8 +1,11 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CustomPromoManager } from "./CustomPromoManager";
+import type { Metadata } from "next";
 
-export const metadata = { title: "Récompenses personnalisées" };
+export const metadata: Metadata = { title: "Récompenses personnalisées" };
+
+const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
 export default async function CustomPromosPage() {
   const shopId = await getShopId();
@@ -19,8 +22,8 @@ export default async function CustomPromosPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Récompenses personnalisées</h1>
-        <p className="mt-0.5 text-sm text-white/35">
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Récompenses personnalisées</h1>
+        <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
           Offres sur-mesure pour vos clientes fidèles — indépendantes du compteur ou liées à une visite cible
         </p>
       </div>

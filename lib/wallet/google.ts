@@ -1,4 +1,4 @@
-import { GoogleAuth, JWT } from "google-auth-library";
+import { GoogleAuth } from "google-auth-library";
 import type { Shop } from "@/types/database";
 
 const GOOGLE_WALLET_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
@@ -109,6 +109,11 @@ export async function generateGoogleWalletUrl(
           : `Plus que ${threshold - (visitCount % threshold)} visite${threshold - (visitCount % threshold) > 1 ? "s" : ""} avant votre remise`,
         id: "reward_info",
       },
+      {
+        header: "Propulsé par",
+        body: "Récurrence — hooklab.fr",
+        id: "powered_by",
+      },
     ],
     barcode: {
       type: "QR_CODE",
@@ -140,13 +145,7 @@ export async function generateGoogleWalletUrl(
     }
   }
 
-  // Génération du JWT "Save to Google Wallet" via google-auth-library JWT
-  const jwtClient = new JWT({
-    email: serviceAccount.client_email,
-    key: serviceAccount.private_key,
-    scopes: ["https://www.googleapis.com/auth/wallet_object.issuer"],
-  });
-
+  // Génération du JWT "Save to Google Wallet"
   const claims = {
     iss: serviceAccount.client_email,
     aud: "google",

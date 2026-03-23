@@ -22,18 +22,25 @@ export function SellerNav({ shopName }: SellerNavProps) {
   };
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-black/20 px-4">
+    <header
+      className="flex h-12 shrink-0 items-center justify-between px-4"
+      style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}
+    >
       <div className="flex items-center gap-2.5">
-        <span className="text-sm font-semibold text-white/90">{shopName}</span>
+        <span className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>{shopName}</span>
         {sellerName && (
-          <span className="rounded bg-white/10 px-2 py-0.5 text-xs text-white/60">
+          <span
+            className="rounded-full px-2 py-0.5 text-xs"
+            style={{ background: "#EEF0FF", color: "#5865F2" }}
+          >
             {sellerName}
           </span>
         )}
       </div>
       <button
         onClick={handleLogout}
-        className="flex items-center gap-1.5 rounded px-2 py-1 text-xs text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
+        className="flex items-center gap-1.5 rounded-xl px-2 py-1 text-xs transition-colors hover:bg-[#F2F2F7]"
+        style={{ color: "#8E8E93" }}
       >
         <LogOut className="h-3.5 w-3.5" />
         Changer
