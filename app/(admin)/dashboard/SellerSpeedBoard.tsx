@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronDown, Gift, MailX, QrCode } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -191,8 +191,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [loadingCustomer, setLoadingCustomer]       = useState(false);
   const [selectedTags, setSelectedTags]             = useState<string[]>([]);
   const [spendRange, setSpendRange]                 = useState<string | null>(null);
-  const [expandedParent, setExpandedParent]         = useState<string | null>(null);
-  const [expandedChild, setExpandedChild]           = useState<string | null>(null);
+  const [drillPath, setDrillPath]                   = useState<string[]>([]);
   const [visitState, setVisitState]                 = useState<VisitState>({ status: "idle" });
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId]       = useState<string | null>(null);
@@ -224,7 +223,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
   const selectCustomer = useCallback(async (customerId: string) => {
     setShowDropdown(false); setLoadingCustomer(true); setSelectedSummary(null);
-    setSelectedTags([]); setSpendRange(null); setExpandedParent(null); setExpandedChild(null);
+    setSelectedTags([]); setSpendRange(null); setDrillPath([]);
     setVisitState({ status: "idle" });
     const res  = await fetch(`/api/customers/${customerId}/summary`);
     const data = await res.json();
@@ -243,30 +242,26 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   };
   const isGrandchildActive = (p: string, c: string, g: string) => selectedTags.includes(`${p} > ${c} > ${g}`);
 
-  const toggleParent = (parent: string, hasChildren: boolean) => {
+  const toggleParent = (parent: string) => {
     if (isParentActive(parent)) {
       setSelectedTags((prev) => prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)));
-      if (expandedParent === parent) { setExpandedParent(null); setExpandedChild(null); }
     } else {
       setSelectedTags((prev) => [...prev, parent]);
-      setExpandedParent(hasChildren ? parent : null);
-      setExpandedChild(null);
     }
   };
 
-  const toggleChild = (parent: string, child: string, hasGc: boolean) => {
+  const toggleChild = (parent: string, child: string) => {
     const full = `${parent} > ${child}`;
-    if (hasGc) { setExpandedChild((prev) => (prev === child ? null : child)); }
-    else {
-      const on = selectedTags.includes(full);
-      setSelectedTags((prev) => on ? prev.filter((t) => t !== full) : [...prev, full]);
-    }
+    setSelectedTags((prev) => prev.includes(full) ? prev.filter((t) => t !== full) : [...prev, full]);
   };
 
   const toggleGrandchild = (p: string, c: string, g: string) => {
     const full = `${p} > ${c} > ${g}`;
     setSelectedTags((prev) => prev.includes(full) ? prev.filter((t) => t !== full) : [...prev, full]);
   };
+
+  const drillInto = (name: string) => setDrillPath((prev) => [...prev, name]);
+  const drillBack  = ()            => setDrillPath((prev) => prev.slice(0, -1));
 
   const handleAddVisit = (force = false) => {
     if (!selectedSummary) return;
@@ -284,7 +279,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       if (navigator.vibrate) navigator.vibrate(200);
       const newCount = data.visitCount as number;
       setVisitState({ status: "success", visitCount: newCount, isReward: newCount % rewardThreshold === 0 });
-      setSelectedTags([]); setSpendRange(null); setExpandedParent(null);
+      setSelectedTags([]); setSpendRange(null); setDrillPath([]);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
     });
   };
@@ -559,86 +554,89 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 )
               )}
 
-              {/* Grille catégories */}
+              {/* Catégories — drill-down */}
               {tagTree.length > 0 && (
-                <div className="seller-card p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
+                <div className="seller-card overflow-hidden">
+                  {/* En-tête de carte */}
+                  <div className="flex items-center px-4 py-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
+                    {drillPath.length > 0 ? (
+                      <button onClick={drillBack} className="flex items-center gap-1 -ml-1" style={{ color: "#5865F2" }}>
+                        <ChevronLeft className="h-4 w-4" />
+                        <span className="text-sm font-bold">{drillPath[drillPath.length - 1]}</span>
+                      </button>
+                    ) : (
+                      <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
+                    )}
                     {selectedTags.length > 0 && (
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
+                      <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
                     )}
                   </div>
 
-                  {/* Niveau 1 — carrés avec emoji */}
-                  <div className={cn("grid gap-2", hasVoucher ? "grid-cols-3" : "grid-cols-4")}>
-                    {tagTree.map(({ parent, children }) => {
-                      const active   = isParentActive(parent);
-                      const expanded = expandedParent === parent;
+                  {/* Niveau 0 — grille 2 colonnes, horizontal */}
+                  {drillPath.length === 0 && (
+                    <div className="grid grid-cols-2 gap-2 p-3">
+                      {tagTree.map(({ parent, children }) => {
+                        const active = isParentActive(parent);
+                        return (
+                          <button
+                            key={parent}
+                            onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
+                            className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all active:scale-95"
+                            style={{ background: active ? "#5865F2" : "#F8F9FA", border: active ? "none" : "1px solid #EBEBED" }}
+                          >
+                            <span className="text-lg leading-none shrink-0">{getTagEmoji(parent)}</span>
+                            <span className="flex-1 truncate text-[11px] font-bold leading-tight" style={{ color: active ? "#FFFFFF" : "#1C1C1E" }}>{parent}</span>
+                            {children.length > 0 && (
+                              <ChevronRight className="h-3 w-3 shrink-0" style={{ color: active ? "rgba(255,255,255,0.5)" : "#AEAEB2" }} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Niveau 1 — liste enfants */}
+                  {drillPath.length === 1 && (() => {
+                    const pn = tagTree.find((n) => n.parent === drillPath[0]);
+                    return (pn?.children ?? []).map(({ name: child, grandchildren }, i) => {
+                      const active = isChildActive(drillPath[0], child);
+                      const hasGc  = grandchildren.length > 0;
                       return (
                         <button
-                          key={parent}
-                          onClick={() => toggleParent(parent, children.length > 0)}
-                          className="flex flex-col items-center justify-center gap-1 rounded-[16px] p-2 transition-all active:scale-95"
-                          style={{ aspectRatio: "1", background: active ? "#5865F2" : "#F8F9FA", border: active ? "none" : "1px solid #EBEBED" }}
+                          key={child}
+                          onClick={() => hasGc ? drillInto(child) : toggleChild(drillPath[0], child)}
+                          className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
+                          style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
                         >
-                          <span className="text-xl leading-none">{getTagEmoji(parent)}</span>
-                          <span className="w-full truncate text-center text-[9px] font-bold leading-tight" style={{ color: active ? "#FFFFFF" : "#1C1C1E" }}>
-                            {parent}
-                          </span>
-                          {children.length > 0 && (
-                            <ChevronDown className={cn("h-2.5 w-2.5 -mt-0.5 transition-transform", expanded && "rotate-180")} style={{ color: active ? "rgba(255,255,255,0.6)" : "#AEAEB2" }} />
-                          )}
+                          <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{child}</span>
+                          {hasGc
+                            ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
+                            : active
+                            ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
+                            : null}
                         </button>
                       );
-                    })}
-                  </div>
-
-                  {/* Niveau 2 */}
-                  {expandedParent && (() => {
-                    const pn = tagTree.find((n) => n.parent === expandedParent);
-                    if (!pn?.children.length) return null;
-                    return (
-                      <div className="mt-3 pt-3" style={{ borderTop: "1px solid #F2F2F7" }}>
-                        <p className="mb-2 text-[9px] font-medium" style={{ color: "#AEAEB2" }}>{expandedParent} <span style={{ color: "#DCDCDC" }}>›</span></p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {pn.children.map(({ name: child, grandchildren }) => {
-                            const active = isChildActive(expandedParent, child);
-                            return (
-                              <button key={child} onClick={() => toggleChild(expandedParent, child, grandchildren.length > 0)}
-                                className="rounded-full px-2.5 py-1 text-[11px] font-medium transition-all"
-                                style={active ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" } : { background: "#F8F9FA", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-                                {child}
-                                {grandchildren.length > 0 && <ChevronDown className={cn("ml-1 inline h-2.5 w-2.5 transition-transform", expandedChild === child && "rotate-180")} />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
+                    });
                   })()}
 
-                  {/* Niveau 3 */}
-                  {expandedParent && expandedChild && (() => {
-                    const pn = tagTree.find((n) => n.parent === expandedParent);
-                    const cn2 = pn?.children.find((c) => c.name === expandedChild);
-                    if (!cn2?.grandchildren.length) return null;
-                    return (
-                      <div className="mt-2 pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
-                        <p className="mb-2 text-[9px] font-medium" style={{ color: "#AEAEB2" }}>{expandedParent} <span style={{ color: "#DCDCDC" }}>›</span> {expandedChild} <span style={{ color: "#DCDCDC" }}>›</span></p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {cn2.grandchildren.map((gc) => {
-                            const active = isGrandchildActive(expandedParent, expandedChild, gc);
-                            return (
-                              <button key={gc} onClick={() => toggleGrandchild(expandedParent, expandedChild, gc)}
-                                className="rounded-full px-2.5 py-1 text-[11px] font-medium transition-all"
-                                style={active ? { background: "#EEF0FF", border: "1px solid #C7CCFF", color: "#5865F2" } : { background: "#F8F9FA", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-                                {gc}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
+                  {/* Niveau 2 — liste petits-enfants */}
+                  {drillPath.length === 2 && (() => {
+                    const pn  = tagTree.find((n) => n.parent === drillPath[0]);
+                    const cn2 = pn?.children.find((c) => c.name === drillPath[1]);
+                    return (cn2?.grandchildren ?? []).map((gc, i) => {
+                      const active = isGrandchildActive(drillPath[0], drillPath[1], gc);
+                      return (
+                        <button
+                          key={gc}
+                          onClick={() => toggleGrandchild(drillPath[0], drillPath[1], gc)}
+                          className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
+                          style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                        >
+                          <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{gc}</span>
+                          {active && <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />}
+                        </button>
+                      );
+                    });
                   })()}
                 </div>
               )}
