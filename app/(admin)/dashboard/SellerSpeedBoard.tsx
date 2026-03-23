@@ -725,7 +725,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   +1 PASSAGE
                   {selectedTags.length > 0 && (
                     <span className="ml-1 text-xs font-normal opacity-75">
-                      (+ {selectedTags[0]}{selectedTags.length > 1 ? ` +${selectedTags.length - 1}` : ""})
+                      (+ {selectedTags[0].split(" > ").at(-1)}{selectedTags.length > 1 ? ` +${selectedTags.length - 1}` : ""})
                     </span>
                   )}
                 </>
