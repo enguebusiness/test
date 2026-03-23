@@ -50,14 +50,26 @@ body {
 /* ─── PWA : supprimer le highlight mobile ───────────────────────────────── */
 button, a { -webkit-tap-highlight-color: transparent; }
 
-/* ─── Vue vendeuse : mode sombre automatique ─────────────────────────────── */
+/* ─── Vue vendeuse : Bento Indigo ────────────────────────────────────────── */
 .seller-view {
-  background: #0a0a12;
-  color: #f1f1f3;
+  background-color: #F8F9FA;
+  background-image:
+    linear-gradient(rgba(28,28,30,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28,28,30,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  color: #1C1C1E;
+  color-scheme: light;
   min-height: 100dvh;
 }
 .seller-view input,
-.seller-view textarea { color-scheme: dark; }
+.seller-view textarea { color-scheme: light; }
+
+/* Seller card — coins 32px, bordure laser, zéro ombre */
+.seller-card {
+  background: #FFFFFF;
+  border: 1px solid #EBEBED;
+  border-radius: 32px;
+}
 
 /* ─── Vue admin : Néo-Brutalisme Minimaliste ─────────────────────────────── */
 .admin-view {
