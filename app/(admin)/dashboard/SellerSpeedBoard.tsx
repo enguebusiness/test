@@ -38,9 +38,10 @@ interface CustomerSummary {
 }
 
 const VALUE_TIER_MAP = [
-  { min: 4.5, label: "Ambassadrice", color: "#1C1C1E", bg: "#F2F2F7", border: "#DCDCDC" },
-  { min: 2.5, label: "Précieuse",    color: "#92610A", bg: "#FFF9E6", border: "#FDE68A" },
-  { min: 0,   label: "Flux",         color: "#5865F2", bg: "#EEF0FF", border: "#C7CCFF" },
+  { min: 3.5, label: "Diamant", color: "#005DB2", bg: "#E5F0FC", border: "#A8CBF0" },
+  { min: 2.5, label: "Or",      color: "#92610A", bg: "#FFF9E6", border: "#FDE68A" },
+  { min: 1.5, label: "Argent",  color: "#6E6E73", bg: "#F2F2F7", border: "#C7C7CC" },
+  { min: 0,   label: "Bronze",  color: "#A0522D", bg: "#FEF3E8", border: "#F3C99A" },
 ] as const;
 
 function getValueTier(score: number) {

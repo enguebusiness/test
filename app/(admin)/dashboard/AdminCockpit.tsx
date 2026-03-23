@@ -1,7 +1,7 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, ShoppingBag, Crown, Zap } from "lucide-react";
+import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, ShoppingBag, Crown, Zap, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 
 // ─── Types internes ─────────────────────────────────────────────────────────
@@ -58,9 +58,9 @@ function relativeTime(iso: string): string {
 // ─── KPI Card ───────────────────────────────────────────────────────────────
 
 function KpiCard({
-  label, value, sub, icon,
+  label, value, sub, hint, icon,
 }: {
-  label: string; value: string | number; sub?: string;
+  label: string; value: string | number; sub?: string; hint?: string;
   icon: React.ReactNode;
 }) {
   return (
@@ -82,6 +82,11 @@ function KpiCard({
           {sub && (
             <p className="mt-1.5 text-[11px] leading-tight" style={{ color: T.textQuaternary }}>
               {sub}
+            </p>
+          )}
+          {hint && (
+            <p className="mt-2 text-[10px] leading-snug italic" style={{ color: T.textTer }}>
+              {hint}
             </p>
           )}
         </div>
@@ -161,7 +166,16 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
 
 // ─── Rétention cohorte ──────────────────────────────────────────────────────
 
-function CohortBar({ lastMonthTotal, retained, rate }: { lastMonthTotal: number; retained: number; rate: number }) {
+function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMonthTotal: number; retained: number; rate: number; totalCustomers: number }) {
+  if (totalCustomers < 50) {
+    return (
+      <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
+        <p className="text-sm font-semibold" style={{ color: T.textSec }}>Collecte de données en cours</p>
+        <p className="text-[11px]" style={{ color: T.textQuaternary }}>Disponible à partir de 50 clientes</p>
+      </div>
+    );
+  }
+
   const color = rate >= 60 ? "#34C759" : rate >= 35 ? "#FF9500" : "#FF3B30";
   const bgColor = rate >= 60 ? "#E8FAF0" : rate >= 35 ? "#FFF3E0" : "#FFE5E5";
   const label = rate >= 60 ? "Excellent" : rate >= 35 ? "Moyen" : "À améliorer";
@@ -292,12 +306,14 @@ function TopSpendersList({ spenders }: { spenders: TopSpenderItem[] }) {
 function ProgramImpact({
   visitsThisMonth,
   loyalVisitsThisMonth,
-  estimatedRevenue,
+  secondVisitRate,
+  newVisitsThisMonth,
   vouchersThisMonth,
 }: {
   visitsThisMonth: number;
   loyalVisitsThisMonth: number;
-  estimatedRevenue: number;
+  secondVisitRate: number;
+  newVisitsThisMonth: number;
   vouchersThisMonth: number;
 }) {
   const loyalPct = visitsThisMonth > 0 ? Math.round((loyalVisitsThisMonth / visitsThisMonth) * 100) : 0;
@@ -343,13 +359,13 @@ function ProgramImpact({
         </div>
         <div>
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
-            {estimatedRevenue > 0 ? `~${estimatedRevenue.toLocaleString("fr-FR")} €` : "—"}
+            {secondVisitRate > 0 ? `${secondVisitRate}%` : "—"}
           </p>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
-            CA estimé
+            Indice 2ème visite
           </p>
-          {estimatedRevenue > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>paniers tracés</p>
+          {secondVisitRate > 0 && (
+            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>Sans suivi, 1 cliente sur 2 ne revient jamais.</p>
           )}
         </div>
         <div>
@@ -361,6 +377,25 @@ function ProgramImpact({
           </p>
         </div>
       </div>
+      {visitsThisMonth > 0 && (
+        <div className="mt-5 pt-4" style={{ borderTop: `1px solid #C7CCFF` }}>
+          <div className="mb-2.5 flex items-center justify-between">
+            <p className="text-[11px] font-semibold" style={{ color: "#7B87F8" }}>Nouveaux vs Revenus</p>
+            <p className="text-[11px] tabular-nums" style={{ color: "#7B87F8" }}>
+              {newVisitsThisMonth} nouvelles · {loyalVisitsThisMonth} revenues
+            </p>
+          </div>
+          <div className="relative h-2 overflow-hidden rounded-full" style={{ background: "#C7CCFF" }}>
+            <div
+              className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
+              style={{ width: `${loyalPct}%`, background: T.accent }}
+            />
+          </div>
+          <p className="mt-1.5 text-[10px]" style={{ color: "#7B87F8" }}>
+            {loyalPct}% des passages ce mois sont des revenues
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -378,7 +413,7 @@ async function getAdminStats(shopId: string) {
   const thirtyDaysAgo = new Date(now);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const [totalRes, returnerRes, vouchersRes, walletRes, recentVisitsRes, allVisitsRes, spendVisitsRes] =
+  const [totalRes, returnerRes, vouchersRes, walletRes, recentVisitsRes, allVisitsRes, spendVisitsRes, secondVisitRes] =
     await Promise.all([
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gt("visit_count", 3),
@@ -400,6 +435,7 @@ async function getAdminStats(shopId: string) {
         .not("spend_range", "is", null)
         .gte("created_at", ninetyDaysAgo.toISOString())
         .limit(1000),
+      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("visit_count", 2),
     ]);
 
   const allVisits = (allVisitsRes.data ?? []) as any[];
@@ -464,17 +500,29 @@ async function getAdminStats(shopId: string) {
   const SPEND_MID: Record<string, number> = { "<50": 35, "50-100": 75, "100-200": 150, "200+": 260 };
   const visitsThisMonth = allVisits.filter((v) => new Date(v.created_at) >= startOfMonth);
   const loyalVisitsThisMonth = visitsThisMonth.filter((v) => (v.visit_count ?? 0) > 1).length;
-  const estimatedRevenue = visitsThisMonth.reduce((sum, v) => sum + (SPEND_MID[v.spend_range as string] ?? 0), 0);
+  const newVisitsThisMonth = visitsThisMonth.length - loyalVisitsThisMonth;
 
   const total = totalRes.count ?? 0;
   const returners = returnerRes.count ?? 0;
   const walletCount = walletRes.count ?? 0;
+
+  // Panier moyen pondéré (90j)
+  const avgBasket = allWithSpend.length > 0
+    ? Math.round(allWithSpend.reduce((sum, v) => sum + (SPEND_MID[v.spend_range as string] ?? 0), 0) / allWithSpend.length)
+    : 0;
+  const portfolioValue = total > 0 && avgBasket > 0 ? total * avgBasket : 0;
+
+  // Indice 2ème visite
+  const secondVisitCount = secondVisitRes.count ?? 0;
+  const secondVisitRate = total > 0 ? Math.round((secondVisitCount / total) * 100) : 0;
 
   return {
     total,
     retentionRate: total > 0 ? Math.round((returners / total) * 100) : 0,
     vouchersThisMonth: vouchersRes.count ?? 0,
     walletRate: total > 0 ? Math.round((walletCount / total) * 100) : 0,
+    avgBasket,
+    portfolioValue,
     recentVisits: (recentVisitsRes.data ?? []) as any[],
     heatmapGrid,
     topTags,
@@ -485,7 +533,8 @@ async function getAdminStats(shopId: string) {
     programImpact: {
       visitsThisMonth: visitsThisMonth.length,
       loyalVisitsThisMonth,
-      estimatedRevenue,
+      secondVisitRate,
+      newVisitsThisMonth,
       vouchersThisMonth: vouchersRes.count ?? 0,
     },
   };
@@ -525,11 +574,17 @@ export async function AdminCockpit() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <KpiCard
           label="Total clientes"
           value={stats.total}
           icon={<Users className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Panier Moyen"
+          value={stats.avgBasket > 0 ? `${stats.avgBasket} €` : "—"}
+          sub="90 derniers jours"
+          icon={<ShoppingCart className="h-4 w-4" />}
         />
         <KpiCard
           label="Taux de retour"
@@ -547,9 +602,30 @@ export async function AdminCockpit() {
           label="Wallet actif"
           value={`${stats.walletRate}%`}
           sub="push activées"
+          hint="Boostez ce chiffre en rappelant de scanner le QR code en caisse"
           icon={<Smartphone className="h-4 w-4" />}
         />
       </div>
+
+      {/* Valeur de la communauté */}
+      {stats.portfolioValue > 0 && (
+        <div className="rounded-3xl p-6" style={{ background: "#0F172A" }}>
+          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#64748B" }}>
+            Valeur de la communauté
+          </p>
+          <p className="mt-3 text-4xl font-black tabular-nums leading-none text-white">
+            {stats.portfolioValue.toLocaleString("fr-FR")} €
+          </p>
+          <p className="mt-3 text-sm leading-relaxed" style={{ color: "#94A3B8" }}>
+            Votre communauté pèse aujourd&apos;hui{" "}
+            <span className="font-semibold text-white">{stats.portfolioValue.toLocaleString("fr-FR")} €</span>.
+            C&apos;est le CA potentiel sécurisé dans votre poche, et non plus dans la nature.
+          </p>
+          <p className="mt-2 text-[11px]" style={{ color: "#475569" }}>
+            {stats.total} clientes × {stats.avgBasket} € panier moyen
+          </p>
+        </div>
+      )}
 
       {/* Impact programme */}
       <ProgramImpact {...stats.programImpact} />
@@ -584,6 +660,7 @@ export async function AdminCockpit() {
             lastMonthTotal={stats.cohort.lastMonthTotal}
             retained={stats.cohort.retained}
             rate={stats.cohort.rate}
+            totalCustomers={stats.total}
           />
         </div>
 
