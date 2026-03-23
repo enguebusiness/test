@@ -337,7 +337,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     <div className="flex h-full flex-col gap-3">
 
       {/* ── Recherche + SCANNER ─────────────────────────────────────────── */}
-      <div className="relative flex items-center gap-2">
+      <div className="relative shrink-0 flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: "#AEAEB2" }} />
           <input
@@ -392,16 +392,19 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         )}
       </div>
 
-      {/* ── Chargement ───────────────────────────────────────────────────── */}
+      {/* ── Zone scrollable centrale ────────────────────────────────────── */}
+      <div className="flex-1 overflow-y-auto space-y-3">
+
+      {/* Chargement */}
       {loadingCustomer && (
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex h-40 items-center justify-center">
           <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
         </div>
       )}
 
-      {/* ── État vide ────────────────────────────────────────────────────── */}
+      {/* État vide */}
       {!selectedSummary && !loadingCustomer && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-[24px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
             <Search className="h-8 w-8" style={{ color: "#5865F2" }} />
           </div>
@@ -409,7 +412,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         </div>
       )}
 
-      {/* ── Bento grid cliente ───────────────────────────────────────────── */}
+      {/* Bento grid cliente */}
       {selectedSummary && !loadingCustomer && (
         <>
           {/* Ligne 1 : Fiche client + Bon (dark) ou Jauge points */}
@@ -574,7 +577,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
                   {/* Niveau 0 — grille 2 colonnes, horizontal */}
                   {drillPath.length === 0 && (
-                    <div className="grid grid-cols-2 gap-2 p-3">
+                    <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3">
                       {tagTree.map(({ parent, children }) => {
                         const active = isParentActive(parent);
                         return (
@@ -697,13 +700,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
           {/* Proposer une récompense */}
           <button onClick={() => setShowProposeModal(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-            <Gift className="h-4 w-4" /> Proposer une récompense à l&apos;admin
+            <Gift className="h-4 w-4" /> Proposer une récompense au gérant du magasin
           </button>
         </>
       )}
 
+      </div>{/* fin zone scrollable */}
+
       {/* ── Bouton maître +1 PASSAGE ─────────────────────────────────────── */}
-      <div className="mt-auto pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+      <div className="shrink-0 pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         <div className="flex items-center gap-3">
           {/* Nouvelle cliente */}
           <button onClick={() => setShowNewCustomer(true)} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] transition-all active:scale-90" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} aria-label="Nouvelle cliente">
@@ -756,7 +761,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             {proposeDone ? (
               <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
                 <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
-                <p className="text-sm font-medium" style={{ color: "#15803D" }}>Demande envoyée à l&apos;admin !</p>
+                <p className="text-sm font-medium" style={{ color: "#15803D" }}>Demande envoyée au gérant !</p>
               </div>
             ) : (
               <>

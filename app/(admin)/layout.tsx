@@ -71,8 +71,10 @@ export default async function AdminLayout({
     <InactivityGuard role={role}>
       <div className="seller-view flex h-dvh flex-col overflow-hidden">
         <SellerNav shopName={shop.name} />
-        <main className="flex-1 overflow-hidden px-4 py-4">
-          {children}
+        <main className="flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
+          <div className="mx-auto flex h-full w-full max-w-lg flex-col">
+            {children}
+          </div>
         </main>
       </div>
     </InactivityGuard>
