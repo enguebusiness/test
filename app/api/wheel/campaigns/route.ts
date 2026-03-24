@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
   if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
 
   const body = await request.json();
-  const { title = "Roue de la Fortune", prizes = [] } = body as { title?: string; prizes?: unknown[] };
+  const { title = "Roue de la Fortune", prizes = [] } = body as { title?: string; prizes?: import("@/types/database").Json[] };
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin
