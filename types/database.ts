@@ -84,6 +84,11 @@ export interface Database {
           /** Dénormalisé par trigger handle_visit_insert */
           visit_count: number;
           wake_up_sent_at: string | null;
+          /** Mis à jour par trigger on_visit_update_last_visit */
+          last_visit_at: string | null;
+          reengagement_sent_at: string | null;
+          birthday_sent_year: number | null;
+          birth_month_day: string | null;
           created_at: string;
         };
         Insert: {
@@ -101,6 +106,10 @@ export interface Database {
           google_wallet_object_id?: string | null;
           visit_count?: number;
           wake_up_sent_at?: string | null;
+          last_visit_at?: string | null;
+          reengagement_sent_at?: string | null;
+          birthday_sent_year?: number | null;
+          birth_month_day?: string | null;
           created_at?: string;
         };
         Update: {
@@ -118,6 +127,10 @@ export interface Database {
           google_wallet_object_id?: string | null;
           visit_count?: number;
           wake_up_sent_at?: string | null;
+          last_visit_at?: string | null;
+          reengagement_sent_at?: string | null;
+          birthday_sent_year?: number | null;
+          birth_month_day?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -559,6 +572,123 @@ export interface Database {
           }
         ];
       };
+      wheel_campaigns: {
+        Row: {
+          id: string;
+          shop_id: string;
+          title: string;
+          prizes: Json;
+          status: "draft" | "sent" | "closed";
+          sent_count: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          title?: string;
+          prizes?: Json;
+          status?: "draft" | "sent" | "closed";
+          sent_count?: number;
+          created_at?: string;
+        };
+        Update: {
+          title?: string;
+          prizes?: Json;
+          status?: "draft" | "sent" | "closed";
+          sent_count?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wheel_campaigns_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      wheel_spins: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          customer_id: string;
+          shop_id: string;
+          token: string;
+          prize_index: number | null;
+          prize_label: string | null;
+          prize_description: string | null;
+          spun_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          customer_id: string;
+          shop_id: string;
+          token?: string;
+          prize_index?: number | null;
+          prize_label?: string | null;
+          prize_description?: string | null;
+          spun_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          prize_index?: number | null;
+          prize_label?: string | null;
+          prize_description?: string | null;
+          spun_at?: string | null;
+        };
+        Relationships: [];
+      };
+      automation_configs: {
+        Row: {
+          shop_id: string;
+          reengagement_enabled: boolean;
+          reengagement_days: number;
+          reengagement_channel: string;
+          reengagement_subject: string;
+          reengagement_message: string;
+          birthday_enabled: boolean;
+          birthday_channel: string;
+          birthday_subject: string;
+          birthday_message: string;
+          updated_at: string;
+        };
+        Insert: {
+          shop_id: string;
+          reengagement_enabled?: boolean;
+          reengagement_days?: number;
+          reengagement_channel?: string;
+          reengagement_subject?: string;
+          reengagement_message?: string;
+          birthday_enabled?: boolean;
+          birthday_channel?: string;
+          birthday_subject?: string;
+          birthday_message?: string;
+          updated_at?: string;
+        };
+        Update: {
+          reengagement_enabled?: boolean;
+          reengagement_days?: number;
+          reengagement_channel?: string;
+          reengagement_subject?: string;
+          reengagement_message?: string;
+          birthday_enabled?: boolean;
+          birthday_channel?: string;
+          birthday_subject?: string;
+          birthday_message?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "automation_configs_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: true;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -594,6 +724,9 @@ export type PushSubscription = Database["public"]["Tables"]["push_subscriptions"
 export type DeletionRequest = Database["public"]["Tables"]["deletion_requests"]["Row"];
 export type FeatureFlag = Database["public"]["Tables"]["feature_flags"]["Row"];
 export type AuditLog = Database["public"]["Tables"]["audit_logs"]["Row"];
+export type WheelCampaign = Database["public"]["Tables"]["wheel_campaigns"]["Row"];
+export type WheelSpin = Database["public"]["Tables"]["wheel_spins"]["Row"];
+export type AutomationConfig = Database["public"]["Tables"]["automation_configs"]["Row"];
 
 // ─── Types de rôles ───────────────────────────────────────────────────────────
 export type UserRole = "seller" | "admin";
