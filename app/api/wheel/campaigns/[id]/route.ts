@@ -17,7 +17,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const { id } = await params;
   const body = await request.json();
-  const { title, prizes } = body as { title?: string; prizes?: unknown[] };
+  const { title, prizes } = body as { title?: string; prizes?: import("@/types/database").Json[] };
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin
