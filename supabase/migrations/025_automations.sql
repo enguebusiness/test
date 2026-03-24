@@ -39,9 +39,11 @@ CREATE TABLE IF NOT EXISTS automation_configs (
   shop_id                UUID        PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE,
   reengagement_enabled   BOOLEAN     NOT NULL DEFAULT false,
   reengagement_days      INT         NOT NULL DEFAULT 30,
+  reengagement_channel   TEXT        NOT NULL DEFAULT 'email',  -- 'email' | 'push'
   reengagement_subject   TEXT        NOT NULL DEFAULT 'On ne vous a pas vue depuis un moment…',
   reengagement_message   TEXT        NOT NULL DEFAULT 'Bonjour {prénom}, vous nous manquez ! Revenez nous voir, un petit cadeau vous attend peut-être 😊',
   birthday_enabled       BOOLEAN     NOT NULL DEFAULT false,
+  birthday_channel       TEXT        NOT NULL DEFAULT 'email',  -- 'email' | 'push'
   birthday_subject       TEXT        NOT NULL DEFAULT '🎂 Joyeux anniversaire !',
   birthday_message       TEXT        NOT NULL DEFAULT 'Bonjour {prénom}, toute l''équipe vous souhaite un très joyeux anniversaire ! 🎂🎉',
   updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()

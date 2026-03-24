@@ -17,7 +17,7 @@ export async function GET() {
 
   const admin = getSupabaseAdminClient();
 
-  const [configRes, inactiveRes, birthdayRes] = await Promise.all([
+  const [configRes, inactiveRes, birthdayRes, pushSubsRes] = await Promise.all([
     admin.from("automation_configs").select("*").eq("shop_id", ctx.shopId).maybeSingle(),
     // Clientes avec last_visit_at > 30 jours et visit_count > 0
     admin
@@ -28,19 +28,38 @@ export async function GET() {
       .is("unsubscribed_at", null)
       .gt("visit_count", 0)
       .lt("last_visit_at", new Date(Date.now() - 30 * 864e5).toISOString()),
-    // Clientes avec anniversaire ce mois-ci
+    // Clientes avec date d'anniversaire
     admin
       .from("customers")
       .select("id", { count: "exact", head: true })
       .eq("shop_id", ctx.shopId)
       .not("birth_date", "is", null),
+    // Clientes avec au moins un canal push actif (wallet Apple, Google ou push web)
+    admin
+      .from("customers")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", ctx.shopId)
+      .eq("opted_in", true)
+      .is("unsubscribed_at", null)
+      .or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null"),
   ]);
+
+  // Clientes avec push web (push_subscriptions) — dédupliquées
+  const { data: pushWebRows } = await admin
+    .from("push_subscriptions")
+    .select("customer_id")
+    .eq("shop_id", ctx.shopId);
+  const pushWebCount = new Set((pushWebRows ?? []).map((r: any) => r.customer_id)).size;
+
+  const walletPushCount = pushSubsRes.count ?? 0;
 
   return NextResponse.json({
     config: configRes.data,
     stats: {
       inactiveCount: inactiveRes.count ?? 0,
       withBirthdateCount: birthdayRes.count ?? 0,
+      // Segment push = wallet (Apple/Google) + push web (dédupliqué, approximatif)
+      pushSegmentCount: Math.max(walletPushCount, pushWebCount),
     },
   });
 }

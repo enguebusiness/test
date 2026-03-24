@@ -413,11 +413,18 @@ async function getAdminStats(shopId: string) {
   const thirtyDaysAgo = new Date(now);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const [totalRes, returnerRes, vouchersRes, walletRes, recentVisitsRes, allVisitsRes, spendVisitsRes, secondVisitRes] =
+  const [totalRes, returnerRes, vouchersRes, appleWalletRes, googleWalletRes, walletAnyRes, webPushRes, recentVisitsRes, allVisitsRes, spendVisitsRes, secondVisitRes] =
     await Promise.all([
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gt("visit_count", 3),
       admin.from("vouchers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("issued_at", startOfMonth.toISOString()),
+      // Wallet Apple (apple_push_token enregistré)
+      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).not("apple_push_token", "is", null),
+      // Wallet Google (google_wallet_object_id enregistré)
+      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).not("google_wallet_object_id", "is", null),
+      // Au moins un wallet actif (Apple OU Google)
+      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null"),
+      // Abonnements push web (PWA)
       admin.from("push_subscriptions").select("customer_id", { count: "exact", head: true }).eq("shop_id", shopId),
       admin.from("visits")
         .select("id, created_at, visit_count, tags, customer:customers(id, first_name, email)")
@@ -504,7 +511,10 @@ async function getAdminStats(shopId: string) {
 
   const total = totalRes.count ?? 0;
   const returners = returnerRes.count ?? 0;
-  const walletCount = walletRes.count ?? 0;
+  const walletApple = appleWalletRes.count ?? 0;
+  const walletGoogle = googleWalletRes.count ?? 0;
+  const walletTotal = walletAnyRes.count ?? 0;
+  const webPushCount = webPushRes.count ?? 0;
 
   // Panier moyen pondéré (90j)
   const avgBasket = allWithSpend.length > 0
@@ -520,7 +530,10 @@ async function getAdminStats(shopId: string) {
     total,
     retentionRate: total > 0 ? Math.round((returners / total) * 100) : 0,
     vouchersThisMonth: vouchersRes.count ?? 0,
-    walletRate: total > 0 ? Math.round((walletCount / total) * 100) : 0,
+    walletApple,
+    walletGoogle,
+    walletTotal,
+    webPushCount,
     avgBasket,
     portfolioValue,
     recentVisits: (recentVisitsRes.data ?? []) as any[],
@@ -600,9 +613,13 @@ export async function AdminCockpit() {
         />
         <KpiCard
           label="Wallet actif"
-          value={`${stats.walletRate}%`}
-          sub="push activées"
-          hint="Boostez ce chiffre en rappelant de scanner le QR code en caisse"
+          value={stats.walletTotal}
+          sub={stats.walletApple > 0 || stats.walletGoogle > 0
+            ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
+            : "aucun wallet installé"}
+          hint={stats.webPushCount > 0
+            ? `+ ${stats.webPushCount} push web`
+            : "Rappeler de scanner le QR en caisse"}
           icon={<Smartphone className="h-4 w-4" />}
         />
       </div>
