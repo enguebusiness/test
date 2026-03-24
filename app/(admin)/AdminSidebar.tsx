@@ -15,6 +15,8 @@ import {
   ChevronDown,
   Gift,
   Share2,
+  Dices,
+  Bot,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,8 @@ const navItems = [
   { href: "/admin/customers", label: "Base clients", icon: Users },
   { href: "/admin/vouchers", label: "Bons de réduction", icon: Tag },
   { href: "/admin/marketing", label: "Campagnes", icon: Megaphone },
+  { href: "/admin/wheel", label: "Roue Fortune", icon: Dices },
+  { href: "/admin/automations", label: "Automatisations", icon: Bot },
   { href: "/admin/referral", label: "Parrainage", icon: Share2 },
   { href: "/admin/settings", label: "Configuration", icon: Settings },
   { href: "/admin/audit", label: "Audit", icon: Shield },
