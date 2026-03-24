@@ -32,7 +32,9 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
 
   const admin = getSupabaseAdminClient();
 
-  const [customerRes, visitsRes, vouchersRes] = await Promise.all([
+  const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+
+  const [customerRes, visitsRes, vouchersRes, wheelPrizeRes] = await Promise.all([
     admin
       .from("customers")
       .select("id, first_name, last_name, email, visit_count, opted_in, unsubscribed_at")
@@ -53,6 +55,17 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       .eq("shop_id", shopId)
       .is("redeemed_at", null)
       .gt("expires_at", new Date().toISOString()),
+    admin
+      .from("wheel_spins")
+      .select("id, prize_label, prize_description, spun_at")
+      .eq("customer_id", customerId)
+      .eq("shop_id", shopId)
+      .not("spun_at", "is", null)
+      .is("redeemed_at", null)
+      .gt("spun_at", sevenDaysAgo)
+      .order("spun_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   if (customerRes.error || !customerRes.data) {
@@ -67,5 +80,6 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
     recentVisits: visits.slice(0, 3),
     activeVouchers: vouchersRes.data ?? [],
     avgValueScore,
+    activeWheelPrize: wheelPrizeRes.data ?? null,
   });
 }

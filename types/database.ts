@@ -618,6 +618,7 @@ export interface Database {
           prize_label: string | null;
           prize_description: string | null;
           spun_at: string | null;
+          redeemed_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -630,6 +631,7 @@ export interface Database {
           prize_label?: string | null;
           prize_description?: string | null;
           spun_at?: string | null;
+          redeemed_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -637,6 +639,7 @@ export interface Database {
           prize_label?: string | null;
           prize_description?: string | null;
           spun_at?: string | null;
+          redeemed_at?: string | null;
         };
         Relationships: [];
       };

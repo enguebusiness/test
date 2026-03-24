@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -30,11 +30,19 @@ interface Voucher {
   reward_label: string | null;
 }
 
+interface WheelPrize {
+  id: string;
+  prize_label: string | null;
+  prize_description: string | null;
+  spun_at: string;
+}
+
 interface CustomerSummary {
   customer: Customer;
   recentVisits: Visit[];
   activeVouchers: Voucher[];
   avgValueScore?: number | null;
+  activeWheelPrize?: WheelPrize | null;
 }
 
 const VALUE_TIER_MAP = [
@@ -236,6 +244,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [visitState, setVisitState]                 = useState<VisitState>({ status: "idle" });
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId]       = useState<string | null>(null);
+  const [confirmRedeemPrize, setConfirmRedeemPrize] = useState(false);
+  const [redeemingPrize, setRedeemingPrize]         = useState(false);
   const [showProposeModal, setShowProposeModal]     = useState(false);
   const [proposeNote, setProposeNote]               = useState("");
   const [proposePending, setProposePending]         = useState(false);
@@ -346,12 +356,21 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     if (res.ok) setSelectedSummary((prev) => prev ? { ...prev, activeVouchers: prev.activeVouchers.filter((v) => v.id !== voucherId) } : prev);
   };
 
+  const handleRedeemPrize = async (spinId: string) => {
+    setRedeemingPrize(true);
+    const res = await fetch(`/api/wheel/spins/${spinId}/redeem`, { method: "POST" });
+    setRedeemingPrize(false);
+    setConfirmRedeemPrize(false);
+    if (res.ok) setSelectedSummary((prev) => prev ? { ...prev, activeWheelPrize: null } : prev);
+  };
+
   const customer     = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
   const progress     = currentCount % rewardThreshold;
   const isReward     = currentCount > 0 && currentCount % rewardThreshold === 0;
   const canRecord    = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation";
   const hasVoucher   = (selectedSummary?.activeVouchers.length ?? 0) > 0;
+  const hasGifts     = hasVoucher || !!selectedSummary?.activeWheelPrize;
 
   // ── Overlay récompense ────────────────────────────────────────────────────
   if (visitState.status === "success" && visitState.isReward) {
@@ -503,30 +522,73 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             </div>
 
-            {/* Bon actif (dark) — ou jauge points */}
-            {hasVoucher ? (() => {
-              const voucher = selectedSummary.activeVouchers[0];
-              const label   = voucher.discount_pct > 0 ? `-${voucher.discount_pct}% de réduction` : voucher.reward_label ?? "Cadeau offert";
-              const isConfirming = confirmRedeemId === voucher.id;
-              const isRedeeming  = redeemingVoucherId === voucher.id;
+            {/* Cadeaux actifs (dark) — ou jauge points */}
+            {hasGifts ? (() => {
+              const voucher = selectedSummary.activeVouchers[0] ?? null;
+              const prize   = selectedSummary.activeWheelPrize ?? null;
+              const voucherLabel = voucher
+                ? (voucher.discount_pct > 0 ? `-${voucher.discount_pct}% de réduction` : voucher.reward_label ?? "Cadeau offert")
+                : null;
+              const isConfirmingVoucher = voucher && confirmRedeemId === voucher.id;
+              const isRedeemingVoucher  = voucher && redeemingVoucherId === voucher.id;
+              const prizeExpiry = prize
+                ? new Date(new Date(prize.spun_at).getTime() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
+                : null;
               return (
-                <div className="flex flex-col rounded-[32px] p-4" style={{ background: "#0F172A" }}>
-                  <span className="mb-2 text-3xl">🎁</span>
-                  <p className="flex-1 text-sm font-black leading-snug text-white mb-3">{label} !</p>
-                  {isConfirming ? (
-                    <div className="space-y-2">
-                      <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
-                      <div className="flex gap-1.5">
-                        <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
-                        <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={isRedeeming} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
-                          {isRedeeming ? "…" : "Oui"}
+                <div className="flex flex-col rounded-[32px] p-4 gap-3" style={{ background: "#0F172A" }}>
+                  {/* Bon de réduction fidélité */}
+                  {voucher && (
+                    <div>
+                      <span className="mb-1 block text-2xl">🎁</span>
+                      <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
+                      {isConfirmingVoucher ? (
+                        <div className="space-y-2">
+                          <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                          <div className="flex gap-1.5">
+                            <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                            <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
+                              {isRedeemingVoucher ? "…" : "Oui"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button onClick={() => setConfirmRedeemId(voucher.id)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#FF6B00", color: "#FFFFFF" }}>
+                          MARQUER DONNÉ
                         </button>
-                      </div>
+                      )}
                     </div>
-                  ) : (
-                    <button onClick={() => setConfirmRedeemId(voucher.id)} className="w-full rounded-full py-2.5 text-xs font-black uppercase tracking-wider" style={{ background: "#FF6B00", color: "#FFFFFF" }}>
-                      MARQUER DONNÉ
-                    </button>
+                  )}
+                  {/* Séparateur si les deux */}
+                  {voucher && prize && (
+                    <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
+                  )}
+                  {/* Lot roue de la fortune */}
+                  {prize && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-1.5">
+                          <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: "#C084FC" }} />
+                          <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
+                        </div>
+                        <span className="text-[9px]" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
+                      </div>
+                      <p className="text-sm font-black leading-snug text-white mb-2">{prize.prize_label ?? "Lot gagné"}</p>
+                      {confirmRedeemPrize ? (
+                        <div className="space-y-2">
+                          <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                          <div className="flex gap-1.5">
+                            <button onClick={() => setConfirmRedeemPrize(false)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                            <button onClick={() => handleRedeemPrize(prize.id)} disabled={redeemingPrize} className="flex-1 rounded-full py-2 text-[11px] font-black disabled:opacity-50" style={{ background: "#9333EA", color: "#FFFFFF" }}>
+                              {redeemingPrize ? "…" : "Oui"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button onClick={() => setConfirmRedeemPrize(true)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#9333EA", color: "#FFFFFF" }}>
+                          MARQUER UTILISÉ
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -563,11 +625,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             )}
           </div>
 
-          {/* Ligne 2 : Points (si bon affiché) + Catégories — ou Catégories seules */}
-          {(hasVoucher || tagTree.length > 0) && (
-            <div className={cn(hasVoucher && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "")}>
-              {/* Points si bon présent */}
-              {hasVoucher && (
+          {/* Ligne 2 : Points (si cadeau affiché) + Catégories — ou Catégories seules */}
+          {(hasGifts || tagTree.length > 0) && (
+            <div className={cn(hasGifts && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "")}>
+              {/* Points si cadeau présent */}
+              {hasGifts && (
                 isReward ? (
                   <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
                     <Sparkles className="h-7 w-7" style={{ color: "#FF9500" }} />
