@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle, Smartphone, AlertCircle } from "lucide-react";
+import { CheckCircle, Smartphone, AlertCircle, Cake, Check } from "lucide-react";
 import theme from "@/theme.config";
 
 const errorMessages: Record<string, string> = {
@@ -10,14 +11,45 @@ const errorMessages: Record<string, string> = {
   "client-introuvable": "Compte introuvable. Contactez la boutique.",
 };
 
+const MONTHS_FR = [
+  "Janvier","Février","Mars","Avril","Mai","Juin",
+  "Juillet","Août","Septembre","Octobre","Novembre","Décembre",
+];
+
 export function WelcomeContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const optin = searchParams.get("optin");
   const error = searchParams.get("error");
 
-  const appleWalletUrl = token ? `/api/wallet/apple?token=${token}` : null;
+  const [birthDay, setBirthDay]       = useState("");
+  const [birthMonth, setBirthMonth]   = useState("");
+  const [bdSaving, setBdSaving]       = useState(false);
+  const [bdSaved, setBdSaved]         = useState(false);
+  const [bdSkipped, setBdSkipped]     = useState(false);
+  const [bdError, setBdError]         = useState<string | null>(null);
+
+  const appleWalletUrl  = token ? `/api/wallet/apple?token=${token}`  : null;
   const googleWalletUrl = token ? `/api/wallet/google?token=${token}` : null;
+
+  const handleSaveBirthday = async () => {
+    if (!birthDay || !birthMonth || !token) return;
+    const birthMonthDay = `${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`;
+    setBdSaving(true);
+    setBdError(null);
+    const res = await fetch("/api/customers/birthday", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, birthMonthDay }),
+    });
+    setBdSaving(false);
+    if (res.ok) {
+      setBdSaved(true);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      setBdError(d.error ?? "Erreur");
+    }
+  };
 
   if (error) {
     return (
@@ -32,6 +64,8 @@ export function WelcomeContent() {
       </div>
     );
   }
+
+  const showBirthdaySection = optin === "ok" && token && !bdSkipped;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
@@ -106,6 +140,72 @@ export function WelcomeContent() {
               </svg>
               Ajouter à Google Wallet
             </a>
+          </div>
+        )}
+
+        {/* ── Section anniversaire (optionnelle) ────────────────────── */}
+        {showBirthdaySection && (
+          <div className="mt-8 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5">
+            {bdSaved ? (
+              <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+                <Check className="h-4 w-4 shrink-0" />
+                Anniversaire enregistré — on pense à vous ce jour-là 🎂
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 mb-3">
+                  <Cake className="h-4 w-4 text-pink-400 shrink-0" />
+                  <p className="text-sm font-semibold text-gray-800">
+                    Un cadeau pour votre anniversaire ?
+                  </p>
+                </div>
+                <p className="mb-4 text-xs text-gray-500 leading-relaxed">
+                  Renseignez votre jour et mois de naissance pour recevoir une surprise.
+                  On ne collecte ni l'année ni aucune autre information.
+                </p>
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  <select
+                    value={birthDay}
+                    onChange={(e) => setBirthDay(e.target.value)}
+                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none"
+                  >
+                    <option value="">Jour</option>
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={String(d)}>{d}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={birthMonth}
+                    onChange={(e) => setBirthMonth(e.target.value)}
+                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none"
+                  >
+                    <option value="">Mois</option>
+                    {MONTHS_FR.map((m, i) => (
+                      <option key={m} value={String(i + 1)}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                {bdError && (
+                  <p className="mb-2 text-xs text-red-500">{bdError}</p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleSaveBirthday}
+                    disabled={!birthDay || !birthMonth || bdSaving}
+                    className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
+                    style={{ backgroundColor: "var(--color-primary)" }}
+                  >
+                    {bdSaving ? "Enregistrement…" : "Enregistrer"}
+                  </button>
+                  <button
+                    onClick={() => setBdSkipped(true)}
+                    className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:text-gray-600"
+                  >
+                    Passer
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 

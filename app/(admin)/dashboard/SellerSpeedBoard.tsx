@@ -114,29 +114,38 @@ function parseTagTree(tags: string[]): TagTreeNode[] {
 
 // ─── Modal Nouvelle cliente ───────────────────────────────────────────────────
 
+const MONTHS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+
 function NewCustomerModal({ shopId, onClose, onCreated }: {
   shopId: string; onClose: () => void; onCreated: (id: string) => void;
 }) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName]   = useState("");
   const [email, setEmail]         = useState("");
+  const [birthDay, setBirthDay]   = useState("");
+  const [birthMonth, setBirthMonth] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = () => {
     if (!email) { setError("L'email est requis"); return; }
     setError(null);
+    const birthMonthDay = (birthDay && birthMonth)
+      ? `${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`
+      : undefined;
     startTransition(async () => {
       const res = await fetch("/api/customers/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email, marketingAccepted: true }),
+        body: JSON.stringify({ firstName, lastName, email, marketingAccepted: true, birthMonthDay }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
       onCreated(data.customerId);
     });
   };
+
+  const inputStyle = { background: "#F8F9FA", border: "1px solid #EBEBED", color: "#1C1C1E" };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
@@ -164,9 +173,40 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
               onKeyDown={(e) => e.key === "Enter" && placeholder === "Email" && handleSubmit()}
               placeholder={placeholder}
               className="w-full rounded-2xl px-4 py-3.5 text-base outline-none placeholder:text-[#AEAEB2]"
-              style={{ background: "#F8F9FA", border: "1px solid #EBEBED", color: "#1C1C1E" }}
+              style={inputStyle}
             />
           ))}
+
+          {/* Anniversaire — facultatif */}
+          <div>
+            <p className="mb-1.5 px-1 text-[11px]" style={{ color: "#AEAEB2" }}>
+              Anniversaire <span className="italic">(facultatif — jour et mois uniquement)</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={birthDay}
+                onChange={(e) => setBirthDay(e.target.value)}
+                className="rounded-2xl px-4 py-3.5 text-base outline-none"
+                style={birthDay ? inputStyle : { ...inputStyle, color: "#AEAEB2" }}
+              >
+                <option value="">Jour</option>
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                  <option key={d} value={String(d)}>{d}</option>
+                ))}
+              </select>
+              <select
+                value={birthMonth}
+                onChange={(e) => setBirthMonth(e.target.value)}
+                className="rounded-2xl px-4 py-3.5 text-base outline-none"
+                style={birthMonth ? inputStyle : { ...inputStyle, color: "#AEAEB2" }}
+              >
+                <option value="">Mois</option>
+                {MONTHS_FR.map((m, i) => (
+                  <option key={m} value={String(i + 1)}>{m}</option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
         {error && <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}><AlertCircle className="h-4 w-4 shrink-0" />{error}</p>}
         <button

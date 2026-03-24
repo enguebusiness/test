@@ -143,11 +143,11 @@ Deno.serve(async (req) => {
 
       let query = supabase
         .from("customers")
-        .select("id, email, first_name, birth_date, birthday_sent_year")
+        .select("id, email, first_name, birth_month_day, birthday_sent_year")
         .eq("shop_id", shopId)
         .eq("opted_in", true)
         .is("unsubscribed_at", null)
-        .not("birth_date", "is", null);
+        .not("birth_month_day", "is", null);
 
       if (channel === "push") {
         query = query.or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null") as typeof query;
@@ -156,8 +156,8 @@ Deno.serve(async (req) => {
       const { data: customers } = await query;
 
       for (const c of customers ?? []) {
-        if (!c.birth_date || c.birthday_sent_year === thisYear) continue;
-        const [, mm, dd] = (c.birth_date as string).split("-");
+        if (!c.birth_month_day || c.birthday_sent_year === thisYear) continue;
+        const [mm, dd] = (c.birth_month_day as string).split("-");
         if (mm !== todayMM || dd !== todayDD) continue;
 
         let sent = false;

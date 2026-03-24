@@ -28,12 +28,12 @@ export async function GET() {
       .is("unsubscribed_at", null)
       .gt("visit_count", 0)
       .lt("last_visit_at", new Date(Date.now() - 30 * 864e5).toISOString()),
-    // Clientes avec date d'anniversaire
+    // Clientes avec date d'anniversaire (jour + mois uniquement)
     admin
       .from("customers")
       .select("id", { count: "exact", head: true })
       .eq("shop_id", ctx.shopId)
-      .not("birth_date", "is", null),
+      .not("birth_month_day", "is", null),
     // Clientes avec au moins un canal push actif (wallet Apple, Google ou push web)
     admin
       .from("customers")

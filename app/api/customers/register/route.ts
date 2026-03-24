@@ -9,7 +9,7 @@ import { rateLimitRegister } from "@/lib/rate-limit";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { firstName, lastName, email, marketingAccepted = false } = body;
+    const { firstName, lastName, email, marketingAccepted = false, birthMonthDay } = body;
 
     if (!email) {
       return NextResponse.json({ error: "Email requis" }, { status: 400 });
@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
           first_name: firstName?.trim() || null,
           last_name: lastName?.trim() || null,
           marketing_accepted: marketingAccepted,
+          ...(birthMonthDay && /^\d{2}-\d{2}$/.test(birthMonthDay) ? { birth_month_day: birthMonthDay } : {}),
         },
         { onConflict: "shop_id,email", ignoreDuplicates: false }
       )
