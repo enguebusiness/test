@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CampaignForm } from "./CampaignForm";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Campagnes" };
@@ -107,7 +107,7 @@ export default async function MarketingPage() {
 
   const segments = [
     { id: "sleeping", label: "Client(e)s endormi(e)s", description: "Aucune visite depuis +60 jours", count: sleepingCount, type: "sleeping" as const },
-    { id: "almost_reward", label: "Presque récompensées", description: "À 1 visite d'obtenir leur bon de réduction", count: almostRewardCount, type: "almost_reward" as const },
+    { id: "almost_reward", label: "Presque récompensé(e)s", description: "À 1 visite d'obtenir leur bon de réduction", count: almostRewardCount, type: "almost_reward" as const },
   ];
 
   return (
@@ -162,36 +162,39 @@ export default async function MarketingPage() {
             Ce que vos client(e)s achètent
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {predictions.map((p) => (
-              <div key={p.tag} className="bento-card p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-semibold" style={{ color: T.text }}>{p.tag}</p>
-                    <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>
-                      {p.customerCount} client(e){p.customerCount > 1 ? "s" : ""} ·{" "}
-                      {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
-                      {p.avgDaysBetween && (
-                        <> · tous les <strong style={{ color: T.textSec }}>{p.avgDaysBetween}j</strong></>
+            {predictions.map((p) => {
+              const parts = p.tag.split(" > ");
+              const leaf = parts.at(-1)!;
+              const breadcrumb = parts.length > 1 ? parts.slice(0, -1).join(" › ") : null;
+              const isFidele = p.avgDaysBetween != null && p.avgDaysBetween < 30;
+              return (
+                <div key={p.tag} className="bento-card p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      {breadcrumb && (
+                        <p className="text-[10px] truncate" style={{ color: T.textQ }}>{breadcrumb}</p>
                       )}
-                    </p>
+                      <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{leaf}</p>
+                      <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>
+                        {p.customerCount} client(e){p.customerCount > 1 ? "s" : ""} ·{" "}
+                        {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
+                        {p.avgDaysBetween && (
+                          <> · tous les <strong style={{ color: T.textSec }}>{p.avgDaysBetween}j</strong></>
+                        )}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                      style={isFidele
+                        ? { background: "#E8FAF0", color: "#15803D" }
+                        : { background: "#EEF0FF", color: "#5865F2" }}
+                    >
+                      {isFidele ? "Fidèles" : "Occasionnel(le)s"}
+                    </span>
                   </div>
-                  <span
-                    className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold"
-                    style={{ background: "#EEF0FF", color: "#5865F2" }}
-                  >
-                    {p.avgDaysBetween && p.avgDaysBetween < 30 ? "Fidèles" : "Occasionnel(le)s"}
-                  </span>
                 </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <p className="text-xs italic" style={{ color: T.textTer }}>
-                    {p.avgDaysBetween && p.avgDaysBetween < 30
-                      ? `Vos client(e)s "${p.tag}" sont vos plus fidèles.`
-                      : `Relancez vos client(e)s "${p.tag}" avec une offre ciblée.`}
-                  </p>
-                  <ArrowRight className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
