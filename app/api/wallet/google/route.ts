@@ -59,10 +59,16 @@ export async function GET(request: NextRequest) {
         : activeVoucher.reward_label ?? "Cadeau offert")
     : null;
 
-  // S'assure que la LoyaltyClass existe pour cette boutique
-  await upsertLoyaltyClass(shop);
-
-  const walletUrl = await generateGoogleWalletUrl(customer, shop, visitCount ?? 0, voucherLabel);
+  let walletUrl: string;
+  try {
+    // S'assure que la LoyaltyClass existe pour cette boutique
+    await upsertLoyaltyClass(shop);
+    walletUrl = await generateGoogleWalletUrl(customer, shop, visitCount ?? 0, voucherLabel);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[Google Wallet] Erreur génération carte :", message);
+    return NextResponse.json({ error: "Google Wallet non configuré", detail: message }, { status: 500 });
+  }
 
   // Met à jour l'ID de l'objet Google Wallet dans le profil client
   const objectId = `${process.env.GOOGLE_WALLET_ISSUER_ID}.${customer.id}`;
