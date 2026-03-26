@@ -13,9 +13,15 @@ interface QRScannerProps {
 export function QRScanner({ onClose, onScan }: QRScannerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scannerRef = useRef<any>(null);
+  const onScanRef = useRef(onScan);
+  const onCloseRef = useRef(onClose);
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const router = useRouter();
+
+  // Garder les refs à jour sans relancer l'effet
+  onScanRef.current = onScan;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     let mounted = true;
@@ -36,18 +42,18 @@ export function QRScanner({ onClose, onScan }: QRScannerProps) {
         await scanner.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 250, height: 250 } },
-          (decodedText) => {
+          (decodedText: string) => {
             const uuidRegex =
               /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
             if (uuidRegex.test(decodedText)) {
-              scanner.stop().catch(() => {});
-              if (onScan) {
-                onScan(decodedText);
-                onClose?.();
+              try { scanner.stop().catch(() => {}); } catch {}
+              if (onScanRef.current) {
+                onScanRef.current(decodedText);
+                onCloseRef.current?.();
               } else {
                 router.push(`/admin/customers/${decodedText}`);
-                onClose?.();
+                onCloseRef.current?.();
               }
             }
           },
@@ -66,10 +72,12 @@ export function QRScanner({ onClose, onScan }: QRScannerProps) {
     return () => {
       mounted = false;
       if (scannerRef.current) {
-        scannerRef.current.stop().catch(() => {});
+        try { scannerRef.current.stop().catch(() => {}); } catch {}
+        scannerRef.current = null;
       }
     };
-  }, [router, onClose, onScan]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90">
