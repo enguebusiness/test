@@ -34,18 +34,20 @@ export async function upsertLoyaltyClass(shop: Shop) {
   const primaryColor = (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e";
 
   const themeJson2 = shop.theme as Record<string, unknown> | null;
-  const logoUrl = (themeJson2?.logoUrl as string | undefined) ?? null;
-  const programLogo = logoUrl
-    ? {
-        sourceUri: { uri: logoUrl },
-        contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
-      }
-    : undefined;
+  const logoUrl =
+    (themeJson2?.logoUrl as string | undefined) ??
+    process.env.GOOGLE_WALLET_LOGO_URL ??
+    null;
+  if (!logoUrl) throw new Error("GOOGLE_WALLET_LOGO_URL non configuré (requis par Google Wallet)");
+  const programLogo = {
+    sourceUri: { uri: logoUrl },
+    contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+  };
 
   const classBase = {
     issuerName: shop.name,
     programName: shop.name,
-    ...(programLogo && { programLogo }),
+    programLogo,
     rewardsTierLabel: "Visites",
     rewardsTier: "Fidélité",
     hexBackgroundColor: primaryColor,
