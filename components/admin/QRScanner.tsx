@@ -26,7 +26,10 @@ export function QRScanner({ onClose, onScan }: QRScannerProps) {
       if (!containerRef.current || !mounted) return;
 
       const scannerId = "qr-scanner-container";
-      const scanner = new Html5Qrcode(scannerId);
+      const scanner = new Html5Qrcode(scannerId, {
+        verbose: false,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: false },
+      });
       scannerRef.current = scanner;
 
       try {
