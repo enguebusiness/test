@@ -36,6 +36,9 @@ export async function generateApplePass(
   const signerCert = Buffer.from(process.env.APPLE_SIGNER_CERTIFICATE!, "base64");
   const signerKey = Buffer.from(process.env.APPLE_SIGNER_KEY!, "base64");
 
+  const themeJson = shop.theme as Record<string, unknown> | null;
+  const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
+  const programName = (s.wallet_program_name as string | undefined) ?? shop.name;
   const threshold = shop.visit_reward_threshold ?? 10;
   const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
@@ -59,7 +62,7 @@ export async function generateApplePass(
       organizationName: shop.name,
       passTypeIdentifier: process.env.APPLE_PASS_TYPE_IDENTIFIER!,
       teamIdentifier: process.env.APPLE_TEAM_IDENTIFIER!,
-      logoText: s.wallet_logo_text ?? shop.name,
+      logoText: s.wallet_logo_text ?? programName,
       webServiceURL: `${process.env.NEXT_PUBLIC_APP_URL}/api/wallet/apple/push`,
       authenticationToken: customer.id,
       backgroundColor: s.wallet_bg_color ? hexToRgbString(s.wallet_bg_color) : "rgb(26, 26, 46)",
@@ -86,7 +89,7 @@ export async function generateApplePass(
   pass.primaryFields.push({
     key: "points",
     label: isRewardReady ? "REMISE DISPONIBLE" : "VISITES",
-    value: isRewardReady ? "-20%" : String(visitCount),
+    value: isRewardReady ? `-${discountPct}%` : String(visitCount),
     textAlignment: "PKTextAlignmentCenter",
   });
 
@@ -108,7 +111,7 @@ export async function generateApplePass(
   pass.auxiliaryFields.push({
     key: "program",
     label: "PROGRAMME",
-    value: `${threshold} visites = -20%`,
+    value: `${threshold} visites = -${discountPct}%`,
   });
 
   // ─── Verso du pass ────────────────────────────────────────────────────────
@@ -116,7 +119,7 @@ export async function generateApplePass(
     {
       key: "info",
       label: "Comment ça marche ?",
-      value: `Cumulez ${threshold} visites pour obtenir une remise de -20% sur votre prochain achat.`,
+      value: `Cumulez ${threshold} visites pour obtenir une remise de -${discountPct}% sur votre prochain achat.`,
     },
     {
       key: "contact",

@@ -26,32 +26,51 @@ function getGoogleAuth() {
  * Crée ou met à jour la LoyaltyClass pour une boutique (une seule fois par shop).
  * Sur mise à jour : PATCH uniquement les champs visuels, sans toucher reviewStatus.
  */
+function shopWalletFields(shop: Shop) {
+  const s = shop as any;
+  const themeJson = shop.theme as Record<string, unknown> | null;
+  return {
+    bgColor:       (s.wallet_bg_color    as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e",
+    logoUrl:       (s.wallet_logo_url    as string | undefined) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
+    stripUrl:      (s.wallet_strip_url   as string | undefined) ?? null,
+    programName:   (s.wallet_program_name as string | undefined) ?? shop.name,
+    discountPct:   (themeJson?.rewardDiscountPct as number | undefined) ?? 20,
+  };
+}
+
+function progressBar(count: number, threshold: number): string {
+  const bars = 10;
+  const filled = Math.min(bars, Math.round((count % threshold) / threshold * bars));
+  return "▓".repeat(filled) + "░".repeat(bars - filled) + `  ${count % threshold}/${threshold}`;
+}
+
 export async function upsertLoyaltyClass(shop: Shop) {
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const classId = `${ISSUER_ID}.${shop.id}`;
-  const themeJson = shop.theme as Record<string, unknown> | null;
-  const primaryColor = (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e";
+  const { bgColor: primaryColor, logoUrl: shopLogoUrl, stripUrl, programName } = shopWalletFields(shop);
 
-  const themeJson2 = shop.theme as Record<string, unknown> | null;
-  const logoUrl =
-    (themeJson2?.logoUrl as string | undefined) ??
-    process.env.GOOGLE_WALLET_LOGO_URL ??
-    null;
-  if (!logoUrl) throw new Error("GOOGLE_WALLET_LOGO_URL non configuré (requis par Google Wallet)");
+  if (!shopLogoUrl) throw new Error("GOOGLE_WALLET_LOGO_URL non configuré (requis par Google Wallet)");
   const programLogo = {
-    sourceUri: { uri: logoUrl },
+    sourceUri: { uri: shopLogoUrl },
     contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
   };
 
-  const classBase = {
+  const classBase: Record<string, unknown> = {
     issuerName: shop.name,
-    programName: shop.name,
+    programName,
     programLogo,
     rewardsTierLabel: "Visites",
     rewardsTier: "Fidélité",
     hexBackgroundColor: primaryColor,
   };
+
+  if (stripUrl) {
+    classBase.heroImage = {
+      sourceUri: { uri: stripUrl },
+      contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
+    };
+  }
 
   try {
     await client.request({
@@ -95,9 +114,7 @@ export async function generateGoogleWalletUrl(
   const classId = `${ISSUER_ID}.${shop.id}`;
   const objectId = `${ISSUER_ID}.${customer.id}`;
   const threshold = shop.visit_reward_threshold ?? 10;
-  const themeJson = shop.theme as Record<string, unknown> | null;
-  const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
-  const primaryColor = (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e";
+  const { bgColor: primaryColor, logoUrl, stripUrl, discountPct } = shopWalletFields(shop);
   const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
 
@@ -112,14 +129,14 @@ export async function generateGoogleWalletUrl(
   }
 
   textModulesData.push({
-    header: isRewardReady ? "Remise disponible !" : "Prochaine récompense",
+    header: isRewardReady ? "Remise disponible !" : "Progression",
     body: isRewardReady
       ? `Présentez ce pass en boutique pour votre remise -${discountPct}%`
-      : `Plus que ${remaining} visite${remaining > 1 ? "s" : ""} avant votre remise -${discountPct}%`,
+      : progressBar(visitCount, threshold),
     id: "reward_info",
   });
 
-  const loyaltyObject = {
+  const loyaltyObject: Record<string, unknown> = {
     id: objectId,
     classId,
     state: "ACTIVE",
@@ -141,6 +158,19 @@ export async function generateGoogleWalletUrl(
     },
     hexBackgroundColor: primaryColor,
   };
+
+  if (logoUrl) {
+    loyaltyObject.heroImage = {
+      sourceUri: { uri: logoUrl },
+      contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+    };
+  }
+  if (stripUrl) {
+    loyaltyObject.heroImage = {
+      sourceUri: { uri: stripUrl },
+      contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+    };
+  }
 
   // Upsert de l'objet Wallet
   try {
@@ -203,7 +233,6 @@ export async function updateGoogleWalletPoints(
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const objectId = `${ISSUER_ID}.${customerId}`;
-  const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
 
   const textModulesData: { header: string; body: string; id: string }[] = [];
@@ -217,10 +246,10 @@ export async function updateGoogleWalletPoints(
   }
 
   textModulesData.push({
-    header: isRewardReady ? "Remise disponible !" : "Prochaine récompense",
+    header: isRewardReady ? "Remise disponible !" : "Progression",
     body: isRewardReady
       ? `Présentez ce pass en boutique pour votre remise -${discountPct}%`
-      : `Plus que ${remaining} visite${remaining > 1 ? "s" : ""} avant votre remise -${discountPct}%`,
+      : progressBar(visitCount, threshold),
     id: "reward_info",
   });
 
