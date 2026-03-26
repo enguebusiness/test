@@ -17,13 +17,13 @@ export function ShopInvitationEmail({ shopName, registrationUrl }: ShopInvitatio
         <Text style={paragraph}>
           Votre espace <strong>{shopName}</strong> a été créé sur{" "}
           <strong>Récurrence</strong>. Il ne vous reste plus qu'à créer votre
-          compte pour commencer à fidéliser vos clientes.
+          compte pour commencer à fidéliser vos client(e)s.
         </Text>
 
         <Section style={infoBox}>
           <Text style={infoTitle}>Ce que vous allez pouvoir faire</Text>
           <Text style={infoText}>
-            • Enregistrer vos clientes et suivre leurs visites{"\n"}
+            • Enregistrer vos client(e)s et suivre leurs visites{"\n"}
             • Envoyer des remises et des messages personnalisés{"\n"}
             • Consulter vos statistiques en temps réel
           </Text>

@@ -44,7 +44,7 @@ export function AdminNav({ shopName, role }: AdminNavProps) {
   return (
     <header className="border-b border-gray-100 bg-white">
       <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Logo + identité vendeuse */}
+        {/* Logo + identité vendeur(euse) */}
         <div className="flex items-center gap-3">
           <Link
             href="/admin/dashboard"

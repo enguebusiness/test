@@ -59,14 +59,14 @@ const FLASH_TEMPLATES: {
     icon: <Package className="h-4 w-4" />,
     label: "Nouvel arrivage",
     title: "Nouvel arrivage — avant-première",
-    message: "Notre dernier arrivage vient d'arriver. En tant que cliente fidèle, vous avez accès en avant-première dès maintenant.",
+    message: "Notre dernier arrivage vient d'arriver. En tant que client(e) fidèle, vous avez accès en avant-première dès maintenant.",
     channel: "push",
   },
   {
     icon: <Star className="h-4 w-4" />,
     label: "Événement privé",
-    title: "Vous êtes invitée",
-    message: "Un événement privé réservé à nos meilleures clientes se tient bientôt. On serait ravies de vous y voir.",
+    title: "Vous êtes invité(e)",
+    message: "Un événement privé réservé à nos meilleur(e)s client(e)s se tient bientôt. On serait ravi(e)s de vous y voir.",
     channel: "both",
   },
   {
@@ -229,7 +229,7 @@ function CustomerPicker({
       </div>
 
       <p className="text-[10px]" style={{ color: T.textQ }}>
-        {selected.size} sélectionnée{selected.size !== 1 ? "s" : ""} sur {customers.length}
+        {selected.size} sélectionné(e){selected.size !== 1 ? "s" : ""} sur {customers.length}
       </p>
     </div>
   );
@@ -644,7 +644,7 @@ export function CampaignForm({
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <Users className="h-3 w-3" style={{ color: T.textQ }} />
-                    <p className="text-[10px]" style={{ color: T.textTer }}>Choisir des clientes une par une</p>
+                    <p className="text-[10px]" style={{ color: T.textTer }}>Choisir des client(e)s un(e) par un(e)</p>
                     {hasIndividualSelection && (
                       <span
                         className="ml-auto rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
@@ -667,7 +667,7 @@ export function CampaignForm({
                 <div className="flex items-center gap-2 pt-1">
                   <Users className="h-3.5 w-3.5" style={{ color: T.textQ }} />
                   <span className="text-xs" style={{ color: T.textTer }}>
-                    {estimatedAudience} cliente{estimatedAudience !== 1 ? "s" : ""} concernée
+                    {estimatedAudience} client(e){estimatedAudience !== 1 ? "s" : ""} concerné(e)
                     {estimatedAudience !== 1 ? "s" : ""}
                   </span>
                 </div>

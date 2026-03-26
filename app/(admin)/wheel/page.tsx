@@ -66,7 +66,7 @@ export default function WheelPage() {
             Roue de la Fortune
           </h1>
           <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>
-            Créez des campagnes ludiques pour fidéliser vos clientes
+            Créez des campagnes ludiques pour fidéliser vos client(e)s
           </p>
         </div>
         <button

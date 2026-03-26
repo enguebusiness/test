@@ -104,7 +104,7 @@ export function SellerManager({ shopId, sellers: initial }: { shopId: string; se
         </div>
       ) : (
         <div className="px-4 py-8 text-center text-sm" style={{ color: T.textQ }}>
-          Aucune vendeuse configurée
+          Aucun(e) vendeur(euse) configuré(e)
         </div>
       )}
 
@@ -112,7 +112,7 @@ export function SellerManager({ shopId, sellers: initial }: { shopId: string; se
         <div className="flex gap-2">
           <input
             value={newName} onChange={(e) => setNewName(e.target.value)}
-            placeholder="Prénom de la vendeuse"
+            placeholder="Prénom du vendeur(euse)"
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
             className="flex-1 rounded-xl px-3 py-2 text-sm outline-none placeholder:text-[#AEAEB2]"
             style={inputStyle}

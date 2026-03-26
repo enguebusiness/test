@@ -103,7 +103,7 @@ function parseTagTree(tags: string[]): TagTreeNode[] {
   }));
 }
 
-// ─── Modal Nouvelle cliente ───────────────────────────────────────────────────
+// ─── Modal Nouveau(elle) client(e) ───────────────────────────────────────────────────
 
 const MONTHS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 
@@ -147,7 +147,7 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
       >
         <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
         <div className="flex items-center justify-between pt-1">
-          <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>Nouvelle cliente</h2>
+          <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>Nouveau(elle) client(e)</h2>
           <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
             <X className="h-4 w-4" />
           </button>
@@ -432,7 +432,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         )}
         {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
           <div className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl px-4 py-3 text-sm" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-            Aucun résultat — créer une nouvelle cliente ?
+            Aucun résultat — créer un(e) nouveau(elle) client(e) ?
           </div>
         )}
       </div>
@@ -453,17 +453,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           <div className="flex h-20 w-20 items-center justify-center rounded-[24px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
             <Search className="h-8 w-8" style={{ color: "#5865F2" }} />
           </div>
-          <p className="text-sm font-medium" style={{ color: "#AEAEB2" }}>Recherchez ou scannez une cliente</p>
+          <p className="text-sm font-medium" style={{ color: "#AEAEB2" }}>Recherchez ou scannez un(e) client(e)</p>
         </div>
       )}
 
-      {/* Bento grid cliente */}
+      {/* Bento grid client(e) */}
       {selectedSummary && !loadingCustomer && (
         <>
           {/* Ligne 1 : Fiche client + Bon (dark) ou Jauge points */}
           <div className="grid grid-cols-2 gap-3">
 
-            {/* Carte cliente */}
+            {/* Carte client(e) */}
             <div className="seller-card flex flex-col p-4">
               <div className="mb-3 flex items-start justify-between">
                 <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ID CLIENT</p>
@@ -501,7 +501,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 })()}
                 {customer!.unsubscribed_at && (
                   <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
-                    <MailX className="h-2.5 w-2.5" /> Désinscrite
+                    <MailX className="h-2.5 w-2.5" /> Désinscrit(e)
                   </span>
                 )}
               </div>
@@ -797,8 +797,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       {/* ── Bouton maître +1 PASSAGE ─────────────────────────────────────── */}
       <div className="shrink-0 pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         <div className="flex items-center gap-3">
-          {/* Nouvelle cliente */}
-          <button onClick={() => setShowNewCustomer(true)} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] transition-all active:scale-90" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} aria-label="Nouvelle cliente">
+          {/* Nouveau(elle) client(e) */}
+          <button onClick={() => setShowNewCustomer(true)} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] transition-all active:scale-90" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} aria-label="Nouveau(elle) client(e)">
             <Plus className="h-6 w-6" style={{ color: "#8E8E93" }} />
           </button>
 

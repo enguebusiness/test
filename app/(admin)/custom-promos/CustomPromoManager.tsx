@@ -292,11 +292,11 @@ function RequestCard({
           style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}
         >
           <MailX className="h-3.5 w-3.5 shrink-0" style={{ color: "#DC2626" }} />
-          <p className="text-xs" style={{ color: "#DC2626" }}>Désinscrite — le bon ne sera pas envoyé par email.</p>
+          <p className="text-xs" style={{ color: "#DC2626" }}>Désinscrit(e) — le bon ne sera pas envoyé par email.</p>
         </div>
       )}
 
-      {/* Note vendeuse */}
+      {/* Note vendeur(euse) */}
       {req.note && (
         <div
           className="mx-4 mb-3 rounded-xl px-3 py-2"
@@ -395,10 +395,10 @@ function CreateForm({ shopId }: { shopId: string }) {
 
   return (
     <div className="space-y-5">
-      {/* Recherche cliente */}
+      {/* Recherche client(e) */}
       <div>
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-          Cliente
+          Client(e)
         </p>
         <div className="relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: T.textQ }} />
@@ -456,7 +456,7 @@ function CreateForm({ shopId }: { shopId: string }) {
               >
                 <MailX className="h-3.5 w-3.5 shrink-0" style={{ color: "#DC2626" }} />
                 <p className="text-xs" style={{ color: "#DC2626" }}>
-                  Cliente désinscrite — le bon sera créé mais aucun email ne sera envoyé.
+                  Client(e) désinscrit(e) — le bon sera créé mais aucun email ne sera envoyé.
                 </p>
               </div>
             )}
@@ -541,7 +541,7 @@ export function CustomPromoManager({
         style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
       >
         {([
-          ["requests", "Demandes vendeuses", requests.length],
+          ["requests", "Demandes vendeur(euse)s", requests.length],
           ["create", "Créer une offre", 0],
         ] as [string, string, number][]).map(([key, label, count]) => (
           <button

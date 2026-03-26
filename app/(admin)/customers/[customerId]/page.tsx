@@ -362,7 +362,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             </span>
             <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
               <Calendar className="h-3 w-3" />
-              Inscrite {relativeTime(customer.created_at)}
+              Inscrit(e) {relativeTime(customer.created_at)}
             </span>
             {dominantCity && (
               <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
@@ -374,7 +374,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           <div className="mt-2 flex gap-1.5 flex-wrap">
             {customer.unsubscribed_at ? (
               <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
-                Désinscrite — n'envoie plus d'emails
+                Désinscrit(e) — n'envoie plus d'emails
               </span>
             ) : customer.opted_in ? (
               <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#E8FAF0", color: "#15803D", border: "1px solid #BBF7D0" }}>

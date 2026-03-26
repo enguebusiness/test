@@ -171,7 +171,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
     return (
       <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
         <p className="text-sm font-semibold" style={{ color: T.textSec }}>Pas encore assez de données</p>
-        <p className="text-[11px]" style={{ color: T.textQuaternary }}>Cette statistique s'affiche à partir de 50 clientes</p>
+        <p className="text-[11px]" style={{ color: T.textQuaternary }}>Cette statistique s'affiche à partir de 50 client(e)s</p>
       </div>
     );
   }
@@ -186,7 +186,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
         <div>
           <p className="text-4xl font-black tabular-nums leading-none" style={{ color }}>{rate}%</p>
           <p className="mt-1 text-xs" style={{ color: T.textTer }}>
-            {retained} sur {lastMonthTotal} sont revenues ce mois
+            {retained} sur {lastMonthTotal} sont revenu(e)s ce mois
           </p>
         </div>
         <div
@@ -204,7 +204,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
         />
       </div>
       <p className="text-[11px]" style={{ color: T.textQuaternary }}>
-        Clientes venues le mois dernier et revenues ce mois-ci
+        Client(e)s venu(e)s le mois dernier et revenu(e)s ce mois-ci
       </p>
     </div>
   );
@@ -354,7 +354,7 @@ function ProgramImpact({
             passages
           </p>
           {loyalVisitsThisMonth > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>dont {loyalVisitsThisMonth} revenues</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>dont {loyalVisitsThisMonth} revenu(e)s</p>
           )}
         </div>
         <div>
@@ -380,9 +380,9 @@ function ProgramImpact({
       {visitsThisMonth > 0 && (
         <div className="mt-5 pt-4" style={{ borderTop: `1px solid #C7CCFF` }}>
           <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-[11px] font-semibold" style={{ color: "#7B87F8" }}>Nouvelles clientes / Habituées</p>
+            <p className="text-[11px] font-semibold" style={{ color: "#7B87F8" }}>Nouveaux(elles) client(e)s / Habitué(e)s</p>
             <p className="text-[11px] tabular-nums" style={{ color: "#7B87F8" }}>
-              {newVisitsThisMonth} nouvelles · {loyalVisitsThisMonth} revenues
+              {newVisitsThisMonth} nouveaux(elles) · {loyalVisitsThisMonth} revenu(e)s
             </p>
           </div>
           <div className="relative h-2 overflow-hidden rounded-full" style={{ background: "#C7CCFF" }}>
@@ -392,7 +392,7 @@ function ProgramImpact({
             />
           </div>
           <p className="mt-1.5 text-[10px]" style={{ color: "#7B87F8" }}>
-            {loyalPct}% des passages ce mois viennent de clientes connues
+            {loyalPct}% des passages ce mois viennent de client(e)s connu(e)s
           </p>
         </div>
       )}
@@ -582,14 +582,14 @@ export async function AdminCockpit() {
             border: `1px solid #C7CCFF`,
           }}
         >
-          Toutes les clientes <ArrowRight className="h-3 w-3" />
+          Tous(tes) les client(e)s <ArrowRight className="h-3 w-3" />
         </Link>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <KpiCard
-          label="Clientes enregistrées"
+          label="Client(e)s enregistré(e)s"
           value={stats.total}
           icon={<Users className="h-4 w-4" />}
         />
@@ -600,9 +600,9 @@ export async function AdminCockpit() {
           icon={<ShoppingCart className="h-4 w-4" />}
         />
         <KpiCard
-          label="Clientes fidèles"
+          label="Client(e)s fidèles"
           value={`${stats.retentionRate}%`}
-          sub="revenues 3 fois ou plus"
+          sub="revenu(e)s 3 fois ou plus"
           icon={<Repeat2 className="h-4 w-4" />}
         />
         <KpiCard
@@ -619,7 +619,7 @@ export async function AdminCockpit() {
             : "aucun wallet installé"}
           hint={stats.webPushCount > 0
             ? `+ ${stats.webPushCount} push web`
-            : "Invitez vos clientes à scanner le QR en caisse"}
+            : "Invitez vos client(e)s à scanner le QR en caisse"}
           icon={<Smartphone className="h-4 w-4" />}
         />
       </div>
@@ -628,17 +628,17 @@ export async function AdminCockpit() {
       {stats.portfolioValue > 0 && (
         <div className="rounded-3xl p-6" style={{ background: "#0F172A" }}>
           <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#64748B" }}>
-            Valeur estimée de vos clientes
+            Valeur estimée de vos client(e)s
           </p>
           <p className="mt-3 text-4xl font-black tabular-nums leading-none text-white">
             {stats.portfolioValue.toLocaleString("fr-FR")} €
           </p>
           <p className="mt-3 text-sm leading-relaxed" style={{ color: "#94A3B8" }}>
-            Si chacune de vos {stats.total} clientes passe une fois, cela représente{" "}
+            Si chacun(e) de vos {stats.total} client(e)s passe une fois, cela représente{" "}
             <span className="font-semibold text-white">{stats.portfolioValue.toLocaleString("fr-FR")} €</span> de chiffre d&apos;affaires potentiel.
           </p>
           <p className="mt-2 text-[11px]" style={{ color: "#475569" }}>
-            {stats.total} clientes × {stats.avgBasket} € panier moyen
+            {stats.total} client(e)s × {stats.avgBasket} € panier moyen
           </p>
         </div>
       )}
@@ -650,7 +650,7 @@ export async function AdminCockpit() {
       <div className="grid gap-3 lg:grid-cols-5">
         <div className="bento-card p-5 lg:col-span-3">
           <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Quand vos clientes viennent</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Quand vos client(e)s viennent</p>
             <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Jours et horaires les plus chargés — 90 jours</p>
           </div>
           <VisitHeatmap grid={stats.heatmapGrid} />
@@ -658,7 +658,7 @@ export async function AdminCockpit() {
 
         <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos clientes</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos client(e)s</p>
             <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>30 derniers jours</p>
           </div>
           <TagDonut tags={stats.topTags} />
@@ -669,8 +669,8 @@ export async function AdminCockpit() {
       <div className="grid gap-3 lg:grid-cols-5">
         <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Revenues ce mois</p>
-            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Parmi celles venues le mois dernier</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Revenu(e)s ce mois</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
           </div>
           <CohortBar
             lastMonthTotal={stats.cohort.lastMonthTotal}
@@ -706,7 +706,7 @@ export async function AdminCockpit() {
             <div>
               <div className="flex items-center gap-2">
                 <Crown className="h-4 w-4" style={{ color: "#FF9500" }} />
-                <p className="text-sm font-semibold" style={{ color: T.text }}>Vos meilleures clientes</p>
+                <p className="text-sm font-semibold" style={{ color: T.text }}>Vos meilleur(e)s client(e)s</p>
               </div>
               <p className="mt-0.5 text-[11px] pl-6" style={{ color: T.textTer }}>
                 Celles qui dépensent le plus — 90 jours

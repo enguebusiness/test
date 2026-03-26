@@ -226,7 +226,7 @@ export function ShopTagsManager({ initialTags }: Props) {
         <p className="text-xs leading-relaxed flex-1" style={{ color: T.textQ }}>
           Jusqu'à 3 niveaux :{" "}
           <span style={{ color: T.textTer }}>Catégorie → Sous-catégorie → Détail</span>.
-          Le menu vendeuse s'ouvre en cascade.
+          Le menu vendeur(euse) s'ouvre en cascade.
         </p>
         <button
           onClick={() => { setShowImport((v) => !v); setError(null); }}

@@ -87,19 +87,19 @@ export default async function SettingsPage() {
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="1" title="Programme de fidélité" description="Après combien de visites votre cliente gagne une récompense ? Et quelle récompense reçoit-elle ?">
+      <SectionCard number="1" title="Programme de fidélité" description="Après combien de visites votre client(e) gagne une récompense ? Et quelle récompense reçoit-il(elle) ?">
         <LoyaltySettings initialThreshold={rewardThreshold} initialDiscountPct={rewardDiscountPct} initialRewardType={rewardType} initialRewardLabel={rewardLabel} />
       </SectionCard>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="2" title="Catégories d'achat" description="Ce que vous vendez — vos vendeuses choisissent la catégorie à chaque passage.">
+      <SectionCard number="2" title="Catégories d'achat" description="Ce que vous vendez — vos vendeur(euse)s choisissent la catégorie à chaque passage.">
         <ShopTagsManager initialTags={visitTags} />
       </SectionCard>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="3" title="Carte de fidélité" description="La carte que vos clientes voient sur leur téléphone.">
+      <SectionCard number="3" title="Carte de fidélité" description="La carte que vos client(e)s voient sur leur téléphone.">
         <div className="space-y-6">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Apple Wallet</p>
@@ -114,12 +114,12 @@ export default async function SettingsPage() {
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="4" title="Mon équipe" description="Ajoutez vos vendeuses et donnez-leur accès à l'application.">
+      <SectionCard number="4" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
             <p className="mb-3 text-xs font-medium" style={{ color: T.textTer }}>
-              Envoyez ce lien à une nouvelle vendeuse pour qu'elle puisse se connecter
+              Envoyez ce lien à un(e) nouveau(elle) vendeur(euse) pour qu'il(elle) puisse se connecter
             </p>
             <SellerInviteLink />
           </div>

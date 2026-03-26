@@ -106,7 +106,7 @@ export default async function MarketingPage() {
   const almostRewardCount = allCustomers.filter((c) => (c.visit_count % 10) === 9).length;
 
   const segments = [
-    { id: "sleeping", label: "Clientes endormies", description: "Aucune visite depuis +60 jours", count: sleepingCount, type: "sleeping" as const },
+    { id: "sleeping", label: "Client(e)s endormi(e)s", description: "Aucune visite depuis +60 jours", count: sleepingCount, type: "sleeping" as const },
     { id: "almost_reward", label: "Presque récompensées", description: "À 1 visite d'obtenir leur bon de réduction", count: almostRewardCount, type: "almost_reward" as const },
   ];
 
@@ -115,7 +115,7 @@ export default async function MarketingPage() {
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Envoyer un message</h1>
         <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
-          {totalAudience} cliente{totalAudience > 1 ? "s" : ""} peuvent recevoir vos messages
+          {totalAudience} client(e){totalAudience > 1 ? "s" : ""} peuvent recevoir vos messages
         </p>
       </div>
 
@@ -125,7 +125,7 @@ export default async function MarketingPage() {
         <div>
           <p className="text-sm font-semibold" style={{ color: "#3730A3" }}>Comment ça marche ?</p>
           <p className="text-xs mt-0.5 leading-relaxed" style={{ color: "#4338CA" }}>
-            Écrivez un message, choisissez à qui l'envoyer, et cliquez Envoyer. Vos clientes reçoivent un email ou une notification sur leur téléphone. C'est tout.
+            Écrivez un message, choisissez à qui l'envoyer, et cliquez Envoyer. Vos client(e)s reçoivent un email ou une notification sur leur téléphone. C'est tout.
           </p>
         </div>
       </div>
@@ -159,7 +159,7 @@ export default async function MarketingPage() {
       {predictions.length > 0 && (
         <div>
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Ce que vos clientes achètent
+            Ce que vos client(e)s achètent
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {predictions.map((p) => (
@@ -168,7 +168,7 @@ export default async function MarketingPage() {
                   <div>
                     <p className="text-sm font-semibold" style={{ color: T.text }}>{p.tag}</p>
                     <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>
-                      {p.customerCount} cliente{p.customerCount > 1 ? "s" : ""} ·{" "}
+                      {p.customerCount} client(e){p.customerCount > 1 ? "s" : ""} ·{" "}
                       {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
                       {p.avgDaysBetween && (
                         <> · tous les <strong style={{ color: T.textSec }}>{p.avgDaysBetween}j</strong></>
@@ -179,14 +179,14 @@ export default async function MarketingPage() {
                     className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold"
                     style={{ background: "#EEF0FF", color: "#5865F2" }}
                   >
-                    {p.avgDaysBetween && p.avgDaysBetween < 30 ? "Fidèles" : "Occasionnelles"}
+                    {p.avgDaysBetween && p.avgDaysBetween < 30 ? "Fidèles" : "Occasionnel(le)s"}
                   </span>
                 </div>
                 <div className="mt-3 flex items-center gap-2">
                   <p className="text-xs italic" style={{ color: T.textTer }}>
                     {p.avgDaysBetween && p.avgDaysBetween < 30
-                      ? `Vos clientes "${p.tag}" sont vos plus fidèles.`
-                      : `Relancez vos clientes "${p.tag}" avec une offre ciblée.`}
+                      ? `Vos client(e)s "${p.tag}" sont vos plus fidèles.`
+                      : `Relancez vos client(e)s "${p.tag}" avec une offre ciblée.`}
                   </p>
                   <ArrowRight className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
                 </div>

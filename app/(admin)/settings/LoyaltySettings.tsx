@@ -116,7 +116,7 @@ export function LoyaltySettings({ initialThreshold, initialDiscountPct, initialR
       {/* Libellé */}
       <div className="space-y-2">
         <label className="block text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-          Libellé affiché aux clientes <span style={{ color: "#D1D1D6" }}>— optionnel</span>
+          Libellé affiché aux client(e)s <span style={{ color: "#D1D1D6" }}>— optionnel</span>
         </label>
         <input
           type="text" value={rewardLabel}

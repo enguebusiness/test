@@ -26,7 +26,7 @@ const DEFAULT_CONFIG: AutomationConfig = {
   reengagement_days: 30,
   reengagement_channel: "email",
   reengagement_subject: "Vous nous manquez ! 💛",
-  reengagement_message: "Cela fait un moment que vous n'êtes pas passée nous voir. On a hâte de vous retrouver !",
+  reengagement_message: "Cela fait un moment que vous n'êtes pas passé(e) nous voir. On a hâte de vous retrouver !",
   birthday_enabled: false,
   birthday_channel: "email",
   birthday_subject: "Joyeux anniversaire ! 🎂",
@@ -61,7 +61,7 @@ function ChannelPicker({
           const count = ch === "email" ? emailCount : pushCount;
           const label = ch === "email" ? "Email" : "Notification push";
           const sub = ch === "email"
-            ? `${emailCount} clientes`
+            ? `${emailCount} client(e)s`
             : pushCount === 0
               ? "Aucune notification activée"
               : `${pushCount} avec notif activée`;
@@ -93,7 +93,7 @@ function ChannelPicker({
       </div>
       {value === "push" && pushCount > 0 && (
         <p className="mt-1.5 text-[10px]" style={{ color: T.textTer }}>
-          Envoyé uniquement aux clientes qui ont activé les notifications (wallet ou application).
+          Envoyé uniquement aux client(e)s qui ont activé les notifications (wallet ou application).
         </p>
       )}
     </div>
@@ -184,8 +184,8 @@ export default function AutomationsPage() {
       <AutomationBlock
         icon={<RefreshCw className="h-5 w-5" />}
         iconBg="#FFF9E6" iconColor="#F59E0B"
-        title="Rappeler les clientes perdues"
-        description="Envoie un message quand une cliente n'est plus venue"
+        title="Rappeler les client(e)s perdu(e)s"
+        description="Envoie un message quand un(e) client(e) n'est plus venu(e)"
         enabled={config.reengagement_enabled}
         onToggle={(v) => update("reengagement_enabled", v)}
       >
@@ -262,7 +262,7 @@ export default function AutomationsPage() {
           {stats.withBirthdateCount === 0 && (
             <div className="rounded-xl px-3 py-2.5 text-xs"
               style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
-              Aucune date d'anniversaire renseignée. Collectez-les via la fiche cliente.
+              Aucune date d'anniversaire renseignée. Collectez-les via la fiche client(e).
             </div>
           )}
         </div>
@@ -273,7 +273,7 @@ export default function AutomationsPage() {
         style={{ background: T.accentLight, border: "1px solid #C7CCFF" }}>
         <Bot className="h-4 w-4 shrink-0 mt-0.5" style={{ color: T.accent }} />
         <p className="text-xs leading-relaxed" style={{ color: "#3730A3" }}>
-          Les messages partent à 10h du matin. Chaque cliente ne reçoit le message "absence" qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications s'affichent sur les téléphones des clientes qui ont leur wallet ou l'appli installée.
+          Les messages partent à 10h du matin. Chaque client(e) ne reçoit le message "absence" qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications s'affichent sur les téléphones des client(e)s qui ont leur wallet ou l'appli installée.
         </p>
       </div>
     </div>

@@ -68,7 +68,7 @@ export default async function DeletionRequestsPage() {
             </div>
             <p className="text-sm font-medium" style={{ color: T.textTer }}>Aucune demande en attente</p>
             <p className="mt-1.5 text-xs max-w-xs" style={{ color: T.textQ }}>
-              Les demandes d'effacement de vos clientes apparaissent ici. Vous disposez de 30 jours pour les traiter.
+              Les demandes d'effacement de vos client(e)s apparaissent ici. Vous disposez de 30 jours pour les traiter.
             </p>
           </div>
         ) : (

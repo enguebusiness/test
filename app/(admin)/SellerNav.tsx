@@ -39,7 +39,7 @@ export function SellerNav({ shopName: _ }: SellerNavProps) {
         </span>
       </div>
 
-      {/* Vendeuse — centre */}
+      {/* Vendeur(euse) — centre */}
       {sellerName && (
         <div className="flex flex-col items-center gap-0.5">
           <div
@@ -50,7 +50,7 @@ export function SellerNav({ shopName: _ }: SellerNavProps) {
           </div>
           <div className="text-center leading-none">
             <p className="text-[11px] font-semibold" style={{ color: "#1C1C1E" }}>{sellerName}</p>
-            <p className="text-[9px]" style={{ color: "#AEAEB2" }}>Vendeuse</p>
+            <p className="text-[9px]" style={{ color: "#AEAEB2" }}>Vendeur(euse)</p>
           </div>
         </div>
       )}

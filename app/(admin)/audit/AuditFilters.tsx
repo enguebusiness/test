@@ -149,8 +149,8 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
           style={{ borderBottom: "1px solid #F2F2F7", color: T.textQ }}
         >
           <span className="pr-4">Action</span>
-          <span>Cliente</span>
-          <span>Vendeuse</span>
+          <span>Client(e)</span>
+          <span>Vendeur(euse)</span>
           <span>Date</span>
           <span>IP</span>
         </div>

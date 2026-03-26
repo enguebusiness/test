@@ -132,7 +132,7 @@ export function WheelForm({ campaignId, initialTitle = "", initialPrizes = [], o
 
   const handleSend = async () => {
     if (!savedId) { setMessage({ type: "error", text: "Enregistrez d'abord le brouillon" }); return; }
-    if (!confirm(`Envoyer la roue "${title}" à toutes vos clientes par email ?`)) return;
+    if (!confirm(`Envoyer la roue "${title}" à tous(tes) vos client(e)s par email ?`)) return;
 
     setIsSending(true);
     setMessage(null);
@@ -141,7 +141,7 @@ export function WheelForm({ campaignId, initialTitle = "", initialPrizes = [], o
     setIsSending(false);
 
     if (!res.ok) { setMessage({ type: "error", text: data.error }); return; }
-    setMessage({ type: "success", text: `✓ Envoyé à ${data.sentCount} cliente${data.sentCount > 1 ? "s" : ""}` });
+    setMessage({ type: "success", text: `✓ Envoyé à ${data.sentCount} client(e)${data.sentCount > 1 ? "s" : ""}` });
   };
 
   return (

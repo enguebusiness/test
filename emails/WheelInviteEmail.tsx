@@ -59,14 +59,14 @@ export function WheelInviteEmail({ firstName, shopName, spinUrl }: WheelInviteEm
             </Link>
 
             <Text style={{ fontSize: "12px", color: "#AEAEB2", margin: "20px 0 0" }}>
-              Un seul tour par cliente. Offre valable une fois, en boutique.
+              Un seul tour par client(e). Offre valable une fois, en boutique.
             </Text>
           </Section>
 
           {/* Footer */}
           <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>
             <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
-              Vous recevez cet email car vous êtes inscrite au programme de fidélité {shopName}.
+              Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité {shopName}.
             </Text>
           </Section>
 

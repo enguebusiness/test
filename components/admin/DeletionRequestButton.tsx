@@ -102,7 +102,7 @@ export function DeletionRequestButton({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
-                placeholder="Ex : demande explicite de la cliente"
+                placeholder="Ex : demande explicite du/de la client(e)"
                 className="w-full rounded-xl px-3 py-2 text-sm outline-none resize-none placeholder:text-[#AEAEB2]"
                 style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text }}
               />
