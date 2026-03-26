@@ -36,16 +36,33 @@ export async function GET(request: NextRequest) {
   const customer = customerRes.data;
   const shop = shopRes.data;
 
-  const { count: visitCount } = await admin
-    .from("visits")
-    .select("id", { count: "exact", head: true })
-    .eq("customer_id", customer.id)
-    .eq("shop_id", shop.id);
+  const [{ count: visitCount }, { data: activeVoucher }] = await Promise.all([
+    admin
+      .from("visits")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", customer.id)
+      .eq("shop_id", shop.id),
+    admin
+      .from("vouchers")
+      .select("discount_pct, reward_label")
+      .eq("customer_id", customer.id)
+      .eq("shop_id", shop.id)
+      .is("redeemed_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const voucherLabel = activeVoucher
+    ? (activeVoucher.discount_pct > 0
+        ? `-${activeVoucher.discount_pct}% de réduction`
+        : activeVoucher.reward_label ?? "Cadeau offert")
+    : null;
 
   // S'assure que la LoyaltyClass existe pour cette boutique
   await upsertLoyaltyClass(shop);
 
-  const walletUrl = await generateGoogleWalletUrl(customer, shop, visitCount ?? 0);
+  const walletUrl = await generateGoogleWalletUrl(customer, shop, visitCount ?? 0, voucherLabel);
 
   // Met à jour l'ID de l'objet Google Wallet dans le profil client
   const objectId = `${process.env.GOOGLE_WALLET_ISSUER_ID}.${customer.id}`;

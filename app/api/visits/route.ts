@@ -118,7 +118,23 @@ export async function POST(request: NextRequest) {
 
     // ─── Google Wallet ────────────────────────────────────────────────────────
     if (customer.google_wallet_object_id) {
-      updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold).catch(console.error);
+      (async () => {
+        const themeJson = shop.theme as Record<string, unknown> | null;
+        const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
+        const { data: v } = await admin
+          .from("vouchers")
+          .select("discount_pct, reward_label")
+          .eq("customer_id", customerId)
+          .eq("shop_id", shopId)
+          .is("redeemed_at", null)
+          .gt("expires_at", new Date().toISOString())
+          .limit(1)
+          .maybeSingle();
+        const voucherLabel = v
+          ? (v.discount_pct > 0 ? `-${v.discount_pct}% de réduction` : v.reward_label ?? "Cadeau offert")
+          : null;
+        await updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold, discountPct, voucherLabel);
+      })().catch(console.error);
     }
 
     // ─── Récompenses personnalisées déclenchées à cette visite ───────────────

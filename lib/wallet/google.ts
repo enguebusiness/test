@@ -24,25 +24,20 @@ function getGoogleAuth() {
 
 /**
  * Crée ou met à jour la LoyaltyClass pour une boutique (une seule fois par shop).
+ * Sur mise à jour : PATCH uniquement les champs visuels, sans toucher reviewStatus.
  */
 export async function upsertLoyaltyClass(shop: Shop) {
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const classId = `${ISSUER_ID}.${shop.id}`;
+  const themeJson = shop.theme as Record<string, unknown> | null;
+  const primaryColor = (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e";
 
-  const loyaltyClass = {
-    id: classId,
-    issuerName: shop.name,
-    programName: shop.name,
-    programLogo: {
-      sourceUri: {
-        uri: `${process.env.NEXT_PUBLIC_APP_URL}/icons/icon-192x192.png`,
-      },
-      contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+  const programLogo = {
+    sourceUri: {
+      uri: `${process.env.NEXT_PUBLIC_APP_URL}/icons/icon-192x192.png`,
     },
-    rewardsTierLabel: "Visites",
-    rewardsTier: "Fidélité",
-    reviewStatus: "UNDER_REVIEW",
+    contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
   };
 
   try {
@@ -50,17 +45,34 @@ export async function upsertLoyaltyClass(shop: Shop) {
       url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
       method: "GET",
     });
+    // Mise à jour partielle : ne pas écraser reviewStatus
     await client.request({
       url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
-      method: "PUT",
-      data: loyaltyClass,
+      method: "PATCH",
+      data: {
+        issuerName: shop.name,
+        programName: shop.name,
+        programLogo,
+        rewardsTierLabel: "Visites",
+        rewardsTier: "Fidélité",
+        hexBackgroundColor: primaryColor,
+      },
     });
   } catch (err: any) {
     if (err?.response?.status === 404) {
       await client.request({
         url: `${GOOGLE_WALLET_BASE}/loyaltyClass`,
         method: "POST",
-        data: loyaltyClass,
+        data: {
+          id: classId,
+          issuerName: shop.name,
+          programName: shop.name,
+          programLogo,
+          rewardsTierLabel: "Visites",
+          rewardsTier: "Fidélité",
+          reviewStatus: "UNDER_REVIEW",
+          hexBackgroundColor: primaryColor,
+        },
       });
     } else {
       throw err;
@@ -77,7 +89,8 @@ export async function upsertLoyaltyClass(shop: Shop) {
 export async function generateGoogleWalletUrl(
   customer: CustomerForWallet,
   shop: Shop,
-  visitCount: number
+  visitCount: number,
+  activeVoucherLabel?: string | null
 ): Promise<string> {
   const serviceAccount = getServiceAccount();
   const auth = getGoogleAuth();
@@ -85,7 +98,29 @@ export async function generateGoogleWalletUrl(
   const classId = `${ISSUER_ID}.${shop.id}`;
   const objectId = `${ISSUER_ID}.${customer.id}`;
   const threshold = shop.visit_reward_threshold ?? 10;
+  const themeJson = shop.theme as Record<string, unknown> | null;
+  const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
+  const primaryColor = (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e";
+  const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
+
+  const textModulesData: { header: string; body: string; id: string }[] = [];
+
+  if (activeVoucherLabel) {
+    textModulesData.push({
+      header: "🎁 Cadeau disponible",
+      body: activeVoucherLabel,
+      id: "active_voucher",
+    });
+  }
+
+  textModulesData.push({
+    header: isRewardReady ? "Remise disponible !" : "Prochaine récompense",
+    body: isRewardReady
+      ? `Présentez ce pass en boutique pour votre remise -${discountPct}%`
+      : `Plus que ${remaining} visite${remaining > 1 ? "s" : ""} avant votre remise -${discountPct}%`,
+    id: "reward_info",
+  });
 
   const loyaltyObject = {
     id: objectId,
@@ -96,30 +131,18 @@ export async function generateGoogleWalletUrl(
     loyaltyPoints: {
       balance: {
         string: isRewardReady
-          ? "REMISE -20%"
+          ? `REMISE -${discountPct}%`
           : `${visitCount} visite${visitCount > 1 ? "s" : ""}`,
       },
       label: isRewardReady ? "Remise disponible !" : "Fidélité",
     },
-    textModulesData: [
-      {
-        header: "Prochaine récompense",
-        body: isRewardReady
-          ? "Présentez ce pass en boutique pour votre remise -20%"
-          : `Plus que ${threshold - (visitCount % threshold)} visite${threshold - (visitCount % threshold) > 1 ? "s" : ""} avant votre remise`,
-        id: "reward_info",
-      },
-      {
-        header: "Propulsé par",
-        body: "Récurrence — hooklab.fr",
-        id: "powered_by",
-      },
-    ],
+    textModulesData,
     barcode: {
       type: "QR_CODE",
       value: customer.id,
       alternateText: customer.id.substring(0, 8).toUpperCase(),
     },
+    hexBackgroundColor: primaryColor,
   };
 
   // Upsert de l'objet Wallet
@@ -170,18 +193,39 @@ export async function generateGoogleWalletUrl(
 }
 
 /**
- * Met à jour uniquement le solde de points d'un LoyaltyObject existant.
+ * Met à jour le solde de points, le texte et le cadeau actif d'un LoyaltyObject.
  */
 export async function updateGoogleWalletPoints(
   customerId: string,
   _shopId: string,
   visitCount: number,
-  threshold = 10
+  threshold = 10,
+  discountPct = 20,
+  activeVoucherLabel?: string | null
 ) {
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const objectId = `${ISSUER_ID}.${customerId}`;
+  const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
+
+  const textModulesData: { header: string; body: string; id: string }[] = [];
+
+  if (activeVoucherLabel) {
+    textModulesData.push({
+      header: "🎁 Cadeau disponible",
+      body: activeVoucherLabel,
+      id: "active_voucher",
+    });
+  }
+
+  textModulesData.push({
+    header: isRewardReady ? "Remise disponible !" : "Prochaine récompense",
+    body: isRewardReady
+      ? `Présentez ce pass en boutique pour votre remise -${discountPct}%`
+      : `Plus que ${remaining} visite${remaining > 1 ? "s" : ""} avant votre remise -${discountPct}%`,
+    id: "reward_info",
+  });
 
   await client.request({
     url: `${GOOGLE_WALLET_BASE}/loyaltyObject/${objectId}`,
@@ -190,11 +234,12 @@ export async function updateGoogleWalletPoints(
       loyaltyPoints: {
         balance: {
           string: isRewardReady
-            ? "REMISE -20%"
+            ? `REMISE -${discountPct}%`
             : `${visitCount} visite${visitCount > 1 ? "s" : ""}`,
         },
         label: isRewardReady ? "Remise disponible !" : "Fidélité",
       },
+      textModulesData,
     },
   });
 }
