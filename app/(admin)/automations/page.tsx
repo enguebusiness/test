@@ -53,7 +53,7 @@ function ChannelPicker({
   return (
     <div>
       <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        Canal d'envoi
+        Par quel moyen ?
       </label>
       <div className="grid grid-cols-2 gap-2">
         {(["email", "push"] as const).map((ch) => {
@@ -63,8 +63,8 @@ function ChannelPicker({
           const sub = ch === "email"
             ? `${emailCount} clientes`
             : pushCount === 0
-              ? "Aucun wallet actif"
-              : `${pushCount} avec wallet`;
+              ? "Aucune notification activée"
+              : `${pushCount} avec notif activée`;
           const Icon = ch === "email" ? Mail : Bell;
           return (
             <button
@@ -93,7 +93,7 @@ function ChannelPicker({
       </div>
       {value === "push" && pushCount > 0 && (
         <p className="mt-1.5 text-[10px]" style={{ color: T.textTer }}>
-          Envoyé uniquement aux clientes avec wallet Apple, Google Wallet ou push web actif.
+          Envoyé uniquement aux clientes qui ont activé les notifications (wallet ou application).
         </p>
       )}
     </div>
@@ -153,10 +153,10 @@ export default function AutomationsPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-black" style={{ color: T.text, letterSpacing: "-0.03em" }}>
-            Marketing Automatisé
+            Pilote automatique
           </h1>
           <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
-            Emails ou push déclenchés automatiquement selon l'activité
+            Activez une fois — Récurrence envoie les messages à votre place
           </p>
         </div>
         <button
@@ -166,26 +166,26 @@ export default function AutomationsPage() {
           style={{ background: saved ? "#E8FAF0" : T.accentLight, color: saved ? "#15803D" : T.accent }}
         >
           <Save className="h-4 w-4" />
-          {isPending ? "Enregistrement…" : saved ? "Enregistré ✓" : "Enregistrer"}
+          {isPending ? "Sauvegarde…" : saved ? "Sauvegardé" : "Sauvegarder"}
         </button>
       </div>
 
       {/* Stats bar */}
       <div className="grid grid-cols-3 gap-3">
         <StatChip icon={<RefreshCw className="h-4 w-4" />} iconBg="#FFF9E6" iconColor="#F59E0B"
-          value={stats.inactiveCount} label="inactives > 30j" />
+          value={stats.inactiveCount} label="absentes depuis 30j" />
         <StatChip icon={<Cake className="h-4 w-4" />} iconBg="#FFF0F6" iconColor="#EC4899"
-          value={stats.withBirthdateCount} label="avec anniversaire" />
+          value={stats.withBirthdateCount} label="anniversaires connus" />
         <StatChip icon={<Bell className="h-4 w-4" />} iconBg={T.accentLight} iconColor={T.accent}
-          value={stats.pushSegmentCount} label="avec wallet actif" />
+          value={stats.pushSegmentCount} label="notifs téléphone actives" />
       </div>
 
       {/* Re-engagement */}
       <AutomationBlock
         icon={<RefreshCw className="h-5 w-5" />}
         iconBg="#FFF9E6" iconColor="#F59E0B"
-        title="Réactivation clients"
-        description="Message aux clientes inactives depuis X jours"
+        title="Rappeler les clientes perdues"
+        description="Envoie un message quand une cliente n'est plus venue"
         enabled={config.reengagement_enabled}
         onToggle={(v) => update("reengagement_enabled", v)}
       >
@@ -198,7 +198,7 @@ export default function AutomationsPage() {
           />
           <div>
             <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-              Délai d'inactivité (jours)
+              Contacter après combien de jours d'absence ?
             </label>
             <div className="flex items-center gap-3">
               <input
@@ -234,8 +234,8 @@ export default function AutomationsPage() {
       <AutomationBlock
         icon={<Cake className="h-5 w-5" />}
         iconBg="#FFF0F6" iconColor="#EC4899"
-        title="Email d'anniversaire"
-        description="Message le jour de l'anniversaire de la cliente"
+        title="Souhaiter les anniversaires"
+        description="Message automatique le jour J — sans rien faire"
         enabled={config.birthday_enabled}
         onToggle={(v) => update("birthday_enabled", v)}
       >
@@ -273,7 +273,7 @@ export default function AutomationsPage() {
         style={{ background: T.accentLight, border: "1px solid #C7CCFF" }}>
         <Bot className="h-4 w-4 shrink-0 mt-0.5" style={{ color: T.accent }} />
         <p className="text-xs leading-relaxed" style={{ color: "#3730A3" }}>
-          Envois à 10h chaque matin. Chaque cliente ne reçoit le message de réactivation qu'une fois par période. Les anniversaires : une fois par an. Le segment push inclut les clientes avec wallet Apple, Google Wallet ou push web installé.
+          Les messages partent à 10h du matin. Chaque cliente ne reçoit le message "absence" qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications s'affichent sur les téléphones des clientes qui ont leur wallet ou l'appli installée.
         </p>
       </div>
     </div>

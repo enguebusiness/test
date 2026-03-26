@@ -43,7 +43,7 @@ export default async function CustomersPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Base clients</h1>
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Mes clientes</h1>
         <div className="flex items-center gap-2">
           <a
             href="/api/customers/export"

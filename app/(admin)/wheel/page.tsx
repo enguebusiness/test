@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
-import { Plus, Dices, Send, FileText, Trash2, ChevronRight } from "lucide-react";
+import { Plus, Dices, Send, FileText, Trash2, ChevronRight, Target } from "lucide-react";
 import { WheelForm } from "./WheelForm";
 
 interface Campaign {
@@ -151,7 +151,7 @@ export default function WheelPage() {
                             <Send className="h-3 w-3" />
                             {c.sent_count} envois
                           </span>
-                          <span>🎯 {c.winsCount} tours joués</span>
+                          <span className="flex items-center gap-1"><Target className="h-3 w-3" /> {c.winsCount} tours joués</span>
                         </>
                       )}
                       <span>{date}</span>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition, useMemo } from "react";
+import React, { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square, MapPin } from "lucide-react";
+import { Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square, MapPin, Zap, Package, Star, Coffee, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Customer {
@@ -42,42 +42,42 @@ const inputStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: 
 // ─── Modèles flash ────────────────────────────────────────────────────────────
 
 const FLASH_TEMPLATES: {
-  emoji: string;
+  icon: React.ReactNode;
   label: string;
   title: string;
   message: string;
   channel: Channel;
 }[] = [
   {
-    emoji: "⚡",
+    icon: <Zap className="h-4 w-4" />,
     label: "Journée flash",
     title: "Offre flash — aujourd'hui seulement",
     message: "Bonsoir ! Une offre surprise vous attend en boutique aujourd'hui. Profitez-en, c'est limité.",
     channel: "push",
   },
   {
-    emoji: "📦",
+    icon: <Package className="h-4 w-4" />,
     label: "Nouvel arrivage",
     title: "Nouvel arrivage — avant-première",
     message: "Notre dernier arrivage vient d'arriver. En tant que cliente fidèle, vous avez accès en avant-première dès maintenant.",
     channel: "push",
   },
   {
-    emoji: "🎉",
+    icon: <Star className="h-4 w-4" />,
     label: "Événement privé",
     title: "Vous êtes invitée",
     message: "Un événement privé réservé à nos meilleures clientes se tient bientôt. On serait ravies de vous y voir.",
     channel: "both",
   },
   {
-    emoji: "☕",
+    icon: <Coffee className="h-4 w-4" />,
     label: "Surprise du jour",
     title: "Une surprise vous attend",
     message: "Passez nous voir aujourd'hui — on a quelque chose de spécial pour vous.",
     channel: "push",
   },
   {
-    emoji: "✨",
+    icon: <Sparkles className="h-4 w-4" />,
     label: "Accès prioritaire",
     title: "Accès prioritaire — nouvelles pièces",
     message: "Avant l'ouverture au grand public, découvrez nos nouvelles pièces en exclusivité. Réservé à nos fidèles.",
@@ -406,7 +406,7 @@ export function CampaignForm({
             className="mt-2 text-xs underline underline-offset-2"
             style={{ color: "#34C759" }}
           >
-            Nouvelle campagne
+            Nouveau message
           </button>
         </div>
       ) : (
@@ -416,7 +416,7 @@ export function CampaignForm({
             {/* Modèles flash */}
             <div>
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-                Modèles rapides
+                Commencer avec un modèle
               </p>
               <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
                 {FLASH_TEMPLATES.map((t) => (
@@ -427,7 +427,7 @@ export function CampaignForm({
                     className="flex shrink-0 flex-col items-start gap-1 rounded-xl px-3.5 py-3 text-left transition-all hover:bg-[#F2F2F7] active:scale-95"
                     style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", minWidth: 120 }}
                   >
-                    <span className="text-lg leading-none">{t.emoji}</span>
+                    <span style={{ color: "#5865F2" }}>{t.icon}</span>
                     <span className="text-[11px] font-medium" style={{ color: T.textSec }}>{t.label}</span>
                   </button>
                 ))}
@@ -437,7 +437,7 @@ export function CampaignForm({
             {/* Titre */}
             <div>
               <label className="block text-[10px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: T.textQ }}>
-                Titre / Objet
+                Titre de votre message
               </label>
               <input
                 value={title}
@@ -466,7 +466,7 @@ export function CampaignForm({
 
             {/* Canal */}
             <div>
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Canal</p>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Comment envoyer ?</p>
               <div className="flex gap-2">
                 {(["email", "push", "both"] as Channel[]).map((c) => (
                   <button
@@ -475,7 +475,7 @@ export function CampaignForm({
                     className="rounded-xl px-3 py-1.5 text-xs font-medium transition-all"
                     style={channel === c ? chipActive : chipInactive}
                   >
-                    {c === "email" ? "Email" : c === "push" ? "Notification" : "Les deux"}
+                    {c === "email" ? "Par email" : c === "push" ? "Sur le téléphone" : "Email + Téléphone"}
                   </button>
                 ))}
               </div>
@@ -484,13 +484,13 @@ export function CampaignForm({
             {/* ── Audience ── */}
             <div className="rounded-2xl p-4 space-y-4" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
               <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-                Audience cible
+                À qui envoyer ?
               </p>
 
               {/* Segments */}
               {segments.length > 0 && (
                 <div>
-                  <p className="mb-2 text-[10px]" style={{ color: T.textTer }}>Segments prédéfinis</p>
+                  <p className="mb-2 text-[10px]" style={{ color: T.textTer }}>Groupes suggérés</p>
                   <div className="flex flex-wrap gap-2">
                     {segments.map((seg) => (
                       <button
@@ -543,7 +543,7 @@ export function CampaignForm({
                       className="mt-2 text-xs underline underline-offset-2 disabled:opacity-50"
                       style={{ color: T.accent }}
                     >
-                      {loadingPreview ? "Calcul…" : "Estimer l'audience"}
+                      {loadingPreview ? "Calcul…" : "Voir combien vont le recevoir"}
                     </button>
                   )}
                 </div>
@@ -554,7 +554,7 @@ export function CampaignForm({
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <Tag className="h-3 w-3" style={{ color: T.textQ }} />
-                    <p className="text-[10px]" style={{ color: T.textTer }}>Par catégorie</p>
+                    <p className="text-[10px]" style={{ color: T.textTer }}>Par type d'achat</p>
                   </div>
 
                   {/* Filtre parent */}
@@ -633,7 +633,7 @@ export function CampaignForm({
                       className="text-xs underline underline-offset-2 disabled:opacity-50"
                       style={{ color: T.accent }}
                     >
-                      {loadingPreview ? "Calcul…" : "Estimer l'audience"}
+                      {loadingPreview ? "Calcul…" : "Voir combien vont le recevoir"}
                     </button>
                   )}
                 </div>
@@ -644,13 +644,13 @@ export function CampaignForm({
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <Users className="h-3 w-3" style={{ color: T.textQ }} />
-                    <p className="text-[10px]" style={{ color: T.textTer }}>Sélection individuelle</p>
+                    <p className="text-[10px]" style={{ color: T.textTer }}>Choisir des clientes une par une</p>
                     {hasIndividualSelection && (
                       <span
                         className="ml-auto rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
                         style={{ background: T.accentLight, color: T.accent, border: "1px solid #C7CCFF" }}
                       >
-                        Actif — segments ignorés
+                        Mode individuel actif
                       </span>
                     )}
                   </div>
@@ -697,7 +697,7 @@ export function CampaignForm({
               ) : (
                 <Send className="h-4 w-4" />
               )}
-              Envoyer la campagne
+              Envoyer maintenant
             </button>
           </div>
 

@@ -107,16 +107,27 @@ export default async function MarketingPage() {
 
   const segments = [
     { id: "sleeping", label: "Clientes endormies", description: "Aucune visite depuis +60 jours", count: sleepingCount, type: "sleeping" as const },
-    { id: "almost_reward", label: "Presque récompensées", description: "À 1 visite d'un bon -20%", count: almostRewardCount, type: "almost_reward" as const },
+    { id: "almost_reward", label: "Presque récompensées", description: "À 1 visite d'obtenir leur bon de réduction", count: almostRewardCount, type: "almost_reward" as const },
   ];
 
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Campagnes</h1>
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Envoyer un message</h1>
         <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
-          {totalAudience} cliente{totalAudience > 1 ? "s" : ""} dans votre audience
+          {totalAudience} cliente{totalAudience > 1 ? "s" : ""} peuvent recevoir vos messages
         </p>
+      </div>
+
+      {/* Guide intro */}
+      <div className="rounded-2xl px-4 py-3 flex items-start gap-3" style={{ background: "#EEF0FF", border: "1px solid #C7CCFF" }}>
+        <Sparkles className="h-4 w-4 shrink-0 mt-0.5" style={{ color: "#5865F2" }} />
+        <div>
+          <p className="text-sm font-semibold" style={{ color: "#3730A3" }}>Comment ça marche ?</p>
+          <p className="text-xs mt-0.5 leading-relaxed" style={{ color: "#4338CA" }}>
+            Écrivez un message, choisissez à qui l'envoyer, et cliquez Envoyer. Vos clientes reçoivent un email ou une notification sur leur téléphone. C'est tout.
+          </p>
+        </div>
       </div>
 
       {/* Segments Or */}
@@ -124,7 +135,7 @@ export default async function MarketingPage() {
         <div className="mb-4 flex items-center gap-2">
           <Sparkles className="h-3.5 w-3.5" style={{ color: "#FF9500" }} />
           <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Segments Or — Recommandés
+            À qui écrire maintenant ?
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -148,7 +159,7 @@ export default async function MarketingPage() {
       {predictions.length > 0 && (
         <div>
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Insights — Habitudes d'achat
+            Ce que vos clientes achètent
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {predictions.map((p) => (
@@ -188,7 +199,7 @@ export default async function MarketingPage() {
       {/* Nouvelle campagne */}
       <div>
         <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-          Nouvelle campagne
+          Composer votre message
         </p>
         <CampaignForm
           shopId={shopId}
@@ -204,7 +215,7 @@ export default async function MarketingPage() {
       {campaigns.length > 0 && (
         <div>
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Historique
+            Messages déjà envoyés
           </p>
           <div className="bento-card overflow-hidden">
             {campaigns.map((c, idx) => (
@@ -223,7 +234,7 @@ export default async function MarketingPage() {
                         ? { background: "#E8FAF0", color: "#15803D" }
                         : { background: "#F2F2F7", color: T.textTer }}
                     >
-                      {c.status === "sent" ? "Envoyée" : "Brouillon"}
+                      {c.status === "sent" ? "Envoyé" : "Brouillon"}
                     </span>
                     {(c.target_tags as string[] | null)?.length && (
                       <span className="text-[10px]" style={{ color: T.textQ }}>
