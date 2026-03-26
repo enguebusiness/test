@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
+  Home,
   Users,
   Tag,
   Megaphone,
@@ -28,17 +28,51 @@ interface AdminSidebarProps {
   isMultiShop?: boolean;
 }
 
-const navItems = [
-  { href: "/admin/dashboard", label: "Vue d'ensemble", icon: LayoutDashboard },
-  { href: "/admin/customers", label: "Base clients", icon: Users },
-  { href: "/admin/vouchers", label: "Bons de réduction", icon: Tag },
-  { href: "/admin/marketing", label: "Campagnes", icon: Megaphone },
-  { href: "/admin/wheel", label: "Roue Fortune", icon: Dices },
-  { href: "/admin/automations", label: "Automatisations", icon: Bot },
-  { href: "/admin/referral", label: "Parrainage", icon: Share2 },
-  { href: "/admin/settings", label: "Configuration", icon: Settings },
-  { href: "/admin/audit", label: "Audit", icon: Shield },
+// ─── Structure groupée ────────────────────────────────────────────────────────
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+type NavGroup = {
+  section?: string;
+  items: NavItem[];
+};
+
+const navGroups: NavGroup[] = [
+  {
+    items: [
+      { href: "/admin/dashboard",   label: "Accueil",       icon: Home  },
+      { href: "/admin/customers",   label: "Mes clientes",  icon: Users },
+    ],
+  },
+  {
+    section: "Communiquer",
+    items: [
+      { href: "/admin/marketing",    label: "Campagnes",      icon: Megaphone },
+      { href: "/admin/automations",  label: "Messages auto",  icon: Bot       },
+    ],
+  },
+  {
+    section: "Récompenser",
+    items: [
+      { href: "/admin/vouchers",   label: "Remises",    icon: Tag   },
+      { href: "/admin/wheel",      label: "Roue",       icon: Dices },
+      { href: "/admin/referral",   label: "Parrainage", icon: Share2 },
+    ],
+  },
+  {
+    section: "Gérer",
+    items: [
+      { href: "/admin/settings", label: "Réglages", icon: Settings },
+      { href: "/admin/audit",    label: "Audit",     icon: Shield   },
+    ],
+  },
 ];
+
+// ─── Component ────────────────────────────────────────────────────────────────
 
 export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0, isMultiShop = false }: AdminSidebarProps) {
   const pathname = usePathname();
@@ -55,6 +89,54 @@ export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/shop-select");
   };
+
+  function isActive(href: string) {
+    return pathname === href || (href !== "/admin/dashboard" && pathname.startsWith(href));
+  }
+
+  function NavLink({ href, label, icon: Icon }: NavItem) {
+    const active = isActive(href);
+    return (
+      <Link
+        href={href}
+        className={cn(
+          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
+          active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
+        )}
+        style={active ? { background: "#EEF0FF" } : undefined}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        {label}
+      </Link>
+    );
+  }
+
+  function BadgeLink({
+    href, label, icon: Icon, count, badgeBg, badgeColor,
+  }: NavItem & { count: number; badgeBg: string; badgeColor: string }) {
+    const active = isActive(href);
+    return (
+      <Link
+        href={href}
+        className={cn(
+          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
+          active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
+        )}
+        style={active ? { background: "#EEF0FF" } : undefined}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        <span className="flex-1">{label}</span>
+        {count > 0 && (
+          <span
+            className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold"
+            style={{ background: badgeBg, color: badgeColor }}
+          >
+            {count}
+          </span>
+        )}
+      </Link>
+    );
+  }
 
   return (
     <aside
@@ -95,85 +177,52 @@ export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0
         </button>
       )}
 
-      {/* Navigation */}
-      <nav className="flex flex-1 flex-col gap-0.5 px-3 py-4">
-        {navItems.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || (href !== "/admin/dashboard" && pathname.startsWith(href));
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={cn(
-                "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
-                active
-                  ? "text-[#5865F2]"
-                  : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
-              )}
-              style={active ? { background: "#EEF0FF" } : undefined}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </Link>
-          );
-        })}
-
-        {/* Récompenses personnalisées avec badge */}
-        {(() => {
-          const href = "/admin/custom-promos";
-          const active = pathname.startsWith(href);
-          return (
-            <Link
-              href={href}
-              className={cn(
-                "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
-                active
-                  ? "text-[#5865F2]"
-                  : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
-              )}
-              style={active ? { background: "#EEF0FF" } : undefined}
-            >
-              <Gift className="h-4 w-4 shrink-0" />
-              <span className="flex-1">Récompenses</span>
-              {pendingPromos > 0 && (
-                <span
-                  className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold"
-                  style={{ background: "#FFF3E0", color: "#FF9500" }}
+      {/* Navigation groupée */}
+      <nav className="flex flex-1 flex-col px-3 py-3 gap-0">
+        {navGroups.map((group, gi) => (
+          <div key={gi}>
+            {/* Séparateur + titre de section */}
+            {group.section && (
+              <div className="mt-3 mb-1 px-3">
+                <p
+                  className="text-[9px] font-bold uppercase tracking-widest"
+                  style={{ color: "#C7C7CC" }}
                 >
-                  {pendingPromos}
-                </span>
-              )}
-            </Link>
-          );
-        })()}
+                  {group.section}
+                </p>
+              </div>
+            )}
+            <div className="flex flex-col gap-0.5">
+              {group.items.map((item) => (
+                <NavLink key={item.href} {...item} />
+              ))}
+            </div>
+          </div>
+        ))}
 
-        {/* Demandes de suppression avec badge */}
-        {(() => {
-          const href = "/admin/deletion-requests";
-          const active = pathname.startsWith(href);
-          return (
-            <Link
-              href={href}
-              className={cn(
-                "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
-                active
-                  ? "text-[#5865F2]"
-                  : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
-              )}
-              style={active ? { background: "#EEF0FF" } : undefined}
-            >
-              <Trash2 className="h-4 w-4 shrink-0" />
-              <span className="flex-1">Suppressions</span>
-              {pendingDeletions > 0 && (
-                <span
-                  className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold"
-                  style={{ background: "#FFE5E5", color: "#FF3B30" }}
-                >
-                  {pendingDeletions}
-                </span>
-              )}
-            </Link>
-          );
-        })()}
+        {/* Récompenses personnalisées (avec badge) — section Récompenser */}
+        <div className="mt-0.5">
+          <BadgeLink
+            href="/admin/custom-promos"
+            label="Cadeaux sur-mesure"
+            icon={Gift}
+            count={pendingPromos}
+            badgeBg="#FFF3E0"
+            badgeColor="#FF9500"
+          />
+        </div>
+
+        {/* Demandes de suppression (avec badge) — section Gérer */}
+        <div className="mt-0.5">
+          <BadgeLink
+            href="/admin/deletion-requests"
+            label="Suppressions"
+            icon={Trash2}
+            count={pendingDeletions}
+            badgeBg="#FFE5E5"
+            badgeColor="#FF3B30"
+          />
+        </div>
       </nav>
 
       {/* Déconnexion */}

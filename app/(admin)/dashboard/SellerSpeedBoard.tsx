@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices, Gem, Dumbbell, Shirt, ShoppingBag, Tag } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -75,21 +75,23 @@ const SPEND_RANGES = [
   { value: "200+",    label: "200€ +"   },
 ] as const;
 
-function getTagEmoji(tag: string): string {
+function TagIcon({ tag, active }: { tag: string; active: boolean }) {
   const t = tag.toLowerCase();
-  if (/haut|top|shirt|pull|chemise|t-shirt|tshirt|blouse/.test(t)) return "👕";
-  if (/robe|combinaison/.test(t)) return "👗";
-  if (/bas|pantalon|jean|short|jupe/.test(t)) return "👖";
-  if (/veste|manteau|blouson|cardigan|parka/.test(t)) return "🧥";
-  if (/chaussure|botte|sneaker|escarpin|ballerine/.test(t)) return "👟";
-  if (/sac|maroquin|pochette|cabas/.test(t)) return "👜";
-  if (/bijou|collier|bracelet|bague|montre/.test(t)) return "💍";
-  if (/accessoire|ceinture|foulard|écharpe|chapeau/.test(t)) return "🧣";
-  if (/parfum|beauté|cosmétique|maquillage|soin/.test(t)) return "💄";
-  if (/cadeau|gift|carte/.test(t)) return "🎁";
-  if (/lingerie|sous-vêtement/.test(t)) return "👙";
-  if (/sport|yoga|fitness/.test(t)) return "🏋️";
-  return "🛍️";
+  const cl = "h-4 w-4 shrink-0";
+  const color = active ? "#FFFFFF" : "#8E8E93";
+  if (/haut|top|shirt|pull|chemise|t-shirt|tshirt|blouse|veste|manteau|blouson|cardigan|parka|robe|combinaison|lingerie|sous-vêtement/.test(t))
+    return <Shirt className={cl} style={{ color }} />;
+  if (/bijou|collier|bracelet|bague|montre/.test(t))
+    return <Gem className={cl} style={{ color }} />;
+  if (/sport|yoga|fitness/.test(t))
+    return <Dumbbell className={cl} style={{ color }} />;
+  if (/parfum|beauté|cosmétique|maquillage|soin/.test(t))
+    return <Sparkles className={cl} style={{ color }} />;
+  if (/cadeau|gift|carte/.test(t))
+    return <Gift className={cl} style={{ color }} />;
+  if (/sac|maroquin|pochette|cabas/.test(t))
+    return <ShoppingBag className={cl} style={{ color }} />;
+  return <Tag className={cl} style={{ color }} />;
 }
 
 // ─── Tag tree ────────────────────────────────────────────────────────────────
@@ -376,7 +378,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   if (visitState.status === "success" && visitState.isReward) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center" style={{ background: "#FFF9E6" }}>
-        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full text-5xl" style={{ background: "#FDE68A" }}>🎉</div>
+        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full" style={{ background: "#FDE68A" }}>
+          <Sparkles className="h-12 w-12" style={{ color: "#92610A" }} />
+        </div>
         <h1 className="mb-2 text-3xl font-black" style={{ color: "#92610A" }}>Récompense<br />débloquée !</h1>
         <p className="mb-12" style={{ color: "#B45309" }}>{visitState.visitCount} visites — le bon a été envoyé.</p>
         <button
@@ -539,7 +543,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   {/* Bon de réduction fidélité */}
                   {voucher && (
                     <div>
-                      <span className="mb-1 block text-2xl">🎁</span>
+                      <Gift className="mb-2 h-5 w-5" style={{ color: "#FF6B00" }} />
                       <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
                       {isConfirmingVoucher ? (
                         <div className="space-y-2">
@@ -690,7 +694,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                             className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all active:scale-95"
                             style={{ background: active ? "#5865F2" : "#F8F9FA", border: active ? "none" : "1px solid #EBEBED" }}
                           >
-                            <span className="text-lg leading-none shrink-0">{getTagEmoji(parent)}</span>
+                            <TagIcon tag={parent} active={active} />
                             <span className="flex-1 truncate text-[11px] font-bold leading-tight" style={{ color: active ? "#FFFFFF" : "#1C1C1E" }}>{parent}</span>
                             {children.length > 0 && (
                               <ChevronRight className="h-3 w-3 shrink-0" style={{ color: active ? "rgba(255,255,255,0.5)" : "#AEAEB2" }} />
