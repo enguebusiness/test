@@ -33,11 +33,22 @@ export async function upsertLoyaltyClass(shop: Shop) {
   const themeJson = shop.theme as Record<string, unknown> | null;
   const primaryColor = (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e";
 
-  const programLogo = {
-    sourceUri: {
-      uri: `${process.env.NEXT_PUBLIC_APP_URL}/icons/icon-192x192.png`,
-    },
-    contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+  const themeJson2 = shop.theme as Record<string, unknown> | null;
+  const logoUrl = (themeJson2?.logoUrl as string | undefined) ?? null;
+  const programLogo = logoUrl
+    ? {
+        sourceUri: { uri: logoUrl },
+        contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+      }
+    : undefined;
+
+  const classBase = {
+    issuerName: shop.name,
+    programName: shop.name,
+    ...(programLogo && { programLogo }),
+    rewardsTierLabel: "Visites",
+    rewardsTier: "Fidélité",
+    hexBackgroundColor: primaryColor,
   };
 
   try {
@@ -49,30 +60,14 @@ export async function upsertLoyaltyClass(shop: Shop) {
     await client.request({
       url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
       method: "PATCH",
-      data: {
-        issuerName: shop.name,
-        programName: shop.name,
-        programLogo,
-        rewardsTierLabel: "Visites",
-        rewardsTier: "Fidélité",
-        hexBackgroundColor: primaryColor,
-      },
+      data: classBase,
     });
   } catch (err: any) {
     if (err?.response?.status === 404) {
       await client.request({
         url: `${GOOGLE_WALLET_BASE}/loyaltyClass`,
         method: "POST",
-        data: {
-          id: classId,
-          issuerName: shop.name,
-          programName: shop.name,
-          programLogo,
-          rewardsTierLabel: "Visites",
-          rewardsTier: "Fidélité",
-          reviewStatus: "UNDER_REVIEW",
-          hexBackgroundColor: primaryColor,
-        },
+        data: { id: classId, ...classBase, reviewStatus: "UNDER_REVIEW" },
       });
     } else {
       throw err;
