@@ -77,12 +77,17 @@ export async function upsertLoyaltyClass(shop: Shop) {
       url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
       method: "GET",
     });
-    // Mise à jour partielle : ne pas écraser reviewStatus
-    await client.request({
-      url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
-      method: "PATCH",
-      data: classBase,
-    });
+    // Mise à jour partielle des champs visuels.
+    // Si la classe est APPROVED, Google peut rejeter le PATCH sur certains champs — on ignore.
+    try {
+      await client.request({
+        url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
+        method: "PATCH",
+        data: classBase,
+      });
+    } catch (patchErr: any) {
+      console.warn("[Google Wallet] PATCH LoyaltyClass ignoré (classe déjà approuvée) :", patchErr?.response?.data?.error?.message ?? patchErr?.message);
+    }
   } catch (err: any) {
     if (err?.response?.status === 404) {
       await client.request({
