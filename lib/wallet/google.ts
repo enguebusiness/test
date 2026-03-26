@@ -77,17 +77,19 @@ export async function upsertLoyaltyClass(shop: Shop) {
       url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
       method: "GET",
     });
-    // Mise à jour partielle des champs visuels.
-    // Si la classe est APPROVED, Google peut rejeter le PATCH sur certains champs — on ignore.
-    try {
-      await client.request({
-        url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
-        method: "PATCH",
-        data: classBase,
-      });
-    } catch (patchErr: any) {
-      console.warn("[Google Wallet] PATCH LoyaltyClass ignoré (classe déjà approuvée) :", patchErr?.response?.data?.error?.message ?? patchErr?.message);
-    }
+    // Mise à jour des champs visuels uniquement (hexBackgroundColor, programLogo, heroImage).
+    // Ne pas envoyer programName/issuerName/rewardsTier* → déclenche une re-révision sur
+    // une classe APPROVED et retourne "Invalid review status Optional[APPROVED]".
+    const visualPatch: Record<string, unknown> = {
+      hexBackgroundColor: classBase.hexBackgroundColor,
+      programLogo: classBase.programLogo,
+    };
+    if (classBase.heroImage) visualPatch.heroImage = classBase.heroImage;
+    await client.request({
+      url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
+      method: "PATCH",
+      data: visualPatch,
+    });
   } catch (err: any) {
     if (err?.response?.status === 404) {
       await client.request({
@@ -233,7 +235,8 @@ export async function updateGoogleWalletPoints(
   visitCount: number,
   threshold = 10,
   discountPct = 20,
-  activeVoucherLabel?: string | null
+  activeVoucherLabel?: string | null,
+  bgColor?: string | null
 ) {
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
@@ -258,19 +261,22 @@ export async function updateGoogleWalletPoints(
     id: "reward_info",
   });
 
+  const patchData: Record<string, unknown> = {
+    loyaltyPoints: {
+      balance: {
+        string: isRewardReady
+          ? `REMISE -${discountPct}%`
+          : `${visitCount} visite${visitCount > 1 ? "s" : ""}`,
+      },
+      label: isRewardReady ? "Remise disponible !" : "Fidélité",
+    },
+    textModulesData,
+  };
+  if (bgColor) patchData.hexBackgroundColor = bgColor;
+
   await client.request({
     url: `${GOOGLE_WALLET_BASE}/loyaltyObject/${objectId}`,
     method: "PATCH",
-    data: {
-      loyaltyPoints: {
-        balance: {
-          string: isRewardReady
-            ? `REMISE -${discountPct}%`
-            : `${visitCount} visite${visitCount > 1 ? "s" : ""}`,
-        },
-        label: isRewardReady ? "Remise disponible !" : "Fidélité",
-      },
-      textModulesData,
-    },
+    data: patchData,
   });
 }

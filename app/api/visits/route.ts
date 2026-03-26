@@ -120,8 +120,10 @@ export async function POST(request: NextRequest) {
     // ─── Google Wallet ────────────────────────────────────────────────────────
     if (customer.google_wallet_object_id) {
       (async () => {
+        const s = shop as any;
         const themeJson = shop.theme as Record<string, unknown> | null;
         const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
+        const bgColor = (s.wallet_bg_color as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? null;
         const { data: v } = await admin
           .from("vouchers")
           .select("discount_pct, reward_label")
@@ -134,7 +136,7 @@ export async function POST(request: NextRequest) {
         const voucherLabel = v
           ? (v.discount_pct > 0 ? `-${v.discount_pct}% de réduction` : v.reward_label ?? "Cadeau offert")
           : null;
-        await updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold, discountPct, voucherLabel);
+        await updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor);
       })().catch(console.error);
     }
 
