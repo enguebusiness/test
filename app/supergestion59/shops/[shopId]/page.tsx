@@ -4,6 +4,7 @@ import { formatDateShort } from "@/lib/utils";
 import Link from "next/link";
 import { ShopDetailActions } from "./ShopDetailActions";
 import { WalletDesignForm } from "./WalletDesignForm";
+import { Download } from "lucide-react";
 
 interface PageProps {
   params: Promise<{ shopId: string }>;
@@ -50,9 +51,19 @@ export default async function ShopDetailPage({ params }: PageProps) {
           <h1 className="mt-1 text-2xl font-semibold text-white">{shop.name}</h1>
           <p className="text-sm text-gray-500">{shop.admin_email || "Pas encore de compte"}</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${shop.active ? "bg-green-900 text-green-400" : "bg-red-900 text-red-400"}`}>
-          {shop.active ? "Active" : "Suspendue"}
-        </span>
+        <div className="flex items-center gap-2">
+          <a
+            href={`/api/supergestion59/shops/${shopId}/export`}
+            className="flex items-center gap-1.5 rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 hover:border-gray-600 transition-colors"
+            download
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </a>
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${shop.active ? "bg-green-900 text-green-400" : "bg-red-900 text-red-400"}`}>
+            {shop.active ? "Active" : "Suspendue"}
+          </span>
+        </div>
       </div>
 
       {/* Lien d'inscription gérante */}

@@ -4,7 +4,6 @@ import { CustomerSearchBar } from "@/components/admin/CustomerSearchBar";
 import { CustomerRegisterForm } from "./CustomerRegisterForm";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import Link from "next/link";
-import { Download } from "lucide-react";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Clients" };
@@ -44,18 +43,7 @@ export default async function CustomersPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Mes clientes</h1>
-        <div className="flex items-center gap-2">
-          <a
-            href="/api/customers/export"
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all hover:opacity-70"
-            style={{ background: "#F2F2F7", border: T.border, color: T.textTer }}
-            download
-          >
-            <Download className="h-3.5 w-3.5" />
-            Exporter CSV
-          </a>
-          <CustomerRegisterForm shopId={shopId} />
-        </div>
+        <CustomerRegisterForm shopId={shopId} />
       </div>
 
       <CustomerSearchBar shopId={shopId} />

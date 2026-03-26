@@ -8,6 +8,7 @@ interface CreatedResult {
   shopId: string;
   slug: string;
   registrationUrl: string;
+  emailSent: boolean;
 }
 
 export function OnboardingForm() {
@@ -86,7 +87,9 @@ export function OnboardingForm() {
             </button>
           </div>
           <p className="text-xs text-green-600">
-            Envoyez ce lien à la gérante. Il ne fonctionnera qu'une seule fois.
+            {created.emailSent
+              ? `Email d'invitation envoyé à ${adminEmail}.`
+              : "Envoyez ce lien à la gérante. Il ne fonctionnera qu'une seule fois."}
           </p>
         </div>
 

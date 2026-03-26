@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
+import { sendShopInvitationEmail } from "@/lib/email/resend";
 
 // GET — liste toutes les boutiques
 export async function GET() {
@@ -71,9 +72,20 @@ export async function POST(request: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   const registrationUrl = `${appUrl}/register?token=${tokenData.token}`;
 
+  // Envoyer l'email d'invitation si l'email de la gérante est renseigné
+  let emailSent = false;
+  if (adminEmail) {
+    emailSent = await sendShopInvitationEmail({
+      to: adminEmail,
+      shopName: name,
+      registrationUrl,
+    }).then(() => true).catch(() => false);
+  }
+
   return NextResponse.json({
     shopId: shop.id,
     slug: shop.slug,
     registrationUrl,
+    emailSent,
   });
 }

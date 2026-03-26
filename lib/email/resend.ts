@@ -3,6 +3,7 @@ import { render } from "@react-email/render";
 import { WelcomeEmail } from "@/emails/WelcomeEmail";
 import { VoucherEmail } from "@/emails/VoucherEmail";
 import { MonthlyReportEmail } from "@/emails/MonthlyReportEmail";
+import { ShopInvitationEmail } from "@/emails/ShopInvitationEmail";
 
 // Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
 function getResend() {
@@ -89,6 +90,28 @@ interface MonthlyReportParams {
   totalVisits: number;
   vouchersIssued: number;
   vouchersRedeemed: number;
+}
+
+interface ShopInvitationParams {
+  to: string;
+  shopName: string;
+  registrationUrl: string;
+}
+
+export async function sendShopInvitationEmail(params: ShopInvitationParams) {
+  const html = await render(
+    ShopInvitationEmail({
+      shopName: params.shopName,
+      registrationUrl: params.registrationUrl,
+    })
+  );
+
+  return getResend().emails.send({
+    from: getFrom(),
+    to: params.to,
+    subject: `Votre espace ${params.shopName} est prêt — Créez votre accès`,
+    html,
+  });
 }
 
 export async function sendMonthlyReport(params: MonthlyReportParams) {
