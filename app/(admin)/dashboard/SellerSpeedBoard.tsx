@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices, Gem, Dumbbell, Shirt, ShoppingBag, Tag } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -74,25 +74,6 @@ const SPEND_RANGES = [
   { value: "100-200", label: "100–200€" },
   { value: "200+",    label: "200€ +"   },
 ] as const;
-
-function TagIcon({ tag, active }: { tag: string; active: boolean }) {
-  const t = tag.toLowerCase();
-  const cl = "h-4 w-4 shrink-0";
-  const color = active ? "#FFFFFF" : "#8E8E93";
-  if (/haut|top|shirt|pull|chemise|t-shirt|tshirt|blouse|veste|manteau|blouson|cardigan|parka|robe|combinaison|lingerie|sous-vêtement/.test(t))
-    return <Shirt className={cl} style={{ color }} />;
-  if (/bijou|collier|bracelet|bague|montre/.test(t))
-    return <Gem className={cl} style={{ color }} />;
-  if (/sport|yoga|fitness/.test(t))
-    return <Dumbbell className={cl} style={{ color }} />;
-  if (/parfum|beauté|cosmétique|maquillage|soin/.test(t))
-    return <Sparkles className={cl} style={{ color }} />;
-  if (/cadeau|gift|carte/.test(t))
-    return <Gift className={cl} style={{ color }} />;
-  if (/sac|maroquin|pochette|cabas/.test(t))
-    return <ShoppingBag className={cl} style={{ color }} />;
-  return <Tag className={cl} style={{ color }} />;
-}
 
 // ─── Tag tree ────────────────────────────────────────────────────────────────
 
@@ -691,11 +672,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                           <button
                             key={parent}
                             onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
-                            className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all active:scale-95"
+                            className="flex min-h-[44px] items-center justify-between gap-1.5 rounded-2xl px-3 py-2.5 text-left transition-all active:scale-95"
                             style={{ background: active ? "#5865F2" : "#F8F9FA", border: active ? "none" : "1px solid #EBEBED" }}
                           >
-                            <TagIcon tag={parent} active={active} />
-                            <span className="flex-1 truncate text-[11px] font-bold leading-tight" style={{ color: active ? "#FFFFFF" : "#1C1C1E" }}>{parent}</span>
+                            <span className="flex-1 text-[11px] font-bold leading-tight" style={{ color: active ? "#FFFFFF" : "#1C1C1E", wordBreak: "break-word", overflowWrap: "anywhere" }}>{parent}</span>
                             {children.length > 0 && (
                               <ChevronRight className="h-3 w-3 shrink-0" style={{ color: active ? "rgba(255,255,255,0.5)" : "#AEAEB2" }} />
                             )}
