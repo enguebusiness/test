@@ -24,7 +24,7 @@ export default async function AuditPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Journal d'audit</h1>
-        <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>200 dernières opérations enregistrées</p>
+        <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>Historique des dernières actions dans votre boutique</p>
       </div>
 
       <AuditFilters logs={logs as any[]} />

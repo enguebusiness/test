@@ -170,8 +170,8 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
   if (totalCustomers < 50) {
     return (
       <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
-        <p className="text-sm font-semibold" style={{ color: T.textSec }}>Collecte de données en cours</p>
-        <p className="text-[11px]" style={{ color: T.textQuaternary }}>Disponible à partir de 50 clientes</p>
+        <p className="text-sm font-semibold" style={{ color: T.textSec }}>Pas encore assez de données</p>
+        <p className="text-[11px]" style={{ color: T.textQuaternary }}>Cette statistique s'affiche à partir de 50 clientes</p>
       </div>
     );
   }
@@ -186,7 +186,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
         <div>
           <p className="text-4xl font-black tabular-nums leading-none" style={{ color }}>{rate}%</p>
           <p className="mt-1 text-xs" style={{ color: T.textTer }}>
-            {retained} sur {lastMonthTotal} revenues ce mois-ci
+            {retained} sur {lastMonthTotal} sont revenues ce mois
           </p>
         </div>
         <div
@@ -332,7 +332,7 @@ function ProgramImpact({
             <Zap className="h-3.5 w-3.5 text-white" />
           </div>
           <div>
-            <p className="text-sm font-semibold" style={{ color: T.accent }}>Impact programme fidélité</p>
+            <p className="text-sm font-semibold" style={{ color: T.accent }}>Ce mois en un coup d'œil</p>
             <p className="text-[11px]" style={{ color: "#7B87F8" }}>Ce mois-ci</p>
           </div>
         </div>
@@ -362,10 +362,10 @@ function ProgramImpact({
             {secondVisitRate > 0 ? `${secondVisitRate}%` : "—"}
           </p>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
-            Indice 2ème visite
+            Reviennent 2 fois
           </p>
           {secondVisitRate > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>Sans suivi, 1 cliente sur 2 ne revient jamais.</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>Plus ce chiffre est haut, mieux c'est.</p>
           )}
         </div>
         <div>
@@ -380,7 +380,7 @@ function ProgramImpact({
       {visitsThisMonth > 0 && (
         <div className="mt-5 pt-4" style={{ borderTop: `1px solid #C7CCFF` }}>
           <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-[11px] font-semibold" style={{ color: "#7B87F8" }}>Nouveaux vs Revenus</p>
+            <p className="text-[11px] font-semibold" style={{ color: "#7B87F8" }}>Nouvelles clientes / Habituées</p>
             <p className="text-[11px] tabular-nums" style={{ color: "#7B87F8" }}>
               {newVisitsThisMonth} nouvelles · {loyalVisitsThisMonth} revenues
             </p>
@@ -392,7 +392,7 @@ function ProgramImpact({
             />
           </div>
           <p className="mt-1.5 text-[10px]" style={{ color: "#7B87F8" }}>
-            {loyalPct}% des passages ce mois sont des revenues
+            {loyalPct}% des passages ce mois viennent de clientes connues
           </p>
         </div>
       )}
@@ -589,37 +589,37 @@ export async function AdminCockpit() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <KpiCard
-          label="Total clientes"
+          label="Clientes enregistrées"
           value={stats.total}
           icon={<Users className="h-4 w-4" />}
         />
         <KpiCard
-          label="Panier Moyen"
+          label="Achat moyen"
           value={stats.avgBasket > 0 ? `${stats.avgBasket} €` : "—"}
-          sub="90 derniers jours"
+          sub="sur 90 jours"
           icon={<ShoppingCart className="h-4 w-4" />}
         />
         <KpiCard
-          label="Taux de retour"
+          label="Clientes fidèles"
           value={`${stats.retentionRate}%`}
-          sub="revenues 3× ou +"
+          sub="revenues 3 fois ou plus"
           icon={<Repeat2 className="h-4 w-4" />}
         />
         <KpiCard
-          label="Remises ce mois"
+          label="Bons envoyés"
           value={stats.vouchersThisMonth}
-          sub="bons générés"
+          sub="ce mois-ci"
           icon={<Tag className="h-4 w-4" />}
         />
         <KpiCard
-          label="Wallet actif"
+          label="Carte sur téléphone"
           value={stats.walletTotal}
           sub={stats.walletApple > 0 || stats.walletGoogle > 0
             ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
             : "aucun wallet installé"}
           hint={stats.webPushCount > 0
             ? `+ ${stats.webPushCount} push web`
-            : "Rappeler de scanner le QR en caisse"}
+            : "Invitez vos clientes à scanner le QR en caisse"}
           icon={<Smartphone className="h-4 w-4" />}
         />
       </div>
@@ -628,15 +628,14 @@ export async function AdminCockpit() {
       {stats.portfolioValue > 0 && (
         <div className="rounded-3xl p-6" style={{ background: "#0F172A" }}>
           <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#64748B" }}>
-            Valeur de la communauté
+            Valeur estimée de vos clientes
           </p>
           <p className="mt-3 text-4xl font-black tabular-nums leading-none text-white">
             {stats.portfolioValue.toLocaleString("fr-FR")} €
           </p>
           <p className="mt-3 text-sm leading-relaxed" style={{ color: "#94A3B8" }}>
-            Votre communauté pèse aujourd&apos;hui{" "}
-            <span className="font-semibold text-white">{stats.portfolioValue.toLocaleString("fr-FR")} €</span>.
-            C&apos;est le CA potentiel sécurisé dans votre poche, et non plus dans la nature.
+            Si chacune de vos {stats.total} clientes passe une fois, cela représente{" "}
+            <span className="font-semibold text-white">{stats.portfolioValue.toLocaleString("fr-FR")} €</span> de chiffre d&apos;affaires potentiel.
           </p>
           <p className="mt-2 text-[11px]" style={{ color: "#475569" }}>
             {stats.total} clientes × {stats.avgBasket} € panier moyen
@@ -651,15 +650,15 @@ export async function AdminCockpit() {
       <div className="grid gap-3 lg:grid-cols-5">
         <div className="bento-card p-5 lg:col-span-3">
           <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Intensité des passages</p>
-            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Répartition jour × créneau — 90 jours</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Quand vos clientes viennent</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Jours et horaires les plus chargés — 90 jours</p>
           </div>
           <VisitHeatmap grid={stats.heatmapGrid} />
         </div>
 
         <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Top catégories</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos clientes</p>
             <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>30 derniers jours</p>
           </div>
           <TagDonut tags={stats.topTags} />
@@ -670,8 +669,8 @@ export async function AdminCockpit() {
       <div className="grid gap-3 lg:grid-cols-5">
         <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Rétention mensuelle</p>
-            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Cohorte mois précédent → ce mois</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Revenues ce mois</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Parmi celles venues le mois dernier</p>
           </div>
           <CohortBar
             lastMonthTotal={stats.cohort.lastMonthTotal}
@@ -684,15 +683,15 @@ export async function AdminCockpit() {
         <div className="bento-card p-5 lg:col-span-3">
           <div className="mb-5 flex items-start justify-between">
             <div>
-              <p className="text-sm font-semibold" style={{ color: T.text }}>Répartition des paniers</p>
-              <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>90 derniers jours — tranches de dépense</p>
+              <p className="text-sm font-semibold" style={{ color: T.text }}>Montants dépensés</p>
+              <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Sur 90 jours</p>
             </div>
             {stats.spendTotal > 0 && (
               <div
                 className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
                 style={{ background: "#E8FAF0", color: "#34C759" }}
               >
-                {stats.spendTotal} tracés
+                {stats.spendTotal} passages
               </div>
             )}
           </div>
@@ -707,10 +706,10 @@ export async function AdminCockpit() {
             <div>
               <div className="flex items-center gap-2">
                 <Crown className="h-4 w-4" style={{ color: "#FF9500" }} />
-                <p className="text-sm font-semibold" style={{ color: T.text }}>Meilleures acheteuses</p>
+                <p className="text-sm font-semibold" style={{ color: T.text }}>Vos meilleures clientes</p>
               </div>
               <p className="mt-0.5 text-[11px] pl-6" style={{ color: T.textTer }}>
-                Classées par panier moyen — 90 jours
+                Celles qui dépensent le plus — 90 jours
               </p>
             </div>
             <Link
@@ -718,7 +717,7 @@ export async function AdminCockpit() {
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-medium transition-all"
               style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >
-              Créer une offre <ArrowRight className="h-3 w-3" />
+              Leur envoyer un message <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
           <TopSpendersList spenders={stats.topSpenders} />
@@ -733,7 +732,7 @@ export async function AdminCockpit() {
             style={{ borderBottom: `1px solid #F2F2F7` }}
           >
             <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>
-              Derniers passages
+              Passages récents
             </p>
             <Link
               href="/admin/customers"
@@ -767,7 +766,7 @@ export async function AdminCockpit() {
               <div className="shrink-0 text-right">
                 <p className="text-[11px]" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
                 <p className="mt-0.5 text-[10px] font-bold tabular-nums" style={{ color: T.textQuaternary }}>
-                  #{visit.visit_count}
+                  visite n°{visit.visit_count}
                 </p>
               </div>
             </Link>

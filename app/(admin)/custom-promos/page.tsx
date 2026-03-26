@@ -24,7 +24,7 @@ export default async function CustomPromosPage() {
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Récompenses personnalisées</h1>
         <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
-          Offres sur-mesure pour vos clientes fidèles — indépendantes du compteur ou liées à une visite cible
+          Offrez un cadeau spécial à une cliente, en dehors du programme de fidélité habituel.
         </p>
       </div>
       <CustomPromoManager shopId={shopId} initialPending={pending ?? []} />
