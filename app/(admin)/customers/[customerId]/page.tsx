@@ -5,7 +5,7 @@ import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin } from "lucide-react";
+import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices } from "lucide-react";
 import Link from "next/link";
 
 interface PageProps {
@@ -265,10 +265,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, pendingReqRes, shopRes] = await Promise.all([
+  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes] = await Promise.all([
     admin.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
     admin.from("visits").select("*").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }),
     admin.from("vouchers").select("*").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }),
+    admin.from("wheel_spins").select("*").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
     admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label").eq("id", shopId).single(),
   ]);
@@ -286,9 +287,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const rewardLabel = shopData?.reward_label ?? null;
   const visits = visitsRes.data ?? [];
   const vouchers = vouchersRes.data ?? [];
+  const wheelSpins = wheelSpinsRes.data ?? [];
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
   const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
   const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
+  const activeWheelPrizes = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
+  const usedWheelPrizes = wheelSpins.filter((s) => s.redeemed_at);
   const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
   const isPrestige = (customer.visit_count ?? 0) >= 8;
 
@@ -462,6 +467,42 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
+      {/* Lots roue de la fortune — actifs */}
+      {activeWheelPrizes.length > 0 && (
+        <div>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+            Lots roue — actifs
+          </p>
+          <div className="space-y-2">
+            {activeWheelPrizes.map((spin) => {
+              const expiresAt = new Date(new Date(spin.spun_at!).getTime() + 7 * 86_400_000);
+              return (
+                <div
+                  key={spin.id}
+                  className="flex items-center justify-between rounded-2xl px-4 py-3"
+                  style={{ background: "#FAF0FF", border: "1px solid #E9D5FF" }}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Dices className="h-4 w-4 shrink-0" style={{ color: "#9333EA" }} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate" style={{ color: "#6B21A8" }}>
+                        {spin.prize_label ?? "Lot gagné"}
+                      </p>
+                      {spin.prize_description && (
+                        <p className="text-xs truncate" style={{ color: "#A855F7" }}>{spin.prize_description}</p>
+                      )}
+                      <p className="text-xs" style={{ color: "#C084FC" }}>
+                        Expire le {expiresAt.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Bons utilisés */}
       {redeemedVouchers.length > 0 && (
         <div>
@@ -487,6 +528,40 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                     Utilisé le{" "}
                     {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(voucher.redeemed_at!))}
                   </p>
+                </div>
+                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>
+                  Utilisé
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Lots roue — utilisés */}
+      {usedWheelPrizes.length > 0 && (
+        <div>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+            Lots roue — utilisés
+          </p>
+          <div className="bento-card overflow-hidden">
+            {usedWheelPrizes.map((spin, idx) => (
+              <div
+                key={spin.id}
+                className="flex items-center justify-between px-4 py-3"
+                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Dices className="h-4 w-4 shrink-0" style={{ color: T.textQ }} />
+                  <div>
+                    <p className="text-sm line-through" style={{ color: T.textQ }}>
+                      {spin.prize_label ?? "Lot"}
+                    </p>
+                    <p className="text-xs" style={{ color: T.textQ }}>
+                      Utilisé le{" "}
+                      {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(spin.redeemed_at!))}
+                    </p>
+                  </div>
                 </div>
                 <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>
                   Utilisé
