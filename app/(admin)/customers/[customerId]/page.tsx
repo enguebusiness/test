@@ -266,10 +266,10 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
   const admin = getSupabaseAdminClient();
   const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes] = await Promise.all([
-    admin.from("customers").select("*").eq("id", customerId).eq("shop_id", shopId).single(),
-    admin.from("visits").select("*").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }),
-    admin.from("vouchers").select("*").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }),
-    admin.from("wheel_spins").select("*").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }),
+    admin.from("customers").select("id, first_name, last_name, email, phone, visit_count, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id").eq("id", customerId).eq("shop_id", shopId).single(),
+    admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(200),
+    admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
+    admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
     admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label").eq("id", shopId).single(),
   ]);

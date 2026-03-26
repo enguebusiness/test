@@ -34,7 +34,7 @@ export default async function CustomersPage() {
   const admin = getSupabaseAdminClient();
   const { data: customers } = await admin
     .from("customers")
-    .select("*")
+    .select("id, first_name, last_name, email, visit_count, opted_in, created_at, unsubscribed_at")
     .eq("shop_id", shopId)
     .order("last_name", { ascending: true })
     .limit(50);

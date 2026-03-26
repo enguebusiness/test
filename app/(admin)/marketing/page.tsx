@@ -24,7 +24,7 @@ async function computePredictions(shopId: string): Promise<TagInsight[]> {
   const { data: visits } = await admin
     .from("visits").select("customer_id, tags, created_at")
     .eq("shop_id", shopId).gte("created_at", sixMonthsAgo.toISOString())
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true }).limit(15000);
 
   if (!visits || visits.length === 0) return [];
 
@@ -74,12 +74,12 @@ export default async function MarketingPage() {
 
   const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, predictions] =
     await Promise.all([
-      admin.from("campaigns").select("*").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(20),
-      admin.from("visits").select("tags").eq("shop_id", shopId).limit(500),
+      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(20),
+      admin.from("visits").select("tags").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(300),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null),
-      admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()),
+      admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
       admin.from("customers").select("id, first_name, last_name, email, visit_count").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).order("last_name", { ascending: true }).limit(300),
-      admin.from("visits").select("customer_id, store_location").eq("shop_id", shopId).not("store_location", "is", null),
+      admin.from("visits").select("customer_id, store_location").eq("shop_id", shopId).not("store_location", "is", null).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
       computePredictions(shopId),
     ]);
 

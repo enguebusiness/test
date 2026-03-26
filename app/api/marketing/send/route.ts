@@ -66,7 +66,8 @@ export async function POST(request: NextRequest) {
         .from("visits")
         .select("customer_id")
         .eq("shop_id", shopId)
-        .overlaps("tags", campaign.target_tags);
+        .overlaps("tags", campaign.target_tags)
+        .limit(30000);
 
       customerIds = [...new Set(visits?.map((v) => v.customer_id) ?? [])];
     } else {
@@ -76,7 +77,8 @@ export async function POST(request: NextRequest) {
         .select("id")
         .eq("shop_id", shopId)
         .eq("opted_in", true)
-        .is("unsubscribed_at", null);
+        .is("unsubscribed_at", null)
+        .limit(10000);
 
       customerIds = customers?.map((c) => c.id) ?? [];
     }
@@ -88,7 +90,8 @@ export async function POST(request: NextRequest) {
         .from("visits")
         .select("customer_id")
         .eq("shop_id", shopId)
-        .eq("store_location", targetCity);
+        .eq("store_location", targetCity)
+        .limit(20000);
       const citySet = new Set((cityVisits ?? []).map((v) => v.customer_id));
       customerIds = customerIds.filter((id) => citySet.has(id));
     }

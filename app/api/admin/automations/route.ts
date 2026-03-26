@@ -44,12 +44,11 @@ export async function GET() {
       .or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null"),
   ]);
 
-  // Clientes avec push web (push_subscriptions) — dédupliquées
-  const { data: pushWebRows } = await admin
+  // Clientes avec push web (push_subscriptions) — count distinct via count head
+  const { count: pushWebCount } = await admin
     .from("push_subscriptions")
-    .select("customer_id")
+    .select("customer_id", { count: "exact", head: true })
     .eq("shop_id", ctx.shopId);
-  const pushWebCount = new Set((pushWebRows ?? []).map((r: any) => r.customer_id)).size;
 
   const walletPushCount = pushSubsRes.count ?? 0;
 
@@ -59,7 +58,7 @@ export async function GET() {
       inactiveCount: inactiveRes.count ?? 0,
       withBirthdateCount: birthdayRes.count ?? 0,
       // Segment push = wallet (Apple/Google) + push web (dédupliqué, approximatif)
-      pushSegmentCount: Math.max(walletPushCount, pushWebCount),
+      pushSegmentCount: Math.max(walletPushCount, pushWebCount ?? 0),
     },
   });
 }

@@ -44,7 +44,7 @@ export default async function DeletionRequestsPage() {
 
   const admin = getSupabaseAdminClient();
   const { data: requests } = await admin
-    .from("deletion_requests").select("*").eq("shop_id", shopId).order("created_at", { ascending: false });
+    .from("deletion_requests").select("id, status, customer_id, customer_name, customer_email, requested_by_name, reason, created_at, reviewed_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(200);
 
   const pending = (requests ?? []).filter((r) => r.status === "pending");
   const processed = (requests ?? []).filter((r) => r.status !== "pending");

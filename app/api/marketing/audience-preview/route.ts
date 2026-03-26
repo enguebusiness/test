@@ -22,7 +22,8 @@ export async function POST(request: NextRequest) {
       .from("visits")
       .select("customer_id")
       .eq("shop_id", shopId)
-      .eq("store_location", targetCity);
+      .eq("store_location", targetCity)
+      .limit(20000);
     cityIds = new Set((cityVisits ?? []).map((v) => v.customer_id));
     if (cityIds.size === 0) return NextResponse.json({ count: 0 });
   }
@@ -52,7 +53,8 @@ export async function POST(request: NextRequest) {
     .from("visits")
     .select("customer_id")
     .eq("shop_id", shopId)
-    .overlaps("tags", targetTags);
+    .overlaps("tags", targetTags)
+    .limit(30000);
 
   let uniqueIds = [...new Set(visits?.map((v) => v.customer_id) ?? [])];
   if (cityIds) uniqueIds = uniqueIds.filter((id) => cityIds!.has(id));
