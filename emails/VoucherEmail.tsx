@@ -76,7 +76,7 @@ export function VoucherEmail({
         </Text>
         <Text style={paragraph}>
           Pour vous remercier de votre fidélité, nous vous offrons
-          seulement pour vous :
+          en exclusivité :
         </Text>
       </Section>
 
