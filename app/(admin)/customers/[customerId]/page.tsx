@@ -7,6 +7,7 @@ import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices } from "lucide-react";
 import Link from "next/link";
+import { VisitTimelineClient } from "./VisitTimelineClient";
 
 interface PageProps {
   params: Promise<{ customerId: string }>;
@@ -267,7 +268,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const admin = getSupabaseAdminClient();
   const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes] = await Promise.all([
     admin.from("customers").select("id, first_name, last_name, email, phone, visit_count, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id").eq("id", customerId).eq("shop_id", shopId).single(),
-    admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(200),
+    admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
     admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
@@ -584,13 +585,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       )}
 
       {/* Timeline visites */}
-      {visits.length > 0 && (
-        <div>
-          <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Historique — {visits.length} visite{visits.length > 1 ? "s" : ""}
-          </p>
-          <VisitTimeline visits={visits} />
-        </div>
+      {(customer.visit_count ?? 0) > 0 && (
+        <VisitTimelineClient
+          customerId={customerId}
+          initialVisits={visits}
+          initialTotal={customer.visit_count ?? visits.length}
+          initialHasMore={visits.length === 50 && (customer.visit_count ?? 0) > 50}
+        />
       )}
     </div>
   );

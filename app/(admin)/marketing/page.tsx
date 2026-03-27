@@ -74,7 +74,7 @@ export default async function MarketingPage() {
 
   const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, predictions] =
     await Promise.all([
-      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(20),
+      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
       admin.from("visits").select("tags").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(300),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null),
       admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),

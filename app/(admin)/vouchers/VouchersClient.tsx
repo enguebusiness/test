@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Dices, X, Copy, Check, ExternalLink, Tag, Calendar, CircleCheck, Clock } from "lucide-react";
 
@@ -312,11 +312,28 @@ function VoucherRow({ voucher, dimmed, onSelect, isFirst }: {
 
 // ─── Section wrappers ────────────────────────────────────────────────────────
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+const SECTION_INITIAL = 20;
+
+function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const items = React.Children.toArray(children);
+  const visible = expanded ? items : items.slice(0, SECTION_INITIAL);
+  const hidden = items.length - SECTION_INITIAL;
   return (
     <div>
       <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>{title}</p>
-      <div className="bento-card overflow-hidden">{children}</div>
+      <div className="bento-card overflow-hidden">
+        {visible}
+        {!expanded && hidden > 0 && (
+          <button
+            onClick={() => setExpanded(true)}
+            className="flex w-full items-center justify-center py-3 text-xs font-medium transition-colors hover:bg-[#F8F9FA]"
+            style={{ borderTop: "1px solid #F2F2F7", color: "#5865F2" }}
+          >
+            Voir {hidden} de plus
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -340,32 +357,32 @@ export function VouchersClient({ active, used, expired, wheelsActive, wheelsUsed
     <>
       <div className="space-y-8">
         {active.length > 0 && (
-          <Section title={`Bons de fidélité — actifs (${active.length})`}>
+          <Section title={`Bons de fidélité — actifs (${active.length})`} count={active.length}>
             {active.map((v, i) => <VoucherRow key={v.id} voucher={v} dimmed={false} onSelect={() => openVoucher(v)} isFirst={i === 0} />)}
           </Section>
         )}
         {wheelsActive.length > 0 && (
-          <Section title={`Lots roue — actifs (${wheelsActive.length})`}>
+          <Section title={`Lots roue — actifs (${wheelsActive.length})`} count={wheelsActive.length}>
             {wheelsActive.map((s, i) => <WheelRow key={s.id} spin={s} dimmed={false} onSelect={() => openSpin(s)} isFirst={i === 0} />)}
           </Section>
         )}
         {used.length > 0 && (
-          <Section title={`Bons de fidélité — utilisés (${used.length})`}>
+          <Section title={`Bons de fidélité — utilisés (${used.length})`} count={used.length}>
             {used.map((v, i) => <VoucherRow key={v.id} voucher={v} dimmed onSelect={() => openVoucher(v)} isFirst={i === 0} />)}
           </Section>
         )}
         {wheelsUsed.length > 0 && (
-          <Section title={`Lots roue — utilisés (${wheelsUsed.length})`}>
+          <Section title={`Lots roue — utilisés (${wheelsUsed.length})`} count={wheelsUsed.length}>
             {wheelsUsed.map((s, i) => <WheelRow key={s.id} spin={s} dimmed onSelect={() => openSpin(s)} isFirst={i === 0} />)}
           </Section>
         )}
         {expired.length > 0 && (
-          <Section title={`Bons de fidélité — expirés (${expired.length})`}>
+          <Section title={`Bons de fidélité — expirés (${expired.length})`} count={expired.length}>
             {expired.map((v, i) => <VoucherRow key={v.id} voucher={v} dimmed onSelect={() => openVoucher(v)} isFirst={i === 0} />)}
           </Section>
         )}
         {wheelsExpired.length > 0 && (
-          <Section title={`Lots roue — expirés (${wheelsExpired.length})`}>
+          <Section title={`Lots roue — expirés (${wheelsExpired.length})`} count={wheelsExpired.length}>
             {wheelsExpired.map((s, i) => <WheelRow key={s.id} spin={s} dimmed onSelect={() => openSpin(s)} isFirst={i === 0} />)}
           </Section>
         )}
