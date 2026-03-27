@@ -1,4 +1,4 @@
-import { Section, Text, Button, Img } from "@react-email/components";
+import { Section, Text, Button, Hr } from "@react-email/components";
 import { TransactionalBase } from "./TransactionalBase";
 
 interface WelcomeEmailProps {
@@ -36,12 +36,12 @@ export function WelcomeEmail({
 
   const brandColor = headerBgColor || "#1a1a2e";
 
-  // Reward description
+  // Description de la récompense selon le type
   let rewardDesc: string;
   if (rewardType === "voucher_fixed") {
     const base = `un bon de ${rewardAmountEuros ?? "?"}€`;
     rewardDesc = rewardMinPurchaseEuros
-      ? `${base} dès ${rewardMinPurchaseEuros}€ d'achat`
+      ? `${base} dès ${rewardMinPurchaseEuros}\u00a0€ d'achat`
       : `${base} offert`;
   } else if (rewardType === "gift") {
     rewardDesc = rewardLabel || "une récompense exclusive";
@@ -58,51 +58,55 @@ export function WelcomeEmail({
       headerLogoUrl={headerLogoUrl}
     >
       <Section style={content}>
+
+        {/* Salutation */}
         <Text style={greeting}>Bonjour {firstName},</Text>
         <Text style={paragraph}>
           Merci de votre visite chez <strong>{shopName}</strong>. Votre carte
           de fidélité est prête — confirmez votre inscription pour l'activer.
         </Text>
 
-        {/* Programme */}
-        <Section style={{ ...programBox, borderLeftColor: brandColor }}>
+        {/* Programme — encadré couleur boutique */}
+        <Section
+          style={{
+            ...programBox,
+            borderLeft: `3px solid ${brandColor}`,
+            borderTop: `1px solid ${brandColor}22`,
+            borderRight: `1px solid ${brandColor}22`,
+            borderBottom: `1px solid ${brandColor}22`,
+          }}
+        >
           <Text style={programTitle}>Comment ça marche</Text>
-          <Text style={programText}>
-            Cumulez <strong>{visitThreshold} visite{visitThreshold > 1 ? "s" : ""}</strong> pour
-            obtenir <strong>{rewardDesc}</strong>.
+          <Text style={{ ...programText, color: brandColor === "#1a1a2e" ? "#1a1a2e" : "#1a1a2e" }}>
+            Cumulez{" "}
+            <strong>{visitThreshold} visite{visitThreshold > 1 ? "s" : ""}</strong>{" "}
+            pour obtenir <strong>{rewardDesc}</strong>.
           </Text>
         </Section>
 
-        {/* CTA opt-in */}
-        <Section style={{ textAlign: "center" as const, margin: "32px 0 12px" }}>
+        {/* CTA confirmation opt-in */}
+        <Section style={{ textAlign: "center" as const, margin: "28px 0 10px" }}>
           <Button
             href={optinUrl}
-            style={{ ...primaryButton, backgroundColor: brandColor }}
+            style={{ ...ctaButton, backgroundColor: brandColor }}
           >
             Confirmer et activer ma carte
           </Button>
         </Section>
         <Text style={optinNote}>
-          En cliquant sur ce bouton, vous confirmez votre inscription au
-          programme de fidélité.
+          En confirmant, vous activez votre programme de fidélité.
         </Text>
 
-        {/* Google Wallet uniquement */}
-        <Section style={walletSection}>
-          <Text style={walletTitle}>Ajoutez votre carte à votre téléphone</Text>
-          <a href={googleWalletUrl} style={walletButtonLink}>
-            <Img
-              src="https://pay.google.com/intl/fr_fr/about/images/google-wallet-badge.png"
-              alt="Ajouter à Google Wallet"
-              width="180"
-              height="52"
-              style={{ display: "block" }}
-            />
-          </a>
-          <Text style={walletNote}>
-            Compatible Android · disponible dans Google Wallet
-          </Text>
+        {/* Google Wallet */}
+        <Hr style={divider} />
+        <Text style={walletTitle}>Ajoutez votre carte à votre téléphone</Text>
+        <Section style={{ textAlign: "center" as const, margin: "0 0 8px" }}>
+          <Button href={googleWalletUrl} style={googleWalletButton}>
+            Ajouter à Google Wallet
+          </Button>
         </Section>
+        <Text style={walletNote}>Compatible Android · Google Wallet</Text>
+
       </Section>
     </TransactionalBase>
   );
@@ -127,14 +131,13 @@ const paragraph = {
   fontSize: "14px",
   lineHeight: "22px",
   color: "#666663",
-  margin: "0 0 24px",
+  margin: "0 0 20px",
   letterSpacing: "0.01em",
 };
 
 const programBox = {
-  backgroundColor: "#f5f3ee",
-  borderLeft: "3px solid #1a1a2e",
-  borderRadius: "2px",
+  backgroundColor: "#f8f7f4",
+  borderRadius: "3px",
   padding: "16px 20px",
   margin: "0 0 0",
 };
@@ -143,7 +146,7 @@ const programTitle = {
   fontSize: "10px",
   fontWeight: "700",
   color: "#aaa9a5",
-  letterSpacing: "0.1em",
+  letterSpacing: "0.12em",
   textTransform: "uppercase" as const,
   margin: "0 0 6px",
 };
@@ -155,7 +158,7 @@ const programText = {
   margin: 0,
 };
 
-const primaryButton = {
+const ctaButton = {
   backgroundColor: "#1a1a2e",
   borderRadius: "3px",
   color: "#ffffff",
@@ -164,19 +167,19 @@ const primaryButton = {
   padding: "14px 32px",
   textDecoration: "none",
   display: "inline-block" as const,
+  letterSpacing: "0.02em",
 };
 
 const optinNote = {
   fontSize: "11px",
   color: "#aaa9a5",
   textAlign: "center" as const,
-  margin: "0 0 32px",
+  margin: "0 0 0",
 };
 
-const walletSection = {
-  borderTop: "1px solid #eeece8",
-  paddingTop: "24px",
-  textAlign: "center" as const,
+const divider = {
+  borderColor: "#eeece8",
+  margin: "28px 0 20px",
 };
 
 const walletTitle = {
@@ -184,15 +187,25 @@ const walletTitle = {
   fontWeight: "600",
   color: "#666663",
   letterSpacing: "0.04em",
+  textAlign: "center" as const,
   margin: "0 0 14px",
 };
 
-const walletButtonLink = {
-  display: "inline-block",
+const googleWalletButton = {
+  backgroundColor: "#1a1a2e",
+  borderRadius: "4px",
+  color: "#ffffff",
+  fontSize: "13px",
+  fontWeight: "600",
+  padding: "11px 22px",
+  textDecoration: "none",
+  display: "inline-block" as const,
+  letterSpacing: "0.02em",
 };
 
 const walletNote = {
   fontSize: "10px",
-  color: "#aaa9a5",
-  margin: "10px 0 0",
+  color: "#c8c7c3",
+  textAlign: "center" as const,
+  margin: "8px 0 0",
 };
