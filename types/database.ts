@@ -207,6 +207,7 @@ export interface Database {
           redeemed_at: string | null;
           expires_at: string;
           reward_label: string | null;
+          reward_rule_id: string | null;
           source: string;
         };
         Insert: {
@@ -220,6 +221,7 @@ export interface Database {
           redeemed_at?: string | null;
           expires_at?: string;
           reward_label?: string | null;
+          reward_rule_id?: string | null;
           source?: string;
         };
         Update: {
@@ -233,6 +235,7 @@ export interface Database {
           redeemed_at?: string | null;
           expires_at?: string;
           reward_label?: string | null;
+          reward_rule_id?: string | null;
           source?: string;
         };
         Relationships: [
@@ -248,6 +251,106 @@ export interface Database {
             columns: ["customer_id"];
             isOneToOne: false;
             referencedRelation: "customers";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      reward_rules: {
+        Row: {
+          id: string;
+          shop_id: string;
+          name: string;
+          is_default: boolean;
+          priority: number;
+          segment_type: string;
+          segment_threshold: number | null;
+          visit_threshold: number;
+          reward_type: string;
+          reward_pct: number | null;
+          reward_amount_euros: number | null;
+          reward_min_purchase_euros: number | null;
+          reward_label: string | null;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          name: string;
+          is_default?: boolean;
+          priority?: number;
+          segment_type?: string;
+          segment_threshold?: number | null;
+          visit_threshold?: number;
+          reward_type?: string;
+          reward_pct?: number | null;
+          reward_amount_euros?: number | null;
+          reward_min_purchase_euros?: number | null;
+          reward_label?: string | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          name?: string;
+          is_default?: boolean;
+          priority?: number;
+          segment_type?: string;
+          segment_threshold?: number | null;
+          visit_threshold?: number;
+          reward_type?: string;
+          reward_pct?: number | null;
+          reward_amount_euros?: number | null;
+          reward_min_purchase_euros?: number | null;
+          reward_label?: string | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reward_rules_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      reward_rules_history: {
+        Row: {
+          id: string;
+          rule_id: string | null;
+          shop_id: string;
+          changed_at: string;
+          action: string;
+          snapshot: Json;
+        };
+        Insert: {
+          id?: string;
+          rule_id?: string | null;
+          shop_id: string;
+          changed_at?: string;
+          action: string;
+          snapshot: Json;
+        };
+        Update: {
+          id?: string;
+          rule_id?: string | null;
+          shop_id?: string;
+          changed_at?: string;
+          action?: string;
+          snapshot?: Json;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reward_rules_history_rule_id_fkey";
+            columns: ["rule_id"];
+            isOneToOne: false;
+            referencedRelation: "reward_rules";
             referencedColumns: ["id"];
           }
         ];
@@ -730,6 +833,8 @@ export type AuditLog = Database["public"]["Tables"]["audit_logs"]["Row"];
 export type WheelCampaign = Database["public"]["Tables"]["wheel_campaigns"]["Row"];
 export type WheelSpin = Database["public"]["Tables"]["wheel_spins"]["Row"];
 export type AutomationConfig = Database["public"]["Tables"]["automation_configs"]["Row"];
+export type RewardRuleRow = Database["public"]["Tables"]["reward_rules"]["Row"];
+export type RewardRuleHistoryRow = Database["public"]["Tables"]["reward_rules_history"]["Row"];
 
 // ─── Types de rôles ───────────────────────────────────────────────────────────
 export type UserRole = "seller" | "admin";

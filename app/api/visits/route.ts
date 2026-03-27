@@ -8,6 +8,7 @@ import { updateGoogleWalletPoints } from "@/lib/wallet/google";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { logAdminAction } from "@/lib/audit";
 import { issueVoucherForPromo } from "@/lib/promos";
+import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loyalty/evaluate-rules";
 
 export async function POST(request: NextRequest) {
   try {
@@ -80,43 +81,74 @@ export async function POST(request: NextRequest) {
     if (visitError) throw visitError;
 
     const visitCount = visit.visit_count;
-    const isReward = visitCount % shop.visit_reward_threshold === 0;
 
-    // ─── Remise déclenchée ────────────────────────────────────────────────────
-    if (isReward && customer.opted_in && !customer.unsubscribed_at) {
-      const { data: voucher } = await admin
-        .from("vouchers")
-        .select("*")
-        .eq("visit_id", visit.id)
-        .single();
+    // ─── Règles de fidélité + création bon ───────────────────────────────────────
+    const [rulesRes, visitHistoryRes] = await Promise.all([
+      admin.from("reward_rules").select("*").eq("shop_id", shopId).eq("active", true),
+      admin.from("visits").select("created_at, spend_range").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(200),
+    ]);
 
-      if (voucher) {
-        const unsubToken = await signOptinToken(
-          shopId,
-          customer.email,
-          process.env.OPTIN_SECRET ?? "fallback-secret"
-        );
-        const shopTyped = shop as typeof shop & {
-          reward_type?: "voucher_pct" | "gift";
-          reward_label?: string | null;
-          visit_reward_threshold?: number;
-        };
-        const s = shop as any;
-        sendVoucherEmail({
-          to: customer.email,
-          firstName: customer.first_name ?? "",
-          shopName: shop.name,
-          voucherCode: voucher.code,
-          discountPct: voucher.discount_pct,
-          expiresAt: voucher.expires_at,
-          unsubscribeToken: unsubToken,
-          appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
-          rewardType: shopTyped.reward_type ?? "voucher_pct",
-          rewardLabel: shopTyped.reward_label ?? null,
-          visitThreshold: shopTyped.visit_reward_threshold ?? 10,
-          headerBgColor: s.email_header_bg_color ?? s.wallet_bg_color ?? null,
-          headerLogoUrl: s.email_header_logo_url ?? s.wallet_logo_url ?? null,
-        }).catch(console.error);
+    const rules = (rulesRes.data ?? []) as unknown as RewardRule[];
+    const visitHistory = visitHistoryRes.data ?? [];
+    const prevVisitDate = visitHistory.length > 1 ? visitHistory[1].created_at : null;
+    const estimatedSpend = computeEstimatedSpend(visitHistory);
+
+    const bestRule = pickBestRule(rules, visitCount, {
+      visit_count: customer.visit_count,
+      prev_visit_date: prevVisitDate,
+      estimated_spend_euros: estimatedSpend,
+    });
+
+    let isReward = false;
+
+    if (bestRule) {
+      // Ne pas créer un 2e bon si un bon actif non utilisé existe déjà
+      const { data: existingVoucher } = await admin
+        .from("vouchers").select("id")
+        .eq("customer_id", customerId).eq("shop_id", shopId)
+        .eq("source", "auto").is("redeemed_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .limit(1).maybeSingle();
+
+      if (!existingVoucher) {
+        isReward = true;
+        const discountPct = bestRule.reward_type === "voucher_pct" ? (bestRule.reward_pct ?? 0) : 0;
+        const rewardLabel = bestRule.reward_label ??
+          (bestRule.reward_type === "voucher_fixed"
+            ? (bestRule.reward_min_purchase_euros
+                ? `-${bestRule.reward_amount_euros}€ à partir de ${bestRule.reward_min_purchase_euros}€`
+                : `${bestRule.reward_amount_euros}€ offerts`)
+            : null);
+
+        const { data: voucher } = await admin.from("vouchers").insert({
+          shop_id: shopId,
+          customer_id: customerId,
+          visit_id: visit.id,
+          discount_pct: discountPct,
+          reward_label: rewardLabel,
+          reward_rule_id: bestRule.id,
+          source: "auto",
+        }).select("*").single();
+
+        if (voucher && customer.opted_in && !customer.unsubscribed_at) {
+          const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+          const shopAny = shop as any;
+          sendVoucherEmail({
+            to: customer.email,
+            firstName: customer.first_name ?? "",
+            shopName: shop.name,
+            voucherCode: voucher.code,
+            discountPct,
+            expiresAt: voucher.expires_at,
+            unsubscribeToken: unsubToken,
+            appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+            rewardType: bestRule.reward_type === "gift" ? "gift" : "voucher_pct",
+            rewardLabel,
+            visitThreshold: bestRule.visit_threshold,
+            headerBgColor: shopAny.email_header_bg_color ?? shopAny.wallet_bg_color ?? null,
+            headerLogoUrl: shopAny.email_header_logo_url ?? shopAny.wallet_logo_url ?? null,
+          }).catch(console.error);
+        }
       }
     }
 

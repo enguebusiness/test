@@ -17,6 +17,7 @@ import {
   Share2,
   Dices,
   Bot,
+  Award,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,7 @@ const navGroups: NavGroup[] = [
   {
     section: "Récompenser",
     items: [
+      { href: "/admin/loyalty",    label: "Programmes", icon: Award  },
       { href: "/admin/vouchers",   label: "Remises",    icon: Tag   },
       { href: "/admin/wheel",      label: "Roue",       icon: Dices },
       { href: "/admin/referral",   label: "Parrainage", icon: Share2 },
