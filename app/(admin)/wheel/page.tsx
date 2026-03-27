@@ -178,7 +178,7 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
                 Participants ({spins.length})
               </p>
               <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
-                {spins.slice(0, 30).map((s, i) => {
+                {spins.map((s, i) => {
                   const name = s.customer?.first_name ?? s.customer?.email ?? "—";
                   const initial = (s.customer?.first_name?.[0] ?? s.customer?.email?.[0] ?? "?").toUpperCase();
                   return (
@@ -204,11 +204,6 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
                     </div>
                   );
                 })}
-                {spins.length > 30 && (
-                  <div className="px-4 py-2 text-center text-xs" style={{ color: T.textQ, borderTop: "1px solid #F2F2F7" }}>
-                    +{spins.length - 30} autres participants
-                  </div>
-                )}
               </div>
             </div>
           )}

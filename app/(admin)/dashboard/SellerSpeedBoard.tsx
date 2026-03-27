@@ -663,27 +663,26 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                     )}
                   </div>
 
-                  {/* Niveau 0 — grille 2 colonnes, horizontal */}
-                  {drillPath.length === 0 && (
-                    <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3">
-                      {tagTree.map(({ parent, children }) => {
-                        const active = isParentActive(parent);
-                        return (
-                          <button
-                            key={parent}
-                            onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
-                            className="flex min-h-[44px] items-center justify-between gap-1.5 rounded-2xl px-3 py-2.5 text-left transition-all active:scale-95"
-                            style={{ background: active ? "#5865F2" : "#F8F9FA", border: active ? "none" : "1px solid #EBEBED" }}
-                          >
-                            <span className="flex-1 text-[11px] font-bold leading-tight" style={{ color: active ? "#FFFFFF" : "#1C1C1E", wordBreak: "break-word", overflowWrap: "anywhere" }}>{parent}</span>
-                            {children.length > 0 && (
-                              <ChevronRight className="h-3 w-3 shrink-0" style={{ color: active ? "rgba(255,255,255,0.5)" : "#AEAEB2" }} />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {/* Niveau 0 — liste uniforme */}
+                  {drillPath.length === 0 && tagTree.map(({ parent, children }, i) => {
+                    const active = isParentActive(parent);
+                    return (
+                      <button
+                        key={parent}
+                        onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
+                        className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA] active:bg-[#F2F2F7]"
+                        style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                      >
+                        {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#5865F2" }} />}
+                        <span className="flex-1 text-left text-sm font-medium truncate" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{parent}</span>
+                        {children.length > 0
+                          ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
+                          : active
+                          ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
+                          : null}
+                      </button>
+                    );
+                  })}
 
                   {/* Niveau 1 — liste enfants */}
                   {drillPath.length === 1 && (() => {
