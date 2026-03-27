@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle, Smartphone, AlertCircle, Cake, Check } from "lucide-react";
-import theme from "@/theme.config";
 
 const errorMessages: Record<string, string> = {
-  "token-manquant": "Lien invalide.",
-  "lien-expire": "Ce lien a expiré (72h). Demandez un nouvel email à la boutique.",
-  "client-introuvable": "Compte introuvable. Contactez la boutique.",
+  "token-manquant":    "Lien invalide.",
+  "lien-expire":       "Ce lien a expiré (72h). Demandez un nouvel email à la boutique.",
+  "client-introuvable":"Compte introuvable. Contactez la boutique.",
 };
 
 const MONTHS_FR = [
@@ -16,21 +15,55 @@ const MONTHS_FR = [
   "Juillet","Août","Septembre","Octobre","Novembre","Décembre",
 ];
 
+interface ShopInfo {
+  shopName: string;
+  brandColor: string;
+  logoUrl: string | null;
+  visitThreshold: number;
+  discountPct: number;
+  rewardType: "voucher_pct" | "gift" | "voucher_fixed";
+  rewardLabel: string | null;
+  rewardAmountEuros: number | null;
+  rewardMinPurchaseEuros: number | null;
+}
+
+function buildRewardDesc(info: ShopInfo): string {
+  if (info.rewardType === "voucher_fixed") {
+    const base = `un bon de ${info.rewardAmountEuros ?? "?"}€`;
+    return info.rewardMinPurchaseEuros
+      ? `${base} dès ${info.rewardMinPurchaseEuros}\u00a0€ d'achat`
+      : `${base} offert`;
+  }
+  if (info.rewardType === "gift") {
+    return info.rewardLabel || "une récompense exclusive";
+  }
+  return info.rewardLabel || `une remise de -${info.discountPct}%`;
+}
+
 export function WelcomeContent() {
   const searchParams = useSearchParams();
-  const token = searchParams.get("token");
-  const optin = searchParams.get("optin");
-  const error = searchParams.get("error");
+  const token  = searchParams.get("token");
+  const optin  = searchParams.get("optin");
+  const error  = searchParams.get("error");
 
-  const [birthDay, setBirthDay]       = useState("");
-  const [birthMonth, setBirthMonth]   = useState("");
-  const [bdSaving, setBdSaving]       = useState(false);
-  const [bdSaved, setBdSaved]         = useState(false);
-  const [bdSkipped, setBdSkipped]     = useState(false);
-  const [bdError, setBdError]         = useState<string | null>(null);
+  const [shop, setShop] = useState<ShopInfo | null>(null);
 
-  const appleWalletUrl  = token ? `/api/wallet/apple?token=${token}`  : null;
+  const [birthDay,   setBirthDay]   = useState("");
+  const [birthMonth, setBirthMonth] = useState("");
+  const [bdSaving,   setBdSaving]   = useState(false);
+  const [bdSaved,    setBdSaved]    = useState(false);
+  const [bdSkipped,  setBdSkipped]  = useState(false);
+  const [bdError,    setBdError]    = useState<string | null>(null);
+
   const googleWalletUrl = token ? `/api/wallet/google?token=${token}` : null;
+
+  useEffect(() => {
+    if (!token) return;
+    fetch(`/api/customers/shop-info?token=${token}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.shopName) setShop(d); })
+      .catch(() => {});
+  }, [token]);
 
   const handleSaveBirthday = async () => {
     if (!birthDay || !birthMonth || !token) return;
@@ -38,9 +71,9 @@ export function WelcomeContent() {
     setBdSaving(true);
     setBdError(null);
     const res = await fetch("/api/customers/birthday", {
-      method: "POST",
+      method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, birthMonthDay }),
+      body:    JSON.stringify({ token, birthMonthDay }),
     });
     setBdSaving(false);
     if (res.ok) {
@@ -51,6 +84,11 @@ export function WelcomeContent() {
     }
   };
 
+  // Couleurs dynamiques (avec fallback)
+  const brandColor = shop?.brandColor ?? "#1a1a2e";
+  const shopName   = shop?.shopName   ?? "notre programme";
+
+  // ─── Écran d'erreur ──────────────────────────────────────────────────────
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
@@ -68,93 +106,106 @@ export function WelcomeContent() {
   const showBirthdaySection = optin === "ok" && token && !bdSkipped;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12" style={{ backgroundColor: "#fafaf8" }}>
       <div className="w-full max-w-sm">
-        {/* En-tête */}
-        <div className="mb-10 text-center">
-          <div
-            className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full"
-            style={{ backgroundColor: "var(--color-primary)" }}
-          >
-            {optin === "ok" ? (
-              <CheckCircle className="h-8 w-8 text-white" />
-            ) : (
-              <Smartphone className="h-8 w-8 text-white" />
-            )}
-          </div>
-          <h1 className="text-2xl font-bold" style={{ color: "var(--color-primary)" }}>
+
+        {/* En-tête avec logo ou icône */}
+        <div className="mb-8 text-center">
+          {shop?.logoUrl ? (
+            <div
+              className="mx-auto mb-5 flex items-center justify-center rounded-2xl overflow-hidden"
+              style={{ backgroundColor: brandColor, width: 80, height: 80 }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={shop.logoUrl}
+                alt={shopName}
+                style={{ maxWidth: 64, maxHeight: 64, objectFit: "contain" }}
+              />
+            </div>
+          ) : (
+            <div
+              className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full"
+              style={{ backgroundColor: brandColor }}
+            >
+              {optin === "ok"
+                ? <CheckCircle className="h-8 w-8 text-white" />
+                : <Smartphone className="h-8 w-8 text-white" />
+              }
+            </div>
+          )}
+
+          <h1 className="text-2xl font-bold" style={{ color: brandColor }}>
             {optin === "ok" ? "Inscription confirmée !" : "Votre carte de fidélité"}
           </h1>
           <p className="mt-2 text-sm text-gray-500">
             {optin === "ok"
-              ? `Bienvenue dans le programme de fidélité ${theme.shopName}.`
+              ? `Bienvenue dans le programme de fidélité ${shopName}.`
               : `Ajoutez votre carte à votre téléphone pour ne rien manquer.`}
           </p>
         </div>
 
-        {/* Règle du programme */}
-        <div
-          className="mb-8 rounded border-l-2 px-4 py-3"
-          style={{ borderColor: "var(--color-secondary)", backgroundColor: "#fafaf8" }}
-        >
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">
-            Comment ça marche
-          </p>
-          <p className="text-sm text-gray-700">
-            <strong>{theme.rewardThreshold} visites</strong> en boutique =&nbsp;
-            <strong>-{theme.rewardDiscountPct}%</strong> de remise automatique
-          </p>
-        </div>
+        {/* Programme */}
+        {shop && (
+          <div
+            className="mb-8 rounded-lg px-4 py-3"
+            style={{
+              borderLeft: `3px solid ${brandColor}`,
+              border: `1px solid ${brandColor}22`,
+              borderLeftWidth: "3px",
+              borderLeftColor: brandColor,
+              backgroundColor: "#f8f7f4",
+            }}
+          >
+            <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: "#aaa9a5" }}>
+              Comment ça marche
+            </p>
+            <p className="text-sm text-gray-700">
+              <strong>{shop.visitThreshold} visite{shop.visitThreshold > 1 ? "s" : ""}</strong> en boutique
+              {" = "}
+              <strong>{buildRewardDesc(shop)}</strong>
+            </p>
+          </div>
+        )}
 
         {/* Boutons Wallet */}
         {token && (
-          <div className="space-y-3">
-            <p className="text-center text-xs font-medium uppercase tracking-wider text-gray-400">
+          <div className="space-y-3 mb-8">
+            <p className="text-center text-xs font-semibold uppercase tracking-wider" style={{ color: "#aaa9a5" }}>
               Ajouter à mon téléphone
             </p>
-
-            {/* Apple Wallet */}
-            <a
-              href={appleWalletUrl!}
-              className="flex w-full items-center justify-center rounded border border-gray-200 bg-black py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
-              download
-            >
-              <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-              </svg>
-              Ajouter à Apple Wallet
-            </a>
 
             {/* Google Wallet */}
             <a
               href={googleWalletUrl!}
-              className="flex w-full items-center justify-center rounded border border-gray-200 bg-white py-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: brandColor }}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ opacity: 0.9 }}>
+                <path d="M21.17 3.25Q21.5 3.25 21.76 3.5 22 3.74 22 4.08V4.9L20 12V19.08Q20 19.41 19.76 19.66 19.5 19.92 19.17 19.92H4.83Q4.5 19.92 4.24 19.66 4 19.41 4 19.08V12L2 4.9V4.08Q2 3.74 2.24 3.5 2.5 3.25 2.83 3.25H21.17M8.93 12.5H15.07L16.57 7H7.43L8.93 12.5M11 14.5V17H13V14.5H11Z"/>
               </svg>
               Ajouter à Google Wallet
             </a>
           </div>
         )}
 
-        {/* ── Section anniversaire (optionnelle) ────────────────────── */}
+        {/* Section anniversaire */}
         {showBirthdaySection && (
-          <div className="mt-8 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-5">
+          <div
+            className="rounded-2xl border border-dashed px-4 py-5"
+            style={{ borderColor: `${brandColor}44`, backgroundColor: `${brandColor}08` }}
+          >
             {bdSaved ? (
-              <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+              <div className="flex items-center gap-2 text-sm font-medium" style={{ color: brandColor }}>
                 <Check className="h-4 w-4 shrink-0" />
-                Anniversaire enregistré — on pense à vous ce jour-là 🎂
+                Anniversaire enregistré — on pense à vous ce jour-là !
               </div>
             ) : (
               <>
-                <div className="flex items-center gap-2 mb-3">
-                  <Cake className="h-4 w-4 text-pink-400 shrink-0" />
+                <div className="flex items-center gap-2 mb-2">
+                  <Cake className="h-4 w-4 shrink-0" style={{ color: brandColor }} />
                   <p className="text-sm font-semibold text-gray-800">
                     Un cadeau pour votre anniversaire ?
                   </p>
@@ -193,13 +244,13 @@ export function WelcomeContent() {
                     onClick={handleSaveBirthday}
                     disabled={!birthDay || !birthMonth || bdSaving}
                     className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
-                    style={{ backgroundColor: "var(--color-primary)" }}
+                    style={{ backgroundColor: brandColor }}
                   >
                     {bdSaving ? "Enregistrement…" : "Enregistrer"}
                   </button>
                   <button
                     onClick={() => setBdSkipped(true)}
-                    className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:text-gray-600"
+                    className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:text-gray-600 transition-colors"
                   >
                     Passer
                   </button>
