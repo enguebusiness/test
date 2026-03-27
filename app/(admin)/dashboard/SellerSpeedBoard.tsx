@@ -218,45 +218,37 @@ function TabletQRModal({ onClose, onSuccess }: {
   onClose: () => void;
   onSuccess: (customerId: string) => void;
 }) {
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const [qrDataUrl, setQrDataUrl]       = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl]         = useState<string | null>(null);
   const [sessionStatus, setSessionStatus] = useState<"loading" | "ready" | "claimed" | "expired" | "error">("loading");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollRef    = useRef<ReturnType<typeof setInterval> | null>(null);
+  const claimedRef = useRef(false); // garde anti-double appel
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
 
-  // Créer la session et générer le QR
+  // Créer la session — le QR est généré côté serveur, pas de dynamic import
   useEffect(() => {
     let mounted = true;
 
     const init = async () => {
       const res = await fetch("/api/scan-session", { method: "POST" });
       if (!res.ok || !mounted) return;
-      const { sessionToken: token } = await res.json();
-      if (!mounted) return;
-      setSessionToken(token);
-
-      // Générer le QR code
-      const url = `${window.location.origin}/connect?session=${token}`;
-      const QRCode = (await import("qrcode")).default;
-      const dataUrl = await QRCode.toDataURL(url, {
-        width: 280,
-        margin: 2,
-        color: { dark: "#1C1C1E", light: "#FFFFFF" },
-      });
+      const { sessionToken: token, qrDataUrl: dataUrl } = await res.json();
       if (!mounted) return;
       setQrDataUrl(dataUrl);
       setSessionStatus("ready");
 
-      // Démarrer le polling
+      // Polling toutes les 2s
       pollRef.current = setInterval(async () => {
+        if (claimedRef.current) return;
         const pr = await fetch(`/api/scan-session/${token}`);
         if (!pr.ok) return;
         const data = await pr.json();
-        if (data.status === "claimed") {
+        if (data.status === "claimed" && !claimedRef.current) {
+          claimedRef.current = true;
           clearInterval(pollRef.current!);
           setSessionStatus("claimed");
-          onSuccessRef.current(data.customerId);
+          // Délai visuel : on montre "Connecté !" 1.2s avant de charger le client
+          setTimeout(() => { if (mounted) onSuccessRef.current(data.customerId); }, 1200);
         } else if (data.status === "expired") {
           clearInterval(pollRef.current!);
           setSessionStatus("expired");
