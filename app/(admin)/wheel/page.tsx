@@ -39,6 +39,7 @@ interface CampaignDetail {
     played: number; redeemed: number;
     prizeBreakdown: Array<{ label: string; count: number; redeemed: number }>;
   };
+  pagination: { offset: number; pageSize: number; total: number; hasMore: boolean };
 }
 
 const STATUS_LABELS: Record<string, { label: string; bg: string; color: string }> = {
@@ -61,7 +62,25 @@ function relativeTime(iso: string) {
 // ─── Detail Panel ──────────────────────────────────────────────────────────
 
 function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () => void }) {
-  const { campaign, spins, stats } = detail;
+  const { campaign, stats } = detail;
+  const [spins, setSpins] = useState<SpinDetail[]>(detail.spins);
+  const [hasMore, setHasMore] = useState(detail.pagination.hasMore);
+  const [nextOffset, setNextOffset] = useState(detail.pagination.pageSize);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const loadMore = () => {
+    setLoadingMore(true);
+    fetch(`/api/wheel/campaigns/${campaign.id}?offset=${nextOffset}`)
+      .then((r) => r.json())
+      .then((data: CampaignDetail) => {
+        setSpins((prev) => [...prev, ...data.spins]);
+        setHasMore(data.pagination.hasMore);
+        setNextOffset(data.pagination.offset + data.pagination.pageSize);
+        setLoadingMore(false);
+      })
+      .catch(() => setLoadingMore(false));
+  };
+
   const statusCfg = STATUS_LABELS[campaign.status] ?? STATUS_LABELS.draft;
   const participationRate = campaign.sent_count > 0 ? Math.round((stats.played / campaign.sent_count) * 100) : 0;
   const redemptionRate = stats.played > 0 ? Math.round((stats.redeemed / stats.played) * 100) : 0;
@@ -171,11 +190,11 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
             </div>
           </div>
 
-          {/* Derniers participants */}
-          {spins.length > 0 && (
+          {/* Participants */}
+          {stats.played > 0 && (
             <div>
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-                Participants ({spins.length})
+                Participants ({spins.length}{hasMore ? `/${stats.played}` : ""})
               </p>
               <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
                 {spins.map((s, i) => {
@@ -204,11 +223,21 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
                     </div>
                   );
                 })}
+                {hasMore && (
+                  <button
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="flex w-full items-center justify-center py-3 text-xs font-medium transition-colors hover:bg-[#F8F9FA]"
+                    style={{ borderTop: "1px solid #F2F2F7", color: loadingMore ? T.textQ : "#5865F2" }}
+                  >
+                    {loadingMore ? "Chargement…" : `Charger plus (${stats.played - spins.length} restants)`}
+                  </button>
+                )}
               </div>
             </div>
           )}
 
-          {spins.length === 0 && (
+          {stats.played === 0 && (
             <div className="rounded-2xl px-4 py-8 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
               <Users className="mx-auto mb-2 h-6 w-6" style={{ color: T.textQ }} />
               <p className="text-sm" style={{ color: T.textTer }}>Aucun tour joué pour l'instant</p>
