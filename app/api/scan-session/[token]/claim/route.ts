@@ -60,7 +60,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     .from("customers")
     .select("id")
     .eq("shop_id", shopId)
-    .ilike("email", email)
+    .ilike("email", email!)
     .single();
 
   if (!customer) return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
