@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     // Campagne + compteurs en parallèle
     const [campaignRes, playedRes, redeemedRes] = await Promise.all([
-      admin.from("wheel_campaigns").select("id, title, prizes, status, sent_count, created_at, sent_at").eq("id", id).eq("shop_id", ctx.shopId).single(),
+      admin.from("wheel_campaigns").select("id, title, prizes, status, sent_count, created_at").eq("id", id).eq("shop_id", ctx.shopId).single(),
       admin.from("wheel_spins").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null),
       admin.from("wheel_spins").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("shop_id", ctx.shopId).not("redeemed_at", "is", null),
     ]);

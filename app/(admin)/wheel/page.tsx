@@ -32,7 +32,7 @@ interface CampaignDetail {
   campaign: {
     id: string; title: string;
     prizes: Array<{ label: string; color: string }>;
-    status: string; sent_count: number; created_at: string; sent_at: string | null;
+    status: string; sent_count: number; created_at: string;
   };
   spins: SpinDetail[];
   stats: {
@@ -114,7 +114,7 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
               {statusCfg.label}
             </span>
             <span className="text-xs" style={{ color: T.textQ }}>
-              {campaign.sent_at ? `Envoyée le ${formatDate(campaign.sent_at)}` : formatDate(campaign.created_at)}
+              {formatDate(campaign.created_at)}
             </span>
           </div>
 
