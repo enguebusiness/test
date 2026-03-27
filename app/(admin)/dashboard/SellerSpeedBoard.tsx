@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition, useRef, useCallback } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
+import { useState, useTransition, useRef, useCallback, useEffect } from "react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices, Smartphone } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -212,6 +212,139 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
   );
 }
 
+// ─── Modal QR Tablette ────────────────────────────────────────────────────────
+
+function TabletQRModal({ onClose, onSuccess }: {
+  onClose: () => void;
+  onSuccess: (customerId: string) => void;
+}) {
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl]       = useState<string | null>(null);
+  const [sessionStatus, setSessionStatus] = useState<"loading" | "ready" | "claimed" | "expired" | "error">("loading");
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
+
+  // Créer la session et générer le QR
+  useEffect(() => {
+    let mounted = true;
+
+    const init = async () => {
+      const res = await fetch("/api/scan-session", { method: "POST" });
+      if (!res.ok || !mounted) return;
+      const { sessionToken: token } = await res.json();
+      if (!mounted) return;
+      setSessionToken(token);
+
+      // Générer le QR code
+      const url = `${window.location.origin}/connect?session=${token}`;
+      const QRCode = (await import("qrcode")).default;
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 280,
+        margin: 2,
+        color: { dark: "#1C1C1E", light: "#FFFFFF" },
+      });
+      if (!mounted) return;
+      setQrDataUrl(dataUrl);
+      setSessionStatus("ready");
+
+      // Démarrer le polling
+      pollRef.current = setInterval(async () => {
+        const pr = await fetch(`/api/scan-session/${token}`);
+        if (!pr.ok) return;
+        const data = await pr.json();
+        if (data.status === "claimed") {
+          clearInterval(pollRef.current!);
+          setSessionStatus("claimed");
+          onSuccessRef.current(data.customerId);
+        } else if (data.status === "expired") {
+          clearInterval(pollRef.current!);
+          setSessionStatus("expired");
+        }
+      }, 2000);
+    };
+
+    init().catch(() => setSessionStatus("error"));
+
+    return () => {
+      mounted = false;
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={onClose}>
+      <div
+        className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10"
+        style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+
+        <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-4 w-4" style={{ color: "#5865F2" }} />
+            <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>Scan client</h2>
+          </div>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {sessionStatus === "loading" && (
+          <div className="flex h-48 items-center justify-center">
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+          </div>
+        )}
+
+        {sessionStatus === "ready" && qrDataUrl && (
+          <>
+            <p className="text-sm text-center" style={{ color: "#8E8E93" }}>
+              Le client scanne ce QR avec son téléphone — son compte s'affiche instantanément.
+            </p>
+            <div className="flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qrDataUrl} alt="QR code" width={240} height={240} className="rounded-2xl" />
+            </div>
+            <p className="text-center text-xs" style={{ color: "#AEAEB2" }}>
+              Valide 10 min · Scan unique
+            </p>
+          </>
+        )}
+
+        {sessionStatus === "claimed" && (
+          <div className="flex h-32 flex-col items-center justify-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
+              <Check className="h-6 w-6" style={{ color: "#34C759" }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Client connecté !</p>
+          </div>
+        )}
+
+        {sessionStatus === "expired" && (
+          <div className="flex h-32 flex-col items-center justify-center gap-3">
+            <AlertCircle className="h-8 w-8" style={{ color: "#FF9500" }} />
+            <p className="text-sm" style={{ color: "#8E8E93" }}>QR code expiré</p>
+            <button
+              onClick={() => { onClose(); }}
+              className="text-sm font-semibold"
+              style={{ color: "#5865F2" }}
+            >
+              Fermer et réessayer
+            </button>
+          </div>
+        )}
+
+        {sessionStatus === "error" && (
+          <div className="flex h-32 items-center justify-center">
+            <p className="text-sm" style={{ color: "#DC2626" }}>Erreur lors de la création du QR.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main ────────────────────────────────────────────────────────────────────
 
 export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 }: SellerSpeedBoardProps) {
@@ -235,6 +368,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [proposeDone, setProposeDone]               = useState(false);
   const [isPending, startTransition]                = useTransition();
   const [showQR, setShowQR]                         = useState(false);
+  const [showTabletQR, setShowTabletQR]             = useState(false);
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -400,7 +534,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
         </div>
 
-        {/* SCANNER pill */}
+        {/* SCANNER pill — vendeuse scanne la carte client */}
         <button
           onClick={() => setShowQR(true)}
           className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95"
@@ -408,6 +542,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         >
           <QrCode className="h-4 w-4" />
           <span>SCANNER</span>
+        </button>
+
+        {/* QR TABLETTE pill — client scanne avec son téléphone */}
+        <button
+          onClick={() => setShowTabletQR(true)}
+          className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold transition-all active:scale-95"
+          style={{ background: "#EEF0FF", color: "#5865F2" }}
+          title="Afficher le QR pour que le client se connecte avec son téléphone"
+        >
+          <Smartphone className="h-4 w-4" />
         </button>
 
         {/* Dropdown */}
@@ -864,6 +1008,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       )}
 
       {showQR && <QRScanner onClose={() => setShowQR(false)} onScan={(id) => { selectCustomer(id); setQuery(id.slice(0, 8) + "…"); }} />}
+      {showTabletQR && (
+        <TabletQRModal
+          onClose={() => setShowTabletQR(false)}
+          onSuccess={(customerId) => {
+            setShowTabletQR(false);
+            selectCustomer(customerId);
+          }}
+        />
+      )}
       {showNewCustomer && <NewCustomerModal shopId={shopId} onClose={() => setShowNewCustomer(false)} onCreated={(id) => { setShowNewCustomer(false); selectCustomer(id); }} />}
     </div>
   );

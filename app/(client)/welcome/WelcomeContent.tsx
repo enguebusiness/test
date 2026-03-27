@@ -59,6 +59,8 @@ export function WelcomeContent() {
 
   useEffect(() => {
     if (!token) return;
+    // Stocker le token dans localStorage pour les scans QR tablette futurs
+    try { localStorage.setItem("rcc_token", token); } catch {}
     fetch(`/api/customers/shop-info?token=${token}`)
       .then((r) => r.json())
       .then((d) => { if (d.shopName) setShop(d); })
