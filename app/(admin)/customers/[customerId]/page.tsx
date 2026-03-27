@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
+import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices } from "lucide-react";
 import Link from "next/link";
@@ -580,6 +581,16 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             customerId={customer.id}
             customerName={formatCustomerName(customer)}
             hasPendingRequest={hasPendingDeletionRequest}
+          />
+        </div>
+      )}
+
+      {/* Suppression directe (admin uniquement) */}
+      {role === "admin" && (
+        <div className="pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
+          <CustomerDeleteButton
+            customerId={customer.id}
+            customerName={formatCustomerName(customer)}
           />
         </div>
       )}
