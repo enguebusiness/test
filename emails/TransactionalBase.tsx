@@ -28,7 +28,12 @@ export function TransactionalBase({
   headerBgColor,
   headerLogoUrl,
 }: TransactionalBaseProps) {
-  const headerStyle = { ...header, backgroundColor: headerBgColor || "#1a1a2e" };
+  const bgColor = headerBgColor || "#1a1a2e";
+  const headerStyle = {
+    backgroundColor: bgColor,
+    padding: headerLogoUrl ? "32px 40px" : "28px 40px",
+    textAlign: "center" as const,
+  };
 
   return (
     <Html lang="fr">
@@ -42,14 +47,17 @@ export function TransactionalBase({
               <Img
                 src={headerLogoUrl}
                 alt={shopName}
-                width="160"
-                height="52"
-                style={{ display: "block", maxHeight: "52px", objectFit: "contain" }}
+                width="220"
+                height="88"
+                style={{ display: "block", margin: "0 auto", maxHeight: "88px", maxWidth: "220px", objectFit: "contain" }}
               />
             ) : (
               <Text style={brandName}>{shopName}</Text>
             )}
           </Section>
+
+          {/* Thin accent line */}
+          <div style={{ height: "3px", backgroundColor: bgColor, opacity: 0.15 }} />
 
           {/* Content */}
           {children}
@@ -71,7 +79,7 @@ export function TransactionalBase({
               </Text>
             )}
             <Text style={footerText}>
-              © {new Date().getFullYear()} {shopName} — Récurrence par Hooklab
+              © {new Date().getFullYear()} {shopName}
             </Text>
           </Section>
         </Container>
@@ -81,7 +89,7 @@ export function TransactionalBase({
 }
 
 const body = {
-  backgroundColor: "#fafaf8",
+  backgroundColor: "#f5f4f0",
   fontFamily: "'Helvetica Neue', Helvetica, Arial, sans-serif",
   margin: 0,
   padding: 0,
@@ -91,41 +99,39 @@ const container = {
   backgroundColor: "#ffffff",
   margin: "40px auto",
   maxWidth: "560px",
-  borderRadius: "4px",
+  borderRadius: "2px",
   overflow: "hidden",
-  border: "1px solid #e5e5e5",
-};
-
-const header = {
-  backgroundColor: "#1a1a2e",
-  padding: "28px 40px",
+  border: "1px solid #e8e6e1",
 };
 
 const brandName = {
   color: "#e8c547",
-  fontSize: "20px",
+  fontSize: "18px",
   fontWeight: "600",
-  letterSpacing: "0.05em",
+  letterSpacing: "0.12em",
   margin: 0,
   textTransform: "uppercase" as const,
 };
 
 const hr = {
-  borderColor: "#e5e5e5",
+  borderColor: "#eeece8",
   margin: "0",
 };
 
 const footer = {
-  padding: "24px 40px",
+  padding: "20px 40px 28px",
+  textAlign: "center" as const,
 };
 
 const footerText = {
-  color: "#999999",
-  fontSize: "12px",
-  lineHeight: "20px",
-  margin: "4px 0",
+  color: "#aaa9a5",
+  fontSize: "11px",
+  lineHeight: "18px",
+  margin: "3px 0",
+  letterSpacing: "0.01em",
 };
 
 const unsubscribeLink = {
-  color: "#666666",
+  color: "#888885",
+  textDecoration: "underline",
 };

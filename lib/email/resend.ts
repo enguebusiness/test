@@ -57,17 +57,22 @@ interface VoucherEmailParams {
   expiresAt: string;
   unsubscribeToken: string;
   appUrl: string;
-  rewardType?: "voucher_pct" | "gift";
+  rewardType?: "voucher_pct" | "gift" | "voucher_fixed";
   rewardLabel?: string | null;
   visitThreshold?: number;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
+  rewardAmountEuros?: number | null;
+  rewardMinPurchaseEuros?: number | null;
 }
 
 export async function sendVoucherEmail(params: VoucherEmailParams) {
   const isGift = params.rewardType === "gift";
+  const isFixed = params.rewardType === "voucher_fixed";
   const subject = isGift
     ? `${params.shopName} — Votre récompense est disponible !`
+    : isFixed
+    ? `${params.shopName} — Votre bon de ${params.rewardAmountEuros ?? ""}€ est disponible !`
     : `${params.shopName} — Votre remise -${params.discountPct}% est disponible !`;
 
   const html = await render(
@@ -84,6 +89,8 @@ export async function sendVoucherEmail(params: VoucherEmailParams) {
       visitThreshold: params.visitThreshold,
       headerBgColor: params.headerBgColor,
       headerLogoUrl: params.headerLogoUrl,
+      rewardAmountEuros: params.rewardAmountEuros,
+      rewardMinPurchaseEuros: params.rewardMinPurchaseEuros,
     })
   );
 

@@ -63,7 +63,8 @@ function relativeTime(iso: string) {
 
 function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () => void }) {
   const { campaign, stats } = detail;
-  const [spins, setSpins] = useState<SpinDetail[]>(detail.spins);
+  const prizes: Array<{ label: string; color: string }> = campaign.prizes ?? [];
+  const [spins, setSpins] = useState<SpinDetail[]>(detail.spins ?? []);
   const [hasMore, setHasMore] = useState(detail.pagination.hasMore);
   const [nextOffset, setNextOffset] = useState(detail.pagination.pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -145,7 +146,7 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
               </p>
               <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
                 {stats.prizeBreakdown.map((p, i) => {
-                  const prizeColor = campaign.prizes.find((cp) => cp.label === p.label)?.color ?? "#9333EA";
+                  const prizeColor = prizes.find((cp) => cp.label === p.label)?.color ?? "#9333EA";
                   const pct = stats.played > 0 ? Math.round((p.count / stats.played) * 100) : 0;
                   return (
                     <div key={p.label} className="px-4 py-3" style={i > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
@@ -178,10 +179,10 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
           {/* Lots définis */}
           <div>
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-              Lots de la roue ({campaign.prizes.length})
+              Lots de la roue ({prizes.length})
             </p>
             <div className="flex flex-wrap gap-2">
-              {campaign.prizes.map((p, i) => (
+              {prizes.map((p, i) => (
                 <div key={i} className="flex items-center gap-1.5 rounded-full px-2.5 py-1" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
                   <div className="h-2 w-2 rounded-full" style={{ background: p.color || "#E5E5EA" }} />
                   <span className="text-xs" style={{ color: T.textSec }}>{p.label}</span>
@@ -275,8 +276,12 @@ export default function WheelPage() {
     setDetailLoading(true);
     setDetail(null);
     fetch(`/api/wheel/campaigns/${id}`)
-      .then((r) => r.json())
-      .then((data) => { setDetail(data); setDetailLoading(false); })
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok || !data?.campaign) { setDetailLoading(false); return; }
+        setDetail(data);
+        setDetailLoading(false);
+      })
       .catch(() => setDetailLoading(false));
   };
 
