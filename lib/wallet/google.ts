@@ -77,19 +77,25 @@ export async function upsertLoyaltyClass(shop: Shop) {
       url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
       method: "GET",
     });
-    // Mise à jour des champs visuels uniquement (hexBackgroundColor, programLogo, heroImage).
-    // Ne pas envoyer programName/issuerName/rewardsTier* → déclenche une re-révision sur
-    // une classe APPROVED et retourne "Invalid review status Optional[APPROVED]".
+    // Mise à jour des champs visuels uniquement.
+    // Si la classe est déjà APPROVED, Google rejette tout PATCH → on ignore silencieusement
+    // car la classe est déjà fonctionnelle et approuvée.
     const visualPatch: Record<string, unknown> = {
       hexBackgroundColor: classBase.hexBackgroundColor,
       programLogo: classBase.programLogo,
     };
     if (classBase.heroImage) visualPatch.heroImage = classBase.heroImage;
-    await client.request({
-      url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
-      method: "PATCH",
-      data: visualPatch,
-    });
+    try {
+      await client.request({
+        url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
+        method: "PATCH",
+        data: visualPatch,
+      });
+    } catch (patchErr: any) {
+      const msg: string = patchErr?.message ?? patchErr?.response?.data?.error?.message ?? "";
+      // "Invalid review status" = classe APPROVED → non modifiable sans re-révision, c'est OK
+      if (!msg.includes("Invalid review status")) throw patchErr;
+    }
   } catch (err: any) {
     if (err?.response?.status === 404) {
       await client.request({
