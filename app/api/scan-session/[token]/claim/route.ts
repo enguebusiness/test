@@ -74,7 +74,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   // 5. Générer un token frais pour le localStorage (valide 72h depuis maintenant)
   const freshToken = await signOptinToken(
     shopId,
-    email,
+    email!,
     process.env.OPTIN_SECRET ?? "fallback-secret"
   );
 
