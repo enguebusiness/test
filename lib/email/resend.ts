@@ -24,6 +24,10 @@ interface WelcomeEmailParams {
   discountPct?: number;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
+  rewardType?: "voucher_pct" | "gift" | "voucher_fixed";
+  rewardLabel?: string | null;
+  rewardAmountEuros?: number | null;
+  rewardMinPurchaseEuros?: number | null;
 }
 
 export async function sendWelcomeEmail(params: WelcomeEmailParams) {
@@ -37,6 +41,10 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams) {
       discountPct: params.discountPct,
       headerBgColor: params.headerBgColor,
       headerLogoUrl: params.headerLogoUrl,
+      rewardType: params.rewardType,
+      rewardLabel: params.rewardLabel,
+      rewardAmountEuros: params.rewardAmountEuros,
+      rewardMinPurchaseEuros: params.rewardMinPurchaseEuros,
     })
   );
 

@@ -1,4 +1,4 @@
-import { Section, Text, Link, Button, Row, Column } from "@react-email/components";
+import { Section, Text, Button, Img } from "@react-email/components";
 import { TransactionalBase } from "./TransactionalBase";
 
 interface WelcomeEmailProps {
@@ -10,6 +10,10 @@ interface WelcomeEmailProps {
   discountPct?: number;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
+  rewardType?: "voucher_pct" | "gift" | "voucher_fixed";
+  rewardLabel?: string | null;
+  rewardAmountEuros?: number | null;
+  rewardMinPurchaseEuros?: number | null;
 }
 
 export function WelcomeEmail({
@@ -21,11 +25,29 @@ export function WelcomeEmail({
   discountPct = 20,
   headerBgColor,
   headerLogoUrl,
+  rewardType = "voucher_pct",
+  rewardLabel,
+  rewardAmountEuros,
+  rewardMinPurchaseEuros,
 }: WelcomeEmailProps) {
   const optinUrl = `${appUrl}/api/customers/optin?token=${optinToken}`;
-  const appleWalletUrl = `${appUrl}/api/wallet/apple?token=${optinToken}`;
   const googleWalletUrl = `${appUrl}/api/wallet/google?token=${optinToken}`;
   const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
+
+  const brandColor = headerBgColor || "#1a1a2e";
+
+  // Reward description
+  let rewardDesc: string;
+  if (rewardType === "voucher_fixed") {
+    const base = `un bon de ${rewardAmountEuros ?? "?"}€`;
+    rewardDesc = rewardMinPurchaseEuros
+      ? `${base} dès ${rewardMinPurchaseEuros}€ d'achat`
+      : `${base} offert`;
+  } else if (rewardType === "gift") {
+    rewardDesc = rewardLabel || "une récompense exclusive";
+  } else {
+    rewardDesc = rewardLabel || `une remise de -${discountPct}%`;
+  }
 
   return (
     <TransactionalBase
@@ -35,26 +57,28 @@ export function WelcomeEmail({
       headerBgColor={headerBgColor}
       headerLogoUrl={headerLogoUrl}
     >
-      {/* Corps */}
       <Section style={content}>
         <Text style={greeting}>Bonjour {firstName},</Text>
         <Text style={paragraph}>
-          Merci de votre visite chez <strong>{shopName}</strong>. Votre carte de
-          fidélité est prête.
+          Merci de votre visite chez <strong>{shopName}</strong>. Votre carte
+          de fidélité est prête — confirmez votre inscription pour l'activer.
         </Text>
 
-        {/* Règle du programme */}
-        <Section style={programBox}>
+        {/* Programme */}
+        <Section style={{ ...programBox, borderLeftColor: brandColor }}>
           <Text style={programTitle}>Comment ça marche</Text>
           <Text style={programText}>
-            Cumulez <strong>{visitThreshold} visites</strong> pour obtenir une{" "}
-            <strong>remise de -{discountPct}%</strong> sur votre prochain achat.
+            Cumulez <strong>{visitThreshold} visite{visitThreshold > 1 ? "s" : ""}</strong> pour
+            obtenir <strong>{rewardDesc}</strong>.
           </Text>
         </Section>
 
-        {/* CTA principal : confirmation opt-in */}
-        <Section style={{ textAlign: "center", margin: "32px 0 16px" }}>
-          <Button href={optinUrl} style={primaryButton}>
+        {/* CTA opt-in */}
+        <Section style={{ textAlign: "center" as const, margin: "32px 0 12px" }}>
+          <Button
+            href={optinUrl}
+            style={{ ...primaryButton, backgroundColor: brandColor }}
+          >
             Confirmer et activer ma carte
           </Button>
         </Section>
@@ -63,34 +87,22 @@ export function WelcomeEmail({
           programme de fidélité.
         </Text>
 
-        {/* Wallet */}
-        <Text style={walletTitle}>Ajoutez votre carte à votre téléphone</Text>
-        <Row>
-          <Column>
-            <Link href={appleWalletUrl}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://developer.apple.com/wallet/add-to-apple-wallet-guidelines/images/en_add_to_apple_wallet_3x.png"
-                alt="Ajouter à Apple Wallet"
-                width="140"
-                height="44"
-                style={{ display: "block" }}
-              />
-            </Link>
-          </Column>
-          <Column>
-            <Link href={googleWalletUrl}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://pay.google.com/about/static/images/social/google_wallet_logo.png"
-                alt="Ajouter à Google Wallet"
-                width="140"
-                height="44"
-                style={{ display: "block", objectFit: "contain" }}
-              />
-            </Link>
-          </Column>
-        </Row>
+        {/* Google Wallet uniquement */}
+        <Section style={walletSection}>
+          <Text style={walletTitle}>Ajoutez votre carte à votre téléphone</Text>
+          <a href={googleWalletUrl} style={walletButtonLink}>
+            <Img
+              src="https://pay.google.com/intl/fr_fr/about/images/google-wallet-badge.png"
+              alt="Ajouter à Google Wallet"
+              width="180"
+              height="52"
+              style={{ display: "block" }}
+            />
+          </a>
+          <Text style={walletNote}>
+            Compatible Android · disponible dans Google Wallet
+          </Text>
+        </Section>
       </Section>
     </TransactionalBase>
   );
@@ -98,37 +110,42 @@ export function WelcomeEmail({
 
 export default WelcomeEmail;
 
-const content = { padding: "32px 40px" };
+/* ─── Styles ─────────────────────────────────────────────────────────────── */
+
+const content = { padding: "36px 40px 32px" };
 
 const greeting = {
-  fontSize: "18px",
-  fontWeight: "600",
+  fontSize: "20px",
+  fontWeight: "400",
+  fontStyle: "italic",
   color: "#1a1a2e",
-  margin: "0 0 16px",
+  margin: "0 0 12px",
+  letterSpacing: "0.01em",
 };
 
 const paragraph = {
-  fontSize: "15px",
-  lineHeight: "24px",
-  color: "#444444",
+  fontSize: "14px",
+  lineHeight: "22px",
+  color: "#666663",
   margin: "0 0 24px",
+  letterSpacing: "0.01em",
 };
 
 const programBox = {
   backgroundColor: "#f5f3ee",
-  borderLeft: "3px solid #e8c547",
+  borderLeft: "3px solid #1a1a2e",
   borderRadius: "2px",
   padding: "16px 20px",
-  margin: "0 0 32px",
+  margin: "0 0 0",
 };
 
 const programTitle = {
-  fontSize: "11px",
+  fontSize: "10px",
   fontWeight: "700",
-  color: "#999999",
-  letterSpacing: "0.08em",
+  color: "#aaa9a5",
+  letterSpacing: "0.1em",
   textTransform: "uppercase" as const,
-  margin: "0 0 8px",
+  margin: "0 0 6px",
 };
 
 const programText = {
@@ -146,19 +163,36 @@ const primaryButton = {
   fontWeight: "600",
   padding: "14px 32px",
   textDecoration: "none",
-  display: "inline-block",
+  display: "inline-block" as const,
 };
 
 const optinNote = {
-  fontSize: "12px",
-  color: "#999999",
+  fontSize: "11px",
+  color: "#aaa9a5",
   textAlign: "center" as const,
-  margin: "8px 0 32px",
+  margin: "0 0 32px",
+};
+
+const walletSection = {
+  borderTop: "1px solid #eeece8",
+  paddingTop: "24px",
+  textAlign: "center" as const,
 };
 
 const walletTitle = {
-  fontSize: "13px",
+  fontSize: "11px",
   fontWeight: "600",
-  color: "#1a1a2e",
-  marginBottom: "12px",
+  color: "#666663",
+  letterSpacing: "0.04em",
+  margin: "0 0 14px",
+};
+
+const walletButtonLink = {
+  display: "inline-block",
+};
+
+const walletNote = {
+  fontSize: "10px",
+  color: "#aaa9a5",
+  margin: "10px 0 0",
 };

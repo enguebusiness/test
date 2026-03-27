@@ -16,49 +16,74 @@ const PAGE_SIZE = 50;
  *  ?offset=0  (défaut 0)
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  try {
+    const ctx = await requireAdmin();
+    if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
 
-  const { id } = await params;
-  const offset = Math.max(0, parseInt(request.nextUrl.searchParams.get("offset") ?? "0", 10));
-  const admin = getSupabaseAdminClient();
+    const { id } = await params;
+    const offset = Math.max(0, parseInt(request.nextUrl.searchParams.get("offset") ?? "0", 10));
+    const admin = getSupabaseAdminClient();
 
-  const [campaignRes, playedRes, redeemedRes, breakdownRes, spinsRes] = await Promise.all([
-    // Détails campagne
-    admin.from("wheel_campaigns").select("id, title, prizes, status, sent_count, created_at, sent_at").eq("id", id).eq("shop_id", ctx.shopId).single(),
-    // Nombre total de tours joués (count exact)
-    admin.from("wheel_spins").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null),
-    // Nombre total de lots utilisés (count exact)
-    admin.from("wheel_spins").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("shop_id", ctx.shopId).not("redeemed_at", "is", null),
-    // Répartition par lot — colonnes minimales seulement, pas de limite
-    admin.from("wheel_spins").select("prize_label, redeemed_at").eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null),
-    // Liste paginée des participants
-    admin.from("wheel_spins").select("id, prize_label, spun_at, redeemed_at, customer:customers(id, first_name, email)").eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).range(offset, offset + PAGE_SIZE - 1),
-  ]);
+    // Campagne + compteurs en parallèle
+    const [campaignRes, playedRes, redeemedRes] = await Promise.all([
+      admin.from("wheel_campaigns").select("id, title, prizes, status, sent_count, created_at, sent_at").eq("id", id).eq("shop_id", ctx.shopId).single(),
+      admin.from("wheel_spins").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null),
+      admin.from("wheel_spins").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("shop_id", ctx.shopId).not("redeemed_at", "is", null),
+    ]);
 
-  if (campaignRes.error || !campaignRes.data) return NextResponse.json({ error: "Campagne introuvable" }, { status: 404 });
+    if (campaignRes.error || !campaignRes.data) {
+      return NextResponse.json({ error: "Campagne introuvable" }, { status: 404 });
+    }
 
-  // Répartition par lot (calculée sur toutes les lignes, colonnes légères)
-  const prizeMap: Record<string, { count: number; redeemed: number }> = {};
-  for (const s of breakdownRes.data ?? []) {
-    const label = (s as any).prize_label ?? "Lot inconnu";
-    if (!prizeMap[label]) prizeMap[label] = { count: 0, redeemed: 0 };
-    prizeMap[label].count++;
-    if ((s as any).redeemed_at) prizeMap[label].redeemed++;
+    const played = playedRes.count ?? 0;
+
+    // Répartition par lot + liste paginée (séquentiel pour ne pas surcharger)
+    const [breakdownRes, spinsRes] = await Promise.all([
+      admin.from("wheel_spins").select("prize_label, redeemed_at").eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null).limit(1000),
+      admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, customer_id").eq("campaign_id", id).eq("shop_id", ctx.shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).range(offset, offset + PAGE_SIZE - 1),
+    ]);
+
+    // Enrichissement manuel des clients (évite le join PostgREST qui peut échouer)
+    const spinRows = spinsRes.data ?? [];
+    const customerIds = [...new Set(spinRows.map((s: any) => s.customer_id).filter(Boolean))];
+    let customerMap: Record<string, { id: string; first_name: string | null; email: string }> = {};
+    if (customerIds.length > 0) {
+      const { data: customers } = await admin.from("customers").select("id, first_name, email").in("id", customerIds);
+      for (const c of customers ?? []) {
+        customerMap[c.id] = c;
+      }
+    }
+    const spins = spinRows.map((s: any) => ({
+      id: s.id,
+      prize_label: s.prize_label,
+      prize_description: s.prize_description ?? null,
+      spun_at: s.spun_at,
+      redeemed_at: s.redeemed_at,
+      customer: s.customer_id ? (customerMap[s.customer_id] ?? null) : null,
+    }));
+
+    // Répartition par lot
+    const prizeMap: Record<string, { count: number; redeemed: number }> = {};
+    for (const s of breakdownRes.data ?? []) {
+      const label = (s as any).prize_label ?? "Lot inconnu";
+      if (!prizeMap[label]) prizeMap[label] = { count: 0, redeemed: 0 };
+      prizeMap[label].count++;
+      if ((s as any).redeemed_at) prizeMap[label].redeemed++;
+    }
+    const prizeBreakdown = Object.entries(prizeMap)
+      .map(([label, v]) => ({ label, ...v }))
+      .sort((a, b) => b.count - a.count);
+
+    return NextResponse.json({
+      campaign: campaignRes.data,
+      spins,
+      stats: { played, redeemed: redeemedRes.count ?? 0, prizeBreakdown },
+      pagination: { offset, pageSize: PAGE_SIZE, total: played, hasMore: offset + PAGE_SIZE < played },
+    });
+  } catch (err) {
+    console.error("[GET /api/wheel/campaigns/[id]]", err);
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
-  const prizeBreakdown = Object.entries(prizeMap)
-    .map(([label, v]) => ({ label, ...v }))
-    .sort((a, b) => b.count - a.count);
-
-  const played = playedRes.count ?? 0;
-  const total = played; // alias lisible
-
-  return NextResponse.json({
-    campaign: campaignRes.data,
-    spins: spinsRes.data ?? [],
-    stats: { played, redeemed: redeemedRes.count ?? 0, prizeBreakdown },
-    pagination: { offset, pageSize: PAGE_SIZE, total, hasMore: offset + PAGE_SIZE < total },
-  });
 }
 
 /** PATCH /api/wheel/campaigns/[id] — met à jour titre et prizes d'un brouillon */

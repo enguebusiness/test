@@ -260,13 +260,14 @@ export default function WheelPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [detail, setDetail] = useState<CampaignDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const fetchCampaigns = () => {
     setLoading(true);
     fetch("/api/wheel/campaigns")
       .then((r) => r.json())
-      .then((data) => { setCampaigns(data); setLoading(false); })
+      .then((data) => { setCampaigns(Array.isArray(data) ? data : []); setLoading(false); })
       .catch(() => setLoading(false));
   };
 
@@ -275,14 +276,22 @@ export default function WheelPage() {
   const openDetail = (id: string) => {
     setDetailLoading(true);
     setDetail(null);
+    setDetailError(null);
     fetch(`/api/wheel/campaigns/${id}`)
       .then(async (r) => {
         const data = await r.json();
-        if (!r.ok || !data?.campaign) { setDetailLoading(false); return; }
+        if (!r.ok || !data?.campaign) {
+          setDetailError(data?.error ?? "Impossible de charger les détails.");
+          setDetailLoading(false);
+          return;
+        }
         setDetail(data);
         setDetailLoading(false);
       })
-      .catch(() => setDetailLoading(false));
+      .catch(() => {
+        setDetailError("Erreur réseau — réessayez.");
+        setDetailLoading(false);
+      });
   };
 
   const handleDelete = (id: string) => {
@@ -457,6 +466,16 @@ export default function WheelPage() {
         <div className="fixed inset-0 z-40 bg-black/10 flex items-center justify-center">
           <div className="rounded-2xl px-6 py-4 text-sm font-medium" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.textTer }}>
             Chargement…
+          </div>
+        </div>
+      )}
+
+      {/* Error toast for detail */}
+      {detailError && !detailLoading && (
+        <div className="fixed inset-0 z-40 bg-black/10 flex items-center justify-center" onClick={() => setDetailError(null)}>
+          <div className="rounded-2xl px-6 py-4 text-sm font-medium max-w-xs text-center" style={{ background: "#FFFFFF", border: "1px solid #FECACA", color: "#DC2626" }}>
+            {detailError}
+            <p className="mt-1 text-xs" style={{ color: "#AEAEB2" }}>Cliquez pour fermer</p>
           </div>
         </div>
       )}

@@ -83,17 +83,20 @@ export async function POST(request: NextRequest) {
 
     // Envoi de l'email de bienvenue (non-bloquant)
     const shopAny = shop as any;
-    const themeJson = shop.theme as Record<string, unknown> | null;
     sendWelcomeEmail({
       to: customer.email,
       firstName: customer.first_name ?? "",
       shopName: shop.name,
       optinToken,
       appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
-      visitThreshold: shop.visit_reward_threshold ?? 10,
-      discountPct: (themeJson?.rewardDiscountPct as number | undefined) ?? 20,
+      visitThreshold: shopAny.visit_reward_threshold ?? 10,
+      discountPct: shopAny.visit_reward_discount_pct ?? 20,
       headerBgColor: shopAny.email_header_bg_color ?? shopAny.wallet_bg_color ?? null,
       headerLogoUrl: shopAny.email_header_logo_url ?? shopAny.wallet_logo_url ?? null,
+      rewardType: shopAny.reward_type ?? "voucher_pct",
+      rewardLabel: shopAny.reward_label ?? null,
+      rewardAmountEuros: shopAny.reward_amount_euros ?? null,
+      rewardMinPurchaseEuros: shopAny.reward_min_purchase_euros ?? null,
     }).catch(console.error);
 
     return NextResponse.json({ customerId: customer.id });
