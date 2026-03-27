@@ -795,6 +795,46 @@ export interface Database {
           }
         ];
       };
+      scan_sessions: {
+        Row: {
+          id: string;
+          shop_id: string;
+          session_token: string;
+          customer_id: string | null;
+          created_at: string;
+          expires_at: string;
+          claimed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          session_token: string;
+          customer_id?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          claimed_at?: string | null;
+        };
+        Update: {
+          customer_id?: string | null;
+          claimed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "scan_sessions_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scan_sessions_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
