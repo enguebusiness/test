@@ -52,6 +52,8 @@ export async function issueVoucherForPromo(
       rewardType: (promo.reward_type ?? "voucher_pct") as "voucher_pct" | "gift",
       rewardLabel: promo.reward_label ?? null,
       visitThreshold: promo.trigger_at_visit ?? shop.visit_reward_threshold ?? 10,
+      headerBgColor: shop.email_header_bg_color ?? shop.wallet_bg_color ?? null,
+      headerLogoUrl: shop.email_header_logo_url ?? shop.wallet_logo_url ?? null,
     }).catch(console.error);
   }
 

@@ -6,6 +6,10 @@ interface WelcomeEmailProps {
   shopName: string;
   optinToken: string;
   appUrl: string;
+  visitThreshold?: number;
+  discountPct?: number;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 export function WelcomeEmail({
@@ -13,6 +17,10 @@ export function WelcomeEmail({
   shopName,
   optinToken,
   appUrl,
+  visitThreshold = 10,
+  discountPct = 20,
+  headerBgColor,
+  headerLogoUrl,
 }: WelcomeEmailProps) {
   const optinUrl = `${appUrl}/api/customers/optin?token=${optinToken}`;
   const appleWalletUrl = `${appUrl}/api/wallet/apple?token=${optinToken}`;
@@ -24,6 +32,8 @@ export function WelcomeEmail({
       preview={`Bienvenue ${firstName} — Votre carte de fidélité ${shopName}`}
       shopName={shopName}
       unsubscribeUrl={unsubscribeUrl}
+      headerBgColor={headerBgColor}
+      headerLogoUrl={headerLogoUrl}
     >
       {/* Corps */}
       <Section style={content}>
@@ -37,8 +47,8 @@ export function WelcomeEmail({
         <Section style={programBox}>
           <Text style={programTitle}>Comment ça marche</Text>
           <Text style={programText}>
-            Cumulez <strong>10 visites</strong> pour obtenir une{" "}
-            <strong>remise de -20%</strong> sur votre prochain achat.
+            Cumulez <strong>{visitThreshold} visites</strong> pour obtenir une{" "}
+            <strong>remise de -{discountPct}%</strong> sur votre prochain achat.
           </Text>
         </Section>
 

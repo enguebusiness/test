@@ -4,6 +4,7 @@ import { formatDateShort } from "@/lib/utils";
 import Link from "next/link";
 import { ShopDetailActions } from "./ShopDetailActions";
 import { WalletDesignForm } from "./WalletDesignForm";
+import { EmailConfigForm } from "./EmailConfigForm";
 import { Download } from "lucide-react";
 
 interface PageProps {
@@ -131,6 +132,23 @@ export default async function ShopDetailPage({ params }: PageProps) {
             logoText: (shop as any).wallet_logo_text ?? shop.name,
             tagline: (shop as any).wallet_tagline ?? null,
             programName: (shop as any).wallet_program_name ?? null,
+          }}
+        />
+      </div>
+
+      {/* Design emails */}
+      <div className="rounded-xl border border-gray-800 bg-gray-900 p-5 space-y-4">
+        <h2 className="text-sm font-medium text-gray-300">Design des emails</h2>
+        <p className="text-xs text-gray-500">
+          Fond et logo de l'en-tête des emails. L'expéditeur affichera le nom de la boutique.
+          Si non configuré, utilise les couleurs/logo du Wallet.
+        </p>
+        <EmailConfigForm
+          shopId={shopId}
+          shopName={shop.name}
+          initial={{
+            headerBgColor: (shop as any).email_header_bg_color ?? (shop as any).wallet_bg_color ?? "#1a1a2e",
+            headerLogoUrl: (shop as any).email_header_logo_url ?? (shop as any).wallet_logo_url ?? null,
           }}
         />
       </div>

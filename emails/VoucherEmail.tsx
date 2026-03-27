@@ -12,6 +12,8 @@ interface VoucherEmailProps {
   rewardType?: "voucher_pct" | "gift";
   rewardLabel?: string | null;
   visitThreshold?: number;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 export function VoucherEmail({
@@ -25,6 +27,8 @@ export function VoucherEmail({
   rewardType = "voucher_pct",
   rewardLabel,
   visitThreshold = 10,
+  headerBgColor,
+  headerLogoUrl,
 }: VoucherEmailProps) {
   const unsubscribeUrl = `${appUrl}/unsubscribe?token=${unsubscribeToken}`;
   const expiryDate = new Intl.DateTimeFormat("fr-FR", {
@@ -44,12 +48,13 @@ export function VoucherEmail({
       preview={`${firstName}, votre récompense chez ${shopName} est disponible`}
       shopName={shopName}
       unsubscribeUrl={unsubscribeUrl}
+      headerBgColor={headerBgColor}
+      headerLogoUrl={headerLogoUrl}
     >
       <Section style={content}>
         <Text style={greeting}>Félicitations, {firstName} !</Text>
         <Text style={paragraph}>
-          Vous avez atteint <strong>{visitThreshold} visites</strong> chez{" "}
-          <strong>{shopName}</strong>. Votre récompense est débloquée.
+          Pour vous remercier de votre fidélité, nous vous offrons seulement pour vous :
         </Text>
 
         {/* Bon */}

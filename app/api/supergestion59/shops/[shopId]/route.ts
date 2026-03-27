@@ -19,6 +19,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     "wallet_bg_color", "wallet_fg_color", "wallet_label_color",
     "wallet_logo_url", "wallet_strip_url", "wallet_logo_text",
     "wallet_tagline", "wallet_program_name",
+    "email_header_bg_color", "email_header_logo_url",
   ] as const;
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {

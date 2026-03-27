@@ -16,6 +16,8 @@ interface TransactionalBaseProps {
   shopName: string;
   unsubscribeUrl?: string;
   children: React.ReactNode;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 export function TransactionalBase({
@@ -23,7 +25,11 @@ export function TransactionalBase({
   shopName,
   unsubscribeUrl,
   children,
+  headerBgColor,
+  headerLogoUrl,
 }: TransactionalBaseProps) {
+  const headerStyle = { ...header, backgroundColor: headerBgColor || "#1a1a2e" };
+
   return (
     <Html lang="fr">
       <Head />
@@ -31,8 +37,18 @@ export function TransactionalBase({
       <Body style={body}>
         <Container style={container}>
           {/* Header */}
-          <Section style={header}>
-            <Text style={brandName}>{shopName}</Text>
+          <Section style={headerStyle}>
+            {headerLogoUrl ? (
+              <Img
+                src={headerLogoUrl}
+                alt={shopName}
+                width="160"
+                height="52"
+                style={{ display: "block", maxHeight: "52px", objectFit: "contain" }}
+              />
+            ) : (
+              <Text style={brandName}>{shopName}</Text>
+            )}
           </Section>
 
           {/* Content */}

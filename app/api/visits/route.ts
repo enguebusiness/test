@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
           reward_label?: string | null;
           visit_reward_threshold?: number;
         };
+        const s = shop as any;
         sendVoucherEmail({
           to: customer.email,
           firstName: customer.first_name ?? "",
@@ -113,6 +114,8 @@ export async function POST(request: NextRequest) {
           rewardType: shopTyped.reward_type ?? "voucher_pct",
           rewardLabel: shopTyped.reward_label ?? null,
           visitThreshold: shopTyped.visit_reward_threshold ?? 10,
+          headerBgColor: s.email_header_bg_color ?? s.wallet_bg_color ?? null,
+          headerLogoUrl: s.email_header_logo_url ?? s.wallet_logo_url ?? null,
         }).catch(console.error);
       }
     }

@@ -9,8 +9,9 @@ import { ShopInvitationEmail } from "@/emails/ShopInvitationEmail";
 function getResend() {
   return new Resend(process.env.RESEND_API_KEY ?? "");
 }
-function getFrom() {
-  return process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
+function buildFrom(displayName: string) {
+  const email = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
+  return `${displayName} <${email}>`;
 }
 
 interface WelcomeEmailParams {
@@ -19,6 +20,10 @@ interface WelcomeEmailParams {
   shopName: string;
   optinToken: string;
   appUrl: string;
+  visitThreshold?: number;
+  discountPct?: number;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 export async function sendWelcomeEmail(params: WelcomeEmailParams) {
@@ -28,11 +33,15 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams) {
       shopName: params.shopName,
       optinToken: params.optinToken,
       appUrl: params.appUrl,
+      visitThreshold: params.visitThreshold,
+      discountPct: params.discountPct,
+      headerBgColor: params.headerBgColor,
+      headerLogoUrl: params.headerLogoUrl,
     })
   );
 
   return getResend().emails.send({
-    from: getFrom(),
+    from: buildFrom(params.shopName),
     to: params.to,
     subject: `Bienvenue chez ${params.shopName} — Votre carte de fidélité`,
     html,
@@ -51,6 +60,8 @@ interface VoucherEmailParams {
   rewardType?: "voucher_pct" | "gift";
   rewardLabel?: string | null;
   visitThreshold?: number;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 export async function sendVoucherEmail(params: VoucherEmailParams) {
@@ -71,11 +82,13 @@ export async function sendVoucherEmail(params: VoucherEmailParams) {
       rewardType: params.rewardType,
       rewardLabel: params.rewardLabel,
       visitThreshold: params.visitThreshold,
+      headerBgColor: params.headerBgColor,
+      headerLogoUrl: params.headerLogoUrl,
     })
   );
 
   return getResend().emails.send({
-    from: getFrom(),
+    from: buildFrom(params.shopName),
     to: params.to,
     subject,
     html,
@@ -107,7 +120,7 @@ export async function sendShopInvitationEmail(params: ShopInvitationParams) {
   );
 
   return getResend().emails.send({
-    from: getFrom(),
+    from: buildFrom(params.shopName),
     to: params.to,
     subject: `Votre espace ${params.shopName} est prêt — Créez votre accès`,
     html,
@@ -127,7 +140,7 @@ export async function sendMonthlyReport(params: MonthlyReportParams) {
   );
 
   return getResend().emails.send({
-    from: getFrom(),
+    from: buildFrom(params.shopName),
     to: params.to,
     subject: `${params.shopName} — Rapport de fidélité ${params.month}`,
     html,
