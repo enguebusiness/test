@@ -20,12 +20,14 @@ export async function PATCH(request: NextRequest) {
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel } = body as {
+    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
-      rewardType?: "voucher_pct" | "gift";
+      rewardType?: "voucher_pct" | "gift" | "voucher_fixed";
       rewardLabel?: string | null;
+      rewardAmountEuros?: number | null;
+      rewardMinPurchaseEuros?: number | null;
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,18 +59,25 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (rewardType !== undefined) {
-      if (!["voucher_pct", "gift"].includes(rewardType)) {
+      if (!["voucher_pct", "gift", "voucher_fixed"].includes(rewardType)) {
         return NextResponse.json({ error: "Type invalide" }, { status: 400 });
       }
       updates.reward_type = rewardType;
-      // Pour "gift", discount_pct = 0 sur les futurs bons
-      if (rewardType === "gift") {
+      if (rewardType === "gift" || rewardType === "voucher_fixed") {
         updates.visit_reward_discount_pct = 0;
       }
     }
 
     if (rewardLabel !== undefined) {
       updates.reward_label = rewardLabel ? rewardLabel.trim().slice(0, 200) : null;
+    }
+
+    if (rewardAmountEuros !== undefined) {
+      updates.reward_amount_euros = rewardAmountEuros ?? null;
+    }
+
+    if (rewardMinPurchaseEuros !== undefined) {
+      updates.reward_min_purchase_euros = rewardMinPurchaseEuros ?? null;
     }
 
     if (Object.keys(updates).length === 0) {

@@ -509,42 +509,44 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
             {/* Cadeaux actifs (dark) — ou jauge points */}
             {hasGifts ? (() => {
-              const voucher = selectedSummary.activeVouchers[0] ?? null;
-              const prize   = selectedSummary.activeWheelPrize ?? null;
-              const voucherLabel = voucher
-                ? (voucher.discount_pct > 0 ? `-${voucher.discount_pct}% de réduction` : voucher.reward_label ?? "Cadeau offert")
-                : null;
-              const isConfirmingVoucher = voucher && confirmRedeemId === voucher.id;
-              const isRedeemingVoucher  = voucher && redeemingVoucherId === voucher.id;
+              const prize = selectedSummary.activeWheelPrize ?? null;
               const prizeExpiry = prize
                 ? new Date(new Date(prize.spun_at).getTime() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
                 : null;
               return (
                 <div className="flex flex-col rounded-[32px] p-4 gap-3" style={{ background: "#0F172A" }}>
-                  {/* Bon de réduction fidélité */}
-                  {voucher && (
-                    <div>
-                      <Gift className="mb-2 h-5 w-5" style={{ color: "#FF6B00" }} />
-                      <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
-                      {isConfirmingVoucher ? (
-                        <div className="space-y-2">
-                          <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
-                          <div className="flex gap-1.5">
-                            <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
-                            <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
-                              {isRedeemingVoucher ? "…" : "Oui"}
-                            </button>
+                  {/* Bons de réduction fidélité — tous affichés */}
+                  {selectedSummary.activeVouchers.map((voucher, i) => {
+                    const voucherLabel = voucher.discount_pct > 0
+                      ? `-${voucher.discount_pct}% de réduction`
+                      : voucher.reward_label ?? "Cadeau offert";
+                    const isConfirmingVoucher = confirmRedeemId === voucher.id;
+                    const isRedeemingVoucher  = redeemingVoucherId === voucher.id;
+                    return (
+                      <div key={voucher.id}>
+                        {i > 0 && <div style={{ height: "1px", background: "rgba(255,255,255,0.08)", marginBottom: "12px" }} />}
+                        <Gift className="mb-2 h-5 w-5" style={{ color: "#FF6B00" }} />
+                        <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
+                        {isConfirmingVoucher ? (
+                          <div className="space-y-2">
+                            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                            <div className="flex gap-1.5">
+                              <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                              <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
+                                {isRedeemingVoucher ? "…" : "Oui"}
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        <button onClick={() => setConfirmRedeemId(voucher.id)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#FF6B00", color: "#FFFFFF" }}>
-                          MARQUER DONNÉ
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  {/* Séparateur si les deux */}
-                  {voucher && prize && (
+                        ) : (
+                          <button onClick={() => setConfirmRedeemId(voucher.id)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#FF6B00", color: "#FFFFFF" }}>
+                            MARQUER DONNÉ
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {/* Séparateur bons / roue */}
+                  {selectedSummary.activeVouchers.length > 0 && prize && (
                     <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
                   )}
                   {/* Lot roue de la fortune */}

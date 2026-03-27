@@ -48,12 +48,13 @@ export default async function SettingsPage() {
   const admin = getSupabaseAdminClient();
   const [sellersRes, shopRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
-    admin.from("shops").select("name, visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
+    admin.from("shops").select("name, visit_tags, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, reward_amount_euros, reward_min_purchase_euros, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
   ]);
 
   const shopData = shopRes.data as {
     name?: string; visit_tags?: string[]; visit_reward_threshold?: number;
-    visit_reward_discount_pct?: number; reward_type?: "voucher_pct" | "gift"; reward_label?: string | null;
+    visit_reward_discount_pct?: number; reward_type?: "voucher_pct" | "gift" | "voucher_fixed"; reward_label?: string | null;
+    reward_amount_euros?: number | null; reward_min_purchase_euros?: number | null;
     wallet_bg_color?: string | null; wallet_fg_color?: string | null; wallet_label_color?: string | null;
     wallet_logo_url?: string | null; wallet_strip_url?: string | null; wallet_logo_text?: string | null;
     wallet_tagline?: string | null; wallet_program_name?: string | null;
@@ -73,8 +74,10 @@ export default async function SettingsPage() {
   const visitTags: string[] = shopData?.visit_tags ?? ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie", "Autre"];
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const rewardDiscountPct: number = shopData?.visit_reward_discount_pct ?? 20;
-  const rewardType: "voucher_pct" | "gift" = shopData?.reward_type ?? "voucher_pct";
+  const rewardType: "voucher_pct" | "gift" | "voucher_fixed" = shopData?.reward_type ?? "voucher_pct";
   const rewardLabel: string = shopData?.reward_label ?? "";
+  const rewardAmountEuros: number = shopData?.reward_amount_euros ?? 10;
+  const rewardMinPurchaseEuros: number | null = shopData?.reward_min_purchase_euros ?? null;
 
   return (
     <div className="max-w-2xl space-y-12">
@@ -88,7 +91,14 @@ export default async function SettingsPage() {
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
       <SectionCard number="1" title="Programme de fidélité" description="Après combien de visites votre client(e) gagne une récompense ? Et quelle récompense reçoit-il(elle) ?">
-        <LoyaltySettings initialThreshold={rewardThreshold} initialDiscountPct={rewardDiscountPct} initialRewardType={rewardType} initialRewardLabel={rewardLabel} />
+        <LoyaltySettings
+          initialThreshold={rewardThreshold}
+          initialDiscountPct={rewardDiscountPct}
+          initialRewardType={rewardType}
+          initialRewardLabel={rewardLabel}
+          initialRewardAmountEuros={rewardAmountEuros}
+          initialRewardMinPurchaseEuros={rewardMinPurchaseEuros}
+        />
       </SectionCard>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
