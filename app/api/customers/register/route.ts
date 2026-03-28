@@ -54,6 +54,8 @@ export async function POST(request: NextRequest) {
           first_name: firstName?.trim() || null,
           last_name: lastName?.trim() || null,
           marketing_accepted: marketingAccepted,
+          // opted_in set immediately when seller confirms verbal consent — never downgraded here
+          ...(marketingAccepted ? { opted_in: true } : {}),
           ...(birthMonthDay && /^\d{2}-\d{2}$/.test(birthMonthDay) ? { birth_month_day: birthMonthDay } : {}),
         },
         { onConflict: "shop_id,email", ignoreDuplicates: false }
