@@ -238,6 +238,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [showBatchTagModal, setShowBatchTagModal]   = useState(false);
   const [batchItems, setBatchItems]                 = useState<PendingTagItem[]>([]);
   const [batchTags, setBatchTags]                   = useState<string[]>([]);
+  const [expandedTagParent, setExpandedTagParent]   = useState<string | null>(null);
+  const [expandedTagChild, setExpandedTagChild]     = useState<string | null>(null);
+  const [batchExpandedParent, setBatchExpandedParent] = useState<string | null>(null);
+  const [batchExpandedChild, setBatchExpandedChild]   = useState<string | null>(null);
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId]       = useState<string | null>(null);
   const [confirmRedeemPrize, setConfirmRedeemPrize] = useState(false);
@@ -375,6 +379,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       const newIsReward = data.isReward as boolean;
       setSpendRange(null);
       setSelectedTags([]);
+      setExpandedTagParent(null);
+      setExpandedTagChild(null);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
       if (tagTree.length > 0) {
         setVisitState({ status: "tagging", visitId: newVisitId, visitCount: newCount, isReward: newIsReward });
@@ -437,6 +443,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       setBatchItems(Array.isArray(stored) ? stored : []);
     } catch { setBatchItems([]); }
     setBatchTags([]);
+    setBatchExpandedParent(null);
+    setBatchExpandedChild(null);
     setShowBatchTagModal(true);
   };
 
@@ -455,6 +463,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setPendingCount(rest.length);
     setBatchItems(rest);
     setBatchTags([]);
+    setBatchExpandedParent(null);
+    setBatchExpandedChild(null);
     if (rest.length === 0) setShowBatchTagModal(false);
   };
 
@@ -588,21 +598,97 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             </div>
 
             {tagTree.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {tagTree.map(({ parent }) => {
-                  const active = selectedTags.includes(parent);
+              <div className="flex flex-col gap-2">
+                {/* ── Chips mères ── */}
+                <div className="flex flex-wrap gap-2">
+                  {tagTree.map(({ parent, children }) => {
+                    const hasChildren = children.length > 0;
+                    const isExpanded  = expandedTagParent === parent;
+                    const hasSel      = selectedTags.some((t) => t === parent || t.startsWith(`${parent} > `));
+                    return (
+                      <button key={parent}
+                        onClick={() => {
+                          if (hasChildren) {
+                            setExpandedTagParent(isExpanded ? null : parent);
+                            setExpandedTagChild(null);
+                          } else {
+                            toggleTagChip(parent);
+                          }
+                        }}
+                        className="rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-95"
+                        style={hasSel
+                          ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                          : isExpanded
+                            ? { background: "#EEF0FF", color: "#5865F2", border: "2px solid #5865F2" }
+                            : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                      >
+                        {parent}{hasChildren ? (isExpanded ? " ▲" : " ▼") : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* ── Chips enfants (si parent développé) ── */}
+                {expandedTagParent && (() => {
+                  const node = tagTree.find((n) => n.parent === expandedTagParent);
+                  if (!node || node.children.length === 0) return null;
                   return (
-                    <button key={parent}
-                      onClick={() => toggleTagChip(parent)}
-                      className="rounded-full px-4 py-2.5 text-sm min-[900px]:text-base font-semibold transition-all active:scale-95"
-                      style={active
-                        ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
-                        : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
-                    >
-                      {parent}
-                    </button>
+                    <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: "2px solid #5865F2" }}>
+                      <div className="flex flex-wrap gap-2">
+                        {node.children.map(({ name: child, grandchildren }) => {
+                          const hasGc       = grandchildren.length > 0;
+                          const isExpandedC = expandedTagChild === child;
+                          const childTag    = `${expandedTagParent} > ${child}`;
+                          const hasSel      = selectedTags.some((t) => t === childTag || t.startsWith(`${childTag} > `));
+                          return (
+                            <button key={child}
+                              onClick={() => {
+                                if (hasGc) {
+                                  setExpandedTagChild(isExpandedC ? null : child);
+                                } else {
+                                  setSelectedTags((prev) => prev.includes(childTag) ? prev.filter((t) => t !== childTag) : [...prev, childTag]);
+                                }
+                              }}
+                              className="rounded-full px-3.5 py-2 text-sm font-semibold transition-all active:scale-95"
+                              style={hasSel
+                                ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                                : isExpandedC
+                                  ? { background: "#EEF0FF", color: "#5865F2", border: "2px solid #5865F2" }
+                                  : { background: "transparent", color: "#48484A", border: "2px solid #E5E5EA" }}
+                            >
+                              {child}{hasGc ? (isExpandedC ? " ▲" : " ▼") : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* ── Chips petits-enfants ── */}
+                      {expandedTagChild && (() => {
+                        const childNode = node.children.find((c) => c.name === expandedTagChild);
+                        if (!childNode || childNode.grandchildren.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap gap-2 pl-3" style={{ borderLeft: "2px solid rgba(88,101,242,0.35)" }}>
+                            {childNode.grandchildren.map((gc) => {
+                              const gcTag  = `${expandedTagParent} > ${expandedTagChild} > ${gc}`;
+                              const active = selectedTags.includes(gcTag);
+                              return (
+                                <button key={gc}
+                                  onClick={() => setSelectedTags((prev) => prev.includes(gcTag) ? prev.filter((t) => t !== gcTag) : [...prev, gcTag])}
+                                  className="rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95"
+                                  style={active
+                                    ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                                    : { background: "transparent", color: "#48484A", border: "2px solid #E5E5EA" }}
+                                >
+                                  {gc}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
                   );
-                })}
+                })()}
               </div>
             ) : (
               <p className="text-sm" style={{ color: "#AEAEB2" }}>Aucune catégorie configurée.</p>
@@ -1122,21 +1208,94 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {tagTree.map(({ parent }) => {
-                    const active = batchTags.includes(parent);
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    {tagTree.map(({ parent, children }) => {
+                      const hasChildren = children.length > 0;
+                      const isExpanded  = batchExpandedParent === parent;
+                      const hasSel      = batchTags.some((t) => t === parent || t.startsWith(`${parent} > `));
+                      return (
+                        <button key={parent}
+                          onClick={() => {
+                            if (hasChildren) {
+                              setBatchExpandedParent(isExpanded ? null : parent);
+                              setBatchExpandedChild(null);
+                            } else {
+                              setBatchTags((prev) => prev.includes(parent) ? prev.filter((t) => t !== parent) : [...prev, parent]);
+                            }
+                          }}
+                          className="rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-95"
+                          style={hasSel
+                            ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                            : isExpanded
+                              ? { background: "#EEF0FF", color: "#5865F2", border: "2px solid #5865F2" }
+                              : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                        >
+                          {parent}{hasChildren ? (isExpanded ? " ▲" : " ▼") : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {batchExpandedParent && (() => {
+                    const node = tagTree.find((n) => n.parent === batchExpandedParent);
+                    if (!node || node.children.length === 0) return null;
                     return (
-                      <button key={parent}
-                        onClick={() => setBatchTags((prev) => prev.includes(parent) ? prev.filter((t) => t !== parent) : [...prev, parent])}
-                        className="rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-95"
-                        style={active
-                          ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
-                          : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
-                      >
-                        {parent}
-                      </button>
+                      <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: "2px solid #5865F2" }}>
+                        <div className="flex flex-wrap gap-2">
+                          {node.children.map(({ name: child, grandchildren }) => {
+                            const hasGc       = grandchildren.length > 0;
+                            const isExpandedC = batchExpandedChild === child;
+                            const childTag    = `${batchExpandedParent} > ${child}`;
+                            const hasSel      = batchTags.some((t) => t === childTag || t.startsWith(`${childTag} > `));
+                            return (
+                              <button key={child}
+                                onClick={() => {
+                                  if (hasGc) {
+                                    setBatchExpandedChild(isExpandedC ? null : child);
+                                  } else {
+                                    setBatchTags((prev) => prev.includes(childTag) ? prev.filter((t) => t !== childTag) : [...prev, childTag]);
+                                  }
+                                }}
+                                className="rounded-full px-3.5 py-2 text-sm font-semibold transition-all active:scale-95"
+                                style={hasSel
+                                  ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                                  : isExpandedC
+                                    ? { background: "#EEF0FF", color: "#5865F2", border: "2px solid #5865F2" }
+                                    : { background: "transparent", color: "#48484A", border: "2px solid #E5E5EA" }}
+                              >
+                                {child}{hasGc ? (isExpandedC ? " ▲" : " ▼") : ""}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {batchExpandedChild && (() => {
+                          const childNode = node.children.find((c) => c.name === batchExpandedChild);
+                          if (!childNode || childNode.grandchildren.length === 0) return null;
+                          return (
+                            <div className="flex flex-wrap gap-2 pl-3" style={{ borderLeft: "2px solid rgba(88,101,242,0.35)" }}>
+                              {childNode.grandchildren.map((gc) => {
+                                const gcTag  = `${batchExpandedParent} > ${batchExpandedChild} > ${gc}`;
+                                const active = batchTags.includes(gcTag);
+                                return (
+                                  <button key={gc}
+                                    onClick={() => setBatchTags((prev) => prev.includes(gcTag) ? prev.filter((t) => t !== gcTag) : [...prev, gcTag])}
+                                    className="rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95"
+                                    style={active
+                                      ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                                      : { background: "transparent", color: "#48484A", border: "2px solid #E5E5EA" }}
+                                  >
+                                    {gc}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
+                      </div>
                     );
-                  })}
+                  })()}
                 </div>
 
                 <div className="flex gap-3">
