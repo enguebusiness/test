@@ -20,6 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     shopName: (spin.shop as any)?.name ?? "",
     customerFirstName: (spin.customer as any)?.first_name ?? "",
     alreadySpun: !!spin.spun_at,
+    spunAt: spin.spun_at ?? null,
     prizeLabel: spin.prize_label,
     prizeDescription: spin.prize_description,
     prizeIndex: spin.prize_index,

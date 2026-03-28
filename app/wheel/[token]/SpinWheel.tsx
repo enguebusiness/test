@@ -186,31 +186,37 @@ export function SpinWheel({ token, prizes, shopName, customerFirstName }: SpinWh
       )}
 
       {/* Prize reveal */}
-      {won && (
-        <div className="w-full rounded-3xl p-6 text-center space-y-3"
-          style={{ background: "linear-gradient(135deg, #EEF0FF, #F0FDF4)", border: "2px solid #C7CCFF" }}>
-          <div className="text-4xl">🎉</div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-            Vous gagnez
-          </p>
-          <p className="text-2xl font-black leading-tight" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>
-            {won.label}
-          </p>
-          {won.description && (
-            <p className="text-sm" style={{ color: "#48484A" }}>{won.description}</p>
-          )}
-          <div className="pt-2 border-t" style={{ borderColor: "#E5E5EA" }}>
-            <p className="text-xs" style={{ color: "#8E8E93" }}>
-              Présentez cet écran en boutique pour récupérer votre gain.
+      {won && (() => {
+        const expiryDate = new Date(Date.now() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+        return (
+          <div className="w-full rounded-3xl p-6 text-center space-y-3"
+            style={{ background: "linear-gradient(135deg, #EEF0FF, #F0FDF4)", border: "2px solid #C7CCFF" }}>
+            <div className="text-4xl">🎉</div>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
+              Vous gagnez
             </p>
-            {shopName && (
-              <p className="mt-1 text-xs font-semibold" style={{ color: "#5865F2" }}>
-                {shopName}
-              </p>
+            <p className="text-2xl font-black leading-tight" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>
+              {won.label}
+            </p>
+            {won.description && (
+              <p className="text-sm" style={{ color: "#48484A" }}>{won.description}</p>
             )}
+            <div className="pt-2 border-t space-y-1" style={{ borderColor: "#E5E5EA" }}>
+              <p className="text-xs" style={{ color: "#8E8E93" }}>
+                Présentez cet écran en boutique pour récupérer votre gain.
+              </p>
+              <p className="text-xs font-semibold" style={{ color: "#DC2626" }}>
+                Valable jusqu'au {expiryDate}
+              </p>
+              {shopName && (
+                <p className="text-xs font-semibold" style={{ color: "#5865F2" }}>
+                  {shopName}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

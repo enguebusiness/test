@@ -32,6 +32,7 @@ export default async function WheelSpinPage({ params }: PageProps) {
     shopName: string;
     customerFirstName: string;
     alreadySpun: boolean;
+    spunAt?: string | null;
     prizeLabel?: string;
     prizeDescription?: string | null;
     prizeIndex?: number;
@@ -39,31 +40,41 @@ export default async function WheelSpinPage({ params }: PageProps) {
 
   return (
     <PageShell shopName={data.shopName} campaignTitle={data.campaignTitle}>
-      {data.alreadySpun ? (
-        <div className="w-full rounded-3xl p-6 text-center space-y-3"
-          style={{ background: "linear-gradient(135deg, #EEF0FF, #F0FDF4)", border: "2px solid #C7CCFF" }}>
-          <div className="text-4xl">🎉</div>
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-            Vous avez gagné
-          </p>
-          <p className="text-2xl font-black leading-tight" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>
-            {data.prizeLabel}
-          </p>
-          {data.prizeDescription && (
-            <p className="text-sm" style={{ color: "#48484A" }}>{data.prizeDescription}</p>
-          )}
-          <div className="pt-2 border-t" style={{ borderColor: "#E5E5EA" }}>
-            <p className="text-xs" style={{ color: "#8E8E93" }}>
-              Présentez cet écran en boutique pour récupérer votre gain.
+      {data.alreadySpun ? (() => {
+        const expiryDate = data.spunAt
+          ? new Date(new Date(data.spunAt).getTime() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })
+          : null;
+        return (
+          <div className="w-full rounded-3xl p-6 text-center space-y-3"
+            style={{ background: "linear-gradient(135deg, #EEF0FF, #F0FDF4)", border: "2px solid #C7CCFF" }}>
+            <div className="text-4xl">🎉</div>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
+              Vous avez gagné
             </p>
-            {data.shopName && (
-              <p className="mt-1 text-xs font-semibold" style={{ color: "#5865F2" }}>
-                {data.shopName}
-              </p>
+            <p className="text-2xl font-black leading-tight" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>
+              {data.prizeLabel}
+            </p>
+            {data.prizeDescription && (
+              <p className="text-sm" style={{ color: "#48484A" }}>{data.prizeDescription}</p>
             )}
+            <div className="pt-2 border-t space-y-1" style={{ borderColor: "#E5E5EA" }}>
+              <p className="text-xs" style={{ color: "#8E8E93" }}>
+                Présentez cet écran en boutique pour récupérer votre gain.
+              </p>
+              {expiryDate && (
+                <p className="text-xs font-semibold" style={{ color: "#DC2626" }}>
+                  Valable jusqu'au {expiryDate}
+                </p>
+              )}
+              {data.shopName && (
+                <p className="text-xs font-semibold" style={{ color: "#5865F2" }}>
+                  {data.shopName}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      ) : (
+        );
+      })() : (
         <SpinWheel
           token={token}
           prizes={data.prizes}

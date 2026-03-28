@@ -59,7 +59,8 @@ export function WheelInviteEmail({ firstName, shopName, spinUrl }: WheelInviteEm
             </Link>
 
             <Text style={{ fontSize: "12px", color: "#AEAEB2", margin: "20px 0 0" }}>
-              Un seul tour par client(e). Offre valable une fois, en boutique.
+              Un seul tour par client(e). Offre valable une fois, en boutique.{" "}
+              Votre lot sera valable <strong>7 jours</strong> à partir du moment où vous tournez la roue.
             </Text>
           </Section>
 
