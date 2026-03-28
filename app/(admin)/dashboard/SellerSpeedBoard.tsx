@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices, Smartphone } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 
@@ -212,131 +212,6 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
   );
 }
 
-// ─── Modal QR Tablette ────────────────────────────────────────────────────────
-
-function TabletQRModal({ onClose, onSuccess }: {
-  onClose: () => void;
-  onSuccess: (customerId: string) => void;
-}) {
-  const [qrDataUrl, setQrDataUrl]         = useState<string | null>(null);
-  const [sessionStatus, setSessionStatus] = useState<"loading" | "ready" | "claimed" | "expired" | "error">("loading");
-  const pollRef    = useRef<ReturnType<typeof setInterval> | null>(null);
-  const claimedRef = useRef(false); // garde anti-double appel
-  const onSuccessRef = useRef(onSuccess);
-  onSuccessRef.current = onSuccess;
-
-  // Créer la session — le QR est généré côté serveur, pas de dynamic import
-  useEffect(() => {
-    let mounted = true;
-
-    const init = async () => {
-      const res = await fetch("/api/scan-session", { method: "POST" });
-      if (!res.ok || !mounted) return;
-      const { sessionToken: token, qrDataUrl: dataUrl } = await res.json();
-      if (!mounted) return;
-      setQrDataUrl(dataUrl);
-      setSessionStatus("ready");
-
-      // Polling toutes les 2s
-      pollRef.current = setInterval(async () => {
-        if (claimedRef.current) return;
-        const pr = await fetch(`/api/scan-session/${token}`);
-        if (!pr.ok) return;
-        const data = await pr.json();
-        if (data.status === "claimed" && !claimedRef.current) {
-          claimedRef.current = true;
-          clearInterval(pollRef.current!);
-          setSessionStatus("claimed");
-          // Délai visuel : on montre "Connecté !" 1.2s avant de charger le client
-          setTimeout(() => { if (mounted) onSuccessRef.current(data.customerId); }, 1200);
-        } else if (data.status === "expired") {
-          clearInterval(pollRef.current!);
-          setSessionStatus("expired");
-        }
-      }, 2000);
-    };
-
-    init().catch(() => setSessionStatus("error"));
-
-    return () => {
-      mounted = false;
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
-  }, []);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50" onClick={onClose}>
-      <div
-        className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10"
-        style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
-
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2">
-            <Smartphone className="h-4 w-4" style={{ color: "#5865F2" }} />
-            <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>Scan client</h2>
-          </div>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {sessionStatus === "loading" && (
-          <div className="flex h-48 items-center justify-center">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
-          </div>
-        )}
-
-        {sessionStatus === "ready" && qrDataUrl && (
-          <>
-            <p className="text-sm text-center" style={{ color: "#8E8E93" }}>
-              Le client scanne ce QR avec son téléphone — son compte s'affiche instantanément.
-            </p>
-            <div className="flex justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt="QR code" width={240} height={240} className="rounded-2xl" />
-            </div>
-            <p className="text-center text-xs" style={{ color: "#AEAEB2" }}>
-              Valide 10 min · Scan unique
-            </p>
-          </>
-        )}
-
-        {sessionStatus === "claimed" && (
-          <div className="flex h-32 flex-col items-center justify-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
-              <Check className="h-6 w-6" style={{ color: "#34C759" }} />
-            </div>
-            <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Client connecté !</p>
-          </div>
-        )}
-
-        {sessionStatus === "expired" && (
-          <div className="flex h-32 flex-col items-center justify-center gap-3">
-            <AlertCircle className="h-8 w-8" style={{ color: "#FF9500" }} />
-            <p className="text-sm" style={{ color: "#8E8E93" }}>QR code expiré</p>
-            <button
-              onClick={() => { onClose(); }}
-              className="text-sm font-semibold"
-              style={{ color: "#5865F2" }}
-            >
-              Fermer et réessayer
-            </button>
-          </div>
-        )}
-
-        {sessionStatus === "error" && (
-          <div className="flex h-32 items-center justify-center">
-            <p className="text-sm" style={{ color: "#DC2626" }}>Erreur lors de la création du QR.</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ─── Main ────────────────────────────────────────────────────────────────────
 
 export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 }: SellerSpeedBoardProps) {
@@ -360,8 +235,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [proposeDone, setProposeDone]               = useState(false);
   const [isPending, startTransition]                = useTransition();
   const [showQR, setShowQR]                         = useState(false);
-  const [showTabletQR, setShowTabletQR]             = useState(false);
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
+
+  // ── QR tablette persistant ────────────────────────────────────────────────
+  const [tabletQRUrl, setTabletQRUrl]         = useState<string | null>(null);
+  const [tabletQRStatus, setTabletQRStatus]   = useState<"loading" | "ready" | "claimed">("loading");
+  const tabletQRPollRef                        = useRef<ReturnType<typeof setInterval> | null>(null);
+  const tabletQRRenewRef                       = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tabletQRClaimedRef                     = useRef(false);
+  const tabletQRMountedRef                     = useRef(true);
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const search = useCallback(async (value: string) => {
@@ -392,6 +275,63 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   }, []);
 
   const handleSelectFromSearch = (c: Customer) => { setQuery(formatCustomerName(c)); selectCustomer(c.id); };
+
+  // ── Initialiser le QR tablette au montage, renouvellement auto ────────────
+  useEffect(() => {
+    tabletQRMountedRef.current = true;
+
+    const init = async () => {
+      if (!tabletQRMountedRef.current) return;
+      setTabletQRStatus("loading");
+      setTabletQRUrl(null);
+      tabletQRClaimedRef.current = false;
+      if (tabletQRPollRef.current) clearInterval(tabletQRPollRef.current);
+      if (tabletQRRenewRef.current) clearTimeout(tabletQRRenewRef.current);
+
+      try {
+        const res = await fetch("/api/scan-session", { method: "POST" });
+        if (!res.ok || !tabletQRMountedRef.current) return;
+        const { sessionToken, qrDataUrl } = await res.json() as { sessionToken: string; qrDataUrl: string };
+        if (!tabletQRMountedRef.current) return;
+        setTabletQRUrl(qrDataUrl);
+        setTabletQRStatus("ready");
+
+        // Polling toutes les 2s
+        tabletQRPollRef.current = setInterval(async () => {
+          if (tabletQRClaimedRef.current || !tabletQRMountedRef.current) return;
+          const pr = await fetch(`/api/scan-session/${sessionToken}`);
+          if (!pr.ok) return;
+          const data = await pr.json() as { status: string; customerId?: string };
+          if (data.status === "claimed" && !tabletQRClaimedRef.current) {
+            tabletQRClaimedRef.current = true;
+            clearInterval(tabletQRPollRef.current!);
+            setTabletQRStatus("claimed");
+            if (data.customerId) selectCustomer(data.customerId);
+            // Renouveler le QR 3s après le scan
+            setTimeout(() => { if (tabletQRMountedRef.current) init(); }, 3000);
+          } else if (data.status === "expired") {
+            clearInterval(tabletQRPollRef.current!);
+            if (tabletQRMountedRef.current) init();
+          }
+        }, 2000);
+
+        // Renouvellement automatique toutes les 9 min
+        tabletQRRenewRef.current = setTimeout(() => {
+          if (tabletQRMountedRef.current) init();
+        }, 9 * 60 * 1000);
+      } catch {
+        // silently fail
+      }
+    };
+
+    init();
+
+    return () => {
+      tabletQRMountedRef.current = false;
+      if (tabletQRPollRef.current) clearInterval(tabletQRPollRef.current);
+      if (tabletQRRenewRef.current) clearTimeout(tabletQRRenewRef.current);
+    };
+  }, [selectCustomer]);
 
   const tagTree = parseTagTree(visitTags);
 
@@ -505,275 +445,236 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   }
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-0">
 
-      {/* ── Recherche + SCANNER ─────────────────────────────────────────── */}
-      <div className="relative shrink-0 flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: "#AEAEB2" }} />
-          <input
-            type="search" value={query}
-            onChange={(e) => handleQueryChange(e.target.value)}
-            onFocus={() => query.length >= 2 && setShowDropdown(true)}
-            onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
-            placeholder="Rechercher un client…"
-            autoComplete="off"
-            className="w-full rounded-full py-3 pl-10 pr-4 text-sm outline-none placeholder:text-[#AEAEB2]"
-            style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#1C1C1E" }}
-          />
-          {loadingSearch && (
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+      {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
+      <div className="flex flex-col gap-3 min-[900px]:flex-1 min-[900px]:overflow-y-auto min-[900px]:pr-5">
+
+        {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
+        <div className="relative shrink-0 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: "#AEAEB2" }} />
+            <input
+              type="search" value={query}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              onFocus={() => query.length >= 2 && setShowDropdown(true)}
+              onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+              placeholder="Chercher une cliente…"
+              autoComplete="off"
+              className="w-full rounded-full py-3 pl-10 pr-4 text-sm outline-none placeholder:text-[#AEAEB2]"
+              style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#1C1C1E" }}
+            />
+            {loadingSearch && (
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+            )}
+          </div>
+
+          {/* Scanner la carte client */}
+          <button
+            onClick={() => setShowQR(true)}
+            className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95"
+            style={{ background: "#1C1C1E" }}
+          >
+            <QrCode className="h-4 w-4" />
+            <span className="hidden min-[900px]:inline">Scanner sa carte</span>
+            <span className="min-[900px]:hidden">SCANNER</span>
+          </button>
+
+          {/* Dropdown */}
+          {showDropdown && searchResults.length > 0 && (
+            <div className="absolute top-full left-0 z-40 mt-2 w-full overflow-hidden rounded-[24px]"
+              style={{ background: "#FFFFFF", border: "1px solid #EBEBED", boxShadow: "0 8px 32px rgba(0,0,0,0.08)" }}>
+              {searchResults.map((c, idx) => (
+                <button key={c.id} onMouseDown={() => handleSelectFromSearch(c)}
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#F8F9FA]"
+                  style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                    {customerInitial(c)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{formatCustomerName(c)}</p>
+                    <p className="truncate text-xs" style={{ color: "#8E8E93" }}>{c.email}</p>
+                  </div>
+                  <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{c.visit_count}v</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
+            <div className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl px-4 py-3 text-sm" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
+              Aucun résultat — créer un(e) nouveau(elle) client(e) ?
+            </div>
           )}
         </div>
 
-        {/* SCANNER pill — vendeuse scanne la carte client */}
-        <button
-          onClick={() => setShowQR(true)}
-          className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95"
-          style={{ background: "#1C1C1E" }}
-        >
-          <QrCode className="h-4 w-4" />
-          <span>SCANNER</span>
-        </button>
+        {/* ── Zone scrollable centrale ──────────────────────────────────── */}
+        <div className="flex-1 overflow-y-auto space-y-3">
 
-        {/* QR TABLETTE pill — client scanne avec son téléphone */}
-        <button
-          onClick={() => setShowTabletQR(true)}
-          className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold transition-all active:scale-95"
-          style={{ background: "#EEF0FF", color: "#5865F2" }}
-          title="Afficher le QR pour que le client se connecte avec son téléphone"
-        >
-          <Smartphone className="h-4 w-4" />
-        </button>
-
-        {/* Dropdown */}
-        {showDropdown && searchResults.length > 0 && (
-          <div className="absolute top-full left-0 z-40 mt-2 w-full overflow-hidden rounded-[24px]"
-            style={{ background: "#FFFFFF", border: "1px solid #EBEBED", boxShadow: "0 8px 32px rgba(0,0,0,0.08)" }}>
-            {searchResults.map((c, idx) => (
-              <button key={c.id} onMouseDown={() => handleSelectFromSearch(c)}
-                className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#F8F9FA]"
-                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
-                  {customerInitial(c)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{formatCustomerName(c)}</p>
-                  <p className="truncate text-xs" style={{ color: "#8E8E93" }}>{c.email}</p>
-                </div>
-                <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{c.visit_count}v</span>
-              </button>
-            ))}
+        {/* Chargement */}
+        {loadingCustomer && (
+          <div className="flex h-40 items-center justify-center">
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
           </div>
         )}
-        {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
-          <div className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl px-4 py-3 text-sm" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-            Aucun résultat — créer un(e) nouveau(elle) client(e) ?
-          </div>
-        )}
-      </div>
 
-      {/* ── Zone scrollable centrale ────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto space-y-3">
-
-      {/* Chargement */}
-      {loadingCustomer && (
-        <div className="flex h-40 items-center justify-center">
-          <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
-        </div>
-      )}
-
-      {/* État vide */}
-      {!selectedSummary && !loadingCustomer && (
-        <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-[24px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
-            <Search className="h-8 w-8" style={{ color: "#5865F2" }} />
-          </div>
-          <p className="text-sm font-medium" style={{ color: "#AEAEB2" }}>Recherchez ou scannez un(e) client(e)</p>
-        </div>
-      )}
-
-      {/* Bento grid client(e) */}
-      {selectedSummary && !loadingCustomer && (
-        <>
-          {/* Ligne 1 : Fiche client + Bon (dark) ou Jauge points */}
-          <div className="grid grid-cols-2 gap-3">
-
-            {/* Carte client(e) */}
-            <div className="seller-card flex flex-col p-4">
-              <div className="mb-3 flex items-start justify-between">
-                <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ID CLIENT</p>
-                <button
-                  onClick={() => { setSelectedSummary(null); setQuery(""); setVisitState({ status: "idle" }); }}
-                  className="flex h-5 w-5 -mr-1 -mt-1 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
-                  style={{ color: "#AEAEB2" }}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-                {/* Avatar massif */}
-                <div className="flex h-16 w-16 items-center justify-center rounded-full text-3xl font-black text-white" style={{ background: "#5865F2" }}>
-                  {customerInitial(customer!)}
-                </div>
-                <div className="leading-tight">
-                  {customer!.last_name && (
-                    <p className="text-lg font-black uppercase leading-none" style={{ color: "#1C1C1E" }}>
-                      {customer!.last_name}
-                    </p>
-                  )}
-                  <p className="text-sm font-semibold" style={{ color: "#48484A" }}>
-                    {customer!.first_name ?? customer!.email.split("@")[0]}
-                  </p>
-                </div>
-                {selectedSummary.avgValueScore != null && (() => {
-                  const tier = getValueTier(selectedSummary.avgValueScore!);
-                  return (
-                    <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
-                      style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}>
-                      ◈ {tier.label}
-                    </span>
-                  );
-                })()}
-                {customer!.unsubscribed_at && (
-                  <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
-                    <MailX className="h-2.5 w-2.5" /> Désinscrit(e)
-                  </span>
-                )}
-              </div>
+        {/* État vide */}
+        {!selectedSummary && !loadingCustomer && (
+          <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-[24px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
+              <Search className="h-8 w-8" style={{ color: "#5865F2" }} />
             </div>
+            <div className="space-y-1">
+              <p className="text-sm font-medium" style={{ color: "#AEAEB2" }}>En attente d'une cliente…</p>
+              <p className="text-xs" style={{ color: "#C7C7CC" }}>Recherchez, scannez sa carte ou son QR</p>
+            </div>
+          </div>
+        )}
 
-            {/* Cadeaux actifs (dark) — ou jauge points */}
-            {hasGifts ? (() => {
-              const prize = selectedSummary.activeWheelPrize ?? null;
-              const prizeExpiry = prize
-                ? new Date(new Date(prize.spun_at).getTime() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
-                : null;
-              return (
-                <div className="flex flex-col rounded-[32px] p-4 gap-3" style={{ background: "#0F172A" }}>
-                  {/* Bons de réduction fidélité — tous affichés */}
-                  {selectedSummary.activeVouchers.map((voucher, i) => {
-                    const voucherLabel = voucher.discount_pct > 0
-                      ? `-${voucher.discount_pct}% de réduction`
-                      : voucher.reward_label ?? "Cadeau offert";
-                    const isConfirmingVoucher = confirmRedeemId === voucher.id;
-                    const isRedeemingVoucher  = redeemingVoucherId === voucher.id;
+        {/* Bento grid client(e) */}
+        {selectedSummary && !loadingCustomer && (
+          <>
+            {/* Ligne 1 : Fiche client + Bon (dark) ou Jauge points */}
+            <div className="grid grid-cols-2 gap-3">
+
+              {/* Carte client(e) */}
+              <div className="seller-card flex flex-col p-4">
+                <div className="mb-3 flex items-start justify-between">
+                  <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ID CLIENT</p>
+                  <button
+                    onClick={() => { setSelectedSummary(null); setQuery(""); setVisitState({ status: "idle" }); }}
+                    className="flex h-5 w-5 -mr-1 -mt-1 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
+                    style={{ color: "#AEAEB2" }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                  {/* Avatar massif */}
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full text-3xl font-black text-white" style={{ background: "#5865F2" }}>
+                    {customerInitial(customer!)}
+                  </div>
+                  <div className="leading-tight">
+                    {customer!.last_name && (
+                      <p className="text-lg font-black uppercase leading-none" style={{ color: "#1C1C1E" }}>
+                        {customer!.last_name}
+                      </p>
+                    )}
+                    <p className="text-sm font-semibold" style={{ color: "#48484A" }}>
+                      {customer!.first_name ?? customer!.email.split("@")[0]}
+                    </p>
+                  </div>
+                  {selectedSummary.avgValueScore != null && (() => {
+                    const tier = getValueTier(selectedSummary.avgValueScore!);
                     return (
-                      <div key={voucher.id}>
-                        {i > 0 && <div style={{ height: "1px", background: "rgba(255,255,255,0.08)", marginBottom: "12px" }} />}
-                        <Gift className="mb-2 h-5 w-5" style={{ color: "#FF6B00" }} />
-                        <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
-                        {isConfirmingVoucher ? (
+                      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                        style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}>
+                        ◈ {tier.label}
+                      </span>
+                    );
+                  })()}
+                  {customer!.unsubscribed_at && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
+                      <MailX className="h-2.5 w-2.5" /> Désinscrit(e)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Cadeaux actifs (dark) — ou jauge points */}
+              {hasGifts ? (() => {
+                const prize = selectedSummary.activeWheelPrize ?? null;
+                const prizeExpiry = prize
+                  ? new Date(new Date(prize.spun_at).getTime() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
+                  : null;
+                return (
+                  <div className="flex flex-col rounded-[32px] p-4 gap-3" style={{ background: "#0F172A" }}>
+                    {/* Bons de réduction fidélité — tous affichés */}
+                    {selectedSummary.activeVouchers.map((voucher, i) => {
+                      const voucherLabel = voucher.discount_pct > 0
+                        ? `-${voucher.discount_pct}% de réduction`
+                        : voucher.reward_label ?? "Cadeau offert";
+                      const isConfirmingVoucher = confirmRedeemId === voucher.id;
+                      const isRedeemingVoucher  = redeemingVoucherId === voucher.id;
+                      return (
+                        <div key={voucher.id}>
+                          {i > 0 && <div style={{ height: "1px", background: "rgba(255,255,255,0.08)", marginBottom: "12px" }} />}
+                          <Gift className="mb-2 h-5 w-5" style={{ color: "#FF6B00" }} />
+                          <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
+                          {isConfirmingVoucher ? (
+                            <div className="space-y-2">
+                              <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                              <div className="flex gap-1.5">
+                                <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                                <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
+                                  {isRedeemingVoucher ? "…" : "Oui"}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button onClick={() => setConfirmRedeemId(voucher.id)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#FF6B00", color: "#FFFFFF" }}>
+                              MARQUER DONNÉ
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {/* Séparateur bons / roue */}
+                    {selectedSummary.activeVouchers.length > 0 && prize && (
+                      <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
+                    )}
+                    {/* Lot roue de la fortune */}
+                    {prize && (
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-1.5">
+                            <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: "#C084FC" }} />
+                            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
+                          </div>
+                          <span className="text-[9px]" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
+                        </div>
+                        <p className="text-sm font-black leading-snug text-white mb-2">{prize.prize_label ?? "Lot gagné"}</p>
+                        {confirmRedeemPrize ? (
                           <div className="space-y-2">
                             <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
                             <div className="flex gap-1.5">
-                              <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
-                              <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
-                                {isRedeemingVoucher ? "…" : "Oui"}
+                              <button onClick={() => setConfirmRedeemPrize(false)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                              <button onClick={() => handleRedeemPrize(prize.id)} disabled={redeemingPrize} className="flex-1 rounded-full py-2 text-[11px] font-black disabled:opacity-50" style={{ background: "#9333EA", color: "#FFFFFF" }}>
+                                {redeemingPrize ? "…" : "Oui"}
                               </button>
                             </div>
                           </div>
                         ) : (
-                          <button onClick={() => setConfirmRedeemId(voucher.id)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#FF6B00", color: "#FFFFFF" }}>
-                            MARQUER DONNÉ
+                          <button onClick={() => setConfirmRedeemPrize(true)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#9333EA", color: "#FFFFFF" }}>
+                            MARQUER UTILISÉ
                           </button>
                         )}
                       </div>
-                    );
-                  })}
-                  {/* Séparateur bons / roue */}
-                  {selectedSummary.activeVouchers.length > 0 && prize && (
-                    <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
-                  )}
-                  {/* Lot roue de la fortune */}
-                  {prize && (
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-1.5">
-                          <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: "#C084FC" }} />
-                          <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
-                        </div>
-                        <span className="text-[9px]" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
-                      </div>
-                      <p className="text-sm font-black leading-snug text-white mb-2">{prize.prize_label ?? "Lot gagné"}</p>
-                      {confirmRedeemPrize ? (
-                        <div className="space-y-2">
-                          <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
-                          <div className="flex gap-1.5">
-                            <button onClick={() => setConfirmRedeemPrize(false)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
-                            <button onClick={() => handleRedeemPrize(prize.id)} disabled={redeemingPrize} className="flex-1 rounded-full py-2 text-[11px] font-black disabled:opacity-50" style={{ background: "#9333EA", color: "#FFFFFF" }}>
-                              {redeemingPrize ? "…" : "Oui"}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button onClick={() => setConfirmRedeemPrize(true)} className="w-full rounded-full py-2 text-xs font-black uppercase tracking-wider" style={{ background: "#9333EA", color: "#FFFFFF" }}>
-                          MARQUER UTILISÉ
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })() : (
-              /* Jauge points */
-              isReward ? (
-                <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
-                  <Sparkles className="h-8 w-8" style={{ color: "#FF9500" }} />
-                  <p className="text-base font-black leading-tight" style={{ color: "#92610A" }}>Remise<br />disponible !</p>
-                </div>
-              ) : (
-                <div className="seller-card flex flex-col p-4">
-                  <p className="mb-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
-                  <div className="flex flex-1 flex-col justify-center">
-                    <div className="flex items-baseline gap-0.5 mb-0.5">
-                      <span className="text-5xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
-                      <span className="text-xl font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
-                    </div>
-                    <p className="mb-4 text-xs" style={{ color: "#8E8E93" }}>points</p>
-                    {(() => {
-                      const blocks = Math.min(rewardThreshold, 10);
-                      const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * blocks);
-                      return (
-                        <div className="flex gap-1">
-                          {Array.from({ length: blocks }).map((_, i) => (
-                            <div key={i} className="h-2.5 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
-                          ))}
-                        </div>
-                      );
-                    })()}
+                    )}
                   </div>
-                </div>
-              )
-            )}
-          </div>
-
-          {/* Ligne 2 : Points (si cadeau affiché) + Catégories — ou Catégories seules */}
-          {(hasGifts || tagTree.length > 0) && (
-            <div className={cn(hasGifts && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "")}>
-              {/* Points si cadeau présent */}
-              {hasGifts && (
+                );
+              })() : (
+                /* Jauge points */
                 isReward ? (
                   <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
-                    <Sparkles className="h-7 w-7" style={{ color: "#FF9500" }} />
-                    <p className="text-sm font-black" style={{ color: "#92610A" }}>Remise !</p>
+                    <Sparkles className="h-8 w-8" style={{ color: "#FF9500" }} />
+                    <p className="text-base font-black leading-tight" style={{ color: "#92610A" }}>Remise<br />disponible !</p>
                   </div>
                 ) : (
                   <div className="seller-card flex flex-col p-4">
                     <p className="mb-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
                     <div className="flex flex-1 flex-col justify-center">
                       <div className="flex items-baseline gap-0.5 mb-0.5">
-                        <span className="text-4xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
-                        <span className="text-lg font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
+                        <span className="text-5xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
+                        <span className="text-xl font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
                       </div>
-                      <p className="mb-3 text-xs" style={{ color: "#8E8E93" }}>points</p>
+                      <p className="mb-4 text-xs" style={{ color: "#8E8E93" }}>points</p>
                       {(() => {
                         const blocks = Math.min(rewardThreshold, 10);
                         const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * blocks);
                         return (
-                          <div className="flex gap-0.5">
+                          <div className="flex gap-1">
                             {Array.from({ length: blocks }).map((_, i) => (
-                              <div key={i} className="h-2 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
+                              <div key={i} className="h-2.5 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
                             ))}
                           </div>
                         );
@@ -782,192 +683,280 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   </div>
                 )
               )}
+            </div>
 
-              {/* Catégories — drill-down */}
-              {tagTree.length > 0 && (
-                <div className="seller-card overflow-hidden">
-                  {/* En-tête de carte */}
-                  <div className="flex items-center px-4 py-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                    {drillPath.length > 0 ? (
-                      <button onClick={drillBack} className="flex items-center gap-1 -ml-1" style={{ color: "#5865F2" }}>
-                        <ChevronLeft className="h-4 w-4" />
-                        <span className="text-sm font-bold">{drillPath[drillPath.length - 1]}</span>
-                      </button>
-                    ) : (
-                      <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
-                    )}
-                    {selectedTags.length > 0 && (
-                      <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
-                    )}
-                  </div>
+            {/* Ligne 2 : Points (si cadeau affiché) + Catégories — ou Catégories seules */}
+            {(hasGifts || tagTree.length > 0) && (
+              <div className={cn(hasGifts && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "")}>
+                {/* Points si cadeau présent */}
+                {hasGifts && (
+                  isReward ? (
+                    <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
+                      <Sparkles className="h-7 w-7" style={{ color: "#FF9500" }} />
+                      <p className="text-sm font-black" style={{ color: "#92610A" }}>Remise !</p>
+                    </div>
+                  ) : (
+                    <div className="seller-card flex flex-col p-4">
+                      <p className="mb-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
+                      <div className="flex flex-1 flex-col justify-center">
+                        <div className="flex items-baseline gap-0.5 mb-0.5">
+                          <span className="text-4xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
+                          <span className="text-lg font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
+                        </div>
+                        <p className="mb-3 text-xs" style={{ color: "#8E8E93" }}>points</p>
+                        {(() => {
+                          const blocks = Math.min(rewardThreshold, 10);
+                          const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * blocks);
+                          return (
+                            <div className="flex gap-0.5">
+                              {Array.from({ length: blocks }).map((_, i) => (
+                                <div key={i} className="h-2 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
+                              ))}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  )
+                )}
 
-                  {/* Niveau 0 — liste uniforme */}
-                  {drillPath.length === 0 && tagTree.map(({ parent, children }, i) => {
-                    const active = isParentActive(parent);
-                    return (
-                      <button
-                        key={parent}
-                        onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
-                        className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA] active:bg-[#F2F2F7]"
-                        style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                      >
-                        {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#5865F2" }} />}
-                        <span className="flex-1 text-left text-sm font-medium truncate" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{parent}</span>
-                        {children.length > 0
-                          ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
-                          : active
-                          ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
-                          : null}
-                      </button>
-                    );
-                  })}
+                {/* Catégories — drill-down */}
+                {tagTree.length > 0 && (
+                  <div className="seller-card overflow-hidden">
+                    {/* En-tête de carte */}
+                    <div className="flex items-center px-4 py-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
+                      {drillPath.length > 0 ? (
+                        <button onClick={drillBack} className="flex items-center gap-1 -ml-1" style={{ color: "#5865F2" }}>
+                          <ChevronLeft className="h-4 w-4" />
+                          <span className="text-sm font-bold">{drillPath[drillPath.length - 1]}</span>
+                        </button>
+                      ) : (
+                        <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
+                      )}
+                      {selectedTags.length > 0 && (
+                        <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
+                      )}
+                    </div>
 
-                  {/* Niveau 1 — liste enfants */}
-                  {drillPath.length === 1 && (() => {
-                    const pn = tagTree.find((n) => n.parent === drillPath[0]);
-                    return (pn?.children ?? []).map(({ name: child, grandchildren }, i) => {
-                      const active = isChildActive(drillPath[0], child);
-                      const hasGc  = grandchildren.length > 0;
+                    {/* Niveau 0 — liste uniforme */}
+                    {drillPath.length === 0 && tagTree.map(({ parent, children }, i) => {
+                      const active = isParentActive(parent);
                       return (
                         <button
-                          key={child}
-                          onClick={() => hasGc ? drillInto(child) : toggleChild(drillPath[0], child)}
-                          className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
+                          key={parent}
+                          onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
+                          className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA] active:bg-[#F2F2F7]"
                           style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
                         >
-                          <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{child}</span>
-                          {hasGc
+                          {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#5865F2" }} />}
+                          <span className="flex-1 text-left text-sm font-medium truncate" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{parent}</span>
+                          {children.length > 0
                             ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
                             : active
                             ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
                             : null}
                         </button>
                       );
-                    });
-                  })()}
+                    })}
 
-                  {/* Niveau 2 — liste petits-enfants */}
-                  {drillPath.length === 2 && (() => {
-                    const pn  = tagTree.find((n) => n.parent === drillPath[0]);
-                    const cn2 = pn?.children.find((c) => c.name === drillPath[1]);
-                    return (cn2?.grandchildren ?? []).map((gc, i) => {
-                      const active = isGrandchildActive(drillPath[0], drillPath[1], gc);
-                      return (
-                        <button
-                          key={gc}
-                          onClick={() => toggleGrandchild(drillPath[0], drillPath[1], gc)}
-                          className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
-                          style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                        >
-                          <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{gc}</span>
-                          {active && <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />}
-                        </button>
-                      );
-                    });
-                  })()}
+                    {/* Niveau 1 — liste enfants */}
+                    {drillPath.length === 1 && (() => {
+                      const pn = tagTree.find((n) => n.parent === drillPath[0]);
+                      return (pn?.children ?? []).map(({ name: child, grandchildren }, i) => {
+                        const active = isChildActive(drillPath[0], child);
+                        const hasGc  = grandchildren.length > 0;
+                        return (
+                          <button
+                            key={child}
+                            onClick={() => hasGc ? drillInto(child) : toggleChild(drillPath[0], child)}
+                            className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
+                            style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                          >
+                            <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{child}</span>
+                            {hasGc
+                              ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
+                              : active
+                              ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
+                              : null}
+                          </button>
+                        );
+                      });
+                    })()}
+
+                    {/* Niveau 2 — liste petits-enfants */}
+                    {drillPath.length === 2 && (() => {
+                      const pn  = tagTree.find((n) => n.parent === drillPath[0]);
+                      const cn2 = pn?.children.find((c) => c.name === drillPath[1]);
+                      return (cn2?.grandchildren ?? []).map((gc, i) => {
+                        const active = isGrandchildActive(drillPath[0], drillPath[1], gc);
+                        return (
+                          <button
+                            key={gc}
+                            onClick={() => toggleGrandchild(drillPath[0], drillPath[1], gc)}
+                            className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
+                            style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                          >
+                            <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{gc}</span>
+                            {active && <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />}
+                          </button>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Ligne 3 : Panier — pills ovales */}
+            <div>
+              <p className="mb-2 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
+              <div className="flex gap-2">
+                {SPEND_RANGES.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    onClick={() => setSpendRange(spendRange === value ? null : value)}
+                    className="flex-1 rounded-full py-2.5 text-sm font-bold transition-all active:scale-95 border-2"
+                    style={spendRange === value
+                      ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
+                      : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Messages de statut */}
+            {visitState.status === "success" && !visitState.isReward && (
+              <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
+                <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
+                <div>
+                  <p className="text-sm font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
+                  <p className="text-xs" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
 
-          {/* Ligne 3 : Panier — pills ovales */}
-          <div>
-            <p className="mb-2 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
-            <div className="flex gap-2">
-              {SPEND_RANGES.map(({ value, label }) => (
-                <button
-                  key={value}
-                  onClick={() => setSpendRange(spendRange === value ? null : value)}
-                  className="flex-1 rounded-full py-2.5 text-sm font-bold transition-all active:scale-95 border-2"
-                  style={spendRange === value
-                    ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
-                    : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {visitState.status === "requiresConfirmation" && (
+              <div className="rounded-2xl px-4 py-4 space-y-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
+                  <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Déjà enregistrée il y a {visitState.minutesAgo} min</p>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => setVisitState({ status: "idle" })} className="flex-1 rounded-full py-2.5 text-sm font-medium" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}>Annuler</button>
+                  <button onClick={() => handleAddVisit(true)} disabled={isPending} className="flex-1 rounded-full py-2.5 text-sm font-bold disabled:opacity-60" style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}>
+                    {isPending ? "…" : "Confirmer"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {visitState.status === "error" && (
+              <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
+                <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
+                <p className="text-sm" style={{ color: "#DC2626" }}>{visitState.message}</p>
+              </div>
+            )}
+
+            {/* Proposer une récompense */}
+            <button onClick={() => setShowProposeModal(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
+              <Gift className="h-4 w-4" /> Proposer une récompense au gérant du magasin
+            </button>
+          </>
+        )}
+
+        </div>{/* fin zone scrollable */}
+
+        {/* ── Boutons action ───────────────────────────────────────────── */}
+        <div className="shrink-0 pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+          <div className="flex items-center gap-3">
+            {/* Nouvelle cliente */}
+            <button
+              onClick={() => setShowNewCustomer(true)}
+              className="flex h-16 shrink-0 items-center justify-center gap-2 rounded-[20px] px-4 min-[900px]:px-5 transition-all active:scale-90"
+              style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+              aria-label="Nouvelle cliente"
+            >
+              <Plus className="h-5 w-5" style={{ color: "#8E8E93" }} />
+              <span className="hidden min-[900px]:inline text-sm font-semibold" style={{ color: "#8E8E93" }}>Nouvelle cliente</span>
+            </button>
+
+            {/* Valider la visite */}
+            <button
+              onClick={() => handleAddVisit()}
+              disabled={!canRecord || isPending}
+              className="flex h-16 flex-1 items-center justify-between rounded-[20px] px-5 transition-all active:scale-[0.97]"
+              style={canRecord && !isPending
+                ? { background: "linear-gradient(90deg, #22C55E 0%, #16A34A 100%)", color: "#FFFFFF" }
+                : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #EBEBED" }}
+            >
+              <span className="font-black text-base">
+                {isPending ? "Enregistrement…" : (
+                  <>
+                    <span className="hidden min-[900px]:inline">VALIDER LA VISITE</span>
+                    <span className="min-[900px]:hidden">+1 PASSAGE</span>
+                    {selectedTags.length > 0 && (
+                      <span className="ml-1 text-xs font-normal opacity-75">
+                        (+ {selectedTags[0].split(" > ").at(-1)}{selectedTags.length > 1 ? ` +${selectedTags.length - 1}` : ""})
+                      </span>
+                    )}
+                  </>
+                )}
+              </span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: canRecord && !isPending ? "rgba(255,255,255,0.25)" : "#E5E5EA" }}>
+                {isPending
+                  ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#FFFFFF" }} />
+                  : <Plus className="h-5 w-5" style={{ color: canRecord ? "#FFFFFF" : "#AEAEB2" }} />
+                }
+              </div>
+            </button>
+          </div>
+        </div>
+
+      </div>{/* fin left panel */}
+
+      {/* ══════════════════════ RIGHT PANEL — tablette uniquement ════════════ */}
+      <div className="hidden min-[900px]:flex flex-col gap-4 w-[272px] shrink-0 pl-5" style={{ borderLeft: "1px solid #EBEBED" }}>
+
+        {/* QR Card */}
+        <div className="rounded-3xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <QrCode className="h-4 w-4" style={{ color: "#5865F2" }} />
+            <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</p>
+            <span className="ml-auto text-[10px]" style={{ color: "#AEAEB2" }}>auto 10 min</span>
           </div>
 
-          {/* Messages de statut */}
-          {visitState.status === "success" && !visitState.isReward && (
-            <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
-              <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
-              <div>
-                <p className="text-sm font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
-                <p className="text-xs" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
-              </div>
+          {tabletQRStatus === "loading" && (
+            <div className="flex h-[220px] items-center justify-center">
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
             </div>
           )}
 
-          {visitState.status === "requiresConfirmation" && (
-            <div className="rounded-2xl px-4 py-4 space-y-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
-                <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Déjà enregistrée il y a {visitState.minutesAgo} min</p>
+          {tabletQRStatus === "ready" && tabletQRUrl && (
+            <>
+              <div className="flex justify-center mb-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={tabletQRUrl} alt="QR code" width={220} height={220} className="rounded-2xl" />
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => setVisitState({ status: "idle" })} className="flex-1 rounded-full py-2.5 text-sm font-medium" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}>Annuler</button>
-                <button onClick={() => handleAddVisit(true)} disabled={isPending} className="flex-1 rounded-full py-2.5 text-sm font-bold disabled:opacity-60" style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}>
-                  {isPending ? "…" : "Confirmer"}
-                </button>
-              </div>
-            </div>
+              <p className="text-center text-xs" style={{ color: "#AEAEB2" }}>Valide 10 min · Scan unique</p>
+            </>
           )}
 
-          {visitState.status === "error" && (
-            <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
-              <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
-              <p className="text-sm" style={{ color: "#DC2626" }}>{visitState.message}</p>
+          {tabletQRStatus === "claimed" && (
+            <div className="flex h-[220px] flex-col items-center justify-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
+                <Check className="h-7 w-7" style={{ color: "#34C759" }} />
+              </div>
+              <p className="text-base font-semibold" style={{ color: "#15803D" }}>Cliente connectée !</p>
+              <p className="text-xs" style={{ color: "#AEAEB2" }}>Nouveau QR dans 3s…</p>
             </div>
           )}
-
-          {/* Proposer une récompense */}
-          <button onClick={() => setShowProposeModal(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-            <Gift className="h-4 w-4" /> Proposer une récompense au gérant du magasin
-          </button>
-        </>
-      )}
-
-      </div>{/* fin zone scrollable */}
-
-      {/* ── Bouton maître +1 PASSAGE ─────────────────────────────────────── */}
-      <div className="shrink-0 pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        <div className="flex items-center gap-3">
-          {/* Nouveau(elle) client(e) */}
-          <button onClick={() => setShowNewCustomer(true)} className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] transition-all active:scale-90" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} aria-label="Nouveau(elle) client(e)">
-            <Plus className="h-6 w-6" style={{ color: "#8E8E93" }} />
-          </button>
-
-          {/* +1 PASSAGE */}
-          <button
-            onClick={() => handleAddVisit()}
-            disabled={!canRecord || isPending}
-            className="flex h-16 flex-1 items-center justify-between rounded-[20px] px-5 transition-all active:scale-[0.97]"
-            style={canRecord && !isPending
-              ? { background: "linear-gradient(90deg, #22C55E 0%, #16A34A 100%)", color: "#FFFFFF" }
-              : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #EBEBED" }}
-          >
-            <span className="font-black text-base">
-              {isPending ? "Enregistrement…" : (
-                <>
-                  +1 PASSAGE
-                  {selectedTags.length > 0 && (
-                    <span className="ml-1 text-xs font-normal opacity-75">
-                      (+ {selectedTags[0].split(" > ").at(-1)}{selectedTags.length > 1 ? ` +${selectedTags.length - 1}` : ""})
-                    </span>
-                  )}
-                </>
-              )}
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: canRecord && !isPending ? "rgba(255,255,255,0.25)" : "#E5E5EA" }}>
-              {isPending
-                ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#FFFFFF" }} />
-                : <Plus className="h-5 w-5" style={{ color: canRecord ? "#FFFFFF" : "#AEAEB2" }} />
-              }
-            </div>
-          </button>
         </div>
+
+        <p className="text-xs text-center px-2 leading-relaxed" style={{ color: "#C7C7CC" }}>
+          La cliente scanne ce QR avec son téléphone pour se connecter instantanément.
+        </p>
       </div>
 
       {/* ── Modal proposer récompense ─────────────────────────────────────── */}
@@ -1000,15 +989,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       )}
 
       {showQR && <QRScanner onClose={() => setShowQR(false)} onScan={(id) => { selectCustomer(id); setQuery(id.slice(0, 8) + "…"); }} />}
-      {showTabletQR && (
-        <TabletQRModal
-          onClose={() => setShowTabletQR(false)}
-          onSuccess={(customerId) => {
-            setShowTabletQR(false);
-            selectCustomer(customerId);
-          }}
-        />
-      )}
       {showNewCustomer && <NewCustomerModal shopId={shopId} onClose={() => setShowNewCustomer(false)} onCreated={(id) => { setShowNewCustomer(false); selectCustomer(id); }} />}
     </div>
   );
