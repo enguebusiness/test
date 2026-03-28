@@ -471,7 +471,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
         <div className="relative shrink-0 flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: "#AEAEB2" }} />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 min-[900px]:h-5 min-[900px]:w-5 pointer-events-none" style={{ color: "#AEAEB2" }} />
             <input
               type="search" value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
@@ -479,7 +479,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
               placeholder="Chercher une cliente…"
               autoComplete="off"
-              className="w-full rounded-full py-3 pl-10 pr-4 text-sm outline-none placeholder:text-[#AEAEB2]"
+              className="w-full rounded-full py-3 pl-10 pr-4 text-sm outline-none placeholder:text-[#AEAEB2] min-[900px]:py-4 min-[900px]:pl-12 min-[900px]:text-base"
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#1C1C1E" }}
             />
             {loadingSearch && (
@@ -487,18 +487,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             )}
           </div>
 
-          {/* Scanner la carte client */}
           <button
             onClick={() => setShowQR(true)}
-            className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95"
+            className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95 min-[900px]:px-5 min-[900px]:py-4 min-[900px]:text-base"
             style={{ background: "#1C1C1E" }}
           >
-            <QrCode className="h-4 w-4" />
+            <QrCode className="h-4 w-4 min-[900px]:h-5 min-[900px]:w-5" />
             <span className="hidden min-[900px]:inline">Scanner sa carte</span>
             <span className="min-[900px]:hidden">SCANNER</span>
           </button>
 
-          {/* Dropdown */}
           {showDropdown && searchResults.length > 0 && (
             <div className="absolute top-full left-0 z-40 mt-2 w-full overflow-hidden rounded-[24px]"
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED", boxShadow: "0 8px 32px rgba(0,0,0,0.08)" }}>
@@ -525,39 +523,36 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
         </div>
 
-        {/* ── Zone centrale ──────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto space-y-3 min-[900px]:overflow-hidden min-[900px]:flex min-[900px]:flex-col min-[900px]:space-y-0 min-[900px]:gap-3 min-[900px]:min-h-0">
+        {/* ── Zone scrollable : fiche + catégories ─────────────────────── */}
+        {/* Sur mobile : scroll global. Sur tablette : cette zone seule scrolle */}
+        <div className="flex-1 overflow-y-auto space-y-3 min-[900px]:space-y-4 min-[900px]:min-h-0">
 
-        {/* Chargement */}
-        {loadingCustomer && (
-          <div className="flex h-40 items-center justify-center">
-            <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
-          </div>
-        )}
-
-        {/* État vide */}
-        {!selectedSummary && !loadingCustomer && (
-          <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-5 text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-[32px] min-[900px]:h-28 min-[900px]:w-28" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
-              <Search className="h-10 w-10 min-[900px]:h-12 min-[900px]:w-12" style={{ color: "#5865F2" }} />
+          {loadingCustomer && (
+            <div className="flex h-40 items-center justify-center">
+              <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
             </div>
-            <div className="space-y-2">
-              <p className="text-base font-semibold min-[900px]:text-xl" style={{ color: "#1C1C1E" }}>En attente d'une cliente</p>
-              <p className="text-sm min-[900px]:text-base" style={{ color: "#AEAEB2" }}>Recherchez, scannez sa carte ou son QR</p>
+          )}
+
+          {!selectedSummary && !loadingCustomer && (
+            <div className="flex min-h-[240px] min-[900px]:h-full flex-col items-center justify-center gap-5 text-center">
+              <div className="flex h-24 w-24 min-[900px]:h-32 min-[900px]:w-32 items-center justify-center rounded-[32px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
+                <Search className="h-10 w-10 min-[900px]:h-14 min-[900px]:w-14" style={{ color: "#5865F2" }} />
+              </div>
+              <div className="space-y-2">
+                <p className="text-base font-semibold min-[900px]:text-2xl" style={{ color: "#1C1C1E" }}>En attente d'une cliente</p>
+                <p className="text-sm min-[900px]:text-lg" style={{ color: "#AEAEB2" }}>Recherchez, scannez sa carte ou son QR</p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Bento grid client(e) */}
-        {selectedSummary && !loadingCustomer && (
-          <div className="min-[900px]:flex min-[900px]:flex-col min-[900px]:flex-1 min-[900px]:min-h-0 min-[900px]:gap-3">
-            {/* Ligne 1 : Fiche client + Bon (dark) ou Jauge points */}
-            <div className="grid grid-cols-2 gap-3 min-[900px]:shrink-0">
+          {/* ── Fiche client (grid 2 colonnes) ─── */}
+          {selectedSummary && !loadingCustomer && (
+            <div className="grid grid-cols-2 gap-3 min-[900px]:gap-4">
 
-              {/* Carte client(e) */}
-              <div className="seller-card flex flex-col p-4">
-                <div className="mb-3 flex items-start justify-between">
-                  <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ID CLIENT</p>
+              {/* Carte cliente */}
+              <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
+                <div className="mb-2 flex items-start justify-between min-[900px]:mb-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider min-[900px]:text-[11px]" style={{ color: "#AEAEB2" }}>ID CLIENT</p>
                   <button
                     onClick={() => { setSelectedSummary(null); setQuery(""); setVisitState({ status: "idle" }); }}
                     className="flex h-5 w-5 -mr-1 -mt-1 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
@@ -567,24 +562,23 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   </button>
                 </div>
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-                  {/* Avatar massif */}
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full text-3xl font-black text-white" style={{ background: "#5865F2" }}>
+                  <div className="flex h-16 w-16 min-[900px]:h-20 min-[900px]:w-20 items-center justify-center rounded-full text-3xl min-[900px]:text-4xl font-black text-white" style={{ background: "#5865F2" }}>
                     {customerInitial(customer!)}
                   </div>
                   <div className="leading-tight">
                     {customer!.last_name && (
-                      <p className="text-lg font-black uppercase leading-none" style={{ color: "#1C1C1E" }}>
+                      <p className="text-lg min-[900px]:text-xl font-black uppercase leading-none" style={{ color: "#1C1C1E" }}>
                         {customer!.last_name}
                       </p>
                     )}
-                    <p className="text-sm font-semibold" style={{ color: "#48484A" }}>
+                    <p className="text-sm min-[900px]:text-base font-semibold" style={{ color: "#48484A" }}>
                       {customer!.first_name ?? customer!.email.split("@")[0]}
                     </p>
                   </div>
                   {selectedSummary.avgValueScore != null && (() => {
                     const tier = getValueTier(selectedSummary.avgValueScore!);
                     return (
-                      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] min-[900px]:text-xs font-bold"
                         style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}>
                         ◈ {tier.label}
                       </span>
@@ -605,8 +599,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   ? new Date(new Date(prize.spun_at).getTime() + 7 * 86_400_000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
                   : null;
                 return (
-                  <div className="flex flex-col rounded-[32px] p-4 gap-3" style={{ background: "#0F172A" }}>
-                    {/* Bons de réduction fidélité — tous affichés */}
+                  <div className="flex flex-col rounded-[32px] p-4 min-[900px]:p-5 gap-3" style={{ background: "#0F172A" }}>
                     {selectedSummary.activeVouchers.map((voucher, i) => {
                       const voucherLabel = voucher.discount_pct > 0
                         ? `-${voucher.discount_pct}% de réduction`
@@ -636,11 +629,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                         </div>
                       );
                     })}
-                    {/* Séparateur bons / roue */}
                     {selectedSummary.activeVouchers.length > 0 && prize && (
                       <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
                     )}
-                    {/* Lot roue de la fortune */}
                     {prize && (
                       <div>
                         <div className="flex items-center justify-between mb-1">
@@ -671,28 +662,27 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   </div>
                 );
               })() : (
-                /* Jauge points */
                 isReward ? (
                   <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
-                    <Sparkles className="h-8 w-8" style={{ color: "#FF9500" }} />
-                    <p className="text-base font-black leading-tight" style={{ color: "#92610A" }}>Remise<br />disponible !</p>
+                    <Sparkles className="h-8 w-8 min-[900px]:h-10 min-[900px]:w-10" style={{ color: "#FF9500" }} />
+                    <p className="text-base min-[900px]:text-lg font-black leading-tight" style={{ color: "#92610A" }}>Remise<br />disponible !</p>
                   </div>
                 ) : (
-                  <div className="seller-card flex flex-col p-4">
-                    <p className="mb-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
+                  <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
+                    <p className="mb-1 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
                     <div className="flex flex-1 flex-col justify-center">
                       <div className="flex items-baseline gap-0.5 mb-0.5">
-                        <span className="text-5xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
-                        <span className="text-xl font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
+                        <span className="text-5xl min-[900px]:text-6xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
+                        <span className="text-xl min-[900px]:text-2xl font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
                       </div>
-                      <p className="mb-4 text-xs" style={{ color: "#8E8E93" }}>points</p>
+                      <p className="mb-4 text-xs min-[900px]:text-sm" style={{ color: "#8E8E93" }}>points</p>
                       {(() => {
                         const blocks = Math.min(rewardThreshold, 10);
                         const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * blocks);
                         return (
                           <div className="flex gap-1">
                             {Array.from({ length: blocks }).map((_, i) => (
-                              <div key={i} className="h-2.5 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
+                              <div key={i} className="h-2.5 min-[900px]:h-3 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
                             ))}
                           </div>
                         );
@@ -702,138 +692,96 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 )
               )}
             </div>
+          )}
 
-            {/* Ligne 2 : Points (si cadeau affiché) + Catégories — ou Catégories seules */}
-            {(hasGifts || tagTree.length > 0) && (
-              <div className={cn(hasGifts && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "", "min-[900px]:flex-1 min-[900px]:min-h-0")}>
-                {/* Points si cadeau présent */}
-                {hasGifts && (
-                  isReward ? (
-                    <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
-                      <Sparkles className="h-7 w-7" style={{ color: "#FF9500" }} />
-                      <p className="text-sm font-black" style={{ color: "#92610A" }}>Remise !</p>
-                    </div>
-                  ) : (
-                    <div className="seller-card flex flex-col p-4">
-                      <p className="mb-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
-                      <div className="flex flex-1 flex-col justify-center">
-                        <div className="flex items-baseline gap-0.5 mb-0.5">
-                          <span className="text-4xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
-                          <span className="text-lg font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
-                        </div>
-                        <p className="mb-3 text-xs" style={{ color: "#8E8E93" }}>points</p>
-                        {(() => {
-                          const blocks = Math.min(rewardThreshold, 10);
-                          const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * blocks);
-                          return (
-                            <div className="flex gap-0.5">
-                              {Array.from({ length: blocks }).map((_, i) => (
-                                <div key={i} className="h-2 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
-                              ))}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  )
+          {/* ── Catégories (si dispo) ─────────────────────────────────── */}
+          {selectedSummary && !loadingCustomer && tagTree.length > 0 && (
+            <div className="seller-card overflow-hidden">
+              <div className="flex items-center px-4 py-3 min-[900px]:px-5 min-[900px]:py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
+                {drillPath.length > 0 ? (
+                  <button onClick={drillBack} className="flex items-center gap-1 -ml-1" style={{ color: "#5865F2" }}>
+                    <ChevronLeft className="h-4 w-4 min-[900px]:h-5 min-[900px]:w-5" />
+                    <span className="text-sm min-[900px]:text-base font-bold">{drillPath[drillPath.length - 1]}</span>
+                  </button>
+                ) : (
+                  <p className="text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
                 )}
-
-                {/* Catégories — drill-down */}
-                {tagTree.length > 0 && (
-                  <div className="seller-card overflow-hidden min-[900px]:overflow-y-auto min-[900px]:flex min-[900px]:flex-col">
-                    {/* En-tête de carte */}
-                    <div className="flex items-center px-4 py-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                      {drillPath.length > 0 ? (
-                        <button onClick={drillBack} className="flex items-center gap-1 -ml-1" style={{ color: "#5865F2" }}>
-                          <ChevronLeft className="h-4 w-4" />
-                          <span className="text-sm font-bold">{drillPath[drillPath.length - 1]}</span>
-                        </button>
-                      ) : (
-                        <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
-                      )}
-                      {selectedTags.length > 0 && (
-                        <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
-                      )}
-                    </div>
-
-                    {/* Niveau 0 — liste uniforme */}
-                    {drillPath.length === 0 && tagTree.map(({ parent, children }, i) => {
-                      const active = isParentActive(parent);
-                      return (
-                        <button
-                          key={parent}
-                          onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
-                          className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA] active:bg-[#F2F2F7]"
-                          style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                        >
-                          {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#5865F2" }} />}
-                          <span className="flex-1 text-left text-sm font-medium truncate" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{parent}</span>
-                          {children.length > 0
-                            ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
-                            : active
-                            ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
-                            : null}
-                        </button>
-                      );
-                    })}
-
-                    {/* Niveau 1 — liste enfants */}
-                    {drillPath.length === 1 && (() => {
-                      const pn = tagTree.find((n) => n.parent === drillPath[0]);
-                      return (pn?.children ?? []).map(({ name: child, grandchildren }, i) => {
-                        const active = isChildActive(drillPath[0], child);
-                        const hasGc  = grandchildren.length > 0;
-                        return (
-                          <button
-                            key={child}
-                            onClick={() => hasGc ? drillInto(child) : toggleChild(drillPath[0], child)}
-                            className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
-                            style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                          >
-                            <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{child}</span>
-                            {hasGc
-                              ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
-                              : active
-                              ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
-                              : null}
-                          </button>
-                        );
-                      });
-                    })()}
-
-                    {/* Niveau 2 — liste petits-enfants */}
-                    {drillPath.length === 2 && (() => {
-                      const pn  = tagTree.find((n) => n.parent === drillPath[0]);
-                      const cn2 = pn?.children.find((c) => c.name === drillPath[1]);
-                      return (cn2?.grandchildren ?? []).map((gc, i) => {
-                        const active = isGrandchildActive(drillPath[0], drillPath[1], gc);
-                        return (
-                          <button
-                            key={gc}
-                            onClick={() => toggleGrandchild(drillPath[0], drillPath[1], gc)}
-                            className="flex w-full items-center gap-3 px-4 transition-colors hover:bg-[#F8F9FA]"
-                            style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                          >
-                            <span className="flex-1 text-left text-sm font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{gc}</span>
-                            {active && <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />}
-                          </button>
-                        );
-                      });
-                    })()}
-                  </div>
+                {selectedTags.length > 0 && (
+                  <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
                 )}
               </div>
-            )}
 
-            {/* Ligne 3 : Panier — pills ovales */}
-            <div className="min-[900px]:shrink-0">
-              <p className="mb-2 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
+              {drillPath.length === 0 && tagTree.map(({ parent, children }, i) => {
+                const active = isParentActive(parent);
+                return (
+                  <button key={parent}
+                    onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
+                    className="flex w-full items-center gap-3 px-4 min-[900px]:px-5 transition-colors hover:bg-[#F8F9FA] active:bg-[#F2F2F7]"
+                    style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                  >
+                    {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#5865F2" }} />}
+                    <span className="flex-1 text-left text-sm min-[900px]:text-base font-medium truncate" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{parent}</span>
+                    {children.length > 0
+                      ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
+                      : active ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} /> : null}
+                  </button>
+                );
+              })}
+
+              {drillPath.length === 1 && (() => {
+                const pn = tagTree.find((n) => n.parent === drillPath[0]);
+                return (pn?.children ?? []).map(({ name: child, grandchildren }, i) => {
+                  const active = isChildActive(drillPath[0], child);
+                  const hasGc  = grandchildren.length > 0;
+                  return (
+                    <button key={child}
+                      onClick={() => hasGc ? drillInto(child) : toggleChild(drillPath[0], child)}
+                      className="flex w-full items-center gap-3 px-4 min-[900px]:px-5 transition-colors hover:bg-[#F8F9FA]"
+                      style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                    >
+                      <span className="flex-1 text-left text-sm min-[900px]:text-base font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{child}</span>
+                      {hasGc
+                        ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
+                        : active ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} /> : null}
+                    </button>
+                  );
+                });
+              })()}
+
+              {drillPath.length === 2 && (() => {
+                const pn  = tagTree.find((n) => n.parent === drillPath[0]);
+                const cn2 = pn?.children.find((c) => c.name === drillPath[1]);
+                return (cn2?.grandchildren ?? []).map((gc, i) => {
+                  const active = isGrandchildActive(drillPath[0], drillPath[1], gc);
+                  return (
+                    <button key={gc}
+                      onClick={() => toggleGrandchild(drillPath[0], drillPath[1], gc)}
+                      className="flex w-full items-center gap-3 px-4 min-[900px]:px-5 transition-colors hover:bg-[#F8F9FA]"
+                      style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
+                    >
+                      <span className="flex-1 text-left text-sm min-[900px]:text-base font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{gc}</span>
+                      {active && <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+          )}
+        </div>
+
+        {/* ── Zone basse fixe : panier + statut + boutons ──────────────── */}
+        {/* Toujours visible, ne scrolle jamais */}
+        <div className="shrink-0 flex flex-col gap-3 min-[900px]:gap-4" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+
+          {/* Panier estimé */}
+          {selectedSummary && (
+            <div>
+              <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
               <div className="flex gap-2">
                 {SPEND_RANGES.map(({ value, label }) => (
-                  <button
-                    key={value}
+                  <button key={value}
                     onClick={() => setSpendRange(spendRange === value ? null : value)}
-                    className="flex-1 rounded-full py-2.5 text-sm font-bold transition-all active:scale-95 border-2"
+                    className="flex-1 rounded-full py-2.5 min-[900px]:py-3 text-sm min-[900px]:text-base font-bold transition-all active:scale-95 border-2"
                     style={spendRange === value
                       ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
                       : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
@@ -843,75 +791,71 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 ))}
               </div>
             </div>
+          )}
 
-            {/* Messages de statut + proposer — shrink-0 sur tablette */}
-            <div className="min-[900px]:shrink-0 space-y-3">
-            {visitState.status === "success" && !visitState.isReward && (
-              <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
-                <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
-                <div>
-                  <p className="text-sm font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
-                  <p className="text-xs" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
-                </div>
+          {/* Messages de statut */}
+          {visitState.status === "success" && !visitState.isReward && (
+            <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
+              <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
+              <div>
+                <p className="text-sm min-[900px]:text-base font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
+                <p className="text-xs min-[900px]:text-sm" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
               </div>
-            )}
-
-            {visitState.status === "requiresConfirmation" && (
-              <div className="rounded-2xl px-4 py-4 space-y-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
-                  <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Déjà enregistrée il y a {visitState.minutesAgo} min</p>
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={() => setVisitState({ status: "idle" })} className="flex-1 rounded-full py-2.5 text-sm font-medium" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}>Annuler</button>
-                  <button onClick={() => handleAddVisit(true)} disabled={isPending} className="flex-1 rounded-full py-2.5 text-sm font-bold disabled:opacity-60" style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}>
-                    {isPending ? "…" : "Confirmer"}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {visitState.status === "error" && (
-              <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
-                <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
-                <p className="text-sm" style={{ color: "#DC2626" }}>{visitState.message}</p>
-              </div>
-            )}
-
-            {/* Proposer une récompense */}
-            <button onClick={() => setShowProposeModal(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-              <Gift className="h-4 w-4" /> Proposer une récompense au gérant du magasin
-            </button>
             </div>
-          </div>
-        )}
+          )}
 
-        </div>
+          {visitState.status === "requiresConfirmation" && (
+            <div className="rounded-2xl px-4 py-4 space-y-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
+                <p className="text-sm min-[900px]:text-base font-semibold" style={{ color: "#92610A" }}>Déjà enregistrée il y a {visitState.minutesAgo} min</p>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setVisitState({ status: "idle" })} className="flex-1 rounded-full py-2.5 text-sm font-medium" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}>Annuler</button>
+                <button onClick={() => handleAddVisit(true)} disabled={isPending} className="flex-1 rounded-full py-2.5 text-sm font-bold disabled:opacity-60" style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}>
+                  {isPending ? "…" : "Confirmer"}
+                </button>
+              </div>
+            </div>
+          )}
 
-        {/* ── Boutons action ───────────────────────────────────────────── */}
-        <div className="shrink-0 pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+          {visitState.status === "error" && (
+            <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
+              <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
+              <p className="text-sm" style={{ color: "#DC2626" }}>{visitState.message}</p>
+            </div>
+          )}
+
+          {/* Proposer une récompense */}
+          {selectedSummary && (
+            <button onClick={() => setShowProposeModal(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 min-[900px]:py-3.5 text-sm min-[900px]:text-base font-medium transition-all hover:bg-[#F2F2F7]"
+              style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
+              <Gift className="h-4 w-4" /> Proposer une récompense au gérant
+            </button>
+          )}
+
+          {/* Boutons d'action principaux */}
           <div className="flex items-center gap-3">
-            {/* Nouvelle cliente */}
             <button
               onClick={() => setShowNewCustomer(true)}
-              className="flex h-16 shrink-0 items-center justify-center gap-2 rounded-[20px] px-4 min-[900px]:px-5 transition-all active:scale-90"
+              className="flex h-16 min-[900px]:h-20 shrink-0 items-center justify-center gap-2 rounded-[20px] px-4 min-[900px]:px-6 transition-all active:scale-90"
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
               aria-label="Nouvelle cliente"
             >
-              <Plus className="h-5 w-5" style={{ color: "#8E8E93" }} />
-              <span className="hidden min-[900px]:inline text-sm font-semibold" style={{ color: "#8E8E93" }}>Nouvelle cliente</span>
+              <Plus className="h-5 w-5 min-[900px]:h-6 min-[900px]:w-6" style={{ color: "#8E8E93" }} />
+              <span className="hidden min-[900px]:inline text-sm min-[900px]:text-base font-semibold" style={{ color: "#8E8E93" }}>Nouvelle cliente</span>
             </button>
 
-            {/* Valider la visite */}
             <button
               onClick={() => handleAddVisit()}
               disabled={!canRecord || isPending}
-              className="flex h-16 flex-1 items-center justify-between rounded-[20px] px-5 transition-all active:scale-[0.97]"
+              className="flex h-16 min-[900px]:h-20 flex-1 items-center justify-between rounded-[20px] px-5 min-[900px]:px-6 transition-all active:scale-[0.97]"
               style={canRecord && !isPending
                 ? { background: "linear-gradient(90deg, #22C55E 0%, #16A34A 100%)", color: "#FFFFFF" }
                 : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #EBEBED" }}
             >
-              <span className="font-black text-base">
+              <span className="font-black text-base min-[900px]:text-lg">
                 {isPending ? "Enregistrement…" : (
                   <>
                     <span className="hidden min-[900px]:inline">VALIDER LA VISITE</span>
@@ -924,17 +868,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   </>
                 )}
               </span>
-              <div className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: canRecord && !isPending ? "rgba(255,255,255,0.25)" : "#E5E5EA" }}>
+              <div className="flex h-9 w-9 min-[900px]:h-11 min-[900px]:w-11 items-center justify-center rounded-full" style={{ background: canRecord && !isPending ? "rgba(255,255,255,0.25)" : "#E5E5EA" }}>
                 {isPending
                   ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#FFFFFF" }} />
-                  : <Plus className="h-5 w-5" style={{ color: canRecord ? "#FFFFFF" : "#AEAEB2" }} />
+                  : <Plus className="h-5 w-5 min-[900px]:h-6 min-[900px]:w-6" style={{ color: canRecord ? "#FFFFFF" : "#AEAEB2" }} />
                 }
               </div>
             </button>
           </div>
         </div>
 
-      </div>{/* fin left panel */}
+      </div>
 
       {/* ══════════════════════ RIGHT PANEL — tablette uniquement ════════════ */}
       <div className="hidden min-[900px]:flex flex-col shrink-0 rounded-3xl overflow-hidden"
