@@ -4,6 +4,9 @@ import { useState, useTransition, useRef, useCallback, useEffect } from "react";
 import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
 import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
+import { useSeller } from "@/hooks/useSeller";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 interface Customer {
   id: string;
@@ -237,6 +240,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [showQR, setShowQR]                         = useState(false);
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
 
+  const sellerName = useSeller();
+  const router = useRouter();
+
   // ── QR tablette persistant ────────────────────────────────────────────────
   const [tabletQRUrl, setTabletQRUrl]         = useState<string | null>(null);
   const [tabletQRStatus, setTabletQRStatus]   = useState<"loading" | "ready" | "claimed">("loading");
@@ -445,10 +451,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   }
 
   return (
-    <div className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-0">
+    <div className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-5 min-[900px]:p-5" style={{ background: "inherit" }}>
 
       {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
-      <div className="flex flex-col gap-3 min-[900px]:flex-1 min-[900px]:overflow-y-auto min-[900px]:pr-5">
+      <div className="flex flex-col gap-3 min-[900px]:flex-1 min-[900px]:overflow-y-auto">
 
         {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
         <div className="relative shrink-0 flex items-center gap-2">
@@ -519,13 +525,13 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
         {/* État vide */}
         {!selectedSummary && !loadingCustomer && (
-          <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-[24px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
-              <Search className="h-8 w-8" style={{ color: "#5865F2" }} />
+          <div className="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-5 text-center">
+            <div className="flex h-24 w-24 items-center justify-center rounded-[32px] min-[900px]:h-28 min-[900px]:w-28" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
+              <Search className="h-10 w-10 min-[900px]:h-12 min-[900px]:w-12" style={{ color: "#5865F2" }} />
             </div>
-            <div className="space-y-1">
-              <p className="text-sm font-medium" style={{ color: "#AEAEB2" }}>En attente d'une cliente…</p>
-              <p className="text-xs" style={{ color: "#C7C7CC" }}>Recherchez, scannez sa carte ou son QR</p>
+            <div className="space-y-2">
+              <p className="text-base font-semibold min-[900px]:text-xl" style={{ color: "#1C1C1E" }}>En attente d'une cliente</p>
+              <p className="text-sm min-[900px]:text-base" style={{ color: "#AEAEB2" }}>Recherchez, scannez sa carte ou son QR</p>
             </div>
           </div>
         )}
@@ -917,46 +923,91 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       </div>{/* fin left panel */}
 
       {/* ══════════════════════ RIGHT PANEL — tablette uniquement ════════════ */}
-      <div className="hidden min-[900px]:flex flex-col gap-4 w-[272px] shrink-0 pl-5" style={{ borderLeft: "1px solid #EBEBED" }}>
+      <div className="hidden min-[900px]:flex flex-col shrink-0 rounded-3xl overflow-hidden"
+        style={{
+          width: "38%",
+          maxWidth: "400px",
+          minWidth: "280px",
+          background: "#FFFFFF",
+          border: "1px solid #EBEBED",
+          boxShadow: "0 4px 32px rgba(0,0,0,0.06)",
+        }}>
 
-        {/* QR Card */}
-        <div className="rounded-3xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
-          <div className="flex items-center gap-2 mb-4">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 shrink-0" style={{ borderBottom: "1px solid #F2F2F7" }}>
+          <div className="flex items-center gap-2">
             <QrCode className="h-4 w-4" style={{ color: "#5865F2" }} />
-            <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</p>
-            <span className="ml-auto text-[10px]" style={{ color: "#AEAEB2" }}>auto 10 min</span>
+            <span className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</span>
           </div>
+          <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
+            renouvellement auto
+          </span>
+        </div>
 
+        {/* QR zone — centrée verticalement */}
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
           {tabletQRStatus === "loading" && (
-            <div className="flex h-[220px] items-center justify-center">
-              <span className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+            <div className="flex flex-col items-center gap-4">
+              <span className="h-10 w-10 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+              <p className="text-sm" style={{ color: "#AEAEB2" }}>Génération du QR…</p>
             </div>
           )}
 
           {tabletQRStatus === "ready" && tabletQRUrl && (
-            <>
-              <div className="flex justify-center mb-3">
+            <div className="flex flex-col items-center gap-4 w-full">
+              <div className="rounded-3xl p-3" style={{ background: "#F8F9FA", border: "1px solid #EBEBED" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={tabletQRUrl} alt="QR code" width={220} height={220} className="rounded-2xl" />
+                <img src={tabletQRUrl} alt="QR code" width={240} height={240} className="rounded-2xl block" />
               </div>
-              <p className="text-center text-xs" style={{ color: "#AEAEB2" }}>Valide 10 min · Scan unique</p>
-            </>
+              <div className="text-center space-y-1">
+                <p className="text-base font-bold" style={{ color: "#1C1C1E" }}>Scannez pour vous identifier</p>
+                <p className="text-sm" style={{ color: "#AEAEB2" }}>Valide 10 min · usage unique</p>
+              </div>
+            </div>
           )}
 
           {tabletQRStatus === "claimed" && (
-            <div className="flex h-[220px] flex-col items-center justify-center gap-3">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
-                <Check className="h-7 w-7" style={{ color: "#34C759" }} />
+            <div className="flex flex-col items-center gap-4">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
+                <Check className="h-10 w-10" style={{ color: "#34C759" }} />
               </div>
-              <p className="text-base font-semibold" style={{ color: "#15803D" }}>Cliente connectée !</p>
-              <p className="text-xs" style={{ color: "#AEAEB2" }}>Nouveau QR dans 3s…</p>
+              <div className="text-center space-y-1">
+                <p className="text-xl font-bold" style={{ color: "#15803D" }}>Cliente connectée !</p>
+                <p className="text-sm" style={{ color: "#AEAEB2" }}>Nouveau QR dans 3s…</p>
+              </div>
             </div>
           )}
         </div>
 
-        <p className="text-xs text-center px-2 leading-relaxed" style={{ color: "#C7C7CC" }}>
-          La cliente scanne ce QR avec son téléphone pour se connecter instantanément.
-        </p>
+        {/* Footer — vendeur(euse) + déconnexion */}
+        <div className="shrink-0 px-6 py-4 flex items-center justify-between" style={{ borderTop: "1px solid #F2F2F7" }}>
+          {sellerName ? (
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-black" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                {sellerName[0].toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-semibold leading-none" style={{ color: "#1C1C1E" }}>{sellerName}</p>
+                <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Vendeur(euse)</p>
+              </div>
+            </div>
+          ) : (
+            <div />
+          )}
+          <button
+            onClick={async () => {
+              const supabase = getSupabaseBrowserClient();
+              await supabase.auth.signOut();
+              sessionStorage.removeItem("seller_name");
+              sessionStorage.removeItem("seller_last_activity");
+              router.push("/login");
+            }}
+            className="text-xs font-medium underline underline-offset-2"
+            style={{ color: "#AEAEB2" }}
+          >
+            Déconnexion
+          </button>
+        </div>
       </div>
 
       {/* ── Modal proposer récompense ─────────────────────────────────────── */}

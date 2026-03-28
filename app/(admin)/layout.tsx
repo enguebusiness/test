@@ -66,13 +66,16 @@ export default async function AdminLayout({
     );
   }
 
-  // Seller : vue sombre mobile-first (h-dvh pour cadrer, no over-scroll)
+  // Seller : vue mobile-first (h-dvh) — full-screen sans chrome sur tablette >900px
   return (
     <InactivityGuard role={role}>
-      <div className="seller-view flex h-dvh flex-col overflow-hidden">
-        <SellerNav shopName={shop.name} />
-        <main className="flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
-          <div className="mx-auto flex h-full w-full max-w-lg flex-col">
+      <div className="seller-view flex h-dvh flex-col overflow-hidden min-[900px]:bg-[#F5F4F0]">
+        {/* Nav visible uniquement sur mobile — la tablette n'a pas de nav */}
+        <div className="min-[900px]:hidden">
+          <SellerNav shopName={shop.name} />
+        </div>
+        <main className="flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 min-[900px]:p-0">
+          <div className="mx-auto flex h-full w-full max-w-lg flex-col min-[900px]:max-w-none">
             {children}
           </div>
         </main>
