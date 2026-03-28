@@ -491,7 +491,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     <div className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-5 min-[900px]:p-5" style={{ background: "inherit" }}>
 
       {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
-      <div className="flex flex-col gap-3 min-[900px]:flex-1">
+      <div ref={leftPanelRef} className="flex flex-col gap-3 overflow-y-auto min-[900px]:flex-1 min-[900px]:overflow-hidden">
+        <div ref={leftContentRef} className="flex flex-col gap-3 min-[900px]:shrink-0">
 
         {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
         <div className="relative shrink-0 flex items-center gap-2">
@@ -548,9 +549,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
         </div>
 
-        {/* ── Zone milieu : conteneur flex-1, contenu zoomable (SVG-like) ── */}
-        <div ref={leftPanelRef} className="flex-1 overflow-y-auto min-h-0 min-[900px]:overflow-hidden">
-          <div ref={leftContentRef} className="flex flex-col gap-3">
+        {/* ── Zone milieu ── */}
+        <div className="flex flex-col gap-3">
 
           {loadingCustomer && (
             <div className="flex h-40 items-center justify-center">
@@ -792,7 +792,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               })()}
             </div>
           )}
-          </div>{/* fin contenu zoomable */}
         </div>
 
         {/* ── Zone basse fixe : panier + statut + boutons ──────────────── */}
@@ -904,6 +903,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           </div>
         </div>
 
+        </div>{/* fin contenu zoomable */}
       </div>
 
       {/* ══════════════════════ RIGHT PANEL — tablette uniquement ════════════ */}
