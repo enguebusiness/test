@@ -20,6 +20,8 @@ export async function issueVoucherForPromo(
   customer: any,
   promo: PromoPayload
 ) {
+  const expiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString();
+
   const { data: voucher } = await admin
     .from("vouchers")
     .insert({
@@ -27,6 +29,7 @@ export async function issueVoucherForPromo(
       customer_id: promo.customer_id,
       discount_pct: promo.discount_pct ?? 0,
       reward_label: promo.reward_label ?? null,
+      expires_at: expiresAt,
       source: "manual",
     })
     .select("*")
@@ -49,7 +52,7 @@ export async function issueVoucherForPromo(
       expiresAt: voucher.expires_at,
       unsubscribeToken: unsubToken,
       appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
-      rewardType: (promo.reward_type ?? "voucher_pct") as "voucher_pct" | "gift",
+      rewardType: ((promo.discount_pct ?? 0) > 0 ? "voucher_pct" : "gift") as "voucher_pct" | "gift",
       rewardLabel: promo.reward_label ?? null,
       visitThreshold: promo.trigger_at_visit ?? shop.visit_reward_threshold ?? 10,
       headerBgColor: shop.email_header_bg_color ?? shop.wallet_bg_color ?? null,

@@ -564,7 +564,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         >
           APPLIQUER LA REMISE
         </button>
-        <button onClick={() => setVisitState({ status: "idle" })} className="text-sm underline underline-offset-4" style={{ color: "#B45309" }}>
+        <button onClick={() => selectCustomer(selectedSummary!.customer.id)} className="text-sm underline underline-offset-4" style={{ color: "#B45309" }}>
           Continuer sans appliquer
         </button>
       </div>
@@ -898,34 +898,34 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   </div>
                 );
               })() : (
-                isReward ? (
-                  <div className="seller-card flex flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: "#FFF9E6", borderColor: "#FDE68A" }}>
-                    <Sparkles className="h-8 w-8 min-[900px]:h-10 min-[900px]:w-10" style={{ color: "#FF9500" }} />
-                    <p className="text-base min-[900px]:text-lg font-black leading-tight" style={{ color: "#92610A" }}>Remise<br />disponible !</p>
-                  </div>
-                ) : (
-                  <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
-                    <p className="mb-1 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>POINTS</p>
-                    <div className="flex flex-1 flex-col justify-center">
-                      <div className="flex items-baseline gap-0.5 mb-0.5">
-                        <span className="text-5xl min-[900px]:text-6xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{progress}</span>
-                        <span className="text-xl min-[900px]:text-2xl font-black" style={{ color: "#AEAEB2" }}>/{rewardThreshold}</span>
-                      </div>
-                      <p className="mb-4 text-xs min-[900px]:text-sm" style={{ color: "#8E8E93" }}>points</p>
-                      {(() => {
-                        const blocks = Math.min(rewardThreshold, 10);
-                        const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * blocks);
-                        return (
-                          <div className="flex gap-1">
-                            {Array.from({ length: blocks }).map((_, i) => (
-                              <div key={i} className="h-2.5 min-[900px]:h-3 flex-1 rounded-full transition-colors" style={{ background: i < filled ? "#5865F2" : "#EBEBED" }} />
+                <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
+                  <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PASSAGES</p>
+                  <div className="flex flex-1 flex-col justify-center gap-2 min-[900px]:gap-3">
+                    {(() => {
+                      const total  = Math.min(rewardThreshold, 10);
+                      const filled = rewardThreshold <= 10 ? progress : Math.round((progress / rewardThreshold) * total);
+                      const cols   = Math.min(total, 5);
+                      return (
+                        <>
+                          <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: "5px" }}>
+                            {Array.from({ length: total }).map((_, i) => (
+                              <div key={i}
+                                className="aspect-square rounded-full transition-all"
+                                style={i < filled
+                                  ? { background: "#5865F2" }
+                                  : { background: "transparent", border: "2px solid #E5E5EA" }}
+                              />
                             ))}
                           </div>
-                        );
-                      })()}
-                    </div>
+                          <p className="text-[10px] min-[900px]:text-xs" style={{ color: "#AEAEB2" }}>
+                            <span className="font-black tabular-nums" style={{ color: "#1C1C1E" }}>{progress}</span>
+                            {" "}/ {rewardThreshold} passage{rewardThreshold > 1 ? "s" : ""}
+                          </p>
+                        </>
+                      );
+                    })()}
                   </div>
-                )
+                </div>
               )}
             </div>
           )}
@@ -1124,19 +1124,32 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           ) : (
             <div />
           )}
-          <button
-            onClick={async () => {
-              const supabase = getSupabaseBrowserClient();
-              await supabase.auth.signOut();
-              sessionStorage.removeItem("seller_name");
-              sessionStorage.removeItem("seller_last_activity");
-              router.push("/login");
-            }}
-            className="text-xs font-medium underline underline-offset-2"
-            style={{ color: "#AEAEB2" }}
-          >
-            Déconnexion
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                sessionStorage.removeItem("seller_name");
+                sessionStorage.removeItem("seller_location");
+                router.push("/seller-select");
+              }}
+              className="text-xs font-medium underline underline-offset-2"
+              style={{ color: "#5865F2" }}
+            >
+              Changer
+            </button>
+            <button
+              onClick={async () => {
+                const supabase = getSupabaseBrowserClient();
+                await supabase.auth.signOut();
+                sessionStorage.removeItem("seller_name");
+                sessionStorage.removeItem("seller_last_activity");
+                router.push("/login");
+              }}
+              className="text-xs font-medium underline underline-offset-2"
+              style={{ color: "#AEAEB2" }}
+            >
+              Déconnexion
+            </button>
+          </div>
         </div>
       </div>
 

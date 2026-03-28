@@ -32,8 +32,6 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
 
   const admin = getSupabaseAdminClient();
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-
   const [customerRes, visitsRes, vouchersRes, wheelPrizeRes] = await Promise.all([
     admin
       .from("customers")
@@ -62,7 +60,6 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       .eq("shop_id", shopId)
       .not("spun_at", "is", null)
       .is("redeemed_at", null)
-      .gt("spun_at", sevenDaysAgo)
       .order("spun_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
