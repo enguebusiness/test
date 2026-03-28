@@ -419,6 +419,18 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     if (res.ok) setSelectedSummary((prev) => prev ? { ...prev, activeWheelPrize: null } : prev);
   };
 
+  // Fermer le profil 2.5s après une visite réussie (non-récompense)
+  useEffect(() => {
+    if (visitState.status === "success" && !visitState.isReward) {
+      const t = setTimeout(() => {
+        setSelectedSummary(null);
+        setQuery("");
+        setVisitState({ status: "idle" });
+      }, 2500);
+      return () => clearTimeout(t);
+    }
+  }, [visitState]);
+
   const customer     = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
   const progress     = currentCount % rewardThreshold;
@@ -513,8 +525,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
         </div>
 
-        {/* ── Zone scrollable centrale ──────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto space-y-3">
+        {/* ── Zone centrale ──────────────────────────────────────────── */}
+        <div className="flex-1 overflow-y-auto space-y-3 min-[900px]:overflow-hidden min-[900px]:flex min-[900px]:flex-col min-[900px]:space-y-0 min-[900px]:gap-3 min-[900px]:min-h-0">
 
         {/* Chargement */}
         {loadingCustomer && (
@@ -538,9 +550,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
         {/* Bento grid client(e) */}
         {selectedSummary && !loadingCustomer && (
-          <>
+          <div className="min-[900px]:flex min-[900px]:flex-col min-[900px]:flex-1 min-[900px]:min-h-0 min-[900px]:gap-3">
             {/* Ligne 1 : Fiche client + Bon (dark) ou Jauge points */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 min-[900px]:shrink-0">
 
               {/* Carte client(e) */}
               <div className="seller-card flex flex-col p-4">
@@ -693,7 +705,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
             {/* Ligne 2 : Points (si cadeau affiché) + Catégories — ou Catégories seules */}
             {(hasGifts || tagTree.length > 0) && (
-              <div className={cn(hasGifts && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "")}>
+              <div className={cn(hasGifts && tagTree.length > 0 ? "grid grid-cols-2 gap-3" : "", "min-[900px]:flex-1 min-[900px]:min-h-0")}>
                 {/* Points si cadeau présent */}
                 {hasGifts && (
                   isReward ? (
@@ -728,7 +740,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
                 {/* Catégories — drill-down */}
                 {tagTree.length > 0 && (
-                  <div className="seller-card overflow-hidden">
+                  <div className="seller-card overflow-hidden min-[900px]:overflow-y-auto min-[900px]:flex min-[900px]:flex-col">
                     {/* En-tête de carte */}
                     <div className="flex items-center px-4 py-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
                       {drillPath.length > 0 ? (
@@ -814,7 +826,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             )}
 
             {/* Ligne 3 : Panier — pills ovales */}
-            <div>
+            <div className="min-[900px]:shrink-0">
               <p className="mb-2 text-[9px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
               <div className="flex gap-2">
                 {SPEND_RANGES.map(({ value, label }) => (
@@ -832,7 +844,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               </div>
             </div>
 
-            {/* Messages de statut */}
+            {/* Messages de statut + proposer — shrink-0 sur tablette */}
+            <div className="min-[900px]:shrink-0 space-y-3">
             {visitState.status === "success" && !visitState.isReward && (
               <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
                 <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
@@ -869,7 +882,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             <button onClick={() => setShowProposeModal(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
               <Gift className="h-4 w-4" /> Proposer une récompense au gérant du magasin
             </button>
-          </>
+            </div>{/* fin statut+proposer */}
+          </div>{/* fin customer flex */}
         )}
 
         </div>{/* fin zone scrollable */}
