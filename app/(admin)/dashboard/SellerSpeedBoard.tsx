@@ -2,7 +2,6 @@
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
 import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
-import { QRScanner } from "@/components/admin/QRScanner";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -237,7 +236,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [proposePending, setProposePending]         = useState(false);
   const [proposeDone, setProposeDone]               = useState(false);
   const [isPending, startTransition]                = useTransition();
-  const [showQR, setShowQR]                         = useState(false);
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
 
   const sellerName = useSeller();
@@ -514,17 +512,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             )}
           </div>
 
-          <button
-            onClick={() => setShowQR(true)}
-            className="flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-white transition-all active:scale-95 min-[900px]:px-5 min-[900px]:py-4 min-[900px]:text-base"
-            style={{ background: "#1C1C1E" }}
-          >
-            <QrCode className="h-4 w-4 min-[900px]:h-5 min-[900px]:w-5" />
-            <span className="hidden min-[900px]:inline">Scanner sa carte</span>
-            <span className="min-[900px]:hidden">SCANNER</span>
-          </button>
 
-          {showDropdown && searchResults.length > 0 && (
+{showDropdown && searchResults.length > 0 && (
             <div className="absolute top-full left-0 z-40 mt-2 w-full overflow-hidden rounded-[24px]"
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED", boxShadow: "0 8px 32px rgba(0,0,0,0.08)" }}>
               {searchResults.map((c, idx) => (
@@ -867,10 +856,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               onClick={() => setShowNewCustomer(true)}
               className="flex h-16 min-[900px]:h-20 shrink-0 items-center justify-center gap-2 rounded-[20px] px-4 min-[900px]:px-6 transition-all active:scale-90"
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
-              aria-label="Nouvelle cliente"
+              aria-label="Créer un compte de fidélité"
             >
               <Plus className="h-5 w-5 min-[900px]:h-6 min-[900px]:w-6" style={{ color: "#8E8E93" }} />
-              <span className="hidden min-[900px]:inline text-sm min-[900px]:text-base font-semibold" style={{ color: "#8E8E93" }}>Nouvelle cliente</span>
+              <span className="hidden min-[900px]:inline text-sm min-[900px]:text-base font-semibold" style={{ color: "#8E8E93" }}>Créer un compte de fidélité</span>
             </button>
 
             <button
@@ -1024,7 +1013,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         </div>
       )}
 
-      {showQR && <QRScanner onClose={() => setShowQR(false)} onScan={(id) => { selectCustomer(id); setQuery(id.slice(0, 8) + "…"); }} />}
       {showNewCustomer && <NewCustomerModal shopId={shopId} onClose={() => setShowNewCustomer(false)} onCreated={(id) => { setShowNewCustomer(false); selectCustomer(id); }} />}
     </div>
   );
