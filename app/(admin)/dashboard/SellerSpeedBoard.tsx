@@ -882,11 +882,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             <button onClick={() => setShowProposeModal(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-medium transition-all hover:bg-[#F2F2F7]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
               <Gift className="h-4 w-4" /> Proposer une récompense au gérant du magasin
             </button>
-            </div>{/* fin statut+proposer */}
-          </div>{/* fin customer flex */}
+            </div>
+          </div>
         )}
 
-        </div>{/* fin zone scrollable */}
+        </div>
 
         {/* ── Boutons action ───────────────────────────────────────────── */}
         <div className="shrink-0 pt-1" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
