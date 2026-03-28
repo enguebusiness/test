@@ -251,7 +251,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const tabletQRClaimedRef                     = useRef(false);
   const tabletQRMountedRef                     = useRef(true);
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leftPanelRef   = useRef<HTMLDivElement>(null); // conteneur zone milieu
+  const leftContentRef = useRef<HTMLDivElement>(null); // contenu zoommable
 
   const search = useCallback(async (value: string) => {
     if (value.length < 2) { setSearchResults([]); setShowDropdown(false); return; }
@@ -431,6 +433,29 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     }
   }, [visitState]);
 
+  // Auto-scale SVG-like : zoom le contenu milieu pour tenir sans scroll sur tablette
+  useEffect(() => {
+    const container = leftPanelRef.current;
+    const content   = leftContentRef.current;
+    if (!container || !content) return;
+    const measure = () => {
+      if (window.innerWidth < 900) { content.style.zoom = ""; content.style.width = ""; return; }
+      content.style.zoom  = "";
+      content.style.width = "";
+      const availH  = container.clientHeight;
+      const naturalH = content.scrollHeight;
+      if (naturalH > availH && availH > 0) {
+        const s = Math.max(availH / naturalH, 0.4);
+        content.style.zoom  = s.toFixed(4);
+        content.style.width = `${(100 / s).toFixed(2)}%`;
+      }
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(container); // observe uniquement le conteneur — pas de boucle infinie
+    measure();
+    return () => ro.disconnect();
+  }, [selectedSummary, drillPath, tagTree]);
+
   const customer     = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
   const progress     = currentCount % rewardThreshold;
@@ -466,7 +491,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     <div className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-5 min-[900px]:p-5" style={{ background: "inherit" }}>
 
       {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
-      <div className="flex flex-col gap-3 min-[900px]:flex-1 min-[900px]:overflow-y-auto">
+      <div className="flex flex-col gap-3 min-[900px]:flex-1">
 
         {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
         <div className="relative shrink-0 flex items-center gap-2">
@@ -523,9 +548,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
         </div>
 
-        {/* ── Zone scrollable : fiche + catégories ─────────────────────── */}
-        {/* Sur mobile : scroll global. Sur tablette : cette zone seule scrolle */}
-        <div className="flex-1 overflow-y-auto space-y-3 min-[900px]:space-y-4 min-[900px]:min-h-0">
+        {/* ── Zone milieu : conteneur flex-1, contenu zoomable (SVG-like) ── */}
+        <div ref={leftPanelRef} className="flex-1 overflow-y-auto min-h-0 min-[900px]:overflow-hidden">
+          <div ref={leftContentRef} className="flex flex-col gap-3">
 
           {loadingCustomer && (
             <div className="flex h-40 items-center justify-center">
@@ -534,7 +559,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           )}
 
           {!selectedSummary && !loadingCustomer && (
-            <div className="flex min-h-[240px] min-[900px]:h-full flex-col items-center justify-center gap-5 text-center">
+            <div className="flex min-h-[240px] flex-col items-center justify-center gap-5 text-center">
               <div className="flex h-24 w-24 min-[900px]:h-32 min-[900px]:w-32 items-center justify-center rounded-[32px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
                 <Search className="h-10 w-10 min-[900px]:h-14 min-[900px]:w-14" style={{ color: "#5865F2" }} />
               </div>
@@ -767,6 +792,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               })()}
             </div>
           )}
+          </div>{/* fin contenu zoomable */}
         </div>
 
         {/* ── Zone basse fixe : panier + statut + boutons ──────────────── */}
