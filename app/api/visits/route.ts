@@ -241,7 +241,7 @@ export async function POST(request: NextRequest) {
       ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
     });
 
-    return NextResponse.json({ success: true, visitCount, isReward });
+    return NextResponse.json({ success: true, visitId: visit.id, visitCount, isReward });
   } catch (error) {
     console.error("[POST /api/visits]", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });

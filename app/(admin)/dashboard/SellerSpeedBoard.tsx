@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, ChevronRight, ChevronLeft, Gift, MailX, QrCode, Dices } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag } from "lucide-react";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -39,6 +39,13 @@ interface WheelPrize {
   spun_at: string;
 }
 
+interface PendingTagItem {
+  visitId: string;
+  customerName: string;
+  visitCount: number;
+  createdAt: string;
+}
+
 interface CustomerSummary {
   customer: Customer;
   recentVisits: Visit[];
@@ -68,6 +75,7 @@ type VisitState =
   | { status: "idle" }
   | { status: "requiresConfirmation"; minutesAgo: number }
   | { status: "success"; visitCount: number; isReward: boolean }
+  | { status: "tagging"; visitId: string; visitCount: number; isReward: boolean }
   | { status: "error"; message: string };
 
 const SPEND_RANGES = [
@@ -225,8 +233,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [loadingCustomer, setLoadingCustomer]       = useState(false);
   const [selectedTags, setSelectedTags]             = useState<string[]>([]);
   const [spendRange, setSpendRange]                 = useState<string | null>(null);
-  const [drillPath, setDrillPath]                   = useState<string[]>([]);
   const [visitState, setVisitState]                 = useState<VisitState>({ status: "idle" });
+  const [pendingCount, setPendingCount]             = useState(0);
+  const [showBatchTagModal, setShowBatchTagModal]   = useState(false);
+  const [batchItems, setBatchItems]                 = useState<PendingTagItem[]>([]);
+  const [batchTags, setBatchTags]                   = useState<string[]>([]);
   const [redeemingVoucherId, setRedeemingVoucherId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId]       = useState<string | null>(null);
   const [confirmRedeemPrize, setConfirmRedeemPrize] = useState(false);
@@ -272,7 +283,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
   const selectCustomer = useCallback(async (customerId: string) => {
     setShowDropdown(false); setLoadingCustomer(true); setSelectedSummary(null);
-    setSelectedTags([]); setSpendRange(null); setDrillPath([]);
+    setSelectedTags([]); setSpendRange(null);
     setVisitState({ status: "idle" });
     const res  = await fetch(`/api/customers/${customerId}/summary`);
     const data = await res.json();
@@ -341,33 +352,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
   const tagTree = parseTagTree(visitTags);
 
-  const isParentActive = (p: string) => selectedTags.some((t) => t === p || t.startsWith(`${p} > `));
-  const isChildActive  = (p: string, c: string) => {
-    const pfx = `${p} > ${c}`;
-    return selectedTags.some((t) => t === pfx || t.startsWith(`${pfx} > `));
+  const toggleTagChip = (parent: string) => {
+    setSelectedTags((prev) => prev.includes(parent) ? prev.filter((t) => t !== parent) : [...prev, parent]);
   };
-  const isGrandchildActive = (p: string, c: string, g: string) => selectedTags.includes(`${p} > ${c} > ${g}`);
-
-  const toggleParent = (parent: string) => {
-    if (isParentActive(parent)) {
-      setSelectedTags((prev) => prev.filter((t) => t !== parent && !t.startsWith(`${parent} > `)));
-    } else {
-      setSelectedTags((prev) => [...prev, parent]);
-    }
-  };
-
-  const toggleChild = (parent: string, child: string) => {
-    const full = `${parent} > ${child}`;
-    setSelectedTags((prev) => prev.includes(full) ? prev.filter((t) => t !== full) : [...prev, full]);
-  };
-
-  const toggleGrandchild = (p: string, c: string, g: string) => {
-    const full = `${p} > ${c} > ${g}`;
-    setSelectedTags((prev) => prev.includes(full) ? prev.filter((t) => t !== full) : [...prev, full]);
-  };
-
-  const drillInto = (name: string) => setDrillPath((prev) => [...prev, name]);
-  const drillBack  = ()            => setDrillPath((prev) => prev.slice(0, -1));
 
   const handleAddVisit = (force = false) => {
     if (!selectedSummary) return;
@@ -377,17 +364,98 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       const res = await fetch("/api/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId: selectedSummary.customer.id, shopId, tags: selectedTags, addedBy, storeLocation, spendRange: spendRange ?? undefined, force }),
+        body: JSON.stringify({ customerId: selectedSummary.customer.id, shopId, addedBy, storeLocation, spendRange: spendRange ?? undefined, force }),
       });
       const data = await res.json();
       if (!res.ok) { setVisitState({ status: "error", message: data.error ?? "Erreur" }); return; }
       if (data.requiresConfirmation) { setVisitState({ status: "requiresConfirmation", minutesAgo: data.minutesAgo ?? 0 }); return; }
       if (navigator.vibrate) navigator.vibrate(200);
-      const newCount = data.visitCount as number;
-      setVisitState({ status: "success", visitCount: newCount, isReward: newCount % rewardThreshold === 0 });
-      setSelectedTags([]); setSpendRange(null); setDrillPath([]);
+      const newVisitId  = data.visitId as string;
+      const newCount    = data.visitCount as number;
+      const newIsReward = data.isReward as boolean;
+      setSpendRange(null);
+      setSelectedTags([]);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
+      if (tagTree.length > 0) {
+        setVisitState({ status: "tagging", visitId: newVisitId, visitCount: newCount, isReward: newIsReward });
+      } else {
+        setVisitState({ status: "success", visitCount: newCount, isReward: newIsReward });
+      }
     });
+  };
+
+  const handleSaveTags = () => {
+    if (visitState.status !== "tagging") return;
+    const { visitId, visitCount, isReward } = visitState;
+    if (selectedTags.length > 0) {
+      fetch(`/api/visits/${visitId}/tags`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tags: selectedTags }),
+      }).catch(console.error);
+    }
+    setSelectedTags([]);
+    if (isReward) {
+      setVisitState({ status: "success", visitCount, isReward: true });
+    } else {
+      setSelectedSummary(null);
+      setQuery("");
+      setVisitState({ status: "idle" });
+    }
+  };
+
+  const handleDeferTags = () => {
+    if (visitState.status !== "tagging" || !selectedSummary) return;
+    const { visitId, visitCount, isReward } = visitState;
+    const key = `recurrence_pending_tags_${shopId}`;
+    try {
+      const existing: PendingTagItem[] = JSON.parse(localStorage.getItem(key) ?? "[]");
+      const newItem: PendingTagItem = {
+        visitId,
+        customerName: formatCustomerName(selectedSummary.customer),
+        visitCount,
+        createdAt: new Date().toISOString(),
+      };
+      const updated = [...existing, newItem];
+      localStorage.setItem(key, JSON.stringify(updated));
+      setPendingCount(updated.length);
+    } catch { /* silently fail */ }
+    setSelectedTags([]);
+    if (isReward) {
+      setVisitState({ status: "success", visitCount, isReward: true });
+    } else {
+      setSelectedSummary(null);
+      setQuery("");
+      setVisitState({ status: "idle" });
+    }
+  };
+
+  const openBatchModal = () => {
+    const key = `recurrence_pending_tags_${shopId}`;
+    try {
+      const stored: PendingTagItem[] = JSON.parse(localStorage.getItem(key) ?? "[]");
+      setBatchItems(Array.isArray(stored) ? stored : []);
+    } catch { setBatchItems([]); }
+    setBatchTags([]);
+    setShowBatchTagModal(true);
+  };
+
+  const processCurrentBatchItem = (tags: string[] | null) => {
+    const [current, ...rest] = batchItems;
+    if (!current) return;
+    if (tags && tags.length > 0) {
+      fetch(`/api/visits/${current.visitId}/tags`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tags }),
+      }).catch(console.error);
+    }
+    const key = `recurrence_pending_tags_${shopId}`;
+    localStorage.setItem(key, JSON.stringify(rest));
+    setPendingCount(rest.length);
+    setBatchItems(rest);
+    setBatchTags([]);
+    if (rest.length === 0) setShowBatchTagModal(false);
   };
 
   const handlePropose = async () => {
@@ -419,7 +487,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     if (res.ok) setSelectedSummary((prev) => prev ? { ...prev, activeWheelPrize: null } : prev);
   };
 
-  // Fermer le profil 2.5s après une visite réussie (non-récompense)
+  // Init badge depuis localStorage
+  useEffect(() => {
+    try {
+      const key = `recurrence_pending_tags_${shopId}`;
+      const stored: PendingTagItem[] = JSON.parse(localStorage.getItem(key) ?? "[]");
+      setPendingCount(Array.isArray(stored) ? stored.length : 0);
+    } catch { /* */ }
+  }, [shopId]);
+
+  // Fermer le profil 2.5s après une visite réussie (non-récompense, sans catégories)
   useEffect(() => {
     if (visitState.status === "success" && !visitState.isReward) {
       const t = setTimeout(() => {
@@ -438,28 +515,26 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     if (!container || !content) return;
     const measure = () => {
       if (window.innerWidth < 900) { content.style.zoom = ""; return; }
-      // Reset zoom, forcer un reflow pour obtenir les vraies dimensions naturelles
       content.style.zoom = "";
-      void container.offsetHeight; // forced reflow — évite les dimensions cachées
+      void container.offsetHeight;
       const availH   = container.clientHeight;
       const naturalH = content.scrollHeight;
       if (naturalH > availH && availH > 0) {
         const s = Math.max(availH / naturalH, 0.4);
         content.style.zoom = s.toFixed(4);
-        // Pas de width: 125% — zoom seul, le flex stretch conserve la pleine largeur
       }
     };
     const ro = new ResizeObserver(measure);
     ro.observe(container);
     measure();
     return () => ro.disconnect();
-  }, [selectedSummary, drillPath, tagTree]);
+  }, [selectedSummary, visitState.status]);
 
   const customer     = selectedSummary?.customer;
   const currentCount = customer?.visit_count ?? 0;
   const progress     = currentCount % rewardThreshold;
   const isReward     = currentCount > 0 && currentCount % rewardThreshold === 0;
-  const canRecord    = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation";
+  const canRecord    = !!selectedSummary && visitState.status !== "success" && visitState.status !== "requiresConfirmation" && visitState.status !== "tagging";
   const hasVoucher   = (selectedSummary?.activeVouchers.length ?? 0) > 0;
   const hasGifts     = hasVoucher || !!selectedSummary?.activeWheelPrize;
 
@@ -492,6 +567,66 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
       <div ref={leftPanelRef} className="flex flex-col gap-3 overflow-y-auto min-[900px]:flex-1 min-[900px]:overflow-hidden">
         <div ref={leftContentRef} className="flex flex-col gap-3 w-full min-[900px]:shrink-0" style={{ transformOrigin: "top left" }}>
+
+        {visitState.status === "tagging" ? (
+          /* ── Écran de catégorisation ─────────────────────────────────── */
+          <div className="flex flex-col gap-4 min-[900px]:h-full">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                  Catégories d'article à définir
+                </p>
+                <p className="mt-0.5 text-sm min-[900px]:text-base font-semibold" style={{ color: "#1C1C1E" }}>
+                  {customer ? formatCustomerName(customer) : ""} · {visitState.visitCount} visite{visitState.visitCount > 1 ? "s" : ""}
+                </p>
+              </div>
+              {visitState.isReward && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
+                  <Sparkles className="h-3 w-3" /> Récompense
+                </span>
+              )}
+            </div>
+
+            {tagTree.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {tagTree.map(({ parent }) => {
+                  const active = selectedTags.includes(parent);
+                  return (
+                    <button key={parent}
+                      onClick={() => toggleTagChip(parent)}
+                      className="rounded-full px-4 py-2.5 text-sm min-[900px]:text-base font-semibold transition-all active:scale-95"
+                      style={active
+                        ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                        : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                    >
+                      {parent}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-sm" style={{ color: "#AEAEB2" }}>Aucune catégorie configurée.</p>
+            )}
+
+            <div className="mt-auto flex gap-3 pt-2">
+              <button
+                onClick={handleDeferTags}
+                className="flex-1 rounded-full py-3.5 min-[900px]:py-4 text-sm min-[900px]:text-base font-semibold transition-all active:scale-95"
+                style={{ background: "#F2F2F7", color: "#8E8E93" }}
+              >
+                Mettre en attente
+              </button>
+              <button
+                onClick={handleSaveTags}
+                className="flex-1 rounded-full py-3.5 min-[900px]:py-4 text-sm min-[900px]:text-base font-bold transition-all active:scale-95"
+                style={{ background: "#5865F2", color: "#FFFFFF" }}
+              >
+                Valider
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
 
         {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
         <div className="relative shrink-0 flex items-center gap-2">
@@ -709,79 +844,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             </div>
           )}
 
-          {/* ── Catégories (si dispo) ─────────────────────────────────── */}
-          {selectedSummary && !loadingCustomer && tagTree.length > 0 && (
-            <div className="seller-card overflow-hidden">
-              <div className="flex items-center px-4 py-3 min-[900px]:px-5 min-[900px]:py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                {drillPath.length > 0 ? (
-                  <button onClick={drillBack} className="flex items-center gap-1 -ml-1" style={{ color: "#5865F2" }}>
-                    <ChevronLeft className="h-4 w-4 min-[900px]:h-5 min-[900px]:w-5" />
-                    <span className="text-sm min-[900px]:text-base font-bold">{drillPath[drillPath.length - 1]}</span>
-                  </button>
-                ) : (
-                  <p className="text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>CATÉGORIES</p>
-                )}
-                {selectedTags.length > 0 && (
-                  <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{selectedTags.length}</span>
-                )}
-              </div>
-
-              {drillPath.length === 0 && tagTree.map(({ parent, children }, i) => {
-                const active = isParentActive(parent);
-                return (
-                  <button key={parent}
-                    onClick={() => children.length > 0 ? drillInto(parent) : toggleParent(parent)}
-                    className="flex w-full items-center gap-3 px-4 min-[900px]:px-5 transition-colors hover:bg-[#F8F9FA] active:bg-[#F2F2F7]"
-                    style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                  >
-                    {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#5865F2" }} />}
-                    <span className="flex-1 text-left text-sm min-[900px]:text-base font-medium truncate" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{parent}</span>
-                    {children.length > 0
-                      ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
-                      : active ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} /> : null}
-                  </button>
-                );
-              })}
-
-              {drillPath.length === 1 && (() => {
-                const pn = tagTree.find((n) => n.parent === drillPath[0]);
-                return (pn?.children ?? []).map(({ name: child, grandchildren }, i) => {
-                  const active = isChildActive(drillPath[0], child);
-                  const hasGc  = grandchildren.length > 0;
-                  return (
-                    <button key={child}
-                      onClick={() => hasGc ? drillInto(child) : toggleChild(drillPath[0], child)}
-                      className="flex w-full items-center gap-3 px-4 min-[900px]:px-5 transition-colors hover:bg-[#F8F9FA]"
-                      style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                    >
-                      <span className="flex-1 text-left text-sm min-[900px]:text-base font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{child}</span>
-                      {hasGc
-                        ? <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#AEAEB2" }} />
-                        : active ? <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} /> : null}
-                    </button>
-                  );
-                });
-              })()}
-
-              {drillPath.length === 2 && (() => {
-                const pn  = tagTree.find((n) => n.parent === drillPath[0]);
-                const cn2 = pn?.children.find((c) => c.name === drillPath[1]);
-                return (cn2?.grandchildren ?? []).map((gc, i) => {
-                  const active = isGrandchildActive(drillPath[0], drillPath[1], gc);
-                  return (
-                    <button key={gc}
-                      onClick={() => toggleGrandchild(drillPath[0], drillPath[1], gc)}
-                      className="flex w-full items-center gap-3 px-4 min-[900px]:px-5 transition-colors hover:bg-[#F8F9FA]"
-                      style={{ minHeight: "48px", borderTop: i > 0 ? "1px solid #F2F2F7" : "none" }}
-                    >
-                      <span className="flex-1 text-left text-sm min-[900px]:text-base font-medium" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{gc}</span>
-                      {active && <Check className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />}
-                    </button>
-                  );
-                });
-              })()}
-            </div>
-          )}
         </div>
 
         {/* ── Zone basse fixe : panier + statut + boutons ──────────────── */}
@@ -862,6 +924,18 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               <span className="hidden min-[900px]:inline text-sm min-[900px]:text-base font-semibold" style={{ color: "#8E8E93" }}>Créer un compte de fidélité</span>
             </button>
 
+            {pendingCount > 0 && (
+              <button
+                onClick={openBatchModal}
+                className="flex h-16 min-[900px]:h-20 shrink-0 items-center justify-center gap-1.5 rounded-[20px] px-3 min-[900px]:px-4 transition-all active:scale-90"
+                style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
+                aria-label={`${pendingCount} catégorie${pendingCount > 1 ? "s" : ""} en attente`}
+              >
+                <Tag className="h-4 w-4 min-[900px]:h-5 min-[900px]:w-5" style={{ color: "#92610A" }} />
+                <span className="text-sm font-black" style={{ color: "#92610A" }}>{pendingCount}</span>
+              </button>
+            )}
+
             <button
               onClick={() => handleAddVisit()}
               disabled={!canRecord || isPending}
@@ -875,11 +949,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                   <>
                     <span className="hidden min-[900px]:inline">VALIDER LA VISITE</span>
                     <span className="min-[900px]:hidden">+1 PASSAGE</span>
-                    {selectedTags.length > 0 && (
-                      <span className="ml-1 text-xs font-normal opacity-75">
-                        (+ {selectedTags[0].split(" > ").at(-1)}{selectedTags.length > 1 ? ` +${selectedTags.length - 1}` : ""})
-                      </span>
-                    )}
                   </>
                 )}
               </span>
@@ -893,6 +962,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           </div>
         </div>
 
+        </>)}
         </div>{/* fin contenu zoomable */}
       </div>
 
@@ -1014,6 +1084,88 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       )}
 
       {showNewCustomer && <NewCustomerModal shopId={shopId} onClose={() => setShowNewCustomer(false)} onCreated={(id) => { setShowNewCustomer(false); selectCustomer(id); }} />}
+
+      {/* ── Modal catégories en attente ───────────────────────────────────── */}
+      {showBatchTagModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setShowBatchTagModal(false)}>
+          <div
+            className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10"
+            style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>
+                Catégories en attente
+                {batchItems.length > 0 && (
+                  <span className="ml-2 rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: "#FFF9E6", color: "#92610A" }}>
+                    {batchItems.length}
+                  </span>
+                )}
+              </h2>
+              <button onClick={() => setShowBatchTagModal(false)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F8F9FA]" style={{ color: "#8E8E93" }}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {batchItems.length === 0 ? (
+              <div className="py-6 text-center">
+                <Check className="mx-auto h-8 w-8 mb-2" style={{ color: "#34C759" }} />
+                <p className="text-sm font-medium" style={{ color: "#15803D" }}>Tout est à jour !</p>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>{batchItems[0].customerName}</p>
+                  <p className="text-xs" style={{ color: "#AEAEB2" }}>
+                    {batchItems[0].visitCount} visite{batchItems[0].visitCount > 1 ? "s" : ""} · {new Date(batchItems[0].createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {tagTree.map(({ parent }) => {
+                    const active = batchTags.includes(parent);
+                    return (
+                      <button key={parent}
+                        onClick={() => setBatchTags((prev) => prev.includes(parent) ? prev.filter((t) => t !== parent) : [...prev, parent])}
+                        className="rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-95"
+                        style={active
+                          ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                          : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                      >
+                        {parent}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => processCurrentBatchItem(null)}
+                    className="flex-1 rounded-full py-3.5 text-sm font-medium transition-all active:scale-95"
+                    style={{ background: "#F2F2F7", color: "#8E8E93" }}
+                  >
+                    Ignorer
+                  </button>
+                  <button
+                    onClick={() => processCurrentBatchItem(batchTags)}
+                    className="flex-1 rounded-full py-3.5 text-sm font-bold transition-all active:scale-95"
+                    style={{ background: "#5865F2", color: "#FFFFFF" }}
+                  >
+                    Valider
+                  </button>
+                </div>
+
+                {batchItems.length > 1 && (
+                  <p className="text-center text-xs" style={{ color: "#AEAEB2" }}>
+                    1 / {batchItems.length}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
