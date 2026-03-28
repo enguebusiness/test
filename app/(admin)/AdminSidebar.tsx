@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -145,6 +146,11 @@ export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0
       className="flex w-56 shrink-0 flex-col"
       style={{ background: "#FFFFFF", borderRight: "1px solid #E5E5EA" }}
     >
+      {/* Logo Récurrence */}
+      <div className="flex h-12 items-center px-5" style={{ borderBottom: "1px solid #F2F2F7" }}>
+        <Image src="/logo-recurrence.png" alt="Récurrence" width={110} height={24} style={{ objectFit: "contain" }} priority />
+      </div>
+
       {/* En-tête boutique */}
       <div
         className="flex h-14 items-center px-5"

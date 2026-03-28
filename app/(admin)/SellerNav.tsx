@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -27,16 +28,8 @@ export function SellerNav({ shopName: _ }: SellerNavProps) {
       style={{ background: "#FFFFFF", borderBottom: "1px solid #EBEBED" }}
     >
       {/* Logo — gauche */}
-      <div className="flex flex-1 items-center gap-2">
-        <div
-          className="flex h-7 w-7 items-center justify-center rounded-full"
-          style={{ background: "#5865F2" }}
-        >
-          <span className="text-[11px] font-black italic text-white">R</span>
-        </div>
-        <span className="text-sm font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>
-          récurrence
-        </span>
+      <div className="flex flex-1 items-center">
+        <Image src="/logo-recurrence.png" alt="Récurrence" width={120} height={26} style={{ objectFit: "contain" }} priority />
       </div>
 
       {/* Vendeur(euse) — centre */}

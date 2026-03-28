@@ -111,9 +111,11 @@ function PageShell({
           {children}
         </div>
 
-        <p className="text-center text-[11px]" style={{ color: "#C7C7CC" }}>
-          Propulsé par Récurrence
-        </p>
+        <div className="flex items-center justify-center gap-1.5">
+          <span className="text-[10px]" style={{ color: "#C7C7CC" }}>Propulsé par</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-recurrence.png" alt="Récurrence" style={{ height: 14, width: "auto", opacity: 0.35 }} />
+        </div>
       </div>
     </div>
   );

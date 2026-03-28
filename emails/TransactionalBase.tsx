@@ -81,6 +81,13 @@ export function TransactionalBase({
             <Text style={footerText}>
               © {new Date().getFullYear()} {shopName}
             </Text>
+            <Img
+              src={`${process.env.NEXT_PUBLIC_APP_URL ?? ""}/logo-recurrence.png`}
+              alt="Récurrence"
+              width="88"
+              height="20"
+              style={{ display: "block", margin: "10px auto 0", opacity: 0.35 }}
+            />
           </Section>
         </Container>
       </Body>

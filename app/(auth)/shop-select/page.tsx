@@ -40,9 +40,8 @@ export default async function ShopSelectPage() {
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-xs">
         <div className="mb-8 text-center">
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">
-            Récurrence
-          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-recurrence.png" alt="Récurrence" style={{ height: 28, width: "auto", margin: "0 auto 16px" }} />
           <h1 className="text-xl font-semibold" style={{ color: "var(--color-primary)" }}>
             Quelle boutique ?
           </h1>

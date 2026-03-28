@@ -39,9 +39,8 @@ export default async function RegisterPage({ searchParams }: PageProps) {
     <div className="flex min-h-screen items-center justify-center px-4 bg-gray-50">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <p className="text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">
-            Récurrence
-          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-recurrence.png" alt="Récurrence" style={{ height: 28, width: "auto", margin: "0 auto 16px" }} />
           <h1 className="text-xl font-semibold text-gray-900">
             Bienvenue
           </h1>
