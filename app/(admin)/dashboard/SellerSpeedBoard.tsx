@@ -433,25 +433,26 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     }
   }, [visitState]);
 
-  // Auto-scale SVG-like : zoom le contenu milieu pour tenir sans scroll sur tablette
+  // Auto-scale SVG-like : zoom le contenu pour tenir sans scroll sur tablette
   useEffect(() => {
     const container = leftPanelRef.current;
     const content   = leftContentRef.current;
     if (!container || !content) return;
     const measure = () => {
-      if (window.innerWidth < 900) { content.style.zoom = ""; content.style.width = ""; return; }
-      content.style.zoom  = "";
-      content.style.width = "";
-      const availH  = container.clientHeight;
+      if (window.innerWidth < 900) { content.style.zoom = ""; return; }
+      // Reset zoom, forcer un reflow pour obtenir les vraies dimensions naturelles
+      content.style.zoom = "";
+      void container.offsetHeight; // forced reflow — évite les dimensions cachées
+      const availH   = container.clientHeight;
       const naturalH = content.scrollHeight;
       if (naturalH > availH && availH > 0) {
         const s = Math.max(availH / naturalH, 0.4);
-        content.style.zoom  = s.toFixed(4);
-        content.style.width = `${(100 / s).toFixed(2)}%`;
+        content.style.zoom = s.toFixed(4);
+        // Pas de width: 125% — zoom seul, le flex stretch conserve la pleine largeur
       }
     };
     const ro = new ResizeObserver(measure);
-    ro.observe(container); // observe uniquement le conteneur — pas de boucle infinie
+    ro.observe(container);
     measure();
     return () => ro.disconnect();
   }, [selectedSummary, drillPath, tagTree]);
@@ -492,7 +493,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
 
       {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
       <div ref={leftPanelRef} className="flex flex-col gap-3 overflow-y-auto min-[900px]:flex-1 min-[900px]:overflow-hidden">
-        <div ref={leftContentRef} className="flex flex-col gap-3 min-[900px]:shrink-0">
+        <div ref={leftContentRef} className="flex flex-col gap-3 w-full min-[900px]:shrink-0" style={{ transformOrigin: "top left" }}>
 
         {/* ── Recherche + SCANNER ─────────────────────────────────────── */}
         <div className="relative shrink-0 flex items-center gap-2">
