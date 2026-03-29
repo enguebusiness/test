@@ -71,6 +71,7 @@ interface Pet {
   name: string;
   breed: string | null;
   coat_type: string | null;
+  notes: string | null;
 }
 
 interface Product {
