@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Phone, Check, X, ChevronRight, Clock, Scissors,
   PawPrint, User, CalendarDays, ShoppingBag, Star,
-  AlertCircle, Camera, PackageCheck,
+  AlertCircle, Camera, PackageCheck, Search, UserPlus,
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,22 @@ interface Product {
   price_cents: number | null;
   coat_types: string[];
   description: string | null;
+}
+
+interface CustomerSearchResult {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
+  visit_count: number;
+}
+
+interface Pet {
+  id: string;
+  name: string;
+  breed: string | null;
+  coat_type: string | null;
+  notes: string | null;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -438,6 +454,119 @@ function DetailPanel({
   );
 }
 
+// ─── Customer panel (from search) ─────────────────────────────────────────────
+
+function CustomerPanel({
+  customer, pets, rewardThreshold, endowedBonus, onClose,
+}: {
+  customer: CustomerSearchResult;
+  pets: Pet[];
+  rewardThreshold: number;
+  endowedBonus: number;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const effectiveCount = customer.visit_count + endowedBonus;
+  const loyaltyPct = Math.min(100, Math.round(((effectiveCount % rewardThreshold) / rewardThreshold) * 100));
+  const passagesLeft = rewardThreshold - (effectiveCount % rewardThreshold);
+  const fullName = formatCustomerName(customer);
+
+  const goNewAppt = (pet?: Pet) => {
+    sessionStorage.setItem("agenda_prefill", JSON.stringify({
+      customerId: customer.id,
+      customerName: fullName,
+      petId: pet?.id ?? null,
+      petName: pet?.name ?? null,
+    }));
+    router.push("/admin/agenda");
+  };
+
+  return (
+    <div className="flex flex-col h-full overflow-y-auto">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-5 pt-5 pb-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style={{ background: "#F2F2F7" }}>
+          <User className="h-5 w-5" style={{ color: "#8E8E93" }} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-[16px] truncate" style={{ color: "#1C1C1E" }}>{fullName}</p>
+          <p className="text-[12px] mt-0.5 truncate" style={{ color: "#8E8E93" }}>{customer.email}</p>
+        </div>
+        <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: "#F2F2F7" }}>
+          <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+        </button>
+      </div>
+
+      <div className="flex-1 p-5 space-y-4">
+        {/* Fidélité */}
+        <div className="rounded-2xl p-4" style={{ background: "#F2F2F7" }}>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>Fidélité</p>
+            <p className="text-[12px] font-semibold" style={{ color: "#5865F2" }}>
+              {effectiveCount % rewardThreshold}/{rewardThreshold}
+            </p>
+          </div>
+          <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#E5E5EA" }}>
+            <div className="h-full rounded-full transition-all" style={{ width: `${loyaltyPct}%`, background: "#5865F2" }} />
+          </div>
+          {passagesLeft <= 3 && passagesLeft > 0 && (
+            <p className="mt-1.5 text-[11px]" style={{ color: "#5865F2" }}>
+              <Star className="inline h-3 w-3 mr-1" />
+              Plus que {passagesLeft} passage{passagesLeft > 1 ? "s" : ""} avant la récompense !
+            </p>
+          )}
+        </div>
+
+        {/* Animaux */}
+        {pets.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#8E8E93" }}>
+              Animaux
+            </p>
+            {pets.map(pet => (
+              <div key={pet.id} className="rounded-2xl p-4" style={{ background: "#F2F2F7" }}>
+                <div className="flex items-center justify-between mb-1">
+                  <p className="font-bold text-[14px]" style={{ color: "#1C1C1E" }}>{pet.name}</p>
+                  <button
+                    onClick={() => goNewAppt(pet)}
+                    className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold text-white"
+                    style={{ background: "#5865F2" }}
+                  >
+                    <CalendarDays className="h-3 w-3" />
+                    Nouveau RDV
+                  </button>
+                </div>
+                {pet.breed && <p className="text-[12px]" style={{ color: "#8E8E93" }}>Race : {pet.breed}</p>}
+                {pet.coat_type && <p className="text-[12px]" style={{ color: "#8E8E93" }}>Pelage : {pet.coat_type}</p>}
+                {pet.notes && <p className="text-[12px] italic mt-1" style={{ color: "#48484A" }}>"{pet.notes}"</p>}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {pets.length === 0 && (
+          <div className="rounded-2xl p-4 text-center" style={{ background: "#F2F2F7" }}>
+            <PawPrint className="h-8 w-8 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
+            <p className="text-[13px]" style={{ color: "#8E8E93" }}>Aucun animal enregistré</p>
+          </div>
+        )}
+      </div>
+
+      {/* Nouveau RDV sans animal */}
+      <div className="p-5" style={{ borderTop: "1px solid #F2F2F7" }}>
+        <button
+          onClick={() => goNewAppt()}
+          className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white"
+          style={{ background: "#5865F2" }}
+        >
+          <CalendarDays className="inline h-4 w-4 mr-2" />
+          Prendre un rendez-vous
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main GroomingBoard ───────────────────────────────────────────────────────
 
 interface GroomingBoardProps {
@@ -453,6 +582,15 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
   const [showRecap, setShowRecap] = useState(false);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Recherche client
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<CustomerSearchResult[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSearchResult | null>(null);
+  const [customerPets, setCustomerPets] = useState<Pet[]>([]);
+  const searchRef = useRef<HTMLDivElement>(null);
+
   const router = useRouter();
 
   // Load today's appointments + products
@@ -472,6 +610,35 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Debounce recherche client
+  useEffect(() => {
+    if (searchQuery.length < 2) { setSearchResults([]); setSearchOpen(false); return; }
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/customers/search?q=${encodeURIComponent(searchQuery)}`);
+      if (res.ok) { setSearchResults(await res.json()); setSearchOpen(true); }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  // Fermer dropdown si clic dehors
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSearchOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const selectCustomer = async (c: CustomerSearchResult) => {
+    setSelectedCustomer(c);
+    setSelectedId(null);
+    setSearchQuery("");
+    setSearchOpen(false);
+    const res = await fetch(`/api/pets?customerId=${c.id}`);
+    if (res.ok) setCustomerPets(await res.json());
+    else setCustomerPets([]);
+  };
 
   const selected = appointments.find(a => a.id === selectedId) ?? null;
 
@@ -530,7 +697,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
     <div className="h-full flex flex-col -mx-6 -my-8 min-[900px]:mx-0 min-[900px]:my-0">
       {/* Header */}
       <div className="shrink-0 px-5 pt-5 pb-4" style={{ borderBottom: "1px solid #E5E5EA", background: "#FFFFFF" }}>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 mb-3">
           <div>
             <h1 className="font-black text-[18px] capitalize" style={{ color: "#1C1C1E" }}>{today}</h1>
             <p className="text-[12px] mt-0.5" style={{ color: "#8E8E93" }}>
@@ -541,11 +708,59 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
           </div>
           <button
             onClick={() => router.push("/admin/agenda")}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold"
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold shrink-0"
             style={{ background: "#EEF0FF", color: "#5865F2" }}>
             <CalendarDays className="h-4 w-4" />
             Agenda
           </button>
+        </div>
+
+        {/* Barre de recherche client */}
+        <div ref={searchRef} className="relative">
+          <div className="flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ background: "#F2F2F7" }}>
+            <Search className="h-4 w-4 shrink-0" style={{ color: "#8E8E93" }} />
+            <input
+              type="text"
+              placeholder="Rechercher un client…"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="flex-1 bg-transparent text-[13px] outline-none"
+              style={{ color: "#1C1C1E" }}
+            />
+            {searchQuery && (
+              <button onClick={() => { setSearchQuery(""); setSearchOpen(false); }}>
+                <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+              </button>
+            )}
+          </div>
+          {searchOpen && searchResults.length > 0 && (
+            <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-2xl overflow-hidden shadow-lg"
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+              {searchResults.map(c => (
+                <button key={c.id} onClick={() => selectCustomer(c)}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[#F2F2F7] transition-colors">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: "#EEF0FF" }}>
+                    <User className="h-4 w-4" style={{ color: "#5865F2" }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>
+                      {formatCustomerName(c)}
+                    </p>
+                    <p className="text-[11px] truncate" style={{ color: "#8E8E93" }}>{c.email}</p>
+                  </div>
+                  <span className="text-[11px] font-semibold shrink-0" style={{ color: "#5865F2" }}>
+                    {c.visit_count} passage{c.visit_count > 1 ? "s" : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {searchOpen && searchResults.length === 0 && searchQuery.length >= 2 && (
+            <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-2xl px-4 py-3 shadow-lg"
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+              <p className="text-[13px]" style={{ color: "#8E8E93" }}>Aucun client trouvé</p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -576,7 +791,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
             )}
             {!loading && sorted.map(a => (
               <ApptCard key={a.id} appt={a} selected={a.id === selectedId}
-                onClick={() => setSelectedId(a.id === selectedId ? null : a.id)} />
+                onClick={() => { setSelectedCustomer(null); setSelectedId(a.id === selectedId ? null : a.id); }} />
             ))}
           </div>
         </div>
@@ -584,7 +799,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
         {/* Right — detail panel */}
         <div className={cn(
           "flex-1 overflow-hidden",
-          selected ? "flex flex-col" : "hidden min-[900px]:flex min-[900px]:items-center min-[900px]:justify-center"
+          (selected || selectedCustomer) ? "flex flex-col" : "hidden min-[900px]:flex min-[900px]:items-center min-[900px]:justify-center"
         )} style={{ background: "#FFFFFF" }}>
           {selected ? (
             <DetailPanel
@@ -595,6 +810,14 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
               onClose={() => setSelectedId(null)}
               onShowRecap={() => setShowRecap(true)}
               endowedBonus={endowedBonus}
+            />
+          ) : selectedCustomer ? (
+            <CustomerPanel
+              customer={selectedCustomer}
+              pets={customerPets}
+              rewardThreshold={rewardThreshold}
+              endowedBonus={endowedBonus}
+              onClose={() => setSelectedCustomer(null)}
             />
           ) : (
             <div className="text-center p-8">
