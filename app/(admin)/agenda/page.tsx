@@ -14,13 +14,14 @@ export default async function AgendaPage() {
   if (!shopId) redirect("/login?error=no-shop");
 
   const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin
+  const { data: shopRaw } = await admin
     .from("shops")
     .select("name, shop_type")
     .eq("id", shopId)
     .single();
+  const shop = shopRaw as { name: string; shop_type: string } | null;
 
-  if ((shop as any)?.shop_type !== "grooming") redirect("/admin/dashboard");
+  if (shop?.shop_type !== "grooming") redirect("/admin/dashboard");
 
   return (
     <div className="h-full flex flex-col -mx-6 -my-8">
