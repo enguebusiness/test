@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Phone, Check, X, ChevronRight, Clock, Scissors,
   PawPrint, User, CalendarDays, ShoppingBag, Star,
-  AlertCircle, Camera, PackageCheck, Search, UserPlus,
+  AlertCircle, Camera, PackageCheck, Search, UserPlus, LogOut,
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
