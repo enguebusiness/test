@@ -452,6 +452,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showRecap, setShowRecap] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState<string | null>(null);
   const router = useRouter();
 
   // Load today's appointments + products
@@ -477,6 +478,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
   // Status change
   const handleStatusChange = async (status: string) => {
     if (!selectedId) return;
+    setActionError(null);
     const res = await fetch(`/api/appointments/${selectedId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -487,6 +489,9 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
       setAppointments(prev => prev.map(a => a.id === selectedId ? { ...a, ...updated } : a));
       // Auto-open recap when marking in_progress → ready
       if (status === "ready") setShowRecap(true);
+    } else {
+      const body = await res.json().catch(() => ({}));
+      setActionError(body.error ?? `Erreur ${res.status}`);
     }
   };
 
@@ -601,6 +606,20 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
           )}
         </div>
       </div>
+
+      {/* Action error toast */}
+      {actionError && (
+        <div
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl px-5 py-3 shadow-lg"
+          style={{ background: "#FF3B30", color: "#FFFFFF", maxWidth: "90vw" }}
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span className="text-[13px] font-semibold">{actionError}</span>
+          <button onClick={() => setActionError(null)} className="ml-2 opacity-70 hover:opacity-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Session recap drawer */}
       {showRecap && selected && (

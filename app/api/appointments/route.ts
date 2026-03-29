@@ -38,8 +38,8 @@ export async function GET(request: NextRequest) {
     .from("appointments")
     .select(`
       *,
-      customer:customers(id, first_name, last_name, email),
-      pet:pets(id, name, breed, coat_type)
+      customer:customers(id, first_name, last_name, email, visit_count),
+      pet:pets(id, name, breed, coat_type, notes)
     `)
     .eq("shop_id", shopId)
     .order("starts_at");
@@ -102,8 +102,8 @@ export async function POST(request: NextRequest) {
     })
     .select(`
       *,
-      customer:customers(id, first_name, last_name, email),
-      pet:pets(id, name, breed, coat_type)
+      customer:customers(id, first_name, last_name, email, visit_count),
+      pet:pets(id, name, breed, coat_type, notes)
     `)
     .single();
 

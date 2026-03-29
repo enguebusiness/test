@@ -39,8 +39,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .eq("shop_id", shopId)
     .select(`
       *,
-      customer:customers(id, first_name, last_name, email),
-      pet:pets(id, name, breed, coat_type)
+      customer:customers(id, first_name, last_name, email, visit_count),
+      pet:pets(id, name, breed, coat_type, notes)
     `)
     .single();
 
