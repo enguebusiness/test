@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -593,6 +594,13 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
 
   const router = useRouter();
 
+  const handleLogout = async () => {
+    const supabase = getSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    await fetch("/api/auth/select-shop", { method: "DELETE" });
+    router.push("/login");
+  };
+
   // Load today's appointments + products
   const load = useCallback(async () => {
     const today = new Date();
@@ -706,13 +714,23 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
               {waiting > 0 && ` · ${waiting} prêt${waiting > 1 ? "s" : ""}`}
             </p>
           </div>
-          <button
-            onClick={() => router.push("/admin/agenda")}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold shrink-0"
-            style={{ background: "#EEF0FF", color: "#5865F2" }}>
-            <CalendarDays className="h-4 w-4" />
-            Agenda
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => router.push("/admin/agenda")}
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold"
+              style={{ background: "#EEF0FF", color: "#5865F2" }}>
+              <CalendarDays className="h-4 w-4" />
+              Agenda
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-[#F2F2F7]"
+              style={{ color: "#AEAEB2" }}
+              title="Déconnexion"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Barre de recherche client */}
