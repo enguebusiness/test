@@ -39,8 +39,9 @@ export async function GET(request: NextRequest) {
   const now = Date.now();
 
   for (const config of configs) {
-    const shop = (config as any).shops as { id: string; name: string };
-    const delayMs = (config.post_session_delay_hours ?? 20) * 3_600_000;
+    const c = config as any;
+    const shop = c.shops as { id: string; name: string };
+    const delayMs = (c.post_session_delay_hours ?? 20) * 3_600_000;
 
     // RDV terminés il y a au moins delay_hours (fenêtre ±1h pour éviter les manqués)
     const minCompletedAt = new Date(now - delayMs - 3_600_000).toISOString();
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
         pet:pets(id, name)
       `)
-      .eq("shop_id", config.shop_id)
+      .eq("shop_id", c.shop_id)
       .eq("status", "completed")
       .is("post_session_email_sent_at", null)
       .not("completed_at", "is", null)
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
         const { data: products } = await admin
           .from("shop_products")
           .select("id, name, photo_url")
-          .eq("shop_id", config.shop_id)
+          .eq("shop_id", c.shop_id)
           .in("id", productIds);
 
         recommendedProducts = (products ?? []).map((p: any) => ({
@@ -101,8 +102,8 @@ export async function GET(request: NextRequest) {
           petName:             pet?.name ?? null,
           sessionPhotoUrl:     (appt as any).session_photo_url ?? null,
           recommendedProducts,
-          customSubject:       config.post_session_subject ?? null,
-          customMessage:       config.post_session_message ?? null,
+          customSubject:       c.post_session_subject ?? null,
+          customMessage:       c.post_session_message ?? null,
         });
 
         // Marquer comme envoyé

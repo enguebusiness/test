@@ -40,8 +40,9 @@ export async function GET(request: NextRequest) {
   const now = Date.now();
 
   for (const config of configs) {
-    const shop = (config as any).shops as { id: string; name: string };
-    const delayMs = (config.consumable_delay_days ?? 45) * 86_400_000;
+    const c = config as any;
+    const shop = c.shops as { id: string; name: string };
+    const delayMs = (c.consumable_delay_days ?? 45) * 86_400_000;
 
     // Fenêtre ±1 jour autour du délai cible
     const minCompletedAt = new Date(now - delayMs - 86_400_000).toISOString();
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
         pet:pets(id, name)
       `)
-      .eq("shop_id", config.shop_id)
+      .eq("shop_id", c.shop_id)
       .eq("status", "completed")
       .is("consumable_email_sent_at", null)
       .not("completed_at", "is", null)
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
       const { data: products } = await admin
         .from("shop_products")
         .select("id, name, photo_url")
-        .eq("shop_id", config.shop_id)
+        .eq("shop_id", c.shop_id)
         .in("id", productIds);
 
       const recommendedProducts = (products ?? []).map((p: any) => ({
@@ -101,8 +102,8 @@ export async function GET(request: NextRequest) {
           shopName:            shop.name,
           petName:             pet?.name ?? null,
           recommendedProducts,
-          customSubject:       config.consumable_subject ?? null,
-          customMessage:       config.consumable_message ?? null,
+          customSubject:       c.consumable_subject ?? null,
+          customMessage:       c.consumable_message ?? null,
         });
 
         await admin
