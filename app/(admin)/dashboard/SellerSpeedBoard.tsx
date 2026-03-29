@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays, Pencil } from "lucide-react";
 import Link from "next/link";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
@@ -72,6 +72,7 @@ interface Pet {
   breed: string | null;
   coat_type: string | null;
   notes: string | null;
+  birth_date: string | null;
 }
 
 interface Product {
@@ -171,6 +172,131 @@ function NewPetModal({ customerId, onClose, onCreated }: {
           >
             {isPending ? "Enregistrement…" : "Ajouter l'animal"}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const COAT_TYPES = [
+  { value: "court",      label: "Court" },
+  { value: "long",       label: "Long" },
+  { value: "frisé",      label: "Frisé" },
+  { value: "fil_de_fer", label: "Fil de fer" },
+  { value: "autre",      label: "Autre" },
+];
+
+function PetFormModal({ customerId, pet, onClose, onSaved }: {
+  customerId: string;
+  pet: Pet | null; // null = création
+  onClose: () => void;
+  onSaved: (pet: Pet) => void;
+}) {
+  const [name,      setName]      = useState(pet?.name ?? "");
+  const [breed,     setBreed]     = useState(pet?.breed ?? "");
+  const [coatType,  setCoatType]  = useState(pet?.coat_type ?? "");
+  const [notes,     setNotes]     = useState(pet?.notes ?? "");
+  const [birthDate, setBirthDate] = useState(pet?.birth_date?.slice(0, 10) ?? "");
+  const [saving,    setSaving]    = useState(false);
+  const [error,     setError]     = useState<string | null>(null);
+
+  const handleSave = async () => {
+    if (!name.trim()) { setError("Le nom est requis"); return; }
+    setSaving(true); setError(null);
+    try {
+      const url    = pet ? `/api/pets/${pet.id}` : "/api/pets";
+      const method = pet ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId,
+          name: name.trim(),
+          breed: breed.trim() || null,
+          coat_type: coatType || null,
+          notes: notes.trim() || null,
+          birth_date: birthDate || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Erreur"); return; }
+      onSaved(data);
+    } catch {
+      setError("Erreur réseau");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-t-[32px] overflow-hidden" style={{ background: "#FFFFFF" }} onClick={(e) => e.stopPropagation()}>
+        <div className="px-6 pt-6 pb-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>{pet ? "Modifier l'animal" : "Ajouter un animal"}</h2>
+            <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F2F2F7]">
+              <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+            </button>
+          </div>
+
+          <input type="text" value={name} autoFocus
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Nom de l'animal *"
+            className="w-full rounded-2xl px-4 py-3.5 text-base outline-none placeholder:text-[#AEAEB2]"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+          />
+
+          <input type="text" value={breed}
+            onChange={(e) => setBreed(e.target.value)}
+            placeholder="Race (ex: Golden Retriever)"
+            className="w-full rounded-2xl px-4 py-3.5 text-base outline-none placeholder:text-[#AEAEB2]"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+          />
+
+          <div>
+            <p className="text-xs font-semibold mb-2" style={{ color: "#8E8E93" }}>Type de poil</p>
+            <div className="flex gap-2 flex-wrap">
+              {COAT_TYPES.map(c => (
+                <button key={c.value}
+                  onClick={() => setCoatType(coatType === c.value ? "" : c.value)}
+                  className="rounded-full px-3 py-1.5 text-sm font-medium transition-all"
+                  style={coatType === c.value
+                    ? { background: "#5865F2", color: "#FFFFFF" }
+                    : { background: "#F2F2F7", color: "#48484A" }}
+                >{c.label}</button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Date d'anniversaire 🎂</p>
+            <input type="date" value={birthDate}
+              onChange={(e) => setBirthDate(e.target.value)}
+              className="w-full rounded-2xl px-4 py-3.5 text-base outline-none"
+              style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+            />
+          </div>
+
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
+            placeholder="Notes pro : anxieux au séchage, peau sensible… (optionnel)"
+            rows={2}
+            className="w-full resize-none rounded-2xl px-4 py-3.5 text-base outline-none placeholder:text-[#AEAEB2]"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+          />
+
+          {error && <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}><AlertCircle className="h-4 w-4 shrink-0" />{error}</p>}
+
+          <div className="flex gap-3 pb-6">
+            <button onClick={onClose} className="flex-1 rounded-full py-4 text-base font-semibold" style={{ background: "#F2F2F7", color: "#8E8E93" }}>
+              Annuler
+            </button>
+            <button onClick={handleSave} disabled={saving}
+              className="flex-1 rounded-full py-4 text-base font-bold disabled:opacity-60"
+              style={{ background: "#5865F2", color: "#FFFFFF" }}
+            >
+              {saving ? "Enregistrement…" : (pet ? "Enregistrer" : "Ajouter")}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -375,6 +501,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   const [successPetName, setSuccessPetName]         = useState<string | null>(null);
   const [showNewPet, setShowNewPet]                 = useState(false);
   const [newPetCustomerId, setNewPetCustomerId]     = useState<string | null>(null);
+  const [editingPet, setEditingPet]                 = useState<Pet | null>(null);
+  const [showPetForm, setShowPetForm]               = useState(false); // add/edit pet on demand
   const [todayAppointments, setTodayAppointments]   = useState<TodayAppointment[]>([]);
   const [loadingTodayAppts, setLoadingTodayAppts]   = useState(false);
 
@@ -1124,21 +1252,39 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           {/* Animal — toilettage */}
           {shopType === "grooming" && selectedSummary && (
             <div>
-              <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
+                <button
+                  onClick={() => { setEditingPet(null); setShowPetForm(true); }}
+                  className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all active:scale-95"
+                  style={{ background: "#EEF0FF", color: "#5865F2" }}
+                >
+                  <Plus className="h-3 w-3" /> Ajouter
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {pets.length === 0 && (
                   <span className="text-sm" style={{ color: "#AEAEB2" }}>Aucun animal enregistré</span>
                 )}
                 {pets.map((pet) => (
-                  <button key={pet.id}
-                    onClick={() => setSelectedPetId(selectedPetId === pet.id ? null : pet.id)}
-                    className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
-                    style={selectedPetId === pet.id
-                      ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
-                      : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
-                  >
-                    {pet.name}{pet.breed ? ` · ${pet.breed}` : ""}
-                  </button>
+                  <div key={pet.id} className="flex items-center gap-1">
+                    <button
+                      onClick={() => setSelectedPetId(selectedPetId === pet.id ? null : pet.id)}
+                      className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
+                      style={selectedPetId === pet.id
+                        ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                        : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                    >
+                      {pet.name}{pet.breed ? ` · ${pet.breed}` : ""}
+                    </button>
+                    <button
+                      onClick={() => { setEditingPet(pet); setShowPetForm(true); }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7] transition-colors"
+                      style={{ color: "#8E8E93" }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -1515,6 +1661,24 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             setSelectedPetId(pet.id);
             setShowNewPet(false);
             setNewPetCustomerId(null);
+          }}
+        />
+      )}
+
+      {showPetForm && selectedSummary && (
+        <PetFormModal
+          customerId={selectedSummary.customer.id}
+          pet={editingPet}
+          onClose={() => { setShowPetForm(false); setEditingPet(null); }}
+          onSaved={(pet) => {
+            setPets(prev => {
+              const idx = prev.findIndex(p => p.id === pet.id);
+              if (idx >= 0) { const next = [...prev]; next[idx] = pet; return next; }
+              return [...prev, pet];
+            });
+            setSelectedPetId(pet.id);
+            setShowPetForm(false);
+            setEditingPet(null);
           }}
         />
       )}

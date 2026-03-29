@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft } from "lucide-react";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -83,6 +84,32 @@ function addDays(date: Date, n: number): Date {
   return d;
 }
 
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
+}
+
+function addMonths(date: Date, n: number): Date {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() + n);
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** Returns the Monday of the first grid row for the given month */
+function monthGridStart(month: Date): Date {
+  const first = startOfMonth(month);
+  const day = first.getDay(); // 0=Sun
+  const diff = day === 0 ? -6 : 1 - day;
+  return addDays(first, diff);
+}
+
+/** Returns all 42 days (6 rows × 7 cols) for the month grid */
+function monthGridDays(month: Date): Date[] {
+  const start = monthGridStart(month);
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+}
+
 function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
@@ -119,7 +146,10 @@ function shortName(c: Customer | null | undefined): string {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function AgendaView({ shopName }: { shopName: string }) {
+  const router = useRouter();
+  const [view, setView] = useState<"week" | "month">("week");
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [monthDate, setMonthDate] = useState(() => startOfMonth(new Date()));
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -144,31 +174,49 @@ export function AgendaView({ shopName }: { shopName: string }) {
 
   // ─── Fetch appointments ──────────────────────────────────────────────────
 
-  const fetchAppointments = useCallback(async (ws: Date) => {
+  const fetchAppointments = useCallback(async (from: Date, to: Date) => {
     setLoading(true);
-    const from = ws.toISOString();
-    const to   = addDays(ws, 7).toISOString();
     try {
-      const res = await fetch(`/api/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      const res = await fetch(`/api/appointments?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
       if (res.ok) setAppointments(await res.json());
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchAppointments(weekStart); }, [weekStart, fetchAppointments]);
+  useEffect(() => {
+    if (view === "week") {
+      fetchAppointments(weekStart, addDays(weekStart, 7));
+    } else {
+      const grid = monthGridDays(monthDate);
+      fetchAppointments(grid[0], addDays(grid[41], 1));
+    }
+  }, [view, weekStart, monthDate, fetchAppointments]);
 
-  // ─── Week navigation ─────────────────────────────────────────────────────
+  // ─── Navigation ──────────────────────────────────────────────────────────
 
-  const prevWeek = () => setWeekStart(w => addDays(w, -7));
-  const nextWeek = () => setWeekStart(w => addDays(w,  7));
-  const goToday  = () => setWeekStart(startOfWeek(new Date()));
+  const today = new Date();
+
+  const prevPeriod = () => {
+    if (view === "week") setWeekStart(w => addDays(w, -7));
+    else setMonthDate(m => addMonths(m, -1));
+  };
+  const nextPeriod = () => {
+    if (view === "week") setWeekStart(w => addDays(w,  7));
+    else setMonthDate(m => addMonths(m,  1));
+  };
+  const goToday = () => {
+    setWeekStart(startOfWeek(today));
+    setMonthDate(startOfMonth(today));
+  };
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekEnd  = addDays(weekStart, 6);
-  const today    = new Date();
 
-  const weekLabel = (() => {
+  const periodLabel = (() => {
+    if (view === "month") {
+      return monthDate.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+    }
     const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
     if (weekStart.getMonth() === weekEnd.getMonth())
       return `${weekStart.getDate()} – ${weekEnd.getDate()} ${weekStart.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`;
@@ -301,32 +349,120 @@ export function AgendaView({ shopName }: { shopName: string }) {
   return (
     <div className="flex flex-col h-full bg-white" style={{ minHeight: 0 }}>
       {/* ── Header ── */}
-      <div className="flex items-center gap-3 px-5 py-3 border-b" style={{ borderColor: "#E5E5EA" }}>
-        <div className="flex items-center gap-1">
-          <button onClick={prevWeek} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+      <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: "#E5E5EA" }}>
+        {/* Back to vendor view */}
+        <button
+          onClick={() => router.push("/admin/dashboard")}
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-[#F2F2F7] shrink-0"
+          style={{ color: "#8E8E93" }}
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Vue vendeur</span>
+        </button>
+
+        {/* Navigation arrows */}
+        <div className="flex items-center gap-0.5">
+          <button onClick={prevPeriod} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
             <ChevronLeft className="h-4 w-4" style={{ color: "#1C1C1E" }} />
           </button>
-          <button onClick={nextWeek} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+          <button onClick={nextPeriod} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
             <ChevronRight className="h-4 w-4" style={{ color: "#1C1C1E" }} />
           </button>
         </div>
-        <span className="text-sm font-semibold flex-1" style={{ color: "#1C1C1E" }}>{weekLabel}</span>
+
+        <span className="text-sm font-semibold flex-1 capitalize" style={{ color: "#1C1C1E" }}>{periodLabel}</span>
+
+        {/* View toggle */}
+        <div className="flex items-center rounded-lg overflow-hidden shrink-0" style={{ border: "1px solid #E5E5EA" }}>
+          <button
+            onClick={() => setView("week")}
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold transition-colors"
+            style={view === "week" ? { background: "#5865F2", color: "#FFFFFF" } : { background: "#FFFFFF", color: "#8E8E93" }}
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Sem.</span>
+          </button>
+          <button
+            onClick={() => setView("month")}
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold transition-colors"
+            style={view === "month" ? { background: "#5865F2", color: "#FFFFFF" } : { background: "#FFFFFF", color: "#8E8E93" }}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Mois</span>
+          </button>
+        </div>
+
         <button
           onClick={goToday}
-          className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+          className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors shrink-0"
           style={{ background: "#EEF0FF", color: "#5865F2" }}
         >
-          Aujourd'hui
+          Auj.
         </button>
         <button
           onClick={() => setModal({ mode: "new", prefillDate: today })}
-          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors shrink-0"
           style={{ background: "#5865F2" }}
         >
           <Plus className="h-3.5 w-3.5" />
-          Nouveau RDV
+          <span className="hidden sm:inline">Nouveau RDV</span>
         </button>
       </div>
+
+      {view === "month" ? (
+        /* ══ MONTH VIEW ══════════════════════════════════════════════════════ */
+        <div className="flex-1 flex flex-col overflow-hidden" style={{ minHeight: 0 }}>
+          {/* Day-of-week header */}
+          <div className="grid grid-cols-7 border-b" style={{ borderColor: "#E5E5EA" }}>
+            {DAY_NAMES.map(d => (
+              <div key={d} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wide" style={{ color: "#8E8E93" }}>
+                {d}
+              </div>
+            ))}
+          </div>
+          {/* Day grid */}
+          <div className="flex-1 grid grid-cols-7 overflow-y-auto" style={{ gridTemplateRows: "repeat(6, 1fr)" }}>
+            {monthGridDays(monthDate).map((day, i) => {
+              const isToday   = isSameDay(day, today);
+              const inMonth   = day.getMonth() === monthDate.getMonth();
+              const dayAppts  = appointments.filter(a => isSameDay(new Date(a.starts_at), day));
+              return (
+                <div
+                  key={i}
+                  onClick={() => { setWeekStart(startOfWeek(day)); setView("week"); }}
+                  className="border-b border-r flex flex-col gap-0.5 p-1 cursor-pointer transition-colors hover:bg-[#FAFBFF]"
+                  style={{ borderColor: "#F2F2F7", minHeight: 80, opacity: inMonth ? 1 : 0.35 }}
+                >
+                  <div
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold self-center"
+                    style={isToday ? { background: "#5865F2", color: "#FFFFFF" } : { color: "#1C1C1E" }}
+                  >
+                    {day.getDate()}
+                  </div>
+                  {dayAppts.slice(0, 3).map(appt => {
+                    const s = STATUS_STYLE[appt.status] ?? STATUS_STYLE.scheduled;
+                    const vColor = vendorColor(appt.added_by);
+                    return (
+                      <div
+                        key={appt.id}
+                        onClick={(e) => { e.stopPropagation(); setModal({ mode: "edit", appt }); }}
+                        className="truncate rounded px-1 text-[10px] font-semibold leading-5"
+                        style={{ background: s.bg, color: s.text, borderLeft: `2px solid ${vColor ?? s.border}` }}
+                      >
+                        {new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                        {appt.pet ? ` · ${appt.pet.name}` : appt.customer ? ` · ${shortName(appt.customer)}` : ""}
+                      </div>
+                    );
+                  })}
+                  {dayAppts.length > 3 && (
+                    <span className="text-[10px] font-medium px-1" style={{ color: "#8E8E93" }}>+{dayAppts.length - 3} autres</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (<>
 
       {/* ── Day headers ── */}
       <div className="flex border-b" style={{ borderColor: "#E5E5EA" }}>
@@ -407,6 +543,8 @@ export function AgendaView({ shopName }: { shopName: string }) {
           })}
         </div>
       </div>
+
+      </>)}
 
       {loading && (
         <div className="absolute inset-0 flex items-center justify-center bg-white/60 pointer-events-none">
