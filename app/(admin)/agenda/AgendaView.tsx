@@ -346,7 +346,6 @@ export function AgendaView({ shopName }: { shopName: string }) {
                 key={h}
                 style={{ position: "absolute", top: (h - GRID_START) * HOUR_PX - 7, right: 8 }}
                 className="text-[10px] font-medium"
-                style2={{ color: "#C7C7CC" }}
               >
                 <span style={{ color: "#C7C7CC" }}>{String(h).padStart(2, "0")}:00</span>
               </div>
