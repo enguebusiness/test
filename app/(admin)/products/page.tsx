@@ -9,6 +9,7 @@ interface Product {
   description: string | null;
   price_cents: number | null;
   trigger_needs: string[] | null;
+  coat_types: string[];
   active: boolean;
 }
 
@@ -19,6 +20,14 @@ const NEED_OPTIONS = [
   { value: "oreilles",        label: "Oreilles encrassées" },
   { value: "tartre",          label: "Tartre / dents"      },
   { value: "puces_tiques",    label: "Puces / tiques"      },
+];
+
+const COAT_OPTIONS = [
+  { value: "court",  label: "Pelage court" },
+  { value: "long",   label: "Pelage long"  },
+  { value: "boucle", label: "Frisé / bouclé" },
+  { value: "epais",  label: "Épais / double" },
+  { value: "fil",    label: "Fil de soie"  },
 ];
 
 function formatPrice(cents: number | null): string {
@@ -39,11 +48,14 @@ function ProductModal({
   const [desc, setDesc]             = useState(initial?.description ?? "");
   const [priceStr, setPriceStr]     = useState(initial?.price_cents != null ? (initial.price_cents / 100).toFixed(2) : "");
   const [needs, setNeeds]           = useState<string[]>(initial?.trigger_needs ?? []);
+  const [coatTypes, setCoatTypes]   = useState<string[]>(initial?.coat_types ?? []);
   const [error, setError]           = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const toggleNeed = (v: string) =>
     setNeeds((prev) => prev.includes(v) ? prev.filter((n) => n !== v) : [...prev, v]);
+  const toggleCoat = (v: string) =>
+    setCoatTypes((prev) => prev.includes(v) ? prev.filter((n) => n !== v) : [...prev, v]);
 
   const handleSave = () => {
     if (!name.trim()) { setError("Le nom est requis"); return; }
@@ -55,7 +67,7 @@ function ProductModal({
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), description: desc.trim() || null, price_cents, trigger_needs: needs }),
+        body: JSON.stringify({ name: name.trim(), description: desc.trim() || null, price_cents, trigger_needs: needs, coat_types: coatTypes }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
@@ -100,20 +112,23 @@ function ProductModal({
 
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
-            Déclenché par ces besoins
+            Types de pelage
           </p>
           <div className="flex flex-wrap gap-2">
-            {NEED_OPTIONS.map(({ value, label }) => (
-              <button key={value} onClick={() => toggleNeed(value)}
+            {COAT_OPTIONS.map(({ value, label }) => (
+              <button key={value} onClick={() => toggleCoat(value)}
                 className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
-                style={needs.includes(value)
-                  ? { background: "#FF9500", color: "#FFFFFF", border: "2px solid #FF9500" }
+                style={coatTypes.includes(value)
+                  ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
                   : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
               >
                 {label}
               </button>
             ))}
           </div>
+          <p className="mt-1.5 text-xs" style={{ color: "#AEAEB2" }}>
+            Aucun sélectionné = apparaît pour tous les chiens
+          </p>
         </div>
 
         {error && (
@@ -225,13 +240,13 @@ export default function ProductsPage() {
                 {product.description && (
                   <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>{product.description}</p>
                 )}
-                {(product.trigger_needs?.length ?? 0) > 0 && (
+                {(product.coat_types?.length ?? 0) > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {product.trigger_needs!.map((n) => {
-                      const found = NEED_OPTIONS.find((o) => o.value === n);
+                    {product.coat_types.map((c) => {
+                      const found = COAT_OPTIONS.find((o) => o.value === c);
                       return (
-                        <span key={n} className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
-                          {found?.label ?? n}
+                        <span key={c} className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                          {found?.label ?? c}
                         </span>
                       );
                     })}

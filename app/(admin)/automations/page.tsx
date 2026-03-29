@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
-import { Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save, Users, Mail, Bell } from "lucide-react";
+import { Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save, Mail, Bell, Scissors, ShoppingBag, Share2 } from "lucide-react";
+
+interface ReferralConfig {
+  referral_enabled: boolean;
+  referral_referrer_reward: string;
+  referral_referee_reward: string;
+}
 
 interface AutomationConfig {
   reengagement_enabled: boolean;
@@ -13,6 +19,15 @@ interface AutomationConfig {
   birthday_channel: "email" | "push";
   birthday_subject: string;
   birthday_message: string;
+  // Grooming-specific
+  post_session_enabled: boolean;
+  post_session_delay_hours: number;
+  post_session_subject: string;
+  post_session_message: string;
+  consumable_enabled: boolean;
+  consumable_delay_days: number;
+  consumable_subject: string;
+  consumable_message: string;
 }
 
 interface Stats {
@@ -31,6 +46,14 @@ const DEFAULT_CONFIG: AutomationConfig = {
   birthday_channel: "email",
   birthday_subject: "Joyeux anniversaire ! 🎂",
   birthday_message: "Toute l'équipe vous souhaite un très joyeux anniversaire. Un petit cadeau vous attend en boutique !",
+  post_session_enabled: false,
+  post_session_delay_hours: 20,
+  post_session_subject: "Le compte-rendu de {petName} ✨",
+  post_session_message: "Bonjour {firstName}, voici le compte-rendu de la séance de {petName} chez {shopName}. {recommendations}",
+  consumable_enabled: false,
+  consumable_delay_days: 45,
+  consumable_subject: "Il est peut-être temps de racheter votre produit",
+  consumable_message: "Bonjour {firstName}, le produit recommandé pour {petName} est peut-être bientôt épuisé. N'hésitez pas à passer nous voir !",
 };
 
 const T = {
@@ -103,7 +126,9 @@ function ChannelPicker({
 export default function AutomationsPage() {
   const [config, setConfig] = useState<AutomationConfig>(DEFAULT_CONFIG);
   const [stats, setStats] = useState<Stats>({ inactiveCount: 0, withBirthdateCount: 0, pushSegmentCount: 0 });
-  const [totalOptedIn, setTotalOptedIn] = useState(0);
+  const [shopType, setShopType] = useState<string>("retail");
+  const [referral, setReferral] = useState<ReferralConfig>({ referral_enabled: false, referral_referrer_reward: "", referral_referee_reward: "" });
+  const [referralSaved, setReferralSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -114,7 +139,8 @@ export default function AutomationsPage() {
       .then((data) => {
         if (data.config) setConfig({ ...DEFAULT_CONFIG, ...data.config });
         if (data.stats) setStats(data.stats);
-        if (data.stats?.totalOptedIn) setTotalOptedIn(data.stats.totalOptedIn);
+        if (data.shopType) setShopType(data.shopType);
+        if (data.referral) setReferral(data.referral);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -267,6 +293,145 @@ export default function AutomationsPage() {
           )}
         </div>
       </AutomationBlock>
+
+      {/* Grooming-specific automations */}
+      {shopType === "grooming" && (
+        <>
+          <div className="pt-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "#AEAEB2" }}>
+              Toilettage — automatisations spécifiques
+            </p>
+          </div>
+
+          {/* Post-session email */}
+          <AutomationBlock
+            icon={<Scissors className="h-5 w-5" />}
+            iconBg="#E8F8EE" iconColor="#1A7F3C"
+            title="Compte-rendu après séance"
+            description={`Envoyé ${config.post_session_delay_hours}h après la séance — avec photo et produits recommandés`}
+            enabled={config.post_session_enabled}
+            onToggle={(v) => update("post_session_enabled", v)}
+          >
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+                  Délai après la séance
+                </label>
+                <div className="flex items-center gap-3">
+                  <input type="range" min={1} max={48} step={1}
+                    value={config.post_session_delay_hours}
+                    onChange={(e) => update("post_session_delay_hours", Number(e.target.value))}
+                    className="flex-1" style={{ accentColor: "#1A7F3C" }}
+                  />
+                  <span className="w-16 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
+                    style={{ background: "#E8F8EE", color: "#1A7F3C" }}>
+                    {config.post_session_delay_hours}h
+                  </span>
+                </div>
+              </div>
+              <InputField label="Objet de l'email" value={config.post_session_subject}
+                onChange={(v) => update("post_session_subject", v)} />
+              <TextareaField label="Message" value={config.post_session_message}
+                onChange={(v) => update("post_session_message", v)} />
+              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
+                Variables disponibles : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
+                {" "}<code>{"{shopName}"}</code>, <code>{"{recommendations}"}</code> (liste des produits recommandés)
+              </div>
+            </div>
+          </AutomationBlock>
+
+          {/* Consumable reminder */}
+          <AutomationBlock
+            icon={<ShoppingBag className="h-5 w-5" />}
+            iconBg="#FFF3E0" iconColor="#FF9500"
+            title="Rappel consommable produit"
+            description={`Envoyé ${config.consumable_delay_days} jours après l'achat d'un produit recommandé`}
+            enabled={config.consumable_enabled}
+            onToggle={(v) => update("consumable_enabled", v)}
+          >
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+                  Délai après recommandation
+                </label>
+                <div className="flex items-center gap-3">
+                  <input type="range" min={14} max={90} step={1}
+                    value={config.consumable_delay_days}
+                    onChange={(e) => update("consumable_delay_days", Number(e.target.value))}
+                    className="flex-1" style={{ accentColor: "#FF9500" }}
+                  />
+                  <span className="w-20 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
+                    style={{ background: "#FFF3E0", color: "#92610A" }}>
+                    {config.consumable_delay_days}j
+                  </span>
+                </div>
+              </div>
+              <InputField label="Objet de l'email" value={config.consumable_subject}
+                onChange={(v) => update("consumable_subject", v)} />
+              <TextareaField label="Message" value={config.consumable_message}
+                onChange={(v) => update("consumable_message", v)} />
+            </div>
+          </AutomationBlock>
+        </>
+      )}
+
+      {/* Programme parrainage clients */}
+      {shopType === "grooming" && (
+        <div className="rounded-3xl overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
+            onClick={() => setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled }))}
+            style={{ borderBottom: referral.referral_enabled ? "1px solid #E5E5EA" : undefined }}>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ background: "#FFF0F6", color: "#EC4899" }}>
+              <Share2 className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Programme parrainage clients</p>
+              <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>
+                Vos clients recommandent votre salon à leurs amis — tout le monde gagne
+              </p>
+            </div>
+            <button onClick={(e) => { e.stopPropagation(); setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled })); }} className="shrink-0">
+              {referral.referral_enabled
+                ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
+                : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />}
+            </button>
+          </div>
+          {referral.referral_enabled && (
+            <div className="px-5 py-4 space-y-4">
+              <InputField
+                label="Récompense pour le parrain (votre client)"
+                value={referral.referral_referrer_reward}
+                onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
+                placeholder="Ex : -10% sur son prochain toilettage"
+              />
+              <InputField
+                label="Récompense pour le filleul (le nouvel ami)"
+                value={referral.referral_referee_reward}
+                onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
+                placeholder="Ex : 5€ offerts sur le premier toilettage"
+              />
+              <button
+                onClick={async () => {
+                  const res = await fetch("/api/admin/shop-settings", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      referralEnabled: referral.referral_enabled,
+                      referralReferrerReward: referral.referral_referrer_reward,
+                      referralRefereeReward: referral.referral_referee_reward,
+                    }),
+                  });
+                  if (res.ok) { setReferralSaved(true); setTimeout(() => setReferralSaved(false), 2000); }
+                }}
+                className="w-full rounded-xl py-2.5 text-sm font-semibold"
+                style={{ background: referralSaved ? "#E8FAF0" : T.accentLight, color: referralSaved ? "#15803D" : T.accent, border: `1px solid ${referralSaved ? "#BBF7D0" : "#C7CCFF"}` }}>
+                {referralSaved ? "Enregistré ✓" : "Enregistrer"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Info */}
       <div className="rounded-2xl px-4 py-3 flex items-start gap-2.5"

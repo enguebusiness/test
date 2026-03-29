@@ -17,6 +17,8 @@ export async function GET() {
 
   const admin = getSupabaseAdminClient();
 
+  const shopRes = await admin.from("shops").select("shop_type, referral_enabled, referral_referrer_reward, referral_referee_reward").eq("id", ctx.shopId).single();
+
   const [configRes, inactiveRes, birthdayRes, pushSubsRes] = await Promise.all([
     admin.from("automation_configs").select("*").eq("shop_id", ctx.shopId).maybeSingle(),
     // Clientes avec last_visit_at > 30 jours et visit_count > 0
@@ -52,8 +54,15 @@ export async function GET() {
 
   const walletPushCount = pushSubsRes.count ?? 0;
 
+  const shopData = shopRes.data as any;
   return NextResponse.json({
     config: configRes.data,
+    shopType: shopData?.shop_type ?? "retail",
+    referral: {
+      referral_enabled:         shopData?.referral_enabled ?? false,
+      referral_referrer_reward: shopData?.referral_referrer_reward ?? "",
+      referral_referee_reward:  shopData?.referral_referee_reward ?? "",
+    },
     stats: {
       inactiveCount: inactiveRes.count ?? 0,
       withBirthdateCount: birthdayRes.count ?? 0,

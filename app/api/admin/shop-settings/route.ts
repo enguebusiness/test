@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest) {
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros } = body as {
+    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
@@ -28,6 +28,10 @@ export async function PATCH(request: NextRequest) {
       rewardLabel?: string | null;
       rewardAmountEuros?: number | null;
       rewardMinPurchaseEuros?: number | null;
+      endowedProgressBonus?: number;
+      referralEnabled?: boolean;
+      referralReferrerReward?: string;
+      referralRefereeReward?: string;
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,6 +83,18 @@ export async function PATCH(request: NextRequest) {
     if (rewardMinPurchaseEuros !== undefined) {
       updates.reward_min_purchase_euros = rewardMinPurchaseEuros ?? null;
     }
+
+    if (endowedProgressBonus !== undefined) {
+      const n = Number(endowedProgressBonus);
+      if (!Number.isInteger(n) || n < 0 || n > 5) {
+        return NextResponse.json({ error: "Bonus entre 0 et 5" }, { status: 400 });
+      }
+      updates.endowed_progress_bonus = n;
+    }
+
+    if (referralEnabled !== undefined) updates.referral_enabled = referralEnabled;
+    if (referralReferrerReward !== undefined) updates.referral_referrer_reward = referralReferrerReward?.trim() || null;
+    if (referralRefereeReward  !== undefined) updates.referral_referee_reward  = referralRefereeReward?.trim()  || null;
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });

@@ -13,16 +13,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
   const body = await request.json();
-  const { customerId, petId, service, startsAt, endsAt, notes, status } = body;
+  const { customerId, petId, service, startsAt, endsAt, notes, status, sessionPhotoUrl, recommendedProductIds } = body;
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (customerId !== undefined) patch.customer_id = customerId || null;
-  if (petId      !== undefined) patch.pet_id      = petId || null;
-  if (service    !== undefined) patch.service     = service || null;
-  if (startsAt   !== undefined) patch.starts_at   = startsAt;
-  if (endsAt     !== undefined) patch.ends_at     = endsAt;
-  if (notes      !== undefined) patch.notes       = notes?.trim() || null;
-  if (status     !== undefined) patch.status      = status;
+  if (customerId             !== undefined) patch.customer_id              = customerId || null;
+  if (petId                  !== undefined) patch.pet_id                   = petId || null;
+  if (service                !== undefined) patch.service                  = service || null;
+  if (startsAt               !== undefined) patch.starts_at                = startsAt;
+  if (endsAt                 !== undefined) patch.ends_at                  = endsAt;
+  if (notes                  !== undefined) patch.notes                    = notes?.trim() || null;
+  if (status                 !== undefined) patch.status                   = status;
+  if (sessionPhotoUrl        !== undefined) patch.session_photo_url        = sessionPhotoUrl || null;
+  if (recommendedProductIds  !== undefined) patch.recommended_product_ids  = recommendedProductIds ?? [];
 
   if (patch.starts_at && patch.ends_at && new Date(patch.ends_at as string) <= new Date(patch.starts_at as string)) {
     return NextResponse.json({ error: "endsAt doit être après startsAt" }, { status: 400 });
@@ -44,7 +46,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // RDV marqué comme terminé → créer une visite automatiquement
-  if (status === "done" && data && !data.visit_id) {
+  if ((status === "completed" || status === "done") && data && !data.visit_id) {
     try {
       const addedBy = user.email ?? undefined;
       // Fetch next visit_count for this customer

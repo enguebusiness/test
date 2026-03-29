@@ -12,11 +12,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   const body = await request.json();
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (body.name        !== undefined) patch.name         = body.name?.trim();
-  if (body.description !== undefined) patch.description  = body.description || null;
-  if (body.price_cents !== undefined) patch.price_cents  = body.price_cents || null;
-  if (body.trigger_needs !== undefined) patch.trigger_needs = body.trigger_needs ?? [];
-  if (body.active      !== undefined) patch.active       = body.active;
+  if (body.name                !== undefined) patch.name                 = body.name?.trim();
+  if (body.description         !== undefined) patch.description           = body.description || null;
+  if (body.price_cents         !== undefined) patch.price_cents           = body.price_cents || null;
+  if (body.trigger_needs       !== undefined) patch.trigger_needs         = body.trigger_needs ?? [];
+  if (body.active              !== undefined) patch.active                = body.active;
+  if (body.photo_url           !== undefined) patch.photo_url             = body.photo_url || null;
+  if (body.coat_types          !== undefined) patch.coat_types            = body.coat_types ?? [];
+  if (body.related_product_ids !== undefined) patch.related_product_ids   = body.related_product_ids ?? [];
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin.from("shop_products").update(patch).eq("id", id).eq("shop_id", shopId).select().single();

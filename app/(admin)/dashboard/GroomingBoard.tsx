@@ -1,0 +1,616 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  Phone, Check, X, ChevronRight, Clock, Scissors,
+  PawPrint, User, CalendarDays, ShoppingBag, Star,
+  AlertCircle, Camera, PackageCheck,
+} from "lucide-react";
+import { cn, formatCustomerName } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Appointment {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  service: string | null;
+  status: string;
+  notes: string | null;
+  session_photo_url: string | null;
+  recommended_product_ids: string[];
+  customer: { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number } | null;
+  pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null } | null;
+}
+
+interface Product {
+  id: string;
+  name: string;
+  price_cents: number | null;
+  coat_types: string[];
+  description: string | null;
+}
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const SERVICES: Record<string, string> = {
+  toilettage_complet: "Toilettage complet",
+  bain_coupe: "Bain + Coupe",
+  bain_seul: "Bain seul",
+  coupe_seule: "Coupe seule",
+  griffes: "Coupe griffes",
+  autre: "Prestation",
+};
+
+const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; dot: string }> = {
+  scheduled:   { label: "Attendu",    color: "#8E8E93", bg: "#F2F2F7", dot: "#C7C7CC" },
+  arrived:     { label: "Arrivé",     color: "#FF9500", bg: "#FFF3E0", dot: "#FF9500" },
+  in_progress: { label: "En cours",   color: "#5865F2", bg: "#EEF0FF", dot: "#5865F2" },
+  ready:       { label: "Prêt",       color: "#34C759", bg: "#E8F8EE", dot: "#34C759" },
+  completed:   { label: "Terminé",    color: "#34C759", bg: "#E8F8EE", dot: "#34C759" },
+  cancelled:   { label: "Annulé",     color: "#FF3B30", bg: "#FFF5F5", dot: "#FF3B30" },
+  no_show:     { label: "Absent",     color: "#8E8E93", bg: "#F2F2F7", dot: "#8E8E93" },
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+function fmtDuration(a: string, b: string) {
+  const min = Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
+  const h = Math.floor(min / 60); const m = min % 60;
+  return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`) : `${m}min`;
+}
+function isToday(iso: string) {
+  const d = new Date(iso); const n = new Date();
+  return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+}
+
+// ─── Session recap drawer ─────────────────────────────────────────────────────
+
+function SessionRecapDrawer({
+  appointment, products, onSave, onClose,
+}: {
+  appointment: Appointment;
+  products: Product[];
+  onSave: (recommendedIds: string[]) => Promise<void>;
+  onClose: () => void;
+}) {
+  const petCoat = appointment.pet?.coat_type ?? null;
+  const relevant = products.filter(p =>
+    p.coat_types.length === 0 || (petCoat && p.coat_types.includes(petCoat))
+  );
+  const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
+  const [saving, setSaving] = useState(false);
+
+  const toggle = (id: string) =>
+    setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(recommended);
+    setSaving(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden"
+        style={{ background: "#FFFFFF", maxHeight: "90vh" }}>
+        <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
+          <div>
+            <p className="font-bold text-[15px]" style={{ color: "#1C1C1E" }}>
+              Chien prêt — {appointment.pet?.name ?? "Animal"}
+            </p>
+            <p className="text-[12px] mt-0.5" style={{ color: "#8E8E93" }}>
+              Cochez les produits à recommander à l'achat
+            </p>
+          </div>
+          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full"
+            style={{ background: "#F2F2F7" }}>
+            <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-5 space-y-3" style={{ maxHeight: "calc(90vh - 140px)" }}>
+          {relevant.length === 0 ? (
+            <div className="text-center py-8">
+              <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
+              <p className="text-[13px]" style={{ color: "#8E8E93" }}>
+                Aucun produit dans le catalogue.
+                <br />Ajoutez-en depuis la page Produits.
+              </p>
+            </div>
+          ) : relevant.map(p => {
+            const checked = recommended.includes(p.id);
+            return (
+              <button key={p.id}
+                onClick={() => toggle(p.id)}
+                className={cn(
+                  "w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
+                  checked ? "ring-2 ring-[#5865F2]" : ""
+                )}
+                style={{ background: checked ? "#EEF0FF" : "#F2F2F7" }}>
+                <div className={cn(
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+                  checked ? "border-[#5865F2] bg-[#5865F2]" : "border-[#C7C7CC] bg-white"
+                )}>
+                  {checked && <Check className="h-3 w-3 text-white" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>{p.name}</p>
+                  {p.price_cents && (
+                    <p className="text-[11px]" style={{ color: "#8E8E93" }}>
+                      {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
+                    </p>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="px-5 py-4" style={{ borderTop: "1px solid #F2F2F7" }}>
+          <button onClick={handleSave} disabled={saving}
+            className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white transition-opacity disabled:opacity-60"
+            style={{ background: "#34C759" }}>
+            {saving ? "Enregistrement…" : "Confirmer — chien prêt"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Appointment card (list) ──────────────────────────────────────────────────
+
+function ApptCard({ appt, selected, onClick }: { appt: Appointment; selected: boolean; onClick: () => void }) {
+  const cfg = STATUS_CONFIG[appt.status] ?? STATUS_CONFIG.scheduled;
+  const isDone = appt.status === "completed" || appt.status === "cancelled" || appt.status === "no_show";
+
+  return (
+    <button onClick={onClick}
+      className={cn(
+        "w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
+        selected ? "ring-2 ring-[#5865F2]" : "hover:bg-[#F2F2F7]",
+        isDone ? "opacity-50" : ""
+      )}
+      style={{ background: selected ? "#EEF0FF" : "#FFFFFF" }}>
+      {/* Status dot */}
+      <div className="flex flex-col items-center gap-1 shrink-0 w-12">
+        <p className="font-bold tabular-nums text-[13px]" style={{ color: "#1C1C1E" }}>
+          {fmtTime(appt.starts_at)}
+        </p>
+        <div className="h-2 w-2 rounded-full" style={{ background: cfg.dot }} />
+      </div>
+
+      {/* Info */}
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>
+          {appt.pet?.name ?? "—"} · {appt.customer ? formatCustomerName(appt.customer) : "Client inconnu"}
+        </p>
+        <p className="text-[11px] mt-0.5 truncate" style={{ color: "#8E8E93" }}>
+          {SERVICES[appt.service ?? ""] ?? appt.service ?? "Prestation"} · {fmtDuration(appt.starts_at, appt.ends_at)}
+        </p>
+      </div>
+
+      {/* Status chip */}
+      <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+        style={{ background: cfg.bg, color: cfg.color }}>
+        {cfg.label}
+      </span>
+
+      <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#C7C7CC" }} />
+    </button>
+  );
+}
+
+// ─── Detail panel ─────────────────────────────────────────────────────────────
+
+function DetailPanel({
+  appt, products, rewardThreshold, endowedBonus, onStatusChange, onClose, onShowRecap,
+}: {
+  appt: Appointment;
+  products: Product[];
+  rewardThreshold: number;
+  endowedBonus: number;
+  onStatusChange: (status: string) => Promise<void>;
+  onClose: () => void;
+  onShowRecap: () => void;
+}) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  const act = async (status: string) => {
+    setLoading(true);
+    await onStatusChange(status);
+    setLoading(false);
+  };
+
+  const cfg = STATUS_CONFIG[appt.status] ?? STATUS_CONFIG.scheduled;
+  const recommended = products.filter(p => appt.recommended_product_ids?.includes(p.id));
+  const effectiveCount = appt.customer ? appt.customer.visit_count + endowedBonus : 0;
+  const loyaltyPct = appt.customer
+    ? Math.min(100, Math.round(((effectiveCount % rewardThreshold) / rewardThreshold) * 100))
+    : 0;
+  const passagesLeft = appt.customer
+    ? rewardThreshold - (effectiveCount % rewardThreshold)
+    : null;
+
+  return (
+    <div className="flex flex-col h-full overflow-y-auto">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-5 pt-5 pb-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+          style={{ background: "#EEF0FF" }}>
+          <PawPrint className="h-5 w-5" style={{ color: "#5865F2" }} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-[16px] truncate" style={{ color: "#1C1C1E" }}>
+            {appt.pet?.name ?? "Animal"} · {appt.customer ? formatCustomerName(appt.customer) : "Client inconnu"}
+          </p>
+          <p className="text-[12px] mt-0.5" style={{ color: "#8E8E93" }}>
+            {fmtTime(appt.starts_at)} — {fmtTime(appt.ends_at)} · {SERVICES[appt.service ?? ""] ?? appt.service ?? "Prestation"}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold"
+          style={{ background: cfg.bg, color: cfg.color }}>
+          {cfg.label}
+        </span>
+        <button onClick={onClose} className="md:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          style={{ background: "#F2F2F7" }}>
+          <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+        </button>
+      </div>
+
+      <div className="flex-1 p-5 space-y-4">
+        {/* Dog info */}
+        {appt.pet && (
+          <div className="rounded-2xl p-4 space-y-1.5" style={{ background: "#F2F2F7" }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#8E8E93" }}>Chien</p>
+            {appt.pet.breed && (
+              <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
+                <span style={{ color: "#8E8E93" }}>Race : </span>{appt.pet.breed}
+              </p>
+            )}
+            {appt.pet.coat_type && (
+              <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
+                <span style={{ color: "#8E8E93" }}>Pelage : </span>{appt.pet.coat_type}
+              </p>
+            )}
+            {appt.pet.notes && (
+              <p className="text-[13px] italic" style={{ color: "#48484A" }}>"{appt.pet.notes}"</p>
+            )}
+          </div>
+        )}
+
+        {/* Notes RDV */}
+        {appt.notes && (
+          <div className="rounded-2xl p-4" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+            <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>Note</p>
+            <p className="text-[13px]" style={{ color: "#92610A" }}>{appt.notes}</p>
+          </div>
+        )}
+
+        {/* Loyalty */}
+        {appt.customer && (
+          <div className="rounded-2xl p-4" style={{ background: "#F2F2F7" }}>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>Fidélité</p>
+              <p className="text-[12px] font-semibold" style={{ color: "#5865F2" }}>
+                {effectiveCount % rewardThreshold}/{rewardThreshold}
+              </p>
+            </div>
+            <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#E5E5EA" }}>
+              <div className="h-full rounded-full transition-all" style={{ width: `${loyaltyPct}%`, background: "#5865F2" }} />
+            </div>
+            {passagesLeft !== null && passagesLeft <= 3 && (
+              <p className="mt-1.5 text-[11px]" style={{ color: "#5865F2" }}>
+                <Star className="inline h-3 w-3 mr-1" />
+                Plus que {passagesLeft} passage{passagesLeft > 1 ? "s" : ""} avant la récompense !
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Produits recommandés (si séance terminée) */}
+        {recommended.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
+              Produits recommandés
+            </p>
+            {recommended.map(p => (
+              <div key={p.id} className="flex items-center gap-3 rounded-2xl px-4 py-3"
+                style={{ background: "#EEF0FF" }}>
+                <PackageCheck className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
+                <p className="flex-1 text-[13px] font-semibold" style={{ color: "#1C1C1E" }}>{p.name}</p>
+                {p.price_cents && (
+                  <p className="text-[12px] font-bold" style={{ color: "#5865F2" }}>
+                    {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Client phone / call button */}
+        {appt.status === "ready" && appt.customer && (
+          <div className="rounded-2xl p-4" style={{ background: "#E8F8EE", border: "1px solid #A8E6BC" }}>
+            <p className="text-[12px] font-semibold mb-2" style={{ color: "#1A7F3C" }}>
+              {appt.pet?.name ?? "Le chien"} est prêt — prévenez {appt.customer.first_name ?? "le client"}
+            </p>
+            <a href={`tel:`}
+              className="flex items-center gap-2 rounded-xl px-4 py-2.5 font-bold text-[13px] text-white"
+              style={{ background: "#34C759" }}>
+              <Phone className="h-4 w-4" />
+              Appeler {appt.customer.first_name ?? formatCustomerName(appt.customer)}
+            </a>
+          </div>
+        )}
+      </div>
+
+      {/* Actions */}
+      {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
+        <div className="p-5 space-y-2.5" style={{ borderTop: "1px solid #F2F2F7" }}>
+          {appt.status === "scheduled" && (
+            <button onClick={() => act("arrived")} disabled={loading}
+              className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
+              style={{ background: "#FF9500" }}>
+              Marquer arrivé
+            </button>
+          )}
+          {appt.status === "arrived" && (
+            <button onClick={() => act("in_progress")} disabled={loading}
+              className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
+              style={{ background: "#5865F2" }}>
+              Commencer le toilettage
+            </button>
+          )}
+          {appt.status === "in_progress" && (
+            <button onClick={onShowRecap} disabled={loading}
+              className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
+              style={{ background: "#34C759" }}>
+              <Camera className="inline h-4 w-4 mr-2" />
+              Chien prêt — compte-rendu
+            </button>
+          )}
+          {appt.status === "ready" && (
+            <>
+              <button onClick={() => act("completed")} disabled={loading}
+                className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
+                style={{ background: "#5865F2" }}>
+                Valider le passage
+              </button>
+              <button
+                onClick={() => {
+                  sessionStorage.setItem("agenda_prefill", JSON.stringify({
+                    customerId: appt.customer?.id,
+                    customerName: appt.customer ? formatCustomerName(appt.customer) : "",
+                    petId: appt.pet?.id ?? null,
+                    petName: appt.pet?.name ?? null,
+                  }));
+                  router.push("/admin/agenda");
+                }}
+                className="w-full rounded-2xl py-3 font-semibold text-[13px]"
+                style={{ background: "#F2F2F7", color: "#5865F2" }}>
+                <CalendarDays className="inline h-4 w-4 mr-1.5" />
+                Reprendre un rendez-vous
+              </button>
+            </>
+          )}
+          <button
+            onClick={() => act("cancelled")}
+            disabled={loading}
+            className="w-full rounded-xl py-2.5 text-[12px] font-medium disabled:opacity-60"
+            style={{ color: "#FF3B30" }}>
+            Annuler ce rendez-vous
+          </button>
+        </div>
+      )}
+
+      {/* Completed state */}
+      {appt.status === "completed" && (
+        <div className="p-5 space-y-2.5" style={{ borderTop: "1px solid #F2F2F7" }}>
+          <div className="flex items-center gap-2 text-[13px]" style={{ color: "#34C759" }}>
+            <Check className="h-4 w-4" /> Passage validé
+          </div>
+          <button
+            onClick={() => {
+              sessionStorage.setItem("agenda_prefill", JSON.stringify({
+                customerId: appt.customer?.id,
+                customerName: appt.customer ? formatCustomerName(appt.customer) : "",
+                petId: appt.pet?.id ?? null,
+                petName: appt.pet?.name ?? null,
+              }));
+              router.push("/admin/agenda");
+            }}
+            className="w-full rounded-2xl py-3 font-semibold text-[13px]"
+            style={{ background: "#EEF0FF", color: "#5865F2" }}>
+            <CalendarDays className="inline h-4 w-4 mr-1.5" />
+            Reprendre un rendez-vous
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main GroomingBoard ───────────────────────────────────────────────────────
+
+interface GroomingBoardProps {
+  shopId: string;
+  rewardThreshold: number;
+  endowedBonus?: number;
+}
+
+export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: GroomingBoardProps) {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showRecap, setShowRecap] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  // Load today's appointments + products
+  const load = useCallback(async () => {
+    const today = new Date();
+    const from = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
+    const to   = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59).toISOString();
+
+    const [apptRes, prodRes] = await Promise.all([
+      fetch(`/api/appointments?from=${from}&to=${to}`),
+      fetch("/api/products"),
+    ]);
+
+    if (apptRes.ok) setAppointments(await apptRes.json());
+    if (prodRes.ok) setProducts(await prodRes.json());
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const selected = appointments.find(a => a.id === selectedId) ?? null;
+
+  // Status change
+  const handleStatusChange = async (status: string) => {
+    if (!selectedId) return;
+    const res = await fetch(`/api/appointments/${selectedId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      const updated: Appointment = await res.json();
+      setAppointments(prev => prev.map(a => a.id === selectedId ? { ...a, ...updated } : a));
+      // Auto-open recap when marking in_progress → ready
+      if (status === "ready") setShowRecap(true);
+    }
+  };
+
+  // Save session recap (recommended products)
+  const handleSaveRecap = async (recommendedIds: string[]) => {
+    if (!selectedId) return;
+    const res = await fetch(`/api/appointments/${selectedId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds }),
+    });
+    if (res.ok) {
+      const updated: Appointment = await res.json();
+      setAppointments(prev => prev.map(a => a.id === selectedId ? { ...a, ...updated } : a));
+    }
+    setShowRecap(false);
+  };
+
+  // Stats
+  const total     = appointments.length;
+  const done      = appointments.filter(a => a.status === "completed").length;
+  const inProg    = appointments.filter(a => a.status === "in_progress").length;
+  const waiting   = appointments.filter(a => a.status === "ready").length;
+
+  // Active (non terminal) appointments first
+  const sorted = [...appointments].sort((a, b) => {
+    const order = ["in_progress", "ready", "arrived", "scheduled", "completed", "cancelled", "no_show"];
+    const ai = order.indexOf(a.status); const bi = order.indexOf(b.status);
+    if (ai !== bi) return ai - bi;
+    return new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime();
+  });
+
+  const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+
+  return (
+    <div className="h-full flex flex-col -mx-6 -my-8 min-[900px]:mx-0 min-[900px]:my-0">
+      {/* Header */}
+      <div className="shrink-0 px-5 pt-5 pb-4" style={{ borderBottom: "1px solid #E5E5EA", background: "#FFFFFF" }}>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h1 className="font-black text-[18px] capitalize" style={{ color: "#1C1C1E" }}>{today}</h1>
+            <p className="text-[12px] mt-0.5" style={{ color: "#8E8E93" }}>
+              {total} RDV · {done} terminés
+              {inProg > 0 && ` · ${inProg} en cours`}
+              {waiting > 0 && ` · ${waiting} prêt${waiting > 1 ? "s" : ""}`}
+            </p>
+          </div>
+          <button
+            onClick={() => router.push("/admin/agenda")}
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold"
+            style={{ background: "#EEF0FF", color: "#5865F2" }}>
+            <CalendarDays className="h-4 w-4" />
+            Agenda
+          </button>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 flex overflow-hidden min-[900px]:flex-row flex-col">
+
+        {/* Left — appointment list */}
+        <div className={cn(
+          "min-[900px]:w-[380px] min-[900px]:shrink-0 overflow-y-auto",
+          selected ? "hidden min-[900px]:block" : "flex-1"
+        )} style={{ background: "#F2F2F7", borderRight: "1px solid #E5E5EA" }}>
+          <div className="p-3 space-y-1.5">
+            {loading && (
+              <div className="py-12 text-center">
+                <div className="h-5 w-5 mx-auto animate-spin rounded-full border-2 border-[#5865F2] border-t-transparent" />
+              </div>
+            )}
+            {!loading && sorted.length === 0 && (
+              <div className="py-12 text-center">
+                <Scissors className="h-10 w-10 mx-auto mb-3" style={{ color: "#C7C7CC" }} />
+                <p className="text-[13px] font-semibold" style={{ color: "#8E8E93" }}>Aucun RDV aujourd'hui</p>
+                <button onClick={() => router.push("/admin/agenda")}
+                  className="mt-3 rounded-xl px-4 py-2 text-[12px] font-semibold"
+                  style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                  Aller à l'agenda
+                </button>
+              </div>
+            )}
+            {!loading && sorted.map(a => (
+              <ApptCard key={a.id} appt={a} selected={a.id === selectedId}
+                onClick={() => setSelectedId(a.id === selectedId ? null : a.id)} />
+            ))}
+          </div>
+        </div>
+
+        {/* Right — detail panel */}
+        <div className={cn(
+          "flex-1 overflow-hidden",
+          selected ? "flex flex-col" : "hidden min-[900px]:flex min-[900px]:items-center min-[900px]:justify-center"
+        )} style={{ background: "#FFFFFF" }}>
+          {selected ? (
+            <DetailPanel
+              appt={selected}
+              products={products}
+              rewardThreshold={rewardThreshold}
+              onStatusChange={handleStatusChange}
+              onClose={() => setSelectedId(null)}
+              onShowRecap={() => setShowRecap(true)}
+              endowedBonus={endowedBonus}
+            />
+          ) : (
+            <div className="text-center p-8">
+              <PawPrint className="h-12 w-12 mx-auto mb-3" style={{ color: "#C7C7CC" }} />
+              <p className="text-[14px] font-semibold" style={{ color: "#8E8E93" }}>
+                Sélectionnez un rendez-vous
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Session recap drawer */}
+      {showRecap && selected && (
+        <SessionRecapDrawer
+          appointment={selected}
+          products={products}
+          onSave={handleSaveRecap}
+          onClose={() => setShowRecap(false)}
+        />
+      )}
+    </div>
+  );
+}

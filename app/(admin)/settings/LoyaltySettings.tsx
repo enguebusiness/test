@@ -12,6 +12,7 @@ interface Props {
   initialRewardLabel: string;
   initialRewardAmountEuros: number;
   initialRewardMinPurchaseEuros: number | null;
+  initialEndowedBonus?: number;
 }
 
 const T = {
@@ -32,6 +33,7 @@ export function LoyaltySettings({
   initialRewardLabel,
   initialRewardAmountEuros,
   initialRewardMinPurchaseEuros,
+  initialEndowedBonus = 0,
 }: Props) {
   const [threshold, setThreshold] = useState(String(initialThreshold));
   const [discountPct, setDiscountPct] = useState(String(initialDiscountPct));
@@ -39,6 +41,7 @@ export function LoyaltySettings({
   const [rewardLabel, setRewardLabel] = useState(initialRewardLabel);
   const [amountEuros, setAmountEuros] = useState(String(initialRewardAmountEuros || 10));
   const [minPurchase, setMinPurchase] = useState(String(initialRewardMinPurchaseEuros ?? ""));
+  const [endowedBonus, setEndowedBonus] = useState(initialEndowedBonus);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -73,6 +76,7 @@ export function LoyaltySettings({
         // Auto-label si non saisi
         if (!body.rewardLabel) body.rewardLabel = autoFixedLabel;
       }
+      body.endowedProgressBonus = endowedBonus;
       const res = await fetch("/api/admin/shop-settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -202,6 +206,31 @@ export function LoyaltySettings({
           className="w-full rounded-xl px-3 py-2 text-sm outline-none placeholder:text-[#AEAEB2]"
           style={inputStyle}
         />
+      </div>
+
+      {/* Progression dotée */}
+      <div className="space-y-2">
+        <label className="block text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+          Bonus de bienvenue <span style={{ color: "#D1D1D6" }}>— nouveaux clients</span>
+        </label>
+        <div className="flex items-center gap-3">
+          {[0, 1, 2, 3].map(n => (
+            <button key={n} type="button"
+              onClick={() => setEndowedBonus(n)}
+              className="flex-1 rounded-xl py-2 text-sm font-bold transition-all"
+              style={endowedBonus === n
+                ? { background: T.accentLight, border: "1.5px solid #5865F2", color: T.accent }
+                : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textQ }
+              }>
+              {n === 0 ? "Aucun" : `+${n}`}
+            </button>
+          ))}
+        </div>
+        {endowedBonus > 0 && (
+          <p className="text-[11px]" style={{ color: T.textTer }}>
+            Chaque nouveau client démarre avec {endowedBonus} passage{endowedBonus > 1 ? "s" : ""} déjà validé{endowedBonus > 1 ? "s" : ""} — il se sent plus proche de la récompense dès le départ.
+          </p>
+        )}
       </div>
 
       {/* Aperçu */}

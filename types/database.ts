@@ -29,6 +29,10 @@ export interface Database {
           notes: string | null;
           created_at: string;
           shop_type: string;
+          endowed_progress_bonus: number;
+          referral_enabled: boolean;
+          referral_referrer_reward: string | null;
+          referral_referee_reward: string | null;
         };
         Insert: {
           id?: string;
@@ -48,6 +52,10 @@ export interface Database {
           notes?: string | null;
           created_at?: string;
           shop_type?: string;
+          endowed_progress_bonus?: number;
+          referral_enabled?: boolean;
+          referral_referrer_reward?: string | null;
+          referral_referee_reward?: string | null;
         };
         Update: {
           id?: string;
@@ -903,6 +911,8 @@ export interface Database {
           notes: string | null;
           visit_id: string | null;
           added_by: string | null;
+          session_photo_url: string | null;
+          recommended_product_ids: string[];
           created_at: string;
           updated_at: string;
         };
@@ -919,6 +929,8 @@ export interface Database {
           notes?: string | null;
           visit_id?: string | null;
           added_by?: string | null;
+          session_photo_url?: string | null;
+          recommended_product_ids?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -935,6 +947,8 @@ export interface Database {
           notes?: string | null;
           visit_id?: string | null;
           added_by?: string | null;
+          session_photo_url?: string | null;
+          recommended_product_ids?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -948,6 +962,9 @@ export interface Database {
           description: string | null;
           price_cents: number | null;
           trigger_needs: string[] | null;
+          photo_url: string | null;
+          coat_types: string[];
+          related_product_ids: string[];
           active: boolean;
           created_at: string;
           updated_at: string;
@@ -959,6 +976,9 @@ export interface Database {
           description?: string | null;
           price_cents?: number | null;
           trigger_needs?: string[] | null;
+          photo_url?: string | null;
+          coat_types?: string[];
+          related_product_ids?: string[];
           active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -970,9 +990,45 @@ export interface Database {
           description?: string | null;
           price_cents?: number | null;
           trigger_needs?: string[] | null;
+          photo_url?: string | null;
+          coat_types?: string[];
+          related_product_ids?: string[];
           active?: boolean;
           created_at?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      referrals: {
+        Row: {
+          id: string;
+          shop_id: string;
+          referrer_id: string;
+          referee_email: string;
+          referee_id: string | null;
+          code: string;
+          status: string;
+          referrer_reward_issued_at: string | null;
+          referee_reward_issued_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          referrer_id: string;
+          referee_email: string;
+          referee_id?: string | null;
+          code?: string;
+          status?: string;
+          referrer_reward_issued_at?: string | null;
+          referee_reward_issued_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          referee_id?: string | null;
+          status?: string;
+          referrer_reward_issued_at?: string | null;
+          referee_reward_issued_at?: string | null;
         };
         Relationships: [];
       };

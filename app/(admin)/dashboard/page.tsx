@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerSpeedBoard } from "./SellerSpeedBoard";
 import { AdminCockpit } from "./AdminCockpit";
 import { GroomingDashboard } from "./GroomingDashboard";
+import { GroomingBoard } from "./GroomingBoard";
 import type { UserRole } from "@/types/database";
 
 export const metadata = { title: "Tableau de bord" };
@@ -42,14 +43,25 @@ export default async function DashboardPage() {
   if (role === "seller") {
     const { data: shop } = await admin
       .from("shops")
-      .select("visit_tags, visit_reward_threshold, shop_type")
+      .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
       .eq("id", shopId)
       .single();
 
-    const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string } | null;
+    const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number } | null;
     const visitTags: string[] = shopData?.visit_tags ?? [];
     const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
     const shopType: string = shopData?.shop_type ?? "retail";
+    const endowedBonus: number = shopData?.endowed_progress_bonus ?? 0;
+
+    if (shopType === "grooming") {
+      return (
+        <GroomingBoard
+          shopId={shopId}
+          rewardThreshold={rewardThreshold}
+          endowedBonus={endowedBonus}
+        />
+      );
+    }
 
     return (
       <SellerSpeedBoard
