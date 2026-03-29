@@ -126,10 +126,14 @@ export async function GroomingDashboard() {
   };
 
   const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-    scheduled:  { bg: "#EEF0FF", color: "#5865F2", label: "Prévu"    },
-    confirmed:  { bg: "#E8FAF0", color: "#34C759", label: "Confirmé" },
-    done:       { bg: "#F2F2F7", color: "#8E8E93", label: "Terminé"  },
-    no_show:    { bg: "#FFE5E5", color: "#FF3B30", label: "Absent"   },
+    scheduled:   { bg: "#EEF0FF", color: "#5865F2", label: "Prévu"     },
+    confirmed:   { bg: "#E8FAF0", color: "#34C759", label: "Confirmé"  },
+    arrived:     { bg: "#FFF3E0", color: "#FF9500", label: "Arrivé"    },
+    in_progress: { bg: "#EEF0FF", color: "#5865F2", label: "En cours"  },
+    ready:       { bg: "#E8FAF0", color: "#34C759", label: "Prêt"      },
+    completed:   { bg: "#E8FAF0", color: "#34C759", label: "Terminé"   },
+    done:        { bg: "#F2F2F7", color: "#8E8E93", label: "Terminé"   },
+    no_show:     { bg: "#FFE5E5", color: "#FF3B30", label: "Absent"    },
   };
 
   return (

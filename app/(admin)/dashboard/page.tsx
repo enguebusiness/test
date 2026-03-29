@@ -8,6 +8,7 @@ import { GroomingDashboard } from "./GroomingDashboard";
 import { GroomingBoard } from "./GroomingBoard";
 import type { UserRole } from "@/types/database";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Tableau de bord" };
 
 function AdminCockpitSkeleton() {
