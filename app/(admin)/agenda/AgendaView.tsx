@@ -159,7 +159,28 @@ export function AgendaView({ shopName }: { shopName: string }) {
     appt?: Appointment;
     prefillDate?: Date;
     prefillStartMin?: number;
+    prefillCustomer?: { id: string; name: string };
+    prefillPetId?: string | null;
+    prefillPetName?: string | null;
   } | null>(null);
+
+  // ─── Auto-open modal from SellerSpeedBoard "Reprendre un RDV" ────────────
+  useEffect(() => {
+    if (typeof sessionStorage === "undefined") return;
+    const raw = sessionStorage.getItem("agenda_prefill");
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw) as { customerId: string; customerName: string; petId: string | null; petName: string | null };
+      sessionStorage.removeItem("agenda_prefill");
+      setModal({
+        mode: "new",
+        prefillDate: new Date(),
+        prefillCustomer: { id: data.customerId, name: data.customerName },
+        prefillPetId: data.petId,
+        prefillPetName: data.petName,
+      });
+    } catch { /* ignore */ }
+  }, []);
 
   // ─── Fetch appointments ──────────────────────────────────────────────────
 
@@ -486,6 +507,9 @@ export function AgendaView({ shopName }: { shopName: string }) {
           appt={modal.appt}
           prefillDate={modal.prefillDate}
           prefillStartMin={modal.prefillStartMin}
+          prefillCustomer={modal.prefillCustomer}
+          prefillPetId={modal.prefillPetId}
+          prefillPetName={modal.prefillPetName}
           onClose={() => setModal(null)}
           onSaved={(updated) => {
             setAppointments(prev => {
@@ -512,6 +536,9 @@ function AppointmentModal({
   appt,
   prefillDate,
   prefillStartMin,
+  prefillCustomer,
+  prefillPetId,
+  prefillPetName,
   onClose,
   onSaved,
   onDeleted,
@@ -520,6 +547,9 @@ function AppointmentModal({
   appt?: Appointment;
   prefillDate?: Date;
   prefillStartMin?: number;
+  prefillCustomer?: { id: string; name: string };
+  prefillPetId?: string | null;
+  prefillPetName?: string | null;
   onClose: () => void;
   onSaved: (appt: Appointment) => void;
   onDeleted: (id: string) => void;
@@ -542,10 +572,12 @@ function AppointmentModal({
   const [notes,     setNotes]     = useState(appt?.notes ?? "");
   const [status,    setStatus]    = useState(appt?.status ?? "scheduled");
 
-  // Customer search
-  const [customerQ,    setCustomerQ]    = useState(appt?.customer ? shortName(appt.customer) : "");
+  // Customer search — pre-filled from SellerSpeedBoard if provided
+  const [customerQ,    setCustomerQ]    = useState(appt?.customer ? shortName(appt.customer) : (prefillCustomer?.name ?? ""));
   const [customers,    setCustomers]    = useState<Customer[]>([]);
-  const [selectedCust, setSelectedCust] = useState<Customer | null>(appt?.customer ?? null);
+  const [selectedCust, setSelectedCust] = useState<Customer | null>(
+    appt?.customer ?? (prefillCustomer ? { id: prefillCustomer.id, first_name: prefillCustomer.name, last_name: null, email: "" } : null)
+  );
   const [showCustDrop, setShowCustDrop] = useState(false);
   // New client inline form
   const [showNewClient,       setShowNewClient]       = useState(false);
@@ -556,7 +588,9 @@ function AppointmentModal({
 
   // Pet
   const [pets,            setPets]           = useState<Pet[]>([]);
-  const [selectedPet,     setSelectedPet]    = useState<Pet | null>(appt?.pet ?? null);
+  const [selectedPet,     setSelectedPet]    = useState<Pet | null>(
+    appt?.pet ?? (prefillPetId ? { id: prefillPetId, name: prefillPetName ?? "", breed: null, coat_type: null } : null)
+  );
   const [showNewPetInput, setShowNewPetInput] = useState(false);
   const [newPetName,      setNewPetName]     = useState("");
 
@@ -579,7 +613,17 @@ function AppointmentModal({
     if (!selectedCust) { setPets([]); setSelectedPet(null); return; }
     fetch(`/api/pets?customerId=${selectedCust.id}`)
       .then(r => r.json())
-      .then(data => { setPets(data); if (data.length === 1) setSelectedPet(data[0]); });
+      .then((data: Pet[]) => {
+        setPets(data);
+        // If prefill pet provided, find the real object; otherwise auto-select if single pet
+        if (prefillPetId) {
+          const match = data.find(p => p.id === prefillPetId);
+          if (match) setSelectedPet(match);
+        } else if (data.length === 1) {
+          setSelectedPet(data[0]);
+        }
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCust]);
 
   const selectCustomer = (c: Customer) => {
