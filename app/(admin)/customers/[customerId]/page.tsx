@@ -9,6 +9,7 @@ import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices } from "lucide-react";
 import Link from "next/link";
 import { VisitTimelineClient } from "./VisitTimelineClient";
+import { PetsSection } from "./PetsSection";
 
 interface PageProps {
   params: Promise<{ customerId: string }>;
@@ -273,7 +274,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
     admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
-    admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label").eq("id", shopId).single(),
+    admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type").eq("id", shopId).single(),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
@@ -284,7 +285,9 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     visit_reward_threshold?: number;
     reward_type?: "voucher_pct" | "gift";
     reward_label?: string | null;
+    shop_type?: string;
   } | null;
+  const isGrooming = shopData?.shop_type === "grooming";
   const rewardType = shopData?.reward_type ?? "voucher_pct";
   const rewardLabel = shopData?.reward_label ?? null;
   const visits = visitsRes.data ?? [];
@@ -390,6 +393,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           </div>
         </div>
       </div>
+
+      {/* Animaux — toilettage uniquement */}
+      {isGrooming && (
+        <div className="bento-card p-5">
+          <PetsSection customerId={customerId} />
+        </div>
+      )}
 
       {/* Compteur visites + Radar */}
       <div className="grid gap-4 lg:grid-cols-2">

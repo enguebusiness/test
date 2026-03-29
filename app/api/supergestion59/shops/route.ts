@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   const { response } = await requireSuperRole();
   if (response) return response;
 
-  const { name, slug, adminEmail, setupPaid = false, planPriceCents = 8900 } = await request.json();
+  const { name, slug, adminEmail, shopType = "retail", setupPaid = false, planPriceCents = 8900 } = await request.json();
 
   if (!name || !slug) {
     return NextResponse.json({ error: "name et slug requis" }, { status: 400 });
@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
       name,
       slug,
       admin_email: adminEmail ?? "",
+      shop_type: shopType,
       setup_paid: setupPaid,
       plan_price_cents: planPriceCents,
       plan_start_at: new Date().toISOString(),

@@ -19,12 +19,14 @@ import {
   Dices,
   Bot,
   Award,
+  CalendarDays,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 interface AdminSidebarProps {
   shopName: string;
+  shopType?: string;
   pendingDeletions?: number;
   pendingPromos?: number;
   isMultiShop?: boolean;
@@ -77,7 +79,7 @@ const navGroups: NavGroup[] = [
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0, isMultiShop = false }: AdminSidebarProps) {
+export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions = 0, pendingPromos = 0, isMultiShop = false }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -187,6 +189,12 @@ export function AdminSidebar({ shopName, pendingDeletions = 0, pendingPromos = 0
 
       {/* Navigation groupée */}
       <nav className="flex flex-1 flex-col px-3 py-3 gap-0">
+        {/* Agenda — toilettage uniquement */}
+        {shopType === "grooming" && (
+          <div className="mb-1">
+            <NavLink href="/admin/agenda" label="Agenda" icon={CalendarDays} />
+          </div>
+        )}
         {navGroups.map((group, gi) => (
           <div key={gi}>
             {/* Séparateur + titre de section */}

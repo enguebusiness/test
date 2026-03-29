@@ -11,9 +11,15 @@ interface CreatedResult {
   emailSent: boolean;
 }
 
+const SHOP_TYPES = [
+  { value: "retail",   emoji: "👗", label: "Boutique retail / mode" },
+  { value: "grooming", emoji: "🐾", label: "Salon de toilettage" },
+];
+
 export function OnboardingForm() {
   const [name, setName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
+  const [shopType, setShopType] = useState("retail");
   const [setupPaid, setSetupPaid] = useState(false);
   const [priceStr, setPriceStr] = useState("89");
   const [loading, setLoading] = useState(false);
@@ -37,6 +43,7 @@ export function OnboardingForm() {
           name: name.trim(),
           slug: slugify(name),
           adminEmail: adminEmail.trim().toLowerCase() || undefined,
+          shopType,
           setupPaid,
           planPriceCents: Math.round(parseFloat(priceStr) * 100),
         }),
@@ -113,6 +120,27 @@ export function OnboardingForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Type de boutique */}
+      <div>
+        <label className="mb-2 block text-xs font-medium text-gray-400">Type d'activité</label>
+        <div className="grid grid-cols-2 gap-2">
+          {SHOP_TYPES.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              onClick={() => setShopType(t.value)}
+              className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm text-left transition-colors"
+              style={shopType === t.value
+                ? { borderColor: "#6366F1", background: "#1E1B4B", color: "#A5B4FC" }
+                : { borderColor: "#374151", background: "#111827", color: "#9CA3AF" }}
+            >
+              <span>{t.emoji}</span>
+              <span className="font-medium">{t.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div>
         <label className="mb-1 block text-xs font-medium text-gray-400">Nom de la boutique</label>
         <input

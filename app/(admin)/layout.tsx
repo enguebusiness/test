@@ -27,7 +27,7 @@ export default async function AdminLayout({
 
   const admin = getSupabaseAdminClient();
   const [shopRes, pendingRes, pendingPromosRes] = await Promise.all([
-    admin.from("shops").select("id, name, active").eq("id", shopId).single(),
+    admin.from("shops").select("id, name, active, shop_type").eq("id", shopId).single(),
     role === "admin"
       ? admin
           .from("deletion_requests")
@@ -55,7 +55,7 @@ export default async function AdminLayout({
     return (
       <InactivityGuard role={role}>
         <div className="admin-view flex min-h-screen">
-          <AdminSidebar shopName={shop.name} pendingDeletions={pendingDeletions} pendingPromos={pendingPromos} isMultiShop={isMultiShop} />
+          <AdminSidebar shopName={shop.name} shopType={(shop as any).shop_type ?? "retail"} pendingDeletions={pendingDeletions} pendingPromos={pendingPromos} isMultiShop={isMultiShop} />
           <main className="flex-1 overflow-y-auto">
             <div className="mx-auto max-w-5xl px-6 py-8">
               {children}

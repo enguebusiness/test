@@ -1,0 +1,791 @@
+"use client";
+
+import { useState, useRef, useCallback, useEffect } from "react";
+import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle } from "lucide-react";
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const HOUR_PX   = 64;   // pixels per hour
+const GRID_START = 7;   // 07:00
+const GRID_END   = 20;  // 20:00
+const SNAP_MIN   = 15;  // snap to 15-minute slots
+const HOURS = Array.from({ length: GRID_END - GRID_START + 1 }, (_, i) => i + GRID_START);
+const TOTAL_PX = (GRID_END - GRID_START) * HOUR_PX;
+
+const DAY_NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+const SERVICES = [
+  { value: "toilettage_complet", label: "Toilettage complet" },
+  { value: "bain_coupe",         label: "Bain + Coupe"        },
+  { value: "bain_seul",          label: "Bain seul"           },
+  { value: "coupe_seule",        label: "Coupe seule"         },
+  { value: "griffes",            label: "Coupe griffes"       },
+  { value: "autre",              label: "Autre"               },
+];
+
+const DURATIONS = [
+  { min: 30,  label: "30 min" },
+  { min: 45,  label: "45 min" },
+  { min: 60,  label: "1 h"    },
+  { min: 90,  label: "1 h 30" },
+  { min: 120, label: "2 h"    },
+];
+
+const STATUS_STYLE: Record<string, { border: string; bg: string; text: string; label: string }> = {
+  scheduled: { border: "#5865F2", bg: "#EEF0FF", text: "#5865F2", label: "Prévu"      },
+  confirmed:  { border: "#22C55E", bg: "#F0FDF4", text: "#16A34A", label: "Confirmé"  },
+  done:       { border: "#AEAEB2", bg: "#F2F2F7", text: "#8E8E93", label: "Terminé"   },
+  cancelled:  { border: "#FF3B30", bg: "#FFF5F5", text: "#FF3B30", label: "Annulé"    },
+  no_show:    { border: "#FF9500", bg: "#FFF8F0", text: "#E07800", label: "Absent"    },
+};
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Pet      { id: string; name: string; breed: string | null; coat_type: string | null }
+interface Customer { id: string; first_name: string | null; last_name: string | null; email: string }
+
+interface Appointment {
+  id:          string;
+  customer_id: string | null;
+  pet_id:      string | null;
+  service:     string | null;
+  starts_at:   string;
+  ends_at:     string;
+  status:      string;
+  notes:       string | null;
+  customer?:   Customer | null;
+  pet?:        Pet | null;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function startOfWeek(date: Date): Date {
+  const d = new Date(date);
+  const day = d.getDay(); // 0=Sun
+  const diff = day === 0 ? -6 : 1 - day; // Monday-first
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function addDays(date: Date, n: number): Date {
+  const d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+function isSameDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+}
+
+function minutesToTime(totalMin: number): string {
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function apptTopPx(appt: Appointment): number {
+  const d = new Date(appt.starts_at);
+  const min = d.getHours() * 60 + d.getMinutes();
+  return Math.max(0, (min - GRID_START * 60) * (HOUR_PX / 60));
+}
+
+function apptHeightPx(appt: Appointment): number {
+  const dur = (new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime()) / 60000;
+  return Math.max(dur * (HOUR_PX / 60), HOUR_PX / 4);
+}
+
+function snapMinutes(totalMin: number): number {
+  return Math.round(totalMin / SNAP_MIN) * SNAP_MIN;
+}
+
+function shortName(c: Customer | null | undefined): string {
+  if (!c) return "Client inconnu";
+  const parts = [c.first_name, c.last_name ? c.last_name.charAt(0) + "." : null].filter(Boolean);
+  return parts.join(" ") || c.email;
+}
+
+// ─── Main component ───────────────────────────────────────────────────────────
+
+export function AgendaView({ shopName }: { shopName: string }) {
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Modal state
+  const [modal, setModal] = useState<{
+    mode: "new" | "edit";
+    appt?: Appointment;
+    prefillDate?: Date;
+    prefillStartMin?: number;
+  } | null>(null);
+
+  // Drag-to-resize state
+  const [resizing, setResizing] = useState<{
+    apptId:      string;
+    gridTop:     number;
+    dayDate:     Date;
+    origStartsAt: string;
+  } | null>(null);
+  const [resizeEndMin, setResizeEndMin] = useState<number | null>(null);
+
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // ─── Fetch appointments ──────────────────────────────────────────────────
+
+  const fetchAppointments = useCallback(async (ws: Date) => {
+    setLoading(true);
+    const from = ws.toISOString();
+    const to   = addDays(ws, 7).toISOString();
+    try {
+      const res = await fetch(`/api/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      if (res.ok) setAppointments(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchAppointments(weekStart); }, [weekStart, fetchAppointments]);
+
+  // ─── Week navigation ─────────────────────────────────────────────────────
+
+  const prevWeek = () => setWeekStart(w => addDays(w, -7));
+  const nextWeek = () => setWeekStart(w => addDays(w,  7));
+  const goToday  = () => setWeekStart(startOfWeek(new Date()));
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekEnd  = addDays(weekStart, 6);
+  const today    = new Date();
+
+  const weekLabel = (() => {
+    const fmt = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+    if (weekStart.getMonth() === weekEnd.getMonth())
+      return `${weekStart.getDate()} – ${weekEnd.getDate()} ${weekStart.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`;
+    return `${fmt(weekStart)} – ${fmt(weekEnd)}`;
+  })();
+
+  // ─── Grid click → new appointment ───────────────────────────────────────
+
+  const handleGridClick = useCallback((e: React.MouseEvent, dayDate: Date) => {
+    if (resizing) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const relY  = e.clientY - rect.top;
+    const totalMin = snapMinutes(GRID_START * 60 + (relY / HOUR_PX) * 60);
+    setModal({ mode: "new", prefillDate: dayDate, prefillStartMin: Math.max(GRID_START * 60, Math.min(totalMin, GRID_END * 60 - 30)) });
+  }, [resizing]);
+
+  // ─── Resize pointer events ───────────────────────────────────────────────
+
+  const handleResizeStart = useCallback((e: React.PointerEvent, appt: Appointment) => {
+    e.stopPropagation();
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    const gridTop = gridRef.current?.getBoundingClientRect().top ?? 0;
+    setResizing({ apptId: appt.id, gridTop, dayDate: new Date(appt.starts_at), origStartsAt: appt.starts_at });
+    const endMin = new Date(appt.ends_at).getHours() * 60 + new Date(appt.ends_at).getMinutes();
+    setResizeEndMin(endMin);
+  }, []);
+
+  const handleResizeMove = useCallback((e: React.PointerEvent, apptId: string) => {
+    if (!resizing || resizing.apptId !== apptId) return;
+    const relY   = e.clientY - resizing.gridTop;
+    const rawMin = GRID_START * 60 + (relY / HOUR_PX) * 60;
+    const snapped = snapMinutes(rawMin);
+    const startMin = new Date(resizing.origStartsAt).getHours() * 60 + new Date(resizing.origStartsAt).getMinutes();
+    setResizeEndMin(Math.max(startMin + SNAP_MIN, Math.min(snapped, GRID_END * 60)));
+  }, [resizing]);
+
+  const handleResizeEnd = useCallback(async (e: React.PointerEvent, appt: Appointment) => {
+    if (!resizing || resizing.apptId !== appt.id || resizeEndMin === null) return;
+
+    const base = new Date(appt.starts_at);
+    const newEnd = new Date(base);
+    newEnd.setHours(Math.floor(resizeEndMin / 60), resizeEndMin % 60, 0, 0);
+
+    // Optimistic update
+    setAppointments(prev => prev.map(a =>
+      a.id === appt.id ? { ...a, ends_at: newEnd.toISOString() } : a
+    ));
+    setResizing(null);
+    setResizeEndMin(null);
+
+    await fetch(`/api/appointments/${appt.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endsAt: newEnd.toISOString() }),
+    });
+  }, [resizing, resizeEndMin]);
+
+  // ─── Appointment card ────────────────────────────────────────────────────
+
+  function AppointmentCard({ appt }: { appt: Appointment }) {
+    const style  = STATUS_STYLE[appt.status] ?? STATUS_STYLE.scheduled;
+    const top    = apptTopPx(appt);
+    const isResizingThis = resizing?.apptId === appt.id;
+    const endMin = isResizingThis && resizeEndMin !== null ? resizeEndMin : null;
+    const height = isResizingThis && endMin !== null
+      ? Math.max((endMin - (new Date(appt.starts_at).getHours() * 60 + new Date(appt.starts_at).getMinutes())) * (HOUR_PX / 60), HOUR_PX / 4)
+      : apptHeightPx(appt);
+    const service = SERVICES.find(s => s.value === appt.service)?.label;
+    const startStr = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const endStr   = isResizingThis && endMin !== null
+      ? minutesToTime(endMin)
+      : new Date(appt.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+    return (
+      <div
+        style={{
+          position: "absolute", top, left: 3, right: 3, height,
+          background: style.bg,
+          borderLeft: `3px solid ${style.border}`,
+          borderRadius: 10,
+          overflow: "hidden",
+          cursor: "pointer",
+          zIndex: isResizingThis ? 20 : 10,
+          userSelect: "none",
+          touchAction: "none",
+        }}
+        onClick={(e) => { if (!resizing) { e.stopPropagation(); setModal({ mode: "edit", appt }); } }}
+      >
+        <div className="p-1.5 flex flex-col gap-0.5" style={{ paddingBottom: 14 }}>
+          <span className="text-[11px] font-bold truncate leading-tight" style={{ color: style.text }}>
+            {shortName(appt.customer)}
+          </span>
+          {appt.pet && (
+            <span className="text-[10px] truncate leading-tight" style={{ color: style.text, opacity: 0.85 }}>
+              🐾 {appt.pet.name}
+            </span>
+          )}
+          {height > 44 && service && (
+            <span className="text-[10px] truncate leading-tight" style={{ color: style.text, opacity: 0.7 }}>
+              {service}
+            </span>
+          )}
+          {height > 56 && (
+            <span className="text-[10px]" style={{ color: style.text, opacity: 0.6 }}>
+              {startStr} – {endStr}
+            </span>
+          )}
+        </div>
+
+        {/* Resize handle */}
+        <div
+          style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 14, cursor: "ns-resize", display: "flex", alignItems: "center", justifyContent: "center", touchAction: "none" }}
+          onPointerDown={(e) => handleResizeStart(e, appt)}
+          onPointerMove={(e) => handleResizeMove(e, appt.id)}
+          onPointerUp={(e) => handleResizeEnd(e, appt)}
+        >
+          <div style={{ width: 20, height: 3, borderRadius: 2, background: style.border, opacity: 0.5 }} />
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Render ──────────────────────────────────────────────────────────────
+
+  return (
+    <div className="flex flex-col h-full bg-white" style={{ minHeight: 0 }}>
+      {/* ── Header ── */}
+      <div className="flex items-center gap-3 px-5 py-3 border-b" style={{ borderColor: "#E5E5EA" }}>
+        <div className="flex items-center gap-1">
+          <button onClick={prevWeek} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+            <ChevronLeft className="h-4 w-4" style={{ color: "#1C1C1E" }} />
+          </button>
+          <button onClick={nextWeek} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+            <ChevronRight className="h-4 w-4" style={{ color: "#1C1C1E" }} />
+          </button>
+        </div>
+        <span className="text-sm font-semibold flex-1" style={{ color: "#1C1C1E" }}>{weekLabel}</span>
+        <button
+          onClick={goToday}
+          className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+          style={{ background: "#EEF0FF", color: "#5865F2" }}
+        >
+          Aujourd'hui
+        </button>
+        <button
+          onClick={() => setModal({ mode: "new", prefillDate: today })}
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+          style={{ background: "#5865F2" }}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Nouveau RDV
+        </button>
+      </div>
+
+      {/* ── Day headers ── */}
+      <div className="flex border-b" style={{ borderColor: "#E5E5EA" }}>
+        <div className="w-12 shrink-0" />
+        {weekDays.map((day, i) => {
+          const isToday = isSameDay(day, today);
+          return (
+            <div key={i} className="flex-1 text-center py-2">
+              <div className="text-[10px] font-medium uppercase tracking-wide" style={{ color: "#8E8E93" }}>
+                {DAY_NAMES[i]}
+              </div>
+              <div
+                className="mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold"
+                style={isToday ? { background: "#5865F2", color: "#FFFFFF" } : { color: "#1C1C1E" }}
+              >
+                {day.getDate()}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Time grid ── */}
+      <div className="flex-1 overflow-y-auto" style={{ minHeight: 0 }}>
+        <div className="flex" style={{ height: TOTAL_PX, minHeight: TOTAL_PX }}>
+          {/* Time labels */}
+          <div className="w-12 shrink-0 relative select-none" style={{ minHeight: TOTAL_PX }}>
+            {HOURS.slice(0, -1).map(h => (
+              <div
+                key={h}
+                style={{ position: "absolute", top: (h - GRID_START) * HOUR_PX - 7, right: 8 }}
+                className="text-[10px] font-medium"
+                style2={{ color: "#C7C7CC" }}
+              >
+                <span style={{ color: "#C7C7CC" }}>{String(h).padStart(2, "0")}:00</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Day columns */}
+          {weekDays.map((day, dayIdx) => {
+            const isToday = isSameDay(day, today);
+            const dayAppts = appointments.filter(a => isSameDay(new Date(a.starts_at), day));
+
+            return (
+              <div
+                key={dayIdx}
+                className="flex-1 relative"
+                ref={dayIdx === 0 ? gridRef : undefined}
+                style={{
+                  borderLeft: "1px solid #F2F2F7",
+                  background: isToday ? "#FAFBFF" : "transparent",
+                  minHeight: TOTAL_PX,
+                  cursor: "crosshair",
+                  touchAction: "none",
+                }}
+                onClick={(e) => handleGridClick(e, day)}
+              >
+                {/* Hour lines */}
+                {HOURS.map(h => (
+                  <div
+                    key={h}
+                    style={{ position: "absolute", top: (h - GRID_START) * HOUR_PX, left: 0, right: 0, borderTop: `1px solid ${h === GRID_START ? "transparent" : "#E5E5EA"}` }}
+                  />
+                ))}
+                {/* Half-hour lines */}
+                {HOURS.slice(0, -1).map(h => (
+                  <div
+                    key={h}
+                    style={{ position: "absolute", top: (h - GRID_START) * HOUR_PX + HOUR_PX / 2, left: 0, right: 0, borderTop: "1px dashed #F2F2F7" }}
+                  />
+                ))}
+                {/* Appointments */}
+                {dayAppts.map(appt => (
+                  <AppointmentCard key={appt.id} appt={appt} />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {loading && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/60 pointer-events-none">
+          <div className="h-6 w-6 rounded-full border-2 border-[#5865F2] border-t-transparent animate-spin" />
+        </div>
+      )}
+
+      {/* ── Modal ── */}
+      {modal && (
+        <AppointmentModal
+          mode={modal.mode}
+          appt={modal.appt}
+          prefillDate={modal.prefillDate}
+          prefillStartMin={modal.prefillStartMin}
+          onClose={() => setModal(null)}
+          onSaved={(updated) => {
+            setAppointments(prev => {
+              const idx = prev.findIndex(a => a.id === updated.id);
+              if (idx >= 0) { const next = [...prev]; next[idx] = updated; return next; }
+              return [...prev, updated];
+            });
+            setModal(null);
+          }}
+          onDeleted={(id) => {
+            setAppointments(prev => prev.filter(a => a.id !== id));
+            setModal(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── Appointment Modal ────────────────────────────────────────────────────────
+
+function AppointmentModal({
+  mode,
+  appt,
+  prefillDate,
+  prefillStartMin,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  mode: "new" | "edit";
+  appt?: Appointment;
+  prefillDate?: Date;
+  prefillStartMin?: number;
+  onClose: () => void;
+  onSaved: (appt: Appointment) => void;
+  onDeleted: (id: string) => void;
+}) {
+  const today = new Date();
+  const base  = prefillDate ?? (appt ? new Date(appt.starts_at) : today);
+
+  const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
+  const defaultStartMin = prefillStartMin ?? (appt
+    ? new Date(appt.starts_at).getHours() * 60 + new Date(appt.starts_at).getMinutes()
+    : 9 * 60);
+  const defaultDur = appt
+    ? Math.round((new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime()) / 60000)
+    : 60;
+
+  const [dateStr,   setDateStr]   = useState(toDateStr(base));
+  const [startMin,  setStartMin]  = useState(defaultStartMin);
+  const [duration,  setDuration]  = useState(defaultDur);
+  const [service,   setService]   = useState(appt?.service ?? "");
+  const [notes,     setNotes]     = useState(appt?.notes ?? "");
+  const [status,    setStatus]    = useState(appt?.status ?? "scheduled");
+
+  // Customer search
+  const [customerQ,    setCustomerQ]    = useState(appt?.customer ? shortName(appt.customer) : "");
+  const [customers,    setCustomers]    = useState<Customer[]>([]);
+  const [selectedCust, setSelectedCust] = useState<Customer | null>(appt?.customer ?? null);
+  const [showCustDrop, setShowCustDrop] = useState(false);
+
+  // Pet
+  const [pets,        setPets]        = useState<Pet[]>([]);
+  const [selectedPet, setSelectedPet] = useState<Pet | null>(appt?.pet ?? null);
+  // Quick new pet
+  const [newPetName,  setNewPetName]  = useState("");
+
+  const [saving,  setSaving]  = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error,   setError]   = useState<string | null>(null);
+
+  // Customer search
+  useEffect(() => {
+    if (customerQ.length < 2) { setCustomers([]); return; }
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/customers?q=${encodeURIComponent(customerQ)}`);
+      if (res.ok) setCustomers(await res.json());
+    }, 250);
+    return () => clearTimeout(t);
+  }, [customerQ]);
+
+  // Pets for selected customer
+  useEffect(() => {
+    if (!selectedCust) { setPets([]); setSelectedPet(null); return; }
+    fetch(`/api/pets?customerId=${selectedCust.id}`)
+      .then(r => r.json())
+      .then(data => { setPets(data); if (data.length === 1) setSelectedPet(data[0]); });
+  }, [selectedCust]);
+
+  const selectCustomer = (c: Customer) => {
+    setSelectedCust(c);
+    setCustomerQ(shortName(c));
+    setShowCustDrop(false);
+    setSelectedPet(null);
+  };
+
+  const endMin = startMin + duration;
+  const endStr = minutesToTime(Math.min(endMin, GRID_END * 60));
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const dateBase = new Date(dateStr + "T00:00:00");
+      const startsAt = new Date(dateBase);
+      startsAt.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
+      const endsAt = new Date(dateBase);
+      endsAt.setHours(Math.floor(endMin / 60), endMin % 60, 0, 0);
+
+      // Quick-add pet if needed
+      let petId = selectedPet?.id ?? null;
+      if (!petId && newPetName.trim() && selectedCust) {
+        const pr = await fetch("/api/pets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customerId: selectedCust.id, name: newPetName.trim() }),
+        });
+        if (pr.ok) { const p = await pr.json(); petId = p.id; }
+      }
+
+      const url    = mode === "new" ? "/api/appointments" : `/api/appointments/${appt!.id}`;
+      const method = mode === "new" ? "POST" : "PATCH";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: selectedCust?.id ?? null,
+          petId,
+          service:  service || null,
+          startsAt: startsAt.toISOString(),
+          endsAt:   endsAt.toISOString(),
+          notes:    notes || null,
+          status,
+        }),
+      });
+      if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }
+      onSaved(await res.json());
+    } catch {
+      setError("Erreur réseau");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!appt) return;
+    setDeleting(true);
+    await fetch(`/api/appointments/${appt.id}`, { method: "DELETE" });
+    onDeleted(appt.id);
+  };
+
+  const statusKeys = Object.keys(STATUS_STYLE) as (keyof typeof STATUS_STYLE)[];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      style={{ background: "rgba(0,0,0,0.4)" }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col"
+        style={{ background: "#FFFFFF", maxHeight: "92dvh" }}
+      >
+        {/* Modal header */}
+        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <h2 className="text-base font-black" style={{ color: "#1C1C1E" }}>
+            {mode === "new" ? "Nouveau rendez-vous" : "Modifier le rendez-vous"}
+          </h2>
+          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-[#F2F2F7]">
+            <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-4">
+          {/* Status (edit only) */}
+          {mode === "edit" && (
+            <div className="flex gap-1.5 flex-wrap">
+              {statusKeys.map(k => {
+                const s = STATUS_STYLE[k];
+                return (
+                  <button
+                    key={k}
+                    onClick={() => setStatus(k)}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all"
+                    style={status === k
+                      ? { background: s.border, color: "#FFFFFF" }
+                      : { background: s.bg, color: s.text }}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Date + time */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Date</label>
+              <input
+                type="date"
+                value={dateStr}
+                onChange={e => setDateStr(e.target.value)}
+                className="w-full rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none"
+                style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Heure</label>
+              <select
+                value={startMin}
+                onChange={e => setStartMin(Number(e.target.value))}
+                className="w-full rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none"
+                style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+              >
+                {Array.from({ length: (GRID_END - GRID_START) * 4 }, (_, i) => {
+                  const min = GRID_START * 60 + i * 15;
+                  return <option key={min} value={min}>{minutesToTime(min)}</option>;
+                })}
+              </select>
+            </div>
+          </div>
+
+          {/* Duration */}
+          <div>
+            <label className="block text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Durée → fin à {endStr}</label>
+            <div className="flex gap-2">
+              {DURATIONS.map(d => (
+                <button
+                  key={d.min}
+                  onClick={() => setDuration(d.min)}
+                  className="flex-1 rounded-xl py-2 text-xs font-semibold transition-all"
+                  style={duration === d.min
+                    ? { background: "#5865F2", color: "#FFFFFF" }
+                    : { background: "#F2F2F7", color: "#48484A" }}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Customer */}
+          <div className="relative">
+            <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Client(e)</label>
+            <input
+              type="text"
+              value={customerQ}
+              onChange={e => { setCustomerQ(e.target.value); setShowCustDrop(true); if (!e.target.value) { setSelectedCust(null); setSelectedPet(null); } }}
+              onFocus={() => setShowCustDrop(true)}
+              placeholder="Rechercher un(e) client(e)…"
+              className="w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none"
+              style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+            />
+            {showCustDrop && customers.length > 0 && (
+              <div className="absolute top-full left-0 right-0 z-10 mt-1 rounded-xl shadow-xl overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+                {customers.map(c => (
+                  <button
+                    key={c.id}
+                    className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-[#F2F2F7] text-left"
+                    style={{ color: "#1C1C1E" }}
+                    onMouseDown={() => selectCustomer(c)}
+                  >
+                    <span className="font-medium">{c.first_name} {c.last_name}</span>
+                    <span className="text-xs ml-auto" style={{ color: "#8E8E93" }}>{c.email}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Pet */}
+          {selectedCust && (
+            <div>
+              <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Animal</label>
+              {pets.length > 0 ? (
+                <div className="flex gap-2 flex-wrap">
+                  {pets.map(p => (
+                    <button
+                      key={p.id}
+                      onClick={() => setSelectedPet(selectedPet?.id === p.id ? null : p)}
+                      className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all"
+                      style={selectedPet?.id === p.id
+                        ? { background: "#5865F2", color: "#FFFFFF" }
+                        : { background: "#F2F2F7", color: "#48484A" }}
+                    >
+                      🐾 {p.name}{p.breed ? ` · ${p.breed}` : ""}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={newPetName}
+                  onChange={e => setNewPetName(e.target.value)}
+                  placeholder="Nom du chien (nouveau)"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none"
+                  style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Service */}
+          <div>
+            <label className="block text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Prestation</label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {SERVICES.map(s => (
+                <button
+                  key={s.value}
+                  onClick={() => setService(service === s.value ? "" : s.value)}
+                  className="rounded-xl px-3 py-2 text-xs font-semibold text-left transition-all"
+                  style={service === s.value
+                    ? { background: "#5865F2", color: "#FFFFFF" }
+                    : { background: "#F2F2F7", color: "#48484A" }}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Notes (optionnel)</label>
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              rows={2}
+              placeholder="Allergies, comportement, demande particulière…"
+              className="w-full rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none"
+              style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+            />
+          </div>
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: "#FFF5F5" }}>
+              <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "#FF3B30" }} />
+              <span className="text-sm" style={{ color: "#FF3B30" }}>{error}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 pb-5 pt-3 flex gap-2" style={{ borderTop: "1px solid #F2F2F7" }}>
+          {mode === "edit" && (
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="rounded-xl p-2.5 transition-colors"
+              style={{ background: "#FFF5F5", color: "#FF3B30" }}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors"
+            style={{ background: "#F2F2F7", color: "#48484A" }}
+          >
+            Annuler
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-colors flex items-center justify-center gap-2"
+            style={{ background: saving ? "#AEAEB2" : "#5865F2" }}
+          >
+            {saving ? (
+              <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+            ) : (
+              <><Check className="h-4 w-4" />{mode === "new" ? "Créer" : "Enregistrer"}</>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
