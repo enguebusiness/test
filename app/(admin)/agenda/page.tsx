@@ -24,7 +24,7 @@ export default async function AgendaPage() {
   if (shop?.shop_type !== "grooming") redirect("/admin/dashboard");
 
   return (
-    <div className="h-full flex flex-col -mx-6 -my-8">
+    <div className="h-full flex flex-col -mx-6 -my-8 min-[900px]:mx-0 min-[900px]:my-0">
       <AgendaView shopName={shop?.name ?? ""} />
     </div>
   );
