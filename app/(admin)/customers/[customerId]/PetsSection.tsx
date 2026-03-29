@@ -76,7 +76,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
     if (!petVisits[petId]) {
       setLoadingVisits((prev) => ({ ...prev, [petId]: true }));
       const res = await fetch(`/api/pets/${petId}/visits`);
-      if (res.ok) setPetVisits((prev) => ({ ...prev, [petId]: await res.json() }));
+      if (res.ok) { const data = await res.json(); setPetVisits((prev) => ({ ...prev, [petId]: data })); }
       setLoadingVisits((prev) => ({ ...prev, [petId]: false }));
     }
   };
