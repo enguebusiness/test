@@ -28,6 +28,7 @@ export interface Database {
           admin_user_id: string | null;
           notes: string | null;
           created_at: string;
+          shop_type: string;
         };
         Insert: {
           id?: string;
@@ -46,6 +47,7 @@ export interface Database {
           admin_user_id?: string | null;
           notes?: string | null;
           created_at?: string;
+          shop_type?: string;
         };
         Update: {
           id?: string;
@@ -64,6 +66,7 @@ export interface Database {
           admin_user_id?: string | null;
           notes?: string | null;
           created_at?: string;
+          shop_type?: string;
         };
         Relationships: [];
       };
@@ -154,6 +157,10 @@ export interface Database {
           store_location: string | null;
           /** Fourchette de dépense optionnelle (migration 014) */
           spend_range: string | null;
+          pet_id: string | null;
+          observed_needs: string[] | null;
+          grooming_notes: string | null;
+          coat_condition: string | null;
           created_at: string;
         };
         Insert: {
@@ -165,6 +172,10 @@ export interface Database {
           added_by?: string | null;
           store_location?: string | null;
           spend_range?: string | null;
+          pet_id?: string | null;
+          observed_needs?: string[] | null;
+          grooming_notes?: string | null;
+          coat_condition?: string | null;
           created_at?: string;
         };
         Update: {
@@ -176,6 +187,10 @@ export interface Database {
           added_by?: string | null;
           store_location?: string | null;
           spend_range?: string | null;
+          pet_id?: string | null;
+          observed_needs?: string[] | null;
+          grooming_notes?: string | null;
+          coat_condition?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -834,6 +849,129 @@ export interface Database {
             referencedColumns: ["id"];
           }
         ];
+      };
+      pets: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string;
+          name: string;
+          breed: string | null;
+          coat_type: string | null;
+          notes: string | null;
+          birth_date: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id: string;
+          name: string;
+          breed?: string | null;
+          coat_type?: string | null;
+          notes?: string | null;
+          birth_date?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          customer_id?: string;
+          name?: string;
+          breed?: string | null;
+          coat_type?: string | null;
+          notes?: string | null;
+          birth_date?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      appointments: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string | null;
+          pet_id: string | null;
+          seller_id: string | null;
+          starts_at: string;
+          ends_at: string;
+          service: string | null;
+          status: string;
+          notes: string | null;
+          visit_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id?: string | null;
+          pet_id?: string | null;
+          seller_id?: string | null;
+          starts_at: string;
+          ends_at: string;
+          service?: string | null;
+          status?: string;
+          notes?: string | null;
+          visit_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          customer_id?: string | null;
+          pet_id?: string | null;
+          seller_id?: string | null;
+          starts_at?: string;
+          ends_at?: string;
+          service?: string | null;
+          status?: string;
+          notes?: string | null;
+          visit_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_products: {
+        Row: {
+          id: string;
+          shop_id: string;
+          name: string;
+          description: string | null;
+          price_cents: number | null;
+          trigger_needs: string[] | null;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          name: string;
+          description?: string | null;
+          price_cents?: number | null;
+          trigger_needs?: string[] | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          name?: string;
+          description?: string | null;
+          price_cents?: number | null;
+          trigger_needs?: string[] | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {

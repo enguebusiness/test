@@ -59,11 +59,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         .from("visits")
         .insert({
           shop_id:     shopId,
-          customer_id: data.customer_id,
+          customer_id: data.customer_id as string,
           pet_id:      data.pet_id ?? null,
           visit_count: nextCount,
           added_by:    addedBy,
-          source:      "in_store",
         })
         .select("id")
         .single();
@@ -72,11 +71,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         // Link visit back to appointment
         await admin.from("appointments").update({ visit_id: visit.id }).eq("id", id);
         // Increment customer visit_count
-        await admin.rpc("increment_visit_count" as any, { cid: data.customer_id, sid: shopId }).catch(() => {
-          admin.from("customers")
-            .update({ visit_count: nextCount, last_visit_at: new Date().toISOString() })
-            .eq("id", data.customer_id!).eq("shop_id", shopId);
-        });
+        try {
+          await (admin as any).rpc("increment_visit_count", { cid: data.customer_id, sid: shopId });
+        } catch {
+          await admin.from("customers")
+            .update({ visit_count: nextCount })
+            .eq("id", data.customer_id as string).eq("shop_id", shopId);
+        }
       }
     } catch (e) {
       console.error("[appointments PATCH] auto-visit error:", e);

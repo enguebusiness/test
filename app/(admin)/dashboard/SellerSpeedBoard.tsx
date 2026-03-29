@@ -78,6 +78,7 @@ interface Product {
   description: string | null;
   price_cents: number | null;
   trigger_needs: string[] | null;
+  active?: boolean;
 }
 
 const GROOMING_NEEDS: { value: string; label: string }[] = [

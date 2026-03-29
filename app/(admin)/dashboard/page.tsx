@@ -37,8 +37,9 @@ export default async function DashboardPage() {
   const shopId = await getShopId();
   if (!shopId) return null;
 
+  const admin = getSupabaseAdminClient();
+
   if (role === "seller") {
-    const admin = getSupabaseAdminClient();
     const { data: shop } = await admin
       .from("shops")
       .select("visit_tags, visit_reward_threshold, shop_type")

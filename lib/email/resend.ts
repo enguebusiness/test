@@ -198,8 +198,8 @@ export async function sendGroomingReengagementEmail(params: {
 
 export async function sendNewBookingEmail(params: {
   to: string; shopName: string; firstName: string; lastName: string | null;
-  petName?: string | null; service?: string | null;
-  dateLabel: string; durationLabel: string; notes?: string | null;
+  petName: string | null; service: string | null;
+  dateLabel: string; durationLabel: string; notes: string | null;
 }) {
   const html = await render(NewBookingEmail(params));
   return getResend().emails.send({
