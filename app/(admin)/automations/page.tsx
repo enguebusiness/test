@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
-import { Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save, Mail, Bell, Scissors, ShoppingBag, Share2 } from "lucide-react";
+import { Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save, Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint } from "lucide-react";
 
 interface ReferralConfig {
   referral_enabled: boolean;
@@ -28,6 +28,9 @@ interface AutomationConfig {
   consumable_delay_days: number;
   consumable_subject: string;
   consumable_message: string;
+  pet_birthday_enabled: boolean;
+  pet_birthday_subject: string;
+  pet_birthday_message: string;
 }
 
 interface Stats {
@@ -54,6 +57,9 @@ const DEFAULT_CONFIG: AutomationConfig = {
   consumable_delay_days: 45,
   consumable_subject: "Il est peut-être temps de racheter votre produit",
   consumable_message: "Bonjour {firstName}, le produit recommandé pour {petName} est peut-être bientôt épuisé. N'hésitez pas à passer nous voir !",
+  pet_birthday_enabled: false,
+  pet_birthday_subject: "Joyeux anniversaire {petName} ! 🐾",
+  pet_birthday_message: "Bonjour {firstName}, aujourd'hui c'est l'anniversaire de {petName} ! Toute l'équipe lui souhaite une belle journée. Un petit cadeau l'attend à sa prochaine séance chez {shopName}.",
 };
 
 const T = {
@@ -128,7 +134,6 @@ export default function AutomationsPage() {
   const [stats, setStats] = useState<Stats>({ inactiveCount: 0, withBirthdateCount: 0, pushSegmentCount: 0 });
   const [shopType, setShopType] = useState<string>("retail");
   const [referral, setReferral] = useState<ReferralConfig>({ referral_enabled: false, referral_referrer_reward: "", referral_referee_reward: "" });
-  const [referralSaved, setReferralSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -149,12 +154,28 @@ export default function AutomationsPage() {
   const handleSave = () => {
     setSaved(false);
     startTransition(async () => {
-      const res = await fetch("/api/admin/automations", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(config),
-      });
-      if (res.ok) setSaved(true);
+      const calls: Promise<Response>[] = [
+        fetch("/api/admin/automations", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(config),
+        }),
+      ];
+      if (shopType === "grooming") {
+        calls.push(
+          fetch("/api/admin/shop-settings", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              referralEnabled: referral.referral_enabled,
+              referralReferrerReward: referral.referral_referrer_reward,
+              referralRefereeReward: referral.referral_referee_reward,
+            }),
+          })
+        );
+      }
+      const results = await Promise.all(calls);
+      if (results.every(r => r.ok)) setSaved(true);
     });
   };
 
@@ -345,7 +366,7 @@ export default function AutomationsPage() {
             icon={<ShoppingBag className="h-5 w-5" />}
             iconBg="#FFF3E0" iconColor="#FF9500"
             title="Rappel consommable produit"
-            description={`Envoyé ${config.consumable_delay_days} jours après l'achat d'un produit recommandé`}
+            description={`Envoyé ${config.consumable_delay_days} jours après la recommandation lors de la séance`}
             enabled={config.consumable_enabled}
             onToggle={(v) => update("consumable_enabled", v)}
           >
@@ -370,6 +391,30 @@ export default function AutomationsPage() {
                 onChange={(v) => update("consumable_subject", v)} />
               <TextareaField label="Message" value={config.consumable_message}
                 onChange={(v) => update("consumable_message", v)} />
+            </div>
+          </AutomationBlock>
+
+          {/* Pet birthday */}
+          <AutomationBlock
+            icon={<PawPrint className="h-5 w-5" />}
+            iconBg="#FFF0F6" iconColor="#EC4899"
+            title="Anniversaire de l'animal"
+            description="Email envoyé le jour J — uniquement si l'animal a moins de 11 ans"
+            enabled={config.pet_birthday_enabled}
+            onToggle={(v) => update("pet_birthday_enabled", v)}
+          >
+            <div className="space-y-4">
+              <InputField label="Objet de l'email" value={config.pet_birthday_subject}
+                onChange={(v) => update("pet_birthday_subject", v)} />
+              <TextareaField label="Message" value={config.pet_birthday_message}
+                onChange={(v) => update("pet_birthday_message", v)} />
+              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
+                Variables disponibles : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
+                {" "}<code>{"{shopName}"}</code>, <code>{"{petAge}"}</code> (âge en années)
+              </div>
+              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
+                Les animaux dont la date de naissance est inconnue ou renseignée il y a plus de 11 ans ne reçoivent pas cet email.
+              </div>
             </div>
           </AutomationBlock>
         </>
@@ -411,23 +456,9 @@ export default function AutomationsPage() {
                 onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
                 placeholder="Ex : 5€ offerts sur le premier toilettage"
               />
-              <button
-                onClick={async () => {
-                  const res = await fetch("/api/admin/shop-settings", {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      referralEnabled: referral.referral_enabled,
-                      referralReferrerReward: referral.referral_referrer_reward,
-                      referralRefereeReward: referral.referral_referee_reward,
-                    }),
-                  });
-                  if (res.ok) { setReferralSaved(true); setTimeout(() => setReferralSaved(false), 2000); }
-                }}
-                className="w-full rounded-xl py-2.5 text-sm font-semibold"
-                style={{ background: referralSaved ? "#E8FAF0" : T.accentLight, color: referralSaved ? "#15803D" : T.accent, border: `1px solid ${referralSaved ? "#BBF7D0" : "#C7CCFF"}` }}>
-                {referralSaved ? "Enregistré ✓" : "Enregistrer"}
-              </button>
+              <p className="text-[11px]" style={{ color: T.textTer }}>
+                Utilisez le bouton <strong>Sauvegarder</strong> en haut pour enregistrer.
+              </p>
             </div>
           )}
         </div>

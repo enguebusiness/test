@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Phone, Check, X, ChevronRight, Clock, Scissors,
   PawPrint, User, CalendarDays, ShoppingBag, Star,
-  AlertCircle, Camera, PackageCheck, Search, UserPlus, LogOut,
+  AlertCircle, Camera, PackageCheck, Search, UserPlus, LogOut, LayoutDashboard,
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -574,9 +574,10 @@ interface GroomingBoardProps {
   shopId: string;
   rewardThreshold: number;
   endowedBonus?: number;
+  isAdminOverride?: boolean;
 }
 
-export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: GroomingBoardProps) {
+export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdminOverride }: GroomingBoardProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -599,6 +600,11 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
     await supabase.auth.signOut();
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/login");
+  };
+
+  const handleSwitchToAdmin = async () => {
+    await fetch("/api/admin/view-mode", { method: "DELETE" });
+    router.refresh();
   };
 
   // Load today's appointments + products
@@ -715,6 +721,17 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0 }: Gro
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {isAdminOverride && (
+              <button
+                onClick={handleSwitchToAdmin}
+                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-bold"
+                style={{ background: "#EEF0FF", color: "#5865F2" }}
+                title="Revenir à la vue gérant"
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                Vue gérant
+              </button>
+            )}
             <button
               onClick={() => router.push("/admin/agenda")}
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold"

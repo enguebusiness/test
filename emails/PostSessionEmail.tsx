@@ -5,7 +5,7 @@ interface PostSessionEmailProps {
   shopName: string;
   petName?: string | null;
   sessionPhotoUrl?: string | null;
-  recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
+  recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
 }
@@ -98,9 +98,16 @@ export function PostSessionEmail({
                       style={{ borderRadius: "8px", objectFit: "cover", flexShrink: 0 }}
                     />
                   )}
-                  <Text style={{ fontSize: "14px", fontWeight: "600", color: "#1C1C1E", margin: 0 }}>
-                    {product.name}
-                  </Text>
+                  <div>
+                    <Text style={{ fontSize: "14px", fontWeight: "600", color: "#1C1C1E", margin: "0 0 2px" }}>
+                      {product.name}
+                    </Text>
+                    {product.description && (
+                      <Text style={{ fontSize: "12px", color: "#8E8E93", margin: 0, lineHeight: "18px" }}>
+                        {product.description}
+                      </Text>
+                    )}
+                  </div>
                 </div>
               ))}
               <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: "12px 0 0" }}>

@@ -1,0 +1,114 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendPetBirthdayEmail } from "@/lib/email/resend";
+
+/**
+ * GET /api/cron/pet-birthday
+ * À appeler une fois par jour (ex : 09:00).
+ * Pour chaque boutique grooming avec pet_birthday_enabled :
+ *   - Trouve les animaux dont l'anniversaire est aujourd'hui
+ *   - Exclut les animaux de plus de 11 ans (risque de décès)
+ *   - N'envoie qu'une fois par an (pet_birthday_email_sent_year)
+ *   - Envoie l'email à la cliente, marque l'année d'envoi
+ */
+export async function GET(request: NextRequest) {
+  const secret = request.headers.get("x-cron-secret");
+  if (secret !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = getSupabaseAdminClient();
+  let totalSent = 0;
+  const errors: string[] = [];
+
+  const now = new Date();
+  const todayMonth = now.getMonth() + 1; // 1–12
+  const todayDay   = now.getDate();      // 1–31
+  const thisYear   = now.getFullYear();
+  const maxAge     = 11; // au-delà, on n'envoie pas (risque que l'animal soit décédé)
+
+  // Récupérer toutes les boutiques grooming actives avec birthday activé
+  const { data: configs } = await admin
+    .from("automation_configs")
+    .select(`
+      shop_id,
+      pet_birthday_subject,
+      pet_birthday_message,
+      shops!inner(id, name, shop_type, active)
+    `)
+    .eq("pet_birthday_enabled", true)
+    .eq("shops.shop_type", "grooming")
+    .eq("shops.active", true);
+
+  if (!configs?.length) return NextResponse.json({ sent: 0 });
+
+  for (const config of configs) {
+    const c = config as any;
+    const shop = c.shops as { id: string; name: string };
+
+    // Trouver les animaux nés aujourd'hui (même jour/mois) et âge < 11 ans
+    // On filtre en JS car EXTRACT n'est pas facilement disponible via client
+    const minBirthYear = thisYear - maxAge; // né après cette année → âge < maxAge
+
+    const { data: pets } = await admin
+      .from("pets")
+      .select(`
+        id,
+        name,
+        birth_date,
+        pet_birthday_email_sent_year,
+        customer:customers(id, first_name, email, opted_in, unsubscribed_at)
+      `)
+      .eq("shop_id", c.shop_id)
+      .not("birth_date", "is", null)
+      .gt("birth_date", `${minBirthYear}-01-01`); // né après minBirthYear → moins de maxAge ans
+
+    if (!pets?.length) continue;
+
+    for (const pet of pets) {
+      const p = pet as any;
+      if (!p.birth_date) continue;
+
+      // Vérifier jour/mois
+      const bdate = new Date(p.birth_date);
+      if (bdate.getMonth() + 1 !== todayMonth || bdate.getDate() !== todayDay) continue;
+
+      // Déjà envoyé cette année ?
+      if (p.pet_birthday_email_sent_year === thisYear) continue;
+
+      const customer = p.customer as {
+        id: string; first_name: string | null; email: string;
+        opted_in: boolean; unsubscribed_at: string | null;
+      } | null;
+
+      if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
+
+      // Calculer l'âge
+      const petAge = thisYear - bdate.getFullYear();
+
+      try {
+        await sendPetBirthdayEmail({
+          to:            customer.email,
+          firstName:     customer.first_name ?? "",
+          shopName:      shop.name,
+          petName:       p.name,
+          petAge,
+          customSubject: c.pet_birthday_subject ?? null,
+          customMessage: c.pet_birthday_message ?? null,
+        });
+
+        // Marquer l'année d'envoi
+        await admin
+          .from("pets")
+          .update({ pet_birthday_email_sent_year: thisYear } as any)
+          .eq("id", p.id);
+
+        totalSent++;
+      } catch (e) {
+        errors.push(`pet ${p.id}: ${e}`);
+      }
+    }
+  }
+
+  return NextResponse.json({ sent: totalSent, errors: errors.length ? errors : undefined });
+}

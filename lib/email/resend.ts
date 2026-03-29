@@ -11,6 +11,7 @@ import { NewBookingEmail } from "@/emails/NewBookingEmail";
 import { BreedReminderEmail } from "@/emails/BreedReminderEmail";
 import { PostSessionEmail } from "@/emails/PostSessionEmail";
 import { ConsumableReminderEmail } from "@/emails/ConsumableReminderEmail";
+import { PetBirthdayEmail } from "@/emails/PetBirthdayEmail";
 
 // Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
 function getResend() {
@@ -235,7 +236,7 @@ export async function sendPostSessionEmail(params: {
   shopName: string;
   petName?: string | null;
   sessionPhotoUrl?: string | null;
-  recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
+  recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
 }) {
@@ -276,6 +277,34 @@ export async function sendConsumableReminderEmail(params: {
     : `Il est peut-être temps de racheter les produits de ${petLabel}`;
 
   const html = await render(ConsumableReminderEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject,
+    html,
+  });
+}
+
+// ─── Grooming: anniversaire animal ───────────────────────────────────────────
+
+export async function sendPetBirthdayEmail(params: {
+  to: string;
+  firstName: string;
+  shopName: string;
+  petName: string;
+  petAge?: number | null;
+  customSubject?: string | null;
+  customMessage?: string | null;
+}) {
+  const subject = params.customSubject
+    ? params.customSubject
+        .replace(/\{firstName\}/g, params.firstName ?? "")
+        .replace(/\{petName\}/g, params.petName)
+        .replace(/\{shopName\}/g, params.shopName)
+        .replace(/\{petAge\}/g, params.petAge != null ? String(params.petAge) : "")
+    : `🎂 Joyeux anniversaire ${params.petName} !`;
+
+  const html = await render(PetBirthdayEmail(params));
   return getResend().emails.send({
     from: buildFrom(params.shopName),
     to: params.to,

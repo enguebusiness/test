@@ -21,6 +21,7 @@ import {
   Award,
   CalendarDays,
   ShoppingBag,
+  Eye,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,11 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
   const handleSwitchShop = async () => {
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/shop-select");
+  };
+
+  const handleSwitchToSeller = async () => {
+    await fetch("/api/admin/view-mode", { method: "POST" });
+    router.refresh();
   };
 
   function isActive(href: string) {
@@ -243,8 +249,17 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
         )}
       </nav>
 
-      {/* Déconnexion */}
-      <div className="px-3 py-3" style={{ borderTop: "1px solid #F2F2F7" }}>
+      {/* Vue vendeuse + Déconnexion */}
+      <div className="px-3 py-3 space-y-1" style={{ borderTop: "1px solid #F2F2F7" }}>
+        {shopType === "grooming" && (
+          <button
+            onClick={handleSwitchToSeller}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
+          >
+            <Eye className="h-4 w-4 shrink-0" />
+            Vue vendeuse
+          </button>
+        )}
         <button
           onClick={handleLogout}
           className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#AEAEB2] hover:text-[#FF3B30] hover:bg-[#FFF5F5] transition-all"

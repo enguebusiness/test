@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
         session_photo_url,
         recommended_product_ids,
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
-        pet:pets(id, name)
+        pet:pets(id, name, breed, coat_type)
       `)
       .eq("shop_id", c.shop_id)
       .eq("status", "completed")
@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
         id: string; first_name: string | null; email: string;
         opted_in: boolean; unsubscribed_at: string | null;
       } | null;
-      const pet = (appt as any).pet as { name: string | null } | null;
+      const pet = (appt as any).pet as { name: string | null; breed: string | null; coat_type: string | null } | null;
 
       // Ne pas envoyer si le client s'est désabonné ou n'a pas opté
       if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
@@ -84,17 +84,40 @@ export async function GET(request: NextRequest) {
       if (productIds.length > 0) {
         const { data: products } = await admin
           .from("shop_products")
-          .select("id, name, photo_url")
+          .select("id, name, photo_url, description")
           .eq("shop_id", c.shop_id)
           .in("id", productIds);
 
         recommendedProducts = (products ?? []).map((p: any) => ({
           name: p.name,
           photoUrl: p.photo_url ?? null,
+          description: p.description ?? null,
         }));
       }
 
       try {
+        // Construire le texte personnalisé pour {recommendations}
+        // Croise race + pelage + description produit pour éviter le générique
+        let recommendationsText = "";
+        if (recommendedProducts.length > 0) {
+          const petContext = [
+            pet?.breed ? `pour les ${pet.breed}` : null,
+            pet?.coat_type ? `(pelage ${pet.coat_type})` : null,
+          ].filter(Boolean).join(" ");
+
+          recommendationsText = recommendedProducts.map(p => {
+            const parts = [p.name];
+            if (p.description) parts.push(p.description);
+            return parts.join(" — ");
+          }).join("\n• ");
+          recommendationsText = (petContext ? `Produits recommandés ${petContext} :\n• ` : "Produits recommandés :\n• ") + recommendationsText;
+        }
+
+        // Remplacer {recommendations} dans le message personnalisé si besoin
+        const customMessage = c.post_session_message
+          ? (c.post_session_message as string).replace(/\{recommendations\}/g, recommendationsText)
+          : null;
+
         await sendPostSessionEmail({
           to:                  customer.email,
           firstName:           customer.first_name ?? "",
@@ -103,7 +126,7 @@ export async function GET(request: NextRequest) {
           sessionPhotoUrl:     (appt as any).session_photo_url ?? null,
           recommendedProducts,
           customSubject:       c.post_session_subject ?? null,
-          customMessage:       c.post_session_message ?? null,
+          customMessage,
         });
 
         // Marquer comme envoyé

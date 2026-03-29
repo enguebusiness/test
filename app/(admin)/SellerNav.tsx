@@ -2,15 +2,16 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, LayoutDashboard } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useSeller } from "@/hooks/useSeller";
 
 interface SellerNavProps {
   shopName: string;
+  isAdminOverride?: boolean;
 }
 
-export function SellerNav({ shopName: _ }: SellerNavProps) {
+export function SellerNav({ shopName: _, isAdminOverride }: SellerNavProps) {
   const router = useRouter();
   const sellerName = useSeller();
 
@@ -20,6 +21,11 @@ export function SellerNav({ shopName: _ }: SellerNavProps) {
     sessionStorage.removeItem("seller_name");
     sessionStorage.removeItem("seller_last_activity");
     router.push("/login");
+  };
+
+  const handleSwitchToAdmin = async () => {
+    await fetch("/api/admin/view-mode", { method: "DELETE" });
+    router.refresh();
   };
 
   return (
@@ -48,8 +54,19 @@ export function SellerNav({ shopName: _ }: SellerNavProps) {
         </div>
       )}
 
-      {/* Déconnexion — droite */}
-      <div className="flex flex-1 justify-end">
+      {/* Actions — droite */}
+      <div className="flex flex-1 items-center justify-end gap-2">
+        {isAdminOverride && (
+          <button
+            onClick={handleSwitchToAdmin}
+            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors"
+            style={{ background: "#EEF0FF", color: "#5865F2" }}
+            title="Revenir à la vue gérant"
+          >
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            Vue gérant
+          </button>
+        )}
         <button
           onClick={handleLogout}
           className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"

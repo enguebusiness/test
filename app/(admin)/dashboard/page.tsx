@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerSpeedBoard } from "./SellerSpeedBoard";
@@ -34,13 +35,17 @@ export default async function DashboardPage() {
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   const role = (user?.app_metadata?.role ?? "seller") as UserRole;
+  const cookieStore = await cookies();
+  const viewOverride = cookieStore.get("view_override")?.value;
+  const effectiveRole: UserRole = role === "admin" && viewOverride === "seller" ? "seller" : role;
+  const isAdminOverride = role === "admin" && effectiveRole === "seller";
 
   const shopId = await getShopId();
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
 
-  if (role === "seller") {
+  if (effectiveRole === "seller") {
     const { data: shop } = await admin
       .from("shops")
       .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
@@ -59,6 +64,7 @@ export default async function DashboardPage() {
           shopId={shopId}
           rewardThreshold={rewardThreshold}
           endowedBonus={endowedBonus}
+          isAdminOverride={isAdminOverride}
         />
       );
     }

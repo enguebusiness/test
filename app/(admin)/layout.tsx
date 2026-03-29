@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { AdminSidebar } from "./AdminSidebar";
@@ -23,6 +24,10 @@ export default async function AdminLayout({
   if (!shopId) redirect("/login?error=no-shop");
 
   const role = (user.app_metadata?.role ?? "seller") as UserRole;
+  const cookieStore = await cookies();
+  const viewOverride = cookieStore.get("view_override")?.value;
+  const effectiveRole: UserRole = role === "admin" && viewOverride === "seller" ? "seller" : role;
+  const isAdminOverride = role === "admin" && effectiveRole === "seller";
   const isMultiShop = Array.isArray(user.app_metadata?.shop_ids) && user.app_metadata.shop_ids.length > 1;
 
   const admin = getSupabaseAdminClient();
@@ -51,7 +56,7 @@ export default async function AdminLayout({
   const pendingDeletions = pendingRes.count ?? 0;
   const pendingPromos = pendingPromosRes.count ?? 0;
 
-  if (role === "admin") {
+  if (effectiveRole === "admin") {
     return (
       <InactivityGuard role={role}>
         <div className="admin-view flex min-h-screen">
@@ -72,7 +77,7 @@ export default async function AdminLayout({
       <div className="seller-view flex h-dvh flex-col overflow-hidden min-[900px]:bg-[#F5F4F0]">
         {/* Nav visible uniquement sur mobile — la tablette n'a pas de nav */}
         <div className="min-[900px]:hidden">
-          <SellerNav shopName={shop.name} />
+          <SellerNav shopName={shop.name} isAdminOverride={isAdminOverride} />
         </div>
         <main className="flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 min-[900px]:p-0">
           <div className="mx-auto flex h-full w-full max-w-lg flex-col min-[900px]:max-w-none">
