@@ -23,6 +23,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (endsAt                 !== undefined) patch.ends_at                  = endsAt;
   if (notes                  !== undefined) patch.notes                    = notes?.trim() || null;
   if (status                 !== undefined) patch.status                   = status;
+  if (status === "completed" || status === "done") patch.completed_at = new Date().toISOString();
   if (sessionPhotoUrl        !== undefined) patch.session_photo_url        = sessionPhotoUrl || null;
   if (recommendedProductIds  !== undefined) patch.recommended_product_ids  = recommendedProductIds ?? [];
 

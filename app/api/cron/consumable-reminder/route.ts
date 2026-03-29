@@ -1,0 +1,121 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendConsumableReminderEmail } from "@/lib/email/resend";
+
+/**
+ * GET /api/cron/consumable-reminder
+ * À appeler chaque matin via Vercel Cron.
+ * Pour chaque boutique grooming avec consumable_enabled :
+ *   - Trouve les RDV terminés il y a ~delay_days avec des produits recommandés
+ *     dont l'email de rappel consommable n'a pas encore été envoyé
+ *   - Envoie le rappel avec la liste des produits
+ *   - Marque consumable_email_sent_at
+ */
+export async function GET(request: NextRequest) {
+  const secret = request.headers.get("x-cron-secret");
+  if (secret !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = getSupabaseAdminClient();
+  let totalSent = 0;
+  const errors: string[] = [];
+
+  // Boutiques grooming actives avec rappel consommable activé
+  const { data: configs } = await admin
+    .from("automation_configs")
+    .select(`
+      shop_id,
+      consumable_delay_days,
+      consumable_subject,
+      consumable_message,
+      shops!inner(id, name, shop_type, active)
+    `)
+    .eq("consumable_enabled", true)
+    .eq("shops.shop_type", "grooming")
+    .eq("shops.active", true);
+
+  if (!configs?.length) return NextResponse.json({ sent: 0 });
+
+  const now = Date.now();
+
+  for (const config of configs) {
+    const shop = (config as any).shops as { id: string; name: string };
+    const delayMs = (config.consumable_delay_days ?? 45) * 86_400_000;
+
+    // Fenêtre ±1 jour autour du délai cible
+    const minCompletedAt = new Date(now - delayMs - 86_400_000).toISOString();
+    const maxCompletedAt = new Date(now - delayMs + 86_400_000).toISOString();
+
+    const { data: appointments } = await admin
+      .from("appointments")
+      .select(`
+        id,
+        customer_id,
+        pet_id,
+        recommended_product_ids,
+        customer:customers(id, first_name, email, opted_in, unsubscribed_at),
+        pet:pets(id, name)
+      `)
+      .eq("shop_id", config.shop_id)
+      .eq("status", "completed")
+      .is("consumable_email_sent_at", null)
+      .not("completed_at", "is", null)
+      .not("recommended_product_ids", "is", null)
+      .gte("completed_at", minCompletedAt)
+      .lte("completed_at", maxCompletedAt);
+
+    if (!appointments?.length) continue;
+
+    for (const appt of appointments) {
+      const productIds: string[] = (appt as any).recommended_product_ids ?? [];
+      // Pas de produits recommandés → skip
+      if (productIds.length === 0) continue;
+
+      const customer = (appt as any).customer as {
+        id: string; first_name: string | null; email: string;
+        opted_in: boolean; unsubscribed_at: string | null;
+      } | null;
+      const pet = (appt as any).pet as { name: string | null } | null;
+
+      if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
+
+      // Résoudre les noms des produits recommandés
+      const { data: products } = await admin
+        .from("shop_products")
+        .select("id, name, photo_url")
+        .eq("shop_id", config.shop_id)
+        .in("id", productIds);
+
+      const recommendedProducts = (products ?? []).map((p: any) => ({
+        name: p.name,
+        photoUrl: p.photo_url ?? null,
+      }));
+
+      if (recommendedProducts.length === 0) continue;
+
+      try {
+        await sendConsumableReminderEmail({
+          to:                  customer.email,
+          firstName:           customer.first_name ?? "",
+          shopName:            shop.name,
+          petName:             pet?.name ?? null,
+          recommendedProducts,
+          customSubject:       config.consumable_subject ?? null,
+          customMessage:       config.consumable_message ?? null,
+        });
+
+        await admin
+          .from("appointments")
+          .update({ consumable_email_sent_at: new Date().toISOString() })
+          .eq("id", appt.id);
+
+        totalSent++;
+      } catch (e) {
+        errors.push(`appt ${appt.id}: ${e}`);
+      }
+    }
+  }
+
+  return NextResponse.json({ sent: totalSent, errors: errors.length ? errors : undefined });
+}

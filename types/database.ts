@@ -913,6 +913,9 @@ export interface Database {
           added_by: string | null;
           session_photo_url: string | null;
           recommended_product_ids: string[];
+          completed_at: string | null;
+          post_session_email_sent_at: string | null;
+          consumable_email_sent_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -931,6 +934,9 @@ export interface Database {
           added_by?: string | null;
           session_photo_url?: string | null;
           recommended_product_ids?: string[];
+          completed_at?: string | null;
+          post_session_email_sent_at?: string | null;
+          consumable_email_sent_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -949,6 +955,9 @@ export interface Database {
           added_by?: string | null;
           session_photo_url?: string | null;
           recommended_product_ids?: string[];
+          completed_at?: string | null;
+          post_session_email_sent_at?: string | null;
+          consumable_email_sent_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };

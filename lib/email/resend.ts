@@ -9,6 +9,8 @@ import { AppointmentReminderEmail } from "@/emails/AppointmentReminderEmail";
 import { GroomingReengagementEmail } from "@/emails/GroomingReengagementEmail";
 import { NewBookingEmail } from "@/emails/NewBookingEmail";
 import { BreedReminderEmail } from "@/emails/BreedReminderEmail";
+import { PostSessionEmail } from "@/emails/PostSessionEmail";
+import { ConsumableReminderEmail } from "@/emails/ConsumableReminderEmail";
 
 // Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
 function getResend() {
@@ -221,6 +223,63 @@ export async function sendBreedReminderEmail(params: {
     from: buildFrom(params.shopName),
     to: params.to,
     subject: `🐾 ${params.pets.length} chien${params.pets.length > 1 ? "s" : ""} à relancer cette semaine — ${params.shopName}`,
+    html,
+  });
+}
+
+// ─── Grooming: compte-rendu post-séance ──────────────────────────────────────
+
+export async function sendPostSessionEmail(params: {
+  to: string;
+  firstName: string;
+  shopName: string;
+  petName?: string | null;
+  sessionPhotoUrl?: string | null;
+  recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
+  customSubject?: string | null;
+  customMessage?: string | null;
+}) {
+  const petLabel = params.petName ?? "votre compagnon";
+  const subject = params.customSubject
+    ? params.customSubject
+        .replace(/\{firstName\}/g, params.firstName ?? "")
+        .replace(/\{petName\}/g, petLabel)
+        .replace(/\{shopName\}/g, params.shopName)
+    : `Compte-rendu de la séance de ${petLabel} chez ${params.shopName}`;
+
+  const html = await render(PostSessionEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject,
+    html,
+  });
+}
+
+// ─── Grooming: rappel consommable ────────────────────────────────────────────
+
+export async function sendConsumableReminderEmail(params: {
+  to: string;
+  firstName: string;
+  shopName: string;
+  petName?: string | null;
+  recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
+  customSubject?: string | null;
+  customMessage?: string | null;
+}) {
+  const petLabel = params.petName ?? "votre compagnon";
+  const subject = params.customSubject
+    ? params.customSubject
+        .replace(/\{firstName\}/g, params.firstName ?? "")
+        .replace(/\{petName\}/g, petLabel)
+        .replace(/\{shopName\}/g, params.shopName)
+    : `Il est peut-être temps de racheter les produits de ${petLabel}`;
+
+  const html = await render(ConsumableReminderEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject,
     html,
   });
 }
