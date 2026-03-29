@@ -57,8 +57,10 @@ export async function GroomingDashboard() {
 
   const now      = new Date();
   const thisMonthStart  = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const nextMonthStart  = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
   const lastMonthStart  = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
   const thisWeekStart   = monday(now).toISOString();
+  const nextWeekStart   = new Date(monday(now).getTime() + 7 * 86_400_000).toISOString();
   const churnThreshold  = new Date(now.getTime() - 63 * 86_400_000).toISOString(); // 9 weeks
 
   const [
@@ -71,14 +73,16 @@ export async function GroomingDashboard() {
   ] = await Promise.all([
     // RDV ce mois
     admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).not("status", "in", '("cancelled")').gte("starts_at", thisMonthStart),
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
+      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
     // RDV mois dernier
     admin.from("appointments").select("id", { count: "exact", head: true })
       .eq("shop_id", shopId).not("status", "in", '("cancelled")')
       .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
-    // RDV cette semaine
+    // RDV cette semaine (lundi → dimanche)
     admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).not("status", "in", '("cancelled")').gte("starts_at", thisWeekStart),
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
+      .gte("starts_at", thisWeekStart).lt("starts_at", nextWeekStart),
     // RDV du jour
     admin.from("appointments")
       .select("id, starts_at, ends_at, service, status, customer:customers(first_name, last_name), pet:pets(name)")
