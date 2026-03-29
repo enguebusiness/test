@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
   const body = await request.json();
-  const { customerId, petId, service, startsAt, endsAt, notes, status = "scheduled" } = body;
+  const { customerId, petId, service, startsAt, endsAt, notes, status = "scheduled", addedBy } = body;
 
   if (!startsAt || !endsAt) {
     return NextResponse.json({ error: "startsAt et endsAt requis" }, { status: 400 });
@@ -97,6 +97,7 @@ export async function POST(request: NextRequest) {
       starts_at:   startsAt,
       ends_at:     endsAt,
       notes:       notes?.trim() || null,
+      added_by:    addedBy || null,
       status,
     })
     .select(`

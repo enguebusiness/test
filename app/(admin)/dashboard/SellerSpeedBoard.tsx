@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays } from "lucide-react";
+import Link from "next/link";
 import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -89,6 +90,91 @@ const GROOMING_NEEDS: { value: string; label: string }[] = [
   { value: "tartre",         label: "Tartre / dents"       },
   { value: "puces_tiques",   label: "Puces / tiques"       },
 ];
+
+interface TodayAppointment {
+  id: string;
+  customer_id: string | null;
+  starts_at: string;
+  status: string;
+  service: string | null;
+  customer: { first_name: string | null; last_name: string | null } | null;
+  pet: { name: string; breed: string | null } | null;
+}
+
+function NewPetModal({ customerId, onClose, onCreated }: {
+  customerId: string;
+  onClose: () => void;
+  onCreated: (pet: Pet) => void;
+}) {
+  const [name, setName]   = useState("");
+  const [breed, setBreed] = useState("");
+  const [notes, setNotes] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = () => {
+    if (!name.trim()) { setError("Le nom est requis"); return; }
+    setError(null);
+    startTransition(async () => {
+      const res = await fetch("/api/pets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId, name: name.trim(), breed: breed.trim() || null, notes: notes.trim() || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Erreur"); return; }
+      onCreated(data);
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+        <div className="flex items-center justify-between pt-1">
+          <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>Ajouter un animal</h2>
+          <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="text-sm" style={{ color: "#8E8E93" }}>Compte créé — ajoutez l'animal pour compléter le dossier.</p>
+        <div className="space-y-3">
+          <input type="text" value={name} autoFocus
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+            placeholder="Nom de l'animal *"
+            className="w-full rounded-2xl px-4 py-4 text-base outline-none placeholder:text-[#AEAEB2]"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+          />
+          <input type="text" value={breed}
+            onChange={(e) => setBreed(e.target.value)}
+            placeholder="Race (optionnel)"
+            className="w-full rounded-2xl px-4 py-4 text-base outline-none placeholder:text-[#AEAEB2]"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+          />
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
+            placeholder="Notes pro : anxieux au séchage, peau sensible… (optionnel)"
+            rows={2}
+            className="w-full resize-none rounded-2xl px-4 py-3.5 text-base outline-none placeholder:text-[#AEAEB2]"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+          />
+        </div>
+        {error && <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}><AlertCircle className="h-4 w-4 shrink-0" />{error}</p>}
+        <div className="flex gap-3">
+          <button onClick={onClose} className="flex-1 rounded-full py-4 text-base font-semibold" style={{ background: "#F2F2F7", color: "#8E8E93" }}>
+            Passer
+          </button>
+          <button onClick={handleSubmit} disabled={isPending}
+            className="flex-1 rounded-full py-4 text-base font-bold disabled:opacity-60"
+            style={{ background: "#5865F2", color: "#FFFFFF" }}
+          >
+            {isPending ? "Enregistrement…" : "Ajouter l'animal"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface SellerSpeedBoardProps {
   shopId: string;
@@ -285,11 +371,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   const [observedNeeds, setObservedNeeds]           = useState<string[]>([]);
   const [suggestedProducts, setSuggestedProducts]   = useState<Product[]>([]);
   const [showSuggestions, setShowSuggestions]       = useState(false);
-  const [groomingNotesVisitId, setGroomingNotesVisitId] = useState<string | null>(null);
-  const [groomingNotes, setGroomingNotes]           = useState("");
-  const [coatCondition, setCoatCondition]           = useState("");
-  const [savingNotes, setSavingNotes]               = useState(false);
   const [successPetName, setSuccessPetName]         = useState<string | null>(null);
+  const [showNewPet, setShowNewPet]                 = useState(false);
+  const [newPetCustomerId, setNewPetCustomerId]     = useState<string | null>(null);
+  const [todayAppointments, setTodayAppointments]   = useState<TodayAppointment[]>([]);
+  const [loadingTodayAppts, setLoadingTodayAppts]   = useState(false);
 
   const sellerName = useSeller();
   const router = useRouter();
@@ -301,6 +387,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   const tabletQRRenewRef                       = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabletQRClaimedRef                     = useRef(false);
   const tabletQRMountedRef                     = useRef(true);
+  // Ref to avoid stale closure in QR polling without adding selectCustomer to effect deps
+  const selectCustomerRef                      = useRef<(id: string) => void>(() => {});
 
   const debounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leftPanelRef   = useRef<HTMLDivElement>(null); // conteneur zone milieu
@@ -336,6 +424,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
     if (petsRes?.ok) setPets(await petsRes.json());
     setLoadingCustomer(false);
   }, [shopType]);
+  // Keep ref in sync so QR polling always calls the latest version
+  selectCustomerRef.current = selectCustomer;
 
   const handleSelectFromSearch = (c: Customer) => { setQuery(formatCustomerName(c)); selectCustomer(c.id); };
 
@@ -369,7 +459,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             tabletQRClaimedRef.current = true;
             clearInterval(tabletQRPollRef.current!);
             setTabletQRStatus("claimed");
-            if (data.customerId) selectCustomer(data.customerId);
+            if (data.customerId) selectCustomerRef.current(data.customerId);
             // Renouveler le QR 3s après le scan
             setTimeout(() => { if (tabletQRMountedRef.current) init(); }, 3000);
           } else if (data.status === "expired") {
@@ -394,7 +484,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       if (tabletQRPollRef.current) clearInterval(tabletQRPollRef.current);
       if (tabletQRRenewRef.current) clearTimeout(tabletQRRenewRef.current);
     };
-  }, [selectCustomer]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tagTree = parseTagTree(visitTags);
 
@@ -433,12 +523,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       setExpandedTagChild(null);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
 
-      // Modal notes de soin (grooming seulement)
+      // Capture nom animal pour le message de succès
       if (shopType === "grooming") {
         const petName = pets.find((p) => p.id === selectedPetId)?.name ?? null;
         setSuccessPetName(petName);
-        setGroomingNotes(""); setCoatCondition("");
-        setGroomingNotesVisitId(newVisitId);
       }
 
       // Suggestions produits (grooming seulement)
@@ -571,6 +659,19 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
     setConfirmRedeemPrize(false);
     if (res.ok) setSelectedSummary((prev) => prev ? { ...prev, activeWheelPrize: null } : prev);
   };
+
+  // Fetch today's appointments for grooming right panel
+  useEffect(() => {
+    if (shopType !== "grooming") return;
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+    const todayEnd   = new Date(); todayEnd.setHours(23, 59, 59, 999);
+    setLoadingTodayAppts(true);
+    fetch(`/api/appointments?from=${encodeURIComponent(todayStart.toISOString())}&to=${encodeURIComponent(todayEnd.toISOString())}`)
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setTodayAppointments(data))
+      .catch(() => {})
+      .finally(() => setLoadingTodayAppts(false));
+  }, [shopType]);
 
   // Init badge depuis localStorage
   useEffect(() => {
@@ -1042,6 +1143,18 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             </div>
           )}
 
+          {/* Notes pro animal — affichées inline à la sélection */}
+          {shopType === "grooming" && selectedPetId && (() => {
+            const n = pets.find(p => p.id === selectedPetId)?.notes;
+            if (!n) return null;
+            return (
+              <div className="flex items-start gap-2 rounded-2xl px-3 py-2.5" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+                <span className="text-sm shrink-0">⚠️</span>
+                <p className="text-sm font-medium" style={{ color: "#92610A" }}>{n}</p>
+              </div>
+            );
+          })()}
+
           {/* Besoins observés — toilettage */}
           {shopType === "grooming" && selectedSummary && (
             <div>
@@ -1193,53 +1306,121 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           boxShadow: "0 4px 32px rgba(0,0,0,0.06)",
         }}>
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 shrink-0" style={{ borderBottom: "1px solid #F2F2F7" }}>
-          <div className="flex items-center gap-2">
-            <QrCode className="h-4 w-4" style={{ color: "#5865F2" }} />
-            <span className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</span>
+        {shopType === "grooming" ? (<>
+          {/* Header — planning du jour */}
+          <div className="flex items-center justify-between px-6 py-4 shrink-0" style={{ borderBottom: "1px solid #F2F2F7" }}>
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-4 w-4" style={{ color: "#5865F2" }} />
+              <span className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Planning du jour</span>
+            </div>
+            <Link href="/admin/agenda" className="text-xs font-medium underline underline-offset-2" style={{ color: "#5865F2" }}>
+              Voir tout
+            </Link>
           </div>
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
-            renouvellement auto
-          </span>
-        </div>
 
-        {/* QR zone — centrée verticalement */}
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
-          {tabletQRStatus === "loading" && (
-            <div className="flex flex-col items-center gap-4">
-              <span className="h-10 w-10 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
-              <p className="text-sm" style={{ color: "#AEAEB2" }}>Génération du QR…</p>
+          {/* Liste des RDV */}
+          <div className="flex-1 overflow-y-auto py-3 px-4 space-y-2">
+            {loadingTodayAppts && (
+              <div className="flex items-center justify-center py-10">
+                <span className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+              </div>
+            )}
+            {!loadingTodayAppts && todayAppointments.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-10 gap-2">
+                <CalendarDays className="h-8 w-8" style={{ color: "#EBEBED" }} />
+                <p className="text-sm" style={{ color: "#AEAEB2" }}>Aucun rendez-vous aujourd'hui</p>
+              </div>
+            )}
+            {!loadingTodayAppts && todayAppointments.map((appt) => {
+              const time = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+              const isDone = appt.status === "completed";
+              const isCancelled = appt.status === "cancelled" || appt.status === "no_show";
+              const clientName = appt.customer
+                ? `${appt.customer.first_name ?? ""} ${appt.customer.last_name ?? ""}`.trim()
+                : "Client inconnu";
+              return (
+                <button
+                  key={appt.id}
+                  onClick={() => appt.customer_id && selectCustomer(appt.customer_id)}
+                  className="w-full text-left rounded-2xl px-4 py-3 transition-all active:scale-[0.98]"
+                  style={{
+                    background: isDone ? "#F8F9FA" : "#FFFFFF",
+                    border: "1px solid #EBEBED",
+                    opacity: isCancelled ? 0.5 : 1,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black tabular-nums" style={{ color: isDone ? "#AEAEB2" : "#5865F2" }}>{time}</span>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      style={isDone
+                        ? { background: "#F2F2F7", color: "#AEAEB2" }
+                        : isCancelled
+                          ? { background: "#FFE5E5", color: "#DC2626" }
+                          : { background: "#EEF0FF", color: "#5865F2" }}
+                    >
+                      {isDone ? "Terminé" : isCancelled ? "Annulé" : "Prévu"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-sm font-semibold truncate" style={{ color: isDone ? "#8E8E93" : "#1C1C1E" }}>
+                    {appt.pet ? appt.pet.name : clientName}
+                  </p>
+                  {appt.pet && (
+                    <p className="text-xs truncate" style={{ color: "#AEAEB2" }}>{clientName}</p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>) : (<>
+          {/* Header — QR scan */}
+          <div className="flex items-center justify-between px-6 py-4 shrink-0" style={{ borderBottom: "1px solid #F2F2F7" }}>
+            <div className="flex items-center gap-2">
+              <QrCode className="h-4 w-4" style={{ color: "#5865F2" }} />
+              <span className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</span>
             </div>
-          )}
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
+              renouvellement auto
+            </span>
+          </div>
 
-          {tabletQRStatus === "ready" && tabletQRUrl && (
-            <div className="flex flex-col items-center gap-4 w-full">
-              <div className="rounded-3xl p-3" style={{ background: "#F8F9FA", border: "1px solid #EBEBED" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={tabletQRUrl} alt="QR code" width={240} height={240} className="rounded-2xl block" />
+          {/* QR zone — centrée verticalement */}
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
+            {tabletQRStatus === "loading" && (
+              <div className="flex flex-col items-center gap-4">
+                <span className="h-10 w-10 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+                <p className="text-sm" style={{ color: "#AEAEB2" }}>Génération du QR…</p>
               </div>
-              <div className="text-center space-y-1">
-                <p className="text-base font-bold" style={{ color: "#1C1C1E" }}>Scannez pour vous identifier</p>
-                <p className="text-sm" style={{ color: "#AEAEB2" }}>Valide 10 min · usage unique</p>
-              </div>
-            </div>
-          )}
+            )}
 
-          {tabletQRStatus === "claimed" && (
-            <div className="flex flex-col items-center gap-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
-                <Check className="h-10 w-10" style={{ color: "#34C759" }} />
+            {tabletQRStatus === "ready" && tabletQRUrl && (
+              <div className="flex flex-col items-center gap-4 w-full">
+                <div className="rounded-3xl p-3" style={{ background: "#F8F9FA", border: "1px solid #EBEBED" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={tabletQRUrl} alt="QR code" width={240} height={240} className="rounded-2xl block" />
+                </div>
+                <div className="text-center space-y-1">
+                  <p className="text-base font-bold" style={{ color: "#1C1C1E" }}>Scannez pour vous identifier</p>
+                  <p className="text-sm" style={{ color: "#AEAEB2" }}>Valide 10 min · usage unique</p>
+                </div>
               </div>
-              <div className="text-center space-y-1">
-                <p className="text-xl font-bold" style={{ color: "#15803D" }}>Cliente connectée !</p>
-                <p className="text-sm" style={{ color: "#AEAEB2" }}>Nouveau QR dans 3s…</p>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
 
-        {/* Footer — vendeur(euse) + déconnexion */}
+            {tabletQRStatus === "claimed" && (
+              <div className="flex flex-col items-center gap-4">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full" style={{ background: "#E8FAF0" }}>
+                  <Check className="h-10 w-10" style={{ color: "#34C759" }} />
+                </div>
+                <div className="text-center space-y-1">
+                  <p className="text-xl font-bold" style={{ color: "#15803D" }}>Cliente connectée !</p>
+                  <p className="text-sm" style={{ color: "#AEAEB2" }}>Nouveau QR dans 3s…</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </>)}
+
+        {/* Footer — vendeur(euse) + déconnexion (commun) */}
         <div className="shrink-0 px-6 py-4 flex items-center justify-between" style={{ borderTop: "1px solid #F2F2F7" }}>
           {sellerName ? (
             <div className="flex items-center gap-2">
@@ -1248,7 +1429,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               </div>
               <div>
                 <p className="text-xs font-semibold leading-none" style={{ color: "#1C1C1E" }}>{sellerName}</p>
-                <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Vendeur(euse)</p>
+                <p className="text-[10px]" style={{ color: "#AEAEB2" }}>{shopType === "grooming" ? "Toiletteur(euse)" : "Vendeur(euse)"}</p>
               </div>
             </div>
           ) : (
@@ -1312,85 +1493,31 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
         </div>
       )}
 
-      {showNewCustomer && <NewCustomerModal shopId={shopId} onClose={() => setShowNewCustomer(false)} onCreated={(id) => { setShowNewCustomer(false); selectCustomer(id); }} />}
-
-      {/* ── Modal notes de soin (toilettage) ────────────────────────────── */}
-      {groomingNotesVisitId && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setGroomingNotesVisitId(null)}>
-          <div
-            className="w-full max-w-lg rounded-t-[32px] p-6 pb-10 space-y-4"
-            style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
-            <div className="flex items-center justify-between pt-1">
-              <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>Notes de soin</h2>
-              <button onClick={() => setGroomingNotesVisitId(null)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>État du poil</p>
-              <div className="flex gap-2">
-                {[
-                  { value: "bon",      label: "Bon",      color: "#34C759" },
-                  { value: "moyen",    label: "Moyen",    color: "#FF9500" },
-                  { value: "mauvais",  label: "Mauvais",  color: "#FF3B30" },
-                  { value: "a_revoir", label: "À revoir", color: "#AF52DE" },
-                ].map(({ value, label, color }) => (
-                  <button key={value}
-                    onClick={() => setCoatCondition(coatCondition === value ? "" : value)}
-                    className="flex-1 rounded-full py-2 text-sm font-semibold transition-all active:scale-95"
-                    style={coatCondition === value
-                      ? { background: color, color: "#FFFFFF", border: `2px solid ${color}` }
-                      : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <textarea
-              value={groomingNotes}
-              onChange={(e) => setGroomingNotes(e.target.value)}
-              placeholder="Notes libres : comportement, traitements, observations…"
-              rows={3}
-              className="w-full resize-none rounded-2xl px-4 py-3 text-sm outline-none placeholder:text-[#AEAEB2]"
-              style={{ background: "#F8F9FA", border: "1px solid #EBEBED", color: "#1C1C1E" }}
-            />
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setGroomingNotesVisitId(null)}
-                className="flex-1 rounded-full py-3.5 text-sm font-semibold"
-                style={{ background: "#F2F2F7", color: "#8E8E93" }}
-              >
-                Passer
-              </button>
-              <button
-                disabled={savingNotes}
-                onClick={async () => {
-                  if (!groomingNotesVisitId) return;
-                  setSavingNotes(true);
-                  await fetch(`/api/visits/${groomingNotesVisitId}`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ grooming_notes: groomingNotes || null, coat_condition: coatCondition || null }),
-                  }).catch(console.error);
-                  setSavingNotes(false);
-                  setGroomingNotesVisitId(null);
-                }}
-                className="flex-1 rounded-full py-3.5 text-sm font-bold transition-all disabled:opacity-60"
-                style={{ background: "#5865F2", color: "#FFFFFF" }}
-              >
-                {savingNotes ? "Enregistrement…" : "Enregistrer"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {showNewCustomer && (
+        <NewCustomerModal
+          shopId={shopId}
+          onClose={() => setShowNewCustomer(false)}
+          onCreated={(id) => {
+            setShowNewCustomer(false);
+            selectCustomer(id);
+            if (shopType === "grooming") { setNewPetCustomerId(id); setShowNewPet(true); }
+          }}
+        />
       )}
+
+      {showNewPet && newPetCustomerId && (
+        <NewPetModal
+          customerId={newPetCustomerId}
+          onClose={() => { setShowNewPet(false); setNewPetCustomerId(null); }}
+          onCreated={(pet) => {
+            setPets(prev => [...prev, pet]);
+            setSelectedPetId(pet.id);
+            setShowNewPet(false);
+            setNewPetCustomerId(null);
+          }}
+        />
+      )}
+
 
       {/* ── Modal suggestions produits (toilettage) ──────────────────────── */}
       {showSuggestions && suggestedProducts.length > 0 && (

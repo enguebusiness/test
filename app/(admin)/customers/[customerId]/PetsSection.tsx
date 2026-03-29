@@ -63,6 +63,27 @@ export function PetsSection({ customerId }: { customerId: string }) {
   const [expandedPetId, setExpandedPetId] = useState<string | null>(null);
   const [petVisits, setPetVisits] = useState<Record<string, GroomingVisit[]>>({});
   const [loadingVisits, setLoadingVisits] = useState<Record<string, boolean>>({});
+  const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
+  const [editingNotesValue, setEditingNotesValue] = useState("");
+  const [savingNotesId, setSavingNotesId] = useState<string | null>(null);
+
+  const handleSaveNotes = async (petId: string) => {
+    setSavingNotesId(petId);
+    try {
+      const res = await fetch(`/api/pets/${petId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes: editingNotesValue.trim() || null }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setPets(prev => prev.map(p => p.id === petId ? { ...p, notes: updated.notes } : p));
+        setEditingNotesId(null);
+      }
+    } finally {
+      setSavingNotesId(null);
+    }
+  };
 
   const fetchPets = async () => {
     const res = await fetch(`/api/pets?customerId=${customerId}`);
@@ -143,9 +164,6 @@ export function PetsSection({ customerId }: { customerId: string }) {
                       </span>
                     )}
                   </div>
-                  {pet.notes && (
-                    <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{pet.notes}</p>
-                  )}
                 </button>
                 <div className="flex items-center gap-1 ml-2 shrink-0">
                   <button onClick={() => togglePetHistory(pet.id)} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
@@ -158,6 +176,46 @@ export function PetsSection({ customerId }: { customerId: string }) {
                   </button>
                 </div>
               </div>
+
+              {/* Notes inline */}
+              {editingNotesId === pet.id ? (
+                <div className="px-4 pb-3 flex items-start gap-2" style={{ borderTop: `1px solid ${T.border}` }}>
+                  <textarea
+                    autoFocus
+                    value={editingNotesValue}
+                    onChange={e => setEditingNotesValue(e.target.value)}
+                    rows={2}
+                    placeholder="Allergies, comportement, sensibilités…"
+                    className="flex-1 rounded-xl px-3 py-2 text-xs resize-none focus:outline-none mt-3"
+                    style={{ background: T.bg, color: T.text, border: "none" }}
+                  />
+                  <div className="flex flex-col gap-1 mt-3 shrink-0">
+                    <button
+                      onClick={() => handleSaveNotes(pet.id)}
+                      disabled={savingNotesId === pet.id}
+                      className="rounded-lg p-1.5 transition-colors"
+                      style={{ background: T.accentL, color: T.accent }}
+                    >
+                      {savingNotesId === pet.id
+                        ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent block" style={{ borderColor: T.accent, borderTopColor: "transparent" }} />
+                        : <Check className="h-3.5 w-3.5" />}
+                    </button>
+                    <button onClick={() => setEditingNotesId(null)} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+                      <X className="h-3.5 w-3.5" style={{ color: T.textTer }} />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => { setEditingNotesId(pet.id); setEditingNotesValue(pet.notes ?? ""); }}
+                  className="w-full text-left px-4 pb-3 flex items-center gap-1.5"
+                >
+                  {pet.notes
+                    ? <p className="text-xs truncate flex-1" style={{ color: T.textTer }}>{pet.notes}</p>
+                    : <p className="text-xs flex-1" style={{ color: T.textQ }}>+ Ajouter une note professionnelle</p>}
+                  <Pencil className="h-3 w-3 shrink-0 opacity-40" style={{ color: T.textTer }} />
+                </button>
+              )}
 
               {/* Historique de soins */}
               {isExpanded && (

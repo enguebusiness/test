@@ -53,8 +53,17 @@ interface Appointment {
   ends_at:     string;
   status:      string;
   notes:       string | null;
+  added_by:    string | null;
   customer?:   Customer | null;
   pet?:        Pet | null;
+}
+
+const VENDOR_PALETTE = ["#5865F2","#22C55E","#FF9500","#AF52DE","#FF3B30","#0EA5E9","#F59E0B","#10B981"];
+function vendorColor(name: string | null | undefined): string | null {
+  if (!name) return null;
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+  return VENDOR_PALETTE[Math.abs(h) % VENDOR_PALETTE.length];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -222,6 +231,7 @@ export function AgendaView({ shopName }: { shopName: string }) {
 
   function AppointmentCard({ appt }: { appt: Appointment }) {
     const style  = STATUS_STYLE[appt.status] ?? STATUS_STYLE.scheduled;
+    const vColor = vendorColor(appt.added_by);
     const top    = apptTopPx(appt);
     const isResizingThis = resizing?.apptId === appt.id;
     const endMin = isResizingThis && resizeEndMin !== null ? resizeEndMin : null;
@@ -249,6 +259,9 @@ export function AgendaView({ shopName }: { shopName: string }) {
         }}
         onClick={(e) => { if (!resizing) { e.stopPropagation(); setModal({ mode: "edit", appt }); } }}
       >
+        {vColor && (
+          <div style={{ position: "absolute", top: 0, right: 0, width: 6, height: "100%", background: vColor, opacity: 0.35, borderRadius: "0 10px 10px 0" }} />
+        )}
         <div className="p-1.5 flex flex-col gap-0.5" style={{ paddingBottom: 14 }}>
           <span className="text-[11px] font-bold truncate leading-tight" style={{ color: style.text }}>
             {shortName(appt.customer)}
@@ -529,6 +542,7 @@ function AppointmentModal({
         if (pr.ok) { const p = await pr.json(); petId = p.id; }
       }
 
+      const addedBy = typeof sessionStorage !== "undefined" ? (sessionStorage.getItem("seller_name") ?? undefined) : undefined;
       const url    = mode === "new" ? "/api/appointments" : `/api/appointments/${appt!.id}`;
       const method = mode === "new" ? "POST" : "PATCH";
       const res = await fetch(url, {
@@ -542,6 +556,7 @@ function AppointmentModal({
           endsAt:   endsAt.toISOString(),
           notes:    notes || null,
           status,
+          addedBy,
         }),
       });
       if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }
