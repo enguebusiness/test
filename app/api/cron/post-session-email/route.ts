@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
 
       // Résoudre les noms des produits recommandés
       const productIds: string[] = (appt as any).recommended_product_ids ?? [];
-      let recommendedProducts: Array<{ name: string; photoUrl?: string | null }> = [];
+      let recommendedProducts: Array<{ name: string; photoUrl?: string | null; description?: string | null }> = [];
 
       if (productIds.length > 0) {
         const { data: products } = await admin
