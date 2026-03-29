@@ -55,13 +55,30 @@ export async function GroomingDashboard() {
   if (!shopId) return null;
   const admin = getSupabaseAdminClient();
 
-  const now      = new Date();
-  const thisMonthStart  = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  const nextMonthStart  = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
-  const lastMonthStart  = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
-  const thisWeekStart   = monday(now).toISOString();
-  const nextWeekStart   = new Date(monday(now).getTime() + 7 * 86_400_000).toISOString();
-  const churnThreshold  = new Date(now.getTime() - 63 * 86_400_000).toISOString(); // 9 weeks
+  // Le serveur tourne en UTC — on ramène l'heure courante en heure Paris (UTC+2)
+  const TZ_OFFSET_MS    = 2 * 3_600_000; // UTC+2
+  const nowUTC          = new Date();
+  const nowParis        = new Date(nowUTC.getTime() + TZ_OFFSET_MS);
+
+  // Helpers : construire des bornes en heure Paris puis les convertir en UTC pour Supabase
+  const parisDateUTC = (y: number, m: number, d: number) =>
+    new Date(Date.UTC(y, m, d) - TZ_OFFSET_MS);
+
+  const py = nowParis.getUTCFullYear();
+  const pm = nowParis.getUTCMonth();
+  const pd = nowParis.getUTCDate();
+
+  const thisMonthStart  = parisDateUTC(py, pm, 1).toISOString();
+  const nextMonthStart  = parisDateUTC(py, pm + 1, 1).toISOString();
+  const lastMonthStart  = parisDateUTC(py, pm - 1, 1).toISOString();
+  const parisWeekday    = nowParis.getUTCDay(); // 0=Dim … sur serveur UTC, UTC = Paris
+  const mondayOffset    = parisWeekday === 0 ? -6 : 1 - parisWeekday;
+  const thisWeekStart   = parisDateUTC(py, pm, pd + mondayOffset).toISOString();
+  const nextWeekStart   = parisDateUTC(py, pm, pd + mondayOffset + 7).toISOString();
+  const churnThreshold  = new Date(nowUTC.getTime() - 63 * 86_400_000).toISOString();
+  const todayStart      = parisDateUTC(py, pm, pd).toISOString();
+  const todayEnd        = parisDateUTC(py, pm, pd + 1).toISOString();
+  const now             = nowParis; // pour le rendu (date affichée)
 
   const [
     rdvThisMonthRes,
@@ -88,8 +105,8 @@ export async function GroomingDashboard() {
       .select("id, starts_at, ends_at, service, status, customer:customers(first_name, last_name), pet:pets(name)")
       .eq("shop_id", shopId)
       .not("status", "in", '("cancelled")')
-      .gte("starts_at", new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString())
-      .lt("starts_at", new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString())
+      .gte("starts_at", todayStart)
+      .lt("starts_at", todayEnd)
       .order("starts_at"),
     // Chiens à risque de churn (pas vus depuis > 63 jours, pas de RDV futur)
     admin.from("customers")
