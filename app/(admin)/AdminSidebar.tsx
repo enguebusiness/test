@@ -20,6 +20,7 @@ import {
   Bot,
   Award,
   CalendarDays,
+  ShoppingBag,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -189,56 +190,56 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
 
       {/* Navigation groupée */}
       <nav className="flex flex-1 flex-col px-3 py-3 gap-0">
-        {/* Agenda — toilettage uniquement */}
-        {shopType === "grooming" && (
-          <div className="mb-1">
-            <NavLink href="/admin/agenda" label="Agenda" icon={CalendarDays} />
+        {shopType === "grooming" ? (
+          /* ── Nav toilettage : 5 liens essentiels uniquement ── */
+          <div className="flex flex-col gap-0.5">
+            <NavLink href="/admin/dashboard"  label="Accueil"   icon={Home}        />
+            <NavLink href="/admin/agenda"     label="Agenda"    icon={CalendarDays} />
+            <NavLink href="/admin/customers"  label="Clientes"  icon={Users}       />
+            <NavLink href="/admin/products"   label="Produits"  icon={ShoppingBag} />
+            <NavLink href="/admin/settings"   label="Réglages"  icon={Settings}    />
           </div>
-        )}
-        {navGroups.map((group, gi) => (
-          <div key={gi}>
-            {/* Séparateur + titre de section */}
-            {group.section && (
-              <div className="mt-3 mb-1 px-3">
-                <p
-                  className="text-[9px] font-bold uppercase tracking-widest"
-                  style={{ color: "#C7C7CC" }}
-                >
-                  {group.section}
-                </p>
+        ) : (
+          /* ── Nav retail : tous les liens ── */
+          <>
+            {navGroups.map((group, gi) => (
+              <div key={gi}>
+                {group.section && (
+                  <div className="mt-3 mb-1 px-3">
+                    <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#C7C7CC" }}>
+                      {group.section}
+                    </p>
+                  </div>
+                )}
+                <div className="flex flex-col gap-0.5">
+                  {group.items.map((item) => (
+                    <NavLink key={item.href} {...item} />
+                  ))}
+                </div>
               </div>
-            )}
-            <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => (
-                <NavLink key={item.href} {...item} />
-              ))}
+            ))}
+            <div className="mt-0.5">
+              <BadgeLink
+                href="/admin/custom-promos"
+                label="Cadeaux sur-mesure"
+                icon={Gift}
+                count={pendingPromos}
+                badgeBg="#FFF3E0"
+                badgeColor="#FF9500"
+              />
             </div>
-          </div>
-        ))}
-
-        {/* Récompenses personnalisées (avec badge) — section Récompenser */}
-        <div className="mt-0.5">
-          <BadgeLink
-            href="/admin/custom-promos"
-            label="Cadeaux sur-mesure"
-            icon={Gift}
-            count={pendingPromos}
-            badgeBg="#FFF3E0"
-            badgeColor="#FF9500"
-          />
-        </div>
-
-        {/* Demandes de suppression (avec badge) — section Gérer */}
-        <div className="mt-0.5">
-          <BadgeLink
-            href="/admin/deletion-requests"
-            label="Suppressions"
-            icon={Trash2}
-            count={pendingDeletions}
-            badgeBg="#FFE5E5"
-            badgeColor="#FF3B30"
-          />
-        </div>
+            <div className="mt-0.5">
+              <BadgeLink
+                href="/admin/deletion-requests"
+                label="Suppressions"
+                icon={Trash2}
+                count={pendingDeletions}
+                badgeBg="#FFE5E5"
+                badgeColor="#FF3B30"
+              />
+            </div>
+          </>
+        )}
       </nav>
 
       {/* Déconnexion */}

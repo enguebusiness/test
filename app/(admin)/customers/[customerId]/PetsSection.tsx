@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, X, Check } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp } from "lucide-react";
 
 interface Pet {
   id: string;
@@ -11,6 +11,31 @@ interface Pet {
   notes: string | null;
   birth_date: string | null;
 }
+
+interface GroomingVisit {
+  id: string;
+  created_at: string;
+  grooming_notes: string | null;
+  coat_condition: string | null;
+  observed_needs: string[] | null;
+  added_by: string | null;
+}
+
+const COAT_CONDITION_LABELS: Record<string, { label: string; color: string }> = {
+  bon:      { label: "Bon",      color: "#34C759" },
+  moyen:    { label: "Moyen",    color: "#FF9500" },
+  mauvais:  { label: "Mauvais",  color: "#FF3B30" },
+  a_revoir: { label: "À revoir", color: "#AF52DE" },
+};
+
+const NEED_LABELS: Record<string, string> = {
+  noeuds:          "Nœuds",
+  coussinets_secs: "Coussinets secs",
+  odeur:           "Mauvaise odeur",
+  oreilles:        "Oreilles",
+  tartre:          "Tartre",
+  puces_tiques:    "Puces/tiques",
+};
 
 const COAT_TYPES = [
   { value: "court",      label: "Court" },
@@ -32,14 +57,28 @@ const T = {
 };
 
 export function PetsSection({ customerId }: { customerId: string }) {
-  const [pets, setPets]       = useState<Pet[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<Pet | "new" | null>(null);
+  const [pets, setPets]         = useState<Pet[]>([]);
+  const [loading, setLoading]   = useState(true);
+  const [editing, setEditing]   = useState<Pet | "new" | null>(null);
+  const [expandedPetId, setExpandedPetId] = useState<string | null>(null);
+  const [petVisits, setPetVisits] = useState<Record<string, GroomingVisit[]>>({});
+  const [loadingVisits, setLoadingVisits] = useState<Record<string, boolean>>({});
 
   const fetchPets = async () => {
     const res = await fetch(`/api/pets?customerId=${customerId}`);
     if (res.ok) setPets(await res.json());
     setLoading(false);
+  };
+
+  const togglePetHistory = async (petId: string) => {
+    if (expandedPetId === petId) { setExpandedPetId(null); return; }
+    setExpandedPetId(petId);
+    if (!petVisits[petId]) {
+      setLoadingVisits((prev) => ({ ...prev, [petId]: true }));
+      const res = await fetch(`/api/pets/${petId}/visits`);
+      if (res.ok) setPetVisits((prev) => ({ ...prev, [petId]: await res.json() }));
+      setLoadingVisits((prev) => ({ ...prev, [petId]: false }));
+    }
   };
 
   useEffect(() => { fetchPets(); }, [customerId]);
@@ -83,39 +122,91 @@ export function PetsSection({ customerId }: { customerId: string }) {
       )}
 
       <div className="space-y-2">
-        {pets.map(pet => (
-          <div
-            key={pet.id}
-            className="flex items-center justify-between rounded-2xl px-4 py-3"
-            style={{ background: "#FFFFFF", border: `1px solid ${T.border}` }}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-base">🐾</span>
-                <span className="text-sm font-bold" style={{ color: T.text }}>{pet.name}</span>
-                {pet.breed && (
-                  <span className="text-xs rounded-full px-2 py-0.5" style={{ background: T.bg, color: T.textSec }}>
-                    {pet.breed}
-                  </span>
-                )}
-                {pet.coat_type && (
-                  <span className="text-xs rounded-full px-2 py-0.5" style={{ background: T.accentL, color: T.accent }}>
-                    {COAT_TYPES.find(c => c.value === pet.coat_type)?.label ?? pet.coat_type}
-                  </span>
-                )}
+        {pets.map(pet => {
+          const isExpanded = expandedPetId === pet.id;
+          const visits = petVisits[pet.id] ?? [];
+          return (
+            <div key={pet.id} className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${T.border}` }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ background: "#FFFFFF" }}>
+                <button className="flex-1 min-w-0 text-left" onClick={() => togglePetHistory(pet.id)}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">🐾</span>
+                    <span className="text-sm font-bold" style={{ color: T.text }}>{pet.name}</span>
+                    {pet.breed && (
+                      <span className="text-xs rounded-full px-2 py-0.5" style={{ background: T.bg, color: T.textSec }}>
+                        {pet.breed}
+                      </span>
+                    )}
+                    {pet.coat_type && (
+                      <span className="text-xs rounded-full px-2 py-0.5" style={{ background: T.accentL, color: T.accent }}>
+                        {COAT_TYPES.find(c => c.value === pet.coat_type)?.label ?? pet.coat_type}
+                      </span>
+                    )}
+                  </div>
+                  {pet.notes && (
+                    <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{pet.notes}</p>
+                  )}
+                </button>
+                <div className="flex items-center gap-1 ml-2 shrink-0">
+                  <button onClick={() => togglePetHistory(pet.id)} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+                    {isExpanded
+                      ? <ChevronUp className="h-3.5 w-3.5" style={{ color: T.accent }} />
+                      : <ChevronDown className="h-3.5 w-3.5" style={{ color: T.textTer }} />}
+                  </button>
+                  <button onClick={() => setEditing(pet)} className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors">
+                    <Pencil className="h-3.5 w-3.5" style={{ color: T.textTer }} />
+                  </button>
+                </div>
               </div>
-              {pet.notes && (
-                <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{pet.notes}</p>
+
+              {/* Historique de soins */}
+              {isExpanded && (
+                <div style={{ borderTop: `1px solid ${T.border}`, background: T.bg }}>
+                  {loadingVisits[pet.id] && (
+                    <div className="flex items-center justify-center py-4">
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: T.border, borderTopColor: T.accent }} />
+                    </div>
+                  )}
+                  {!loadingVisits[pet.id] && visits.length === 0 && (
+                    <p className="px-4 py-3 text-xs" style={{ color: T.textQ }}>Aucune séance enregistrée.</p>
+                  )}
+                  {!loadingVisits[pet.id] && visits.map((v, i) => {
+                    const cc = v.coat_condition ? COAT_CONDITION_LABELS[v.coat_condition] : null;
+                    return (
+                      <div key={v.id} className="px-4 py-3" style={i > 0 ? { borderTop: `1px solid ${T.border}` } : undefined}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-semibold" style={{ color: T.text }}>
+                            {new Date(v.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
+                          </span>
+                          {cc && (
+                            <span className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ background: cc.color + "22", color: cc.color }}>
+                              {cc.label}
+                            </span>
+                          )}
+                        </div>
+                        {v.observed_needs && v.observed_needs.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mb-1">
+                            {v.observed_needs.map((n) => (
+                              <span key={n} className="text-[10px] rounded-full px-1.5 py-0.5" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+                                {NEED_LABELS[n] ?? n}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {v.grooming_notes && (
+                          <p className="text-xs" style={{ color: T.textSec }}>{v.grooming_notes}</p>
+                        )}
+                        {v.added_by && (
+                          <p className="text-[10px] mt-0.5" style={{ color: T.textQ }}>par {v.added_by}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
-            <button
-              onClick={() => setEditing(pet)}
-              className="rounded-lg p-1.5 hover:bg-[#F2F2F7] transition-colors ml-2"
-            >
-              <Pencil className="h-3.5 w-3.5" style={{ color: T.textTer }} />
-            </button>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {editing !== null && (

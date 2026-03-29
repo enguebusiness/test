@@ -1,0 +1,235 @@
+import { getShopId } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { CalendarDays, TrendingUp, TrendingDown, Minus, Users, AlertTriangle, Clock } from "lucide-react";
+
+// ─── Design tokens ────────────────────────────────────────────────────────────
+const T = {
+  bg:        "#F2F2F7",
+  surface:   "#FFFFFF",
+  border:    "#E5E5EA",
+  text:      "#1C1C1E",
+  textSec:   "#48484A",
+  textTer:   "#8E8E93",
+  textQ:     "#AEAEB2",
+  accent:    "#5865F2",
+  accentL:   "#EEF0FF",
+  radius:    "24px",
+  radiusSm:  "12px",
+};
+
+function monday(d: Date): Date {
+  const day = d.getDay(); // 0=Sun
+  const diff = (day === 0 ? -6 : 1 - day);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+}
+
+function KpiCard({ label, value, sub, trend, icon }: {
+  label: string; value: string | number; sub?: string;
+  trend?: "up" | "down" | "neutral"; icon: React.ReactNode;
+}) {
+  const TrendIcon = trend === "up" ? TrendingUp : trend === "down" ? TrendingDown : Minus;
+  const trendColor = trend === "up" ? "#34C759" : trend === "down" ? "#FF3B30" : T.textQ;
+  return (
+    <div className="bento-card p-5">
+      <div className="flex items-start justify-between mb-3">
+        <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textTer }}>{label}</p>
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: T.accentL }}>
+          <span style={{ color: T.accent }}>{icon}</span>
+        </div>
+      </div>
+      <p className="text-3xl font-black tabular-nums leading-none" style={{ color: T.text }}>{value}</p>
+      {sub && (
+        <div className="mt-2 flex items-center gap-1">
+          {trend && <TrendIcon className="h-3 w-3 shrink-0" style={{ color: trendColor }} />}
+          <p className="text-[11px] leading-tight" style={{ color: trend ? trendColor : T.textQ }}>{sub}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main ─────────────────────────────────────────────────────────────────────
+
+export async function GroomingDashboard() {
+  const shopId = await getShopId();
+  if (!shopId) return null;
+  const admin = getSupabaseAdminClient();
+
+  const now      = new Date();
+  const thisMonthStart  = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const lastMonthStart  = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
+  const thisWeekStart   = monday(now).toISOString();
+  const churnThreshold  = new Date(now.getTime() - 63 * 86_400_000).toISOString(); // 9 weeks
+
+  const [
+    rdvThisMonthRes,
+    rdvLastMonthRes,
+    rdvThisWeekRes,
+    todayApptRes,
+    churnPetsRes,
+    newCustomersRes,
+  ] = await Promise.all([
+    // RDV ce mois
+    admin.from("appointments").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")').gte("starts_at", thisMonthStart),
+    // RDV mois dernier
+    admin.from("appointments").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
+      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
+    // RDV cette semaine
+    admin.from("appointments").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")').gte("starts_at", thisWeekStart),
+    // RDV du jour
+    admin.from("appointments")
+      .select("id, starts_at, ends_at, service, status, customer:customers(first_name, last_name), pet:pets(name)")
+      .eq("shop_id", shopId)
+      .not("status", "in", '("cancelled")')
+      .gte("starts_at", new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString())
+      .lt("starts_at", new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString())
+      .order("starts_at"),
+    // Chiens à risque de churn (pas vus depuis > 63 jours, pas de RDV futur)
+    admin.from("customers")
+      .select("id, first_name, last_name, last_visit_at")
+      .eq("shop_id", shopId)
+      .not("last_visit_at", "is", null)
+      .lt("last_visit_at", churnThreshold)
+      .order("last_visit_at", { ascending: true })
+      .limit(10),
+    // Nouveaux clients ce mois
+    admin.from("customers").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).gte("created_at", thisMonthStart),
+  ]);
+
+  const rdvThisMonth  = rdvThisMonthRes.count ?? 0;
+  const rdvLastMonth  = rdvLastMonthRes.count ?? 0;
+  const rdvThisWeek   = rdvThisWeekRes.count ?? 0;
+  const newCustomers  = newCustomersRes.count ?? 0;
+  const todayAppts    = (todayApptRes.data ?? []) as any[];
+  const churnCustomers = (churnPetsRes.data ?? []) as any[];
+
+  const rdvTrend = rdvLastMonth === 0 ? "neutral"
+    : rdvThisMonth > rdvLastMonth ? "up"
+    : rdvThisMonth < rdvLastMonth ? "down"
+    : "neutral";
+  const rdvDiff = rdvLastMonth > 0
+    ? `${rdvThisMonth > rdvLastMonth ? "+" : ""}${rdvThisMonth - rdvLastMonth} vs mois dernier`
+    : "vs mois dernier";
+
+  const SERVICES: Record<string, string> = {
+    toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
+    bain_seul: "Bain seul", coupe_seule: "Coupe seule",
+    griffes: "Griffes", autre: "Prestation",
+  };
+
+  const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
+    scheduled:  { bg: "#EEF0FF", color: "#5865F2", label: "Prévu"    },
+    confirmed:  { bg: "#E8FAF0", color: "#34C759", label: "Confirmé" },
+    done:       { bg: "#F2F2F7", color: "#8E8E93", label: "Terminé"  },
+    no_show:    { bg: "#FFE5E5", color: "#FF3B30", label: "Absent"   },
+  };
+
+  return (
+    <div className="space-y-6 p-6">
+      <div>
+        <h1 className="text-2xl font-black" style={{ color: T.text, letterSpacing: "-0.02em" }}>Tableau de bord</h1>
+        <p className="text-sm mt-0.5" style={{ color: T.textTer }}>
+          {now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+        </p>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard
+          label="RDV ce mois" value={rdvThisMonth}
+          sub={rdvDiff} trend={rdvTrend as "up" | "down" | "neutral"}
+          icon={<CalendarDays className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="RDV cette semaine" value={rdvThisWeek}
+          icon={<Clock className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Nouveaux clients" value={newCustomers}
+          sub="ce mois-ci"
+          icon={<Users className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="À relancer" value={churnCustomers.length}
+          sub="absents depuis 9+ semaines"
+          trend={churnCustomers.length > 0 ? "down" : "neutral"}
+          icon={<AlertTriangle className="h-4 w-4" />}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        {/* Planning du jour */}
+        <div className="bento-card p-5 lg:col-span-3">
+          <p className="text-[10px] font-semibold uppercase tracking-widest mb-4" style={{ color: T.textTer }}>
+            Planning aujourd'hui
+          </p>
+          {todayAppts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 gap-2">
+              <CalendarDays className="h-8 w-8" style={{ color: T.border }} />
+              <p className="text-sm" style={{ color: T.textQ }}>Aucun rendez-vous aujourd'hui</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {todayAppts.map((appt) => {
+                const statusStyle = STATUS_STYLE[appt.status] ?? STATUS_STYLE.scheduled;
+                const time = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+                const name = [appt.customer?.first_name, appt.customer?.last_name].filter(Boolean).join(" ") || "Client";
+                return (
+                  <div key={appt.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5" style={{ background: T.bg }}>
+                    <span className="text-sm font-black tabular-nums w-12 shrink-0" style={{ color: T.accent }}>{time}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{name}</p>
+                      {appt.pet?.name && (
+                        <p className="text-xs truncate" style={{ color: T.textTer }}>
+                          🐾 {appt.pet.name}{appt.service ? ` · ${SERVICES[appt.service] ?? appt.service}` : ""}
+                        </p>
+                      )}
+                    </div>
+                    <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: statusStyle.bg, color: statusStyle.color }}>
+                      {statusStyle.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Clients à relancer */}
+        <div className="bento-card p-5 lg:col-span-2">
+          <p className="text-[10px] font-semibold uppercase tracking-widest mb-4" style={{ color: T.textTer }}>
+            Clients à relancer
+          </p>
+          {churnCustomers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 gap-2">
+              <TrendingUp className="h-8 w-8" style={{ color: "#34C759" }} />
+              <p className="text-sm" style={{ color: T.textQ }}>Tout le monde est à jour !</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {churnCustomers.map((c: any) => {
+                const daysAgo = Math.floor((Date.now() - new Date(c.last_visit_at).getTime()) / 86_400_000);
+                return (
+                  <div key={c.id} className="flex items-center justify-between rounded-xl px-3 py-2" style={{ background: T.bg }}>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate" style={{ color: T.text }}>
+                        {[c.first_name, c.last_name].filter(Boolean).join(" ") || "Client"}
+                      </p>
+                    </div>
+                    <span className="shrink-0 ml-2 text-xs font-bold rounded-full px-2 py-0.5" style={{ background: "#FFE5E5", color: "#FF3B30" }}>
+                      {daysAgo}j
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

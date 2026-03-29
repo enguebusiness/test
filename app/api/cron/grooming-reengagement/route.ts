@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendGroomingReengagementEmail } from "@/lib/email/resend";
+
+/**
+ * GET /api/cron/grooming-reengagement
+ * À appeler chaque matin via Vercel Cron ou cron externe.
+ * Relance les clientes grooming absentes depuis ~30j ou ~45j (±3j pour éviter les doublons).
+ */
+export async function GET(request: NextRequest) {
+  const secret = request.headers.get("x-cron-secret");
+  if (secret !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = getSupabaseAdminClient();
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+
+  // Récupérer toutes les boutiques grooming actives
+  const { data: shops } = await admin
+    .from("shops")
+    .select("id, name, slug")
+    .eq("shop_type", "grooming")
+    .eq("active", true);
+
+  if (!shops?.length) return NextResponse.json({ sent: 0 });
+
+  let totalSent = 0;
+  const errors: string[] = [];
+
+  const now = Date.now();
+  // Fenêtres cibles : 28-32j (≈30j) et 43-47j (≈45j)
+  const WINDOWS = [
+    { min: 28, max: 32, days: 30 },
+    { min: 43, max: 47, days: 45 },
+  ];
+
+  for (const shop of shops) {
+    for (const window of WINDOWS) {
+      const minDate = new Date(now - window.max * 86_400_000).toISOString();
+      const maxDate = new Date(now - window.min * 86_400_000).toISOString();
+
+      // Clients dont la dernière visite tombe dans la fenêtre
+      const { data: customers } = await admin
+        .from("customers")
+        .select("id, first_name, email, last_visit_at, unsubscribed_at")
+        .eq("shop_id", shop.id)
+        .eq("opted_in", true)
+        .is("unsubscribed_at", null)
+        .not("last_visit_at", "is", null)
+        .gte("last_visit_at", minDate)
+        .lte("last_visit_at", maxDate);
+
+      if (!customers?.length) continue;
+
+      for (const customer of customers) {
+        // Vérifier qu'on n'a pas déjà un RDV futur pour ce client
+        const { count: futureAppts } = await admin
+          .from("appointments")
+          .select("id", { count: "exact", head: true })
+          .eq("shop_id", shop.id)
+          .eq("customer_id", customer.id)
+          .gte("starts_at", new Date().toISOString())
+          .not("status", "in", '("cancelled","no_show")');
+
+        if (futureAppts && futureAppts > 0) continue;
+
+        // Récupérer le dernier animal du client
+        const { data: pet } = await admin
+          .from("pets")
+          .select("name")
+          .eq("shop_id", shop.id)
+          .eq("customer_id", customer.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const bookingUrl = `${appUrl}/book/${shop.slug}`;
+
+        try {
+          await sendGroomingReengagementEmail({
+            to:           customer.email,
+            firstName:    customer.first_name ?? "",
+            shopName:     shop.name,
+            petName:      (pet as any)?.name ?? null,
+            daysSinceLast: window.days,
+            bookingUrl,
+          });
+          totalSent++;
+        } catch (e) {
+          errors.push(`${customer.id}: ${e}`);
+        }
+      }
+    }
+  }
+
+  return NextResponse.json({ sent: totalSent, errors: errors.length ? errors : undefined });
+}

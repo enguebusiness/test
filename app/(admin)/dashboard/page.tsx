@@ -3,6 +3,7 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerSpeedBoard } from "./SellerSpeedBoard";
 import { AdminCockpit } from "./AdminCockpit";
+import { GroomingDashboard } from "./GroomingDashboard";
 import type { UserRole } from "@/types/database";
 
 export const metadata = { title: "Tableau de bord" };
@@ -40,20 +41,32 @@ export default async function DashboardPage() {
     const admin = getSupabaseAdminClient();
     const { data: shop } = await admin
       .from("shops")
-      .select("visit_tags, visit_reward_threshold")
+      .select("visit_tags, visit_reward_threshold, shop_type")
       .eq("id", shopId)
       .single();
 
-    const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number } | null;
+    const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string } | null;
     const visitTags: string[] = shopData?.visit_tags ?? [];
     const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
+    const shopType: string = shopData?.shop_type ?? "retail";
 
     return (
       <SellerSpeedBoard
         shopId={shopId}
         visitTags={visitTags}
         rewardThreshold={rewardThreshold}
+        shopType={shopType}
       />
+    );
+  }
+
+  // Grooming shops get a dedicated dashboard
+  const adminShop = await admin.from("shops").select("shop_type").eq("id", shopId).single();
+  if ((adminShop.data as any)?.shop_type === "grooming") {
+    return (
+      <Suspense fallback={<AdminCockpitSkeleton />}>
+        <GroomingDashboard />
+      </Suspense>
     );
   }
 

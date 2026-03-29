@@ -1,6 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendAppointmentConfirmEmail } from "@/lib/email/resend";
+
+const SERVICES: Record<string, string> = {
+  toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
+  bain_seul: "Bain seul", coupe_seule: "Coupe seule",
+  griffes: "Coupe griffes", autre: "Prestation",
+};
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+function fmtDuration(startsAt: string, endsAt: string) {
+  const min = Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000);
+  const h = Math.floor(min / 60); const m = min % 60;
+  return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2,"0")}` : `${h}h`) : `${m} min`;
+}
 
 /** GET /api/appointments?from=ISO&to=ISO */
 export async function GET(request: NextRequest) {
@@ -53,6 +72,20 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = getSupabaseAdminClient();
+
+  // Anti-double booking: check for overlapping appointments (not cancelled/no_show)
+  const { data: conflicts } = await admin
+    .from("appointments")
+    .select("id")
+    .eq("shop_id", shopId)
+    .not("status", "in", '("cancelled","no_show")')
+    .lt("starts_at", endsAt)
+    .gt("ends_at", startsAt);
+
+  if (conflicts && conflicts.length > 0) {
+    return NextResponse.json({ error: "Ce créneau est déjà occupé." }, { status: 409 });
+  }
+
   const { data, error } = await admin
     .from("appointments")
     .insert({
@@ -74,5 +107,22 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Send confirmation email (non-blocking)
+  const customerEmail = (data as any)?.customer?.email;
+  if (customerEmail) {
+    const { data: shop } = await admin.from("shops").select("name, address").eq("id", shopId).single();
+    sendAppointmentConfirmEmail({
+      to:           customerEmail,
+      firstName:    (data as any)?.customer?.first_name ?? "",
+      shopName:     (shop as any)?.name ?? "",
+      petName:      (data as any)?.pet?.name ?? null,
+      service:      service ?? null,
+      dateLabel:    `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
+      durationLabel: fmtDuration(startsAt, endsAt),
+      shopAddress:  (shop as any)?.address ?? null,
+    }).catch(console.error);
+  }
+
   return NextResponse.json(data, { status: 201 });
 }

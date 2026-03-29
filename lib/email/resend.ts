@@ -4,6 +4,11 @@ import { WelcomeEmail } from "@/emails/WelcomeEmail";
 import { VoucherEmail } from "@/emails/VoucherEmail";
 import { MonthlyReportEmail } from "@/emails/MonthlyReportEmail";
 import { ShopInvitationEmail } from "@/emails/ShopInvitationEmail";
+import { AppointmentConfirmEmail } from "@/emails/AppointmentConfirmEmail";
+import { AppointmentReminderEmail } from "@/emails/AppointmentReminderEmail";
+import { GroomingReengagementEmail } from "@/emails/GroomingReengagementEmail";
+import { NewBookingEmail } from "@/emails/NewBookingEmail";
+import { BreedReminderEmail } from "@/emails/BreedReminderEmail";
 
 // Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
 function getResend() {
@@ -138,6 +143,84 @@ export async function sendShopInvitationEmail(params: ShopInvitationParams) {
     from: buildFrom(params.shopName),
     to: params.to,
     subject: `Votre espace ${params.shopName} est prêt — Créez votre accès`,
+    html,
+  });
+}
+
+// ─── Grooming: confirmation RDV ──────────────────────────────────────────────
+
+export async function sendAppointmentConfirmEmail(params: {
+  to: string; firstName: string; shopName: string;
+  petName?: string | null; service?: string | null;
+  dateLabel: string; durationLabel: string; shopAddress?: string | null;
+}) {
+  const html = await render(AppointmentConfirmEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `✅ RDV confirmé — ${params.dateLabel} chez ${params.shopName}`,
+    html,
+  });
+}
+
+// ─── Grooming: rappel J-1 ────────────────────────────────────────────────────
+
+export async function sendAppointmentReminderEmail(params: {
+  to: string; firstName: string; shopName: string;
+  petName?: string | null; service?: string | null;
+  dateLabel: string; timeLabel: string; shopAddress?: string | null;
+}) {
+  const html = await render(AppointmentReminderEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🔔 Rappel : votre RDV demain à ${params.timeLabel} chez ${params.shopName}`,
+    html,
+  });
+}
+
+// ─── Grooming: re-engagement absence ─────────────────────────────────────────
+
+export async function sendGroomingReengagementEmail(params: {
+  to: string; firstName: string; shopName: string;
+  petName?: string | null; daysSinceLast: number; bookingUrl?: string | null;
+}) {
+  const html = await render(GroomingReengagementEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🐾 ${params.petName ?? "Votre compagnon"} attend son prochain toilettage !`,
+    html,
+  });
+}
+
+// ─── Grooming: nouvelle réservation (notif propriétaire) ─────────────────────
+
+export async function sendNewBookingEmail(params: {
+  to: string; shopName: string; firstName: string; lastName: string | null;
+  petName?: string | null; service?: string | null;
+  dateLabel: string; durationLabel: string; notes?: string | null;
+}) {
+  const html = await render(NewBookingEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `📅 Nouvelle réservation — ${[params.firstName, params.lastName].filter(Boolean).join(" ")} le ${params.dateLabel}`,
+    html,
+  });
+}
+
+// ─── Grooming: rappels préventifs par race ────────────────────────────────────
+
+export async function sendBreedReminderEmail(params: {
+  to: string; shopName: string;
+  pets: Array<{ petName: string; breed: string | null; ownerName: string; daysSinceLast: number; idealFrequency: number }>;
+}) {
+  const html = await render(BreedReminderEmail({ shopName: params.shopName, pets: params.pets }));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🐾 ${params.pets.length} chien${params.pets.length > 1 ? "s" : ""} à relancer cette semaine — ${params.shopName}`,
     html,
   });
 }

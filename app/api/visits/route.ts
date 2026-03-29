@@ -13,7 +13,7 @@ import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loya
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { customerId, tags = [], addedBy, storeLocation, spendRange, force = false } = body;
+    const { customerId, tags = [], addedBy, storeLocation, spendRange, force = false, petId, observedNeeds } = body;
 
     if (!customerId) {
       return NextResponse.json({ error: "customerId requis" }, { status: 400 });
@@ -74,6 +74,8 @@ export async function POST(request: NextRequest) {
         added_by: addedBy ?? null,
         store_location: storeLocation ?? null,
         spend_range: spendRange ?? null,
+        pet_id: petId ?? null,
+        observed_needs: observedNeeds ?? null,
       })
       .select("*")
       .single();

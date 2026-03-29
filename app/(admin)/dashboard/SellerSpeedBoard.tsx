@@ -65,10 +65,35 @@ function getValueTier(score: number) {
   return VALUE_TIER_MAP.find((t) => score >= t.min) ?? VALUE_TIER_MAP[VALUE_TIER_MAP.length - 1];
 }
 
+interface Pet {
+  id: string;
+  name: string;
+  breed: string | null;
+  coat_type: string | null;
+}
+
+interface Product {
+  id: string;
+  name: string;
+  description: string | null;
+  price_cents: number | null;
+  trigger_needs: string[] | null;
+}
+
+const GROOMING_NEEDS: { value: string; label: string }[] = [
+  { value: "noeuds",         label: "Nœuds / matages"     },
+  { value: "coussinets_secs", label: "Coussinets secs"     },
+  { value: "odeur",          label: "Mauvaise odeur"       },
+  { value: "oreilles",       label: "Oreilles encrassées"  },
+  { value: "tartre",         label: "Tartre / dents"       },
+  { value: "puces_tiques",   label: "Puces / tiques"       },
+];
+
 interface SellerSpeedBoardProps {
   shopId: string;
   visitTags?: string[];
   rewardThreshold?: number;
+  shopType?: string;
 }
 
 type VisitState =
@@ -224,7 +249,7 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 
-export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 }: SellerSpeedBoardProps) {
+export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10, shopType = "retail" }: SellerSpeedBoardProps) {
   const [query, setQuery]                           = useState("");
   const [searchResults, setSearchResults]           = useState<Customer[]>([]);
   const [showDropdown, setShowDropdown]             = useState(false);
@@ -252,6 +277,18 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
   const [proposeDone, setProposeDone]               = useState(false);
   const [isPending, startTransition]                = useTransition();
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
+
+  // ── Grooming mode ─────────────────────────────────────────────────────────
+  const [pets, setPets]                             = useState<Pet[]>([]);
+  const [selectedPetId, setSelectedPetId]           = useState<string | null>(null);
+  const [observedNeeds, setObservedNeeds]           = useState<string[]>([]);
+  const [suggestedProducts, setSuggestedProducts]   = useState<Product[]>([]);
+  const [showSuggestions, setShowSuggestions]       = useState(false);
+  const [groomingNotesVisitId, setGroomingNotesVisitId] = useState<string | null>(null);
+  const [groomingNotes, setGroomingNotes]           = useState("");
+  const [coatCondition, setCoatCondition]           = useState("");
+  const [savingNotes, setSavingNotes]               = useState(false);
+  const [successPetName, setSuccessPetName]         = useState<string | null>(null);
 
   const sellerName = useSeller();
   const router = useRouter();
@@ -289,11 +326,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     setShowDropdown(false); setLoadingCustomer(true); setSelectedSummary(null);
     setSelectedTags([]); setSpendRange(null);
     setVisitState({ status: "idle" });
-    const res  = await fetch(`/api/customers/${customerId}/summary`);
-    const data = await res.json();
-    if (res.ok) setSelectedSummary(data);
+    setSelectedPetId(null); setObservedNeeds([]); setPets([]); setSuggestedProducts([]); setShowSuggestions(false);
+    const [summaryRes, petsRes] = await Promise.all([
+      fetch(`/api/customers/${customerId}/summary`),
+      shopType === "grooming" ? fetch(`/api/pets?customerId=${customerId}`) : Promise.resolve(null),
+    ]);
+    if (summaryRes.ok) setSelectedSummary(await summaryRes.json());
+    if (petsRes?.ok) setPets(await petsRes.json());
     setLoadingCustomer(false);
-  }, []);
+  }, [shopType]);
 
   const handleSelectFromSearch = (c: Customer) => { setQuery(formatCustomerName(c)); selectCustomer(c.id); };
 
@@ -365,10 +406,18 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
     startTransition(async () => {
       const addedBy       = sessionStorage.getItem("seller_name")     ?? undefined;
       const storeLocation = sessionStorage.getItem("seller_location") ?? undefined;
+      const body: Record<string, unknown> = {
+        customerId: selectedSummary.customer.id, shopId, addedBy, storeLocation,
+        spendRange: spendRange ?? undefined, force,
+      };
+      if (shopType === "grooming") {
+        if (selectedPetId)          body.petId         = selectedPetId;
+        if (observedNeeds.length)   body.observedNeeds = observedNeeds;
+      }
       const res = await fetch("/api/visits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId: selectedSummary.customer.id, shopId, addedBy, storeLocation, spendRange: spendRange ?? undefined, force }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) { setVisitState({ status: "error", message: data.error ?? "Erreur" }); return; }
@@ -382,6 +431,31 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       setExpandedTagParent(null);
       setExpandedTagChild(null);
       setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
+
+      // Modal notes de soin (grooming seulement)
+      if (shopType === "grooming") {
+        const petName = pets.find((p) => p.id === selectedPetId)?.name ?? null;
+        setSuccessPetName(petName);
+        setGroomingNotes(""); setCoatCondition("");
+        setGroomingNotesVisitId(newVisitId);
+      }
+
+      // Suggestions produits (grooming seulement)
+      if (shopType === "grooming" && observedNeeds.length > 0) {
+        try {
+          const pr = await fetch("/api/products");
+          if (pr.ok) {
+            const allProducts: Product[] = await pr.json();
+            const matched = allProducts.filter(
+              (p) => p.active !== false && p.trigger_needs?.some((n) => observedNeeds.includes(n))
+            );
+            if (matched.length > 0) { setSuggestedProducts(matched); setShowSuggestions(true); }
+          }
+        } catch { /* silently ignore */ }
+        setObservedNeeds([]);
+        setSelectedPetId(null);
+      }
+
       if (tagTree.length > 0) {
         setVisitState({ status: "tagging", visitId: newVisitId, visitCount: newCount, isReward: newIsReward });
       } else {
@@ -772,11 +846,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
           {!selectedSummary && !loadingCustomer && (
             <div className="flex min-h-[240px] flex-col items-center justify-center gap-5 text-center">
               <div className="flex h-24 w-24 min-[900px]:h-32 min-[900px]:w-32 items-center justify-center rounded-[32px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
-                <Search className="h-10 w-10 min-[900px]:h-14 min-[900px]:w-14" style={{ color: "#5865F2" }} />
+                {shopType === "grooming"
+                  ? <span className="text-5xl min-[900px]:text-6xl">🐾</span>
+                  : <Search className="h-10 w-10 min-[900px]:h-14 min-[900px]:w-14" style={{ color: "#5865F2" }} />}
               </div>
               <div className="space-y-2">
-                <p className="text-base font-semibold min-[900px]:text-2xl" style={{ color: "#1C1C1E" }}>En attente d'une cliente</p>
-                <p className="text-sm min-[900px]:text-lg" style={{ color: "#AEAEB2" }}>Recherchez, scannez sa carte ou son QR</p>
+                <p className="text-base font-semibold min-[900px]:text-2xl" style={{ color: "#1C1C1E" }}>
+                  {shopType === "grooming" ? "Qui est là ?" : "En attente d'une cliente"}
+                </p>
+                <p className="text-sm min-[900px]:text-lg" style={{ color: "#AEAEB2" }}>
+                  {shopType === "grooming" ? "Tapez le prénom ou l'email" : "Recherchez, scannez sa carte ou son QR"}
+                </p>
               </div>
             </div>
           )}
@@ -899,7 +979,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                 );
               })() : (
                 <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
-                  <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PASSAGES</p>
+                  <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                    {shopType === "grooming" ? "SÉANCES" : "PASSAGES"}
+                  </p>
                   <div className="flex flex-1 flex-col justify-center gap-2 min-[900px]:gap-3">
                     {(() => {
                       const total  = Math.min(rewardThreshold, 10);
@@ -919,7 +1001,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
                           </div>
                           <p className="text-[10px] min-[900px]:text-xs" style={{ color: "#AEAEB2" }}>
                             <span className="font-black tabular-nums" style={{ color: "#1C1C1E" }}>{progress}</span>
-                            {" "}/ {rewardThreshold} passage{rewardThreshold > 1 ? "s" : ""}
+                            {" "}/ {rewardThreshold} {shopType === "grooming" ? `séance${rewardThreshold > 1 ? "s" : ""}` : `passage${rewardThreshold > 1 ? "s" : ""}`}
                           </p>
                         </>
                       );
@@ -936,8 +1018,51 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
         {/* Toujours visible, ne scrolle jamais */}
         <div className="shrink-0 flex flex-col gap-3 min-[900px]:gap-4" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
 
-          {/* Panier estimé */}
-          {selectedSummary && (
+          {/* Animal — toilettage */}
+          {shopType === "grooming" && selectedSummary && (
+            <div>
+              <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
+              <div className="flex flex-wrap gap-2">
+                {pets.length === 0 && (
+                  <span className="text-sm" style={{ color: "#AEAEB2" }}>Aucun animal enregistré</span>
+                )}
+                {pets.map((pet) => (
+                  <button key={pet.id}
+                    onClick={() => setSelectedPetId(selectedPetId === pet.id ? null : pet.id)}
+                    className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
+                    style={selectedPetId === pet.id
+                      ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                      : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                  >
+                    {pet.name}{pet.breed ? ` · ${pet.breed}` : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Besoins observés — toilettage */}
+          {shopType === "grooming" && selectedSummary && (
+            <div>
+              <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>BESOINS OBSERVÉS</p>
+              <div className="flex flex-wrap gap-2">
+                {GROOMING_NEEDS.map(({ value, label }) => (
+                  <button key={value}
+                    onClick={() => setObservedNeeds((prev) => prev.includes(value) ? prev.filter((n) => n !== value) : [...prev, value])}
+                    className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
+                    style={observedNeeds.includes(value)
+                      ? { background: "#FF9500", color: "#FFFFFF", border: "2px solid #FF9500" }
+                      : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Panier estimé — retail uniquement */}
+          {selectedSummary && shopType !== "grooming" && (
             <div>
               <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
               <div className="flex gap-2">
@@ -961,8 +1086,12 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
               <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
               <div>
-                <p className="text-sm min-[900px]:text-base font-bold" style={{ color: "#15803D" }}>Passage enregistré</p>
-                <p className="text-xs min-[900px]:text-sm" style={{ color: "#34C759" }}>{visitState.visitCount} visites au total</p>
+                <p className="text-sm min-[900px]:text-base font-bold" style={{ color: "#15803D" }}>
+                  {shopType === "grooming"
+                    ? (successPetName ? `Séance de ${successPetName} enregistrée` : "Séance enregistrée")
+                    : "Passage enregistré"}
+                </p>
+                <p className="text-xs min-[900px]:text-sm" style={{ color: "#34C759" }}>{visitState.visitCount} {shopType === "grooming" ? "séances" : "visites"} au total</p>
               </div>
             </div>
           )}
@@ -989,8 +1118,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
             </div>
           )}
 
-          {/* Proposer une récompense */}
-          {selectedSummary && (
+          {/* Proposer une récompense — retail uniquement */}
+          {selectedSummary && shopType !== "grooming" && (
             <button onClick={() => setShowProposeModal(true)}
               className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 min-[900px]:py-3.5 text-sm min-[900px]:text-base font-medium transition-all hover:bg-[#F2F2F7]"
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
@@ -1010,7 +1139,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               <span className="hidden min-[900px]:inline text-sm min-[900px]:text-base font-semibold" style={{ color: "#8E8E93" }}>Créer un compte de fidélité</span>
             </button>
 
-            {pendingCount > 0 && (
+            {pendingCount > 0 && shopType !== "grooming" && (
               <button
                 onClick={openBatchModal}
                 className="flex h-16 min-[900px]:h-20 shrink-0 items-center justify-center gap-1.5 rounded-[20px] px-3 min-[900px]:px-4 transition-all active:scale-90"
@@ -1033,8 +1162,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
               <span className="font-black text-base min-[900px]:text-lg">
                 {isPending ? "Enregistrement…" : (
                   <>
-                    <span className="hidden min-[900px]:inline">VALIDER LA VISITE</span>
-                    <span className="min-[900px]:hidden">+1 PASSAGE</span>
+                    <span className="hidden min-[900px]:inline">{shopType === "grooming" ? "VALIDER LA SÉANCE" : "VALIDER LA VISITE"}</span>
+                    <span className="min-[900px]:hidden">{shopType === "grooming" ? "+1 SÉANCE" : "+1 PASSAGE"}</span>
                   </>
                 )}
               </span>
@@ -1183,6 +1312,127 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10 
       )}
 
       {showNewCustomer && <NewCustomerModal shopId={shopId} onClose={() => setShowNewCustomer(false)} onCreated={(id) => { setShowNewCustomer(false); selectCustomer(id); }} />}
+
+      {/* ── Modal notes de soin (toilettage) ────────────────────────────── */}
+      {groomingNotesVisitId && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setGroomingNotesVisitId(null)}>
+          <div
+            className="w-full max-w-lg rounded-t-[32px] p-6 pb-10 space-y-4"
+            style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>Notes de soin</h2>
+              <button onClick={() => setGroomingNotesVisitId(null)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>État du poil</p>
+              <div className="flex gap-2">
+                {[
+                  { value: "bon",      label: "Bon",      color: "#34C759" },
+                  { value: "moyen",    label: "Moyen",    color: "#FF9500" },
+                  { value: "mauvais",  label: "Mauvais",  color: "#FF3B30" },
+                  { value: "a_revoir", label: "À revoir", color: "#AF52DE" },
+                ].map(({ value, label, color }) => (
+                  <button key={value}
+                    onClick={() => setCoatCondition(coatCondition === value ? "" : value)}
+                    className="flex-1 rounded-full py-2 text-sm font-semibold transition-all active:scale-95"
+                    style={coatCondition === value
+                      ? { background: color, color: "#FFFFFF", border: `2px solid ${color}` }
+                      : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <textarea
+              value={groomingNotes}
+              onChange={(e) => setGroomingNotes(e.target.value)}
+              placeholder="Notes libres : comportement, traitements, observations…"
+              rows={3}
+              className="w-full resize-none rounded-2xl px-4 py-3 text-sm outline-none placeholder:text-[#AEAEB2]"
+              style={{ background: "#F8F9FA", border: "1px solid #EBEBED", color: "#1C1C1E" }}
+            />
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setGroomingNotesVisitId(null)}
+                className="flex-1 rounded-full py-3.5 text-sm font-semibold"
+                style={{ background: "#F2F2F7", color: "#8E8E93" }}
+              >
+                Passer
+              </button>
+              <button
+                disabled={savingNotes}
+                onClick={async () => {
+                  if (!groomingNotesVisitId) return;
+                  setSavingNotes(true);
+                  await fetch(`/api/visits/${groomingNotesVisitId}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ grooming_notes: groomingNotes || null, coat_condition: coatCondition || null }),
+                  }).catch(console.error);
+                  setSavingNotes(false);
+                  setGroomingNotesVisitId(null);
+                }}
+                className="flex-1 rounded-full py-3.5 text-sm font-bold transition-all disabled:opacity-60"
+                style={{ background: "#5865F2", color: "#FFFFFF" }}
+              >
+                {savingNotes ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal suggestions produits (toilettage) ──────────────────────── */}
+      {showSuggestions && suggestedProducts.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setShowSuggestions(false)}>
+          <div
+            className="w-full max-w-lg rounded-t-[32px] p-6 pb-10 space-y-4"
+            style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>Produits à proposer</h2>
+              <button onClick={() => setShowSuggestions(false)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F8F9FA]" style={{ color: "#8E8E93" }}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-sm" style={{ color: "#8E8E93" }}>Basé sur les besoins observés lors de cette visite.</p>
+            <div className="flex flex-col gap-3">
+              {suggestedProducts.map((product) => (
+                <div key={product.id} className="flex items-start gap-3 rounded-2xl p-4" style={{ background: "#F8F9FA", border: "1px solid #EBEBED" }}>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base" style={{ background: "#FFF3E0" }}>🐾</div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm" style={{ color: "#1C1C1E" }}>{product.name}</p>
+                    {product.description && <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{product.description}</p>}
+                  </div>
+                  {product.price_cents != null && (
+                    <span className="shrink-0 text-sm font-bold" style={{ color: "#1C1C1E" }}>
+                      {(product.price_cents / 100).toFixed(2).replace(".", ",")} €
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => setShowSuggestions(false)}
+              className="w-full rounded-full py-4 text-base font-bold"
+              style={{ background: "#5865F2", color: "#FFFFFF" }}
+            >
+              Compris
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal catégories en attente ───────────────────────────────────── */}
       {showBatchTagModal && (
