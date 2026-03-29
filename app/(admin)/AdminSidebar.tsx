@@ -146,7 +146,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
 
   return (
     <aside
-      className="flex w-56 shrink-0 flex-col"
+      className="flex w-56 shrink-0 flex-col sticky top-0 h-screen overflow-y-auto"
       style={{ background: "#FFFFFF", borderRight: "1px solid #E5E5EA" }}
     >
       {/* Logo Récurrence */}
