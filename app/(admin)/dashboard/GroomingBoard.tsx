@@ -153,9 +153,10 @@ function SessionRecapDrawer({
         </div>
 
         <div className="overflow-y-auto p-5 space-y-3" style={{ maxHeight: "calc(90vh - 140px)" }}>
-          {/* Photo */}
-          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"
-            onChange={handleFile} />
+          {/* Photo — input positionné hors écran (pas display:none) pour que capture= fonctionne sur mobile */}
+          <input ref={fileRef} id="session-photo-input" type="file" accept="image/*" capture="environment"
+            onChange={handleFile}
+            style={{ position: "absolute", opacity: 0, width: 0, height: 0, overflow: "hidden" }} />
           {photoUrl ? (
             <div className="relative rounded-2xl overflow-hidden">
               <img src={photoUrl} alt="Photo séance" className="w-full object-cover" style={{ maxHeight: 200 }} />
@@ -166,12 +167,12 @@ function SessionRecapDrawer({
               </button>
             </div>
           ) : (
-            <button onClick={() => fileRef.current?.click()} disabled={uploading}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3 transition-opacity disabled:opacity-60"
-              style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: "#5865F2" }}>
+            <label htmlFor="session-photo-input"
+              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3 cursor-pointer"
+              style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
               <Camera className="h-4 w-4" />
               <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Ajouter une photo"}</span>
-            </button>
+            </label>
           )}
 
           {relevant.length === 0 ? (
