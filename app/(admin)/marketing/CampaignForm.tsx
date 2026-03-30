@@ -471,25 +471,47 @@ export function CampaignForm({
     }
   }, [shopId, selectedTags, selectedCity, selectedSegment]);
 
-  const handleSend = () => {
-    if (!title || !message) {
-      setError("Titre et message sont requis.");
-      return;
-    }
-    setError(null);
+  const buildCampaignBody = () => ({
+    shopId, title, message,
+    targetTags: !hasIndividualSelection && selectedTags.length > 0 ? selectedTags : null,
+    targetCustomerIds: hasIndividualSelection ? [...selectedCustomerIds] : null,
+    targetCity: !hasIndividualSelection ? (selectedCity ?? null) : null,
+    channel,
+    segmentType: !hasIndividualSelection ? (selectedSegment?.type ?? null) : null,
+  });
 
+  const resetForm = () => {
+    setTitle(""); setMessage(""); setSelectedTags([]);
+    setSelectedCity(null); setSelectedSegment(null);
+    setSelectedCustomerIds(new Set()); setAudiencePreview(null);
+    setRecipients(null); setShowRecipients(false);
+  };
+
+  const handleSaveDraft = () => {
+    if (!title || !message) { setError("Titre et message sont requis."); return; }
+    setError(null);
+    startTransition(async () => {
+      const res = await fetch("/api/marketing/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildCampaignBody()),
+      });
+      const { error: createError } = await res.json();
+      if (createError) { setError(createError); return; }
+      setSuccess("Brouillon sauvegardé.");
+      resetForm();
+      router.refresh();
+    });
+  };
+
+  const handleSend = () => {
+    if (!title || !message) { setError("Titre et message sont requis."); return; }
+    setError(null);
     startTransition(async () => {
       const createRes = await fetch("/api/marketing/campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          shopId, title, message,
-          targetTags: !hasIndividualSelection && selectedTags.length > 0 ? selectedTags : null,
-          targetCustomerIds: hasIndividualSelection ? [...selectedCustomerIds] : null,
-          targetCity: !hasIndividualSelection ? (selectedCity ?? null) : null,
-          channel,
-          segmentType: !hasIndividualSelection ? (selectedSegment?.type ?? null) : null,
-        }),
+        body: JSON.stringify(buildCampaignBody()),
       });
       const { campaignId, error: createError } = await createRes.json();
       if (createError) { setError(createError); return; }
@@ -502,11 +524,8 @@ export function CampaignForm({
       const { sentCount, error: sendError } = await sendRes.json();
       if (sendError) { setError(sendError); return; }
 
-      setSuccess(`Campagne envoyée à ${sentCount} client${sentCount > 1 ? "s" : ""}.`);
-      setTitle(""); setMessage(""); setSelectedTags([]);
-      setSelectedCity(null); setSelectedSegment(null);
-      setSelectedCustomerIds(new Set()); setAudiencePreview(null);
-      setRecipients(null); setShowRecipients(false);
+      setSuccess(`Campagne envoyée à ${sentCount} client${sentCount > 1 ? "s" : ""} ! ✓`);
+      resetForm();
       router.refresh();
     });
   };
@@ -896,20 +915,30 @@ export function CampaignForm({
               </div>
             )}
 
-            {/* Send */}
-            <button
-              onClick={handleSend}
-              disabled={isPending}
-              className="w-full flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all disabled:opacity-50"
-              style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
-            >
-              {isPending ? (
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-              Envoyer maintenant
-            </button>
+            {/* Actions */}
+            <div className="flex gap-2">
+              <button
+                onClick={handleSaveDraft}
+                disabled={isPending}
+                className="flex-1 flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-all disabled:opacity-50"
+                style={{ background: "#F2F2F7", color: T.textSec }}
+              >
+                Sauvegarder
+              </button>
+              <button
+                onClick={handleSend}
+                disabled={isPending}
+                className="flex-[2] flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-all disabled:opacity-50 text-white"
+                style={{ background: T.accent }}
+              >
+                {isPending ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                Envoyer maintenant
+              </button>
+            </div>
           </div>
 
           {/* ── Right: preview panel ── */}
