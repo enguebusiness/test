@@ -16,6 +16,7 @@
     "db:seed": "supabase db reset"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1019.0",
     "@react-email/components": "^1.0.10",
     "@react-email/render": "^2.0.4",
     "@supabase/ssr": "^0.9.0",
@@ -27,11 +28,12 @@
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^0.577.0",
     "next": "16.2.0-canary.9",
-"passkit-generator": "^3.5.7",
+    "passkit-generator": "^3.5.7",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.9.4",
+    "sharp": "^0.34.5",
     "tailwind-merge": "^3.5.0",
     "web-push": "^3.6.7"
   },

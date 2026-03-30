@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState, useTransition, useMemo } from "react";
+import React, { useState, useTransition, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square, MapPin, Zap, Package, Star, Coffee, Sparkles } from "lucide-react";
+import {
+  Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square,
+  MapPin, Zap, Package, Star, Coffee, Sparkles, Mail, ChevronDown, ChevronUp,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Customer {
@@ -11,6 +14,13 @@ interface Customer {
   last_name: string | null;
   email: string;
   visit_count: number;
+}
+
+interface RecipientPreview {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
 }
 
 interface Segment {
@@ -23,6 +33,7 @@ interface Segment {
 
 interface CampaignFormProps {
   shopId: string;
+  shopName?: string;
   availableTags: string[];
   availableCities?: { city: string; count: number }[];
   totalAudience: number;
@@ -38,6 +49,67 @@ const T = {
 };
 
 const inputStyle = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.text };
+
+// ─── HTML escaping ────────────────────────────────────────────────────────────
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// ─── Email preview HTML (mirrors buildCampaignHtml in /api/marketing/send) ───
+
+function buildEmailPreviewHtml(shopName: string, title: string, message: string): string {
+  const greeting = "Bonjour Marie,";
+  const sName = esc(shopName || "Votre boutique");
+  const t = esc(title || "Titre de votre message");
+  const m = esc(message || "Le contenu de votre message apparaîtra ici.").replace(/\n/g, "<br>");
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fafaf8;margin:0;padding:24px 12px}
+.c{max-width:520px;margin:0 auto;background:#fff;border-radius:6px;border:1px solid #e5e5e5;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.h{background:#1a1a2e;padding:22px 32px}
+.b{color:#e8c547;font-size:17px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0}
+.cnt{padding:28px 32px}
+.g{font-size:17px;font-weight:600;color:#1a1a2e;margin:0 0 14px}
+.t{font-size:13px;color:#1a1a2e;font-weight:700;margin:0 0 10px}
+.m{font-size:14px;line-height:22px;color:#555;margin:0 0 28px}
+.f{padding:20px 32px;border-top:1px solid #e5e5e5;font-size:11px;color:#aaa;line-height:1.6}
+a{color:#888}
+</style></head>
+<body><div class="c">
+<div class="h"><p class="b">${sName}</p></div>
+<div class="cnt">
+  <p class="g">${greeting}</p>
+  <p class="t">${t}</p>
+  <p class="m">${m}</p>
+</div>
+<div class="f">
+  Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité ${sName}.<br>
+  <a href="#">Se désinscrire</a>
+</div>
+</div></body></html>`;
+}
+
+// ─── Email preview component ─────────────────────────────────────────────────
+
+function EmailPreview({ shopName, title, message }: { shopName?: string; title: string; message: string }) {
+  const html = buildEmailPreviewHtml(shopName ?? "Votre boutique", title, message);
+  return (
+    <iframe
+      srcDoc={html}
+      className="w-full rounded-2xl"
+      style={{ height: 420, border: "1px solid #E5E5EA", background: "#fafaf8" }}
+      title="Aperçu email"
+      sandbox="allow-same-origin"
+    />
+  );
+}
 
 // ─── Modèles flash ────────────────────────────────────────────────────────────
 
@@ -235,10 +307,68 @@ function CustomerPicker({
   );
 }
 
+// ─── Recipients list ─────────────────────────────────────────────────────────
+
+function RecipientsList({
+  recipients,
+  totalCount,
+}: {
+  recipients: RecipientPreview[];
+  totalCount: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? recipients : recipients.slice(0, 5);
+
+  if (recipients.length === 0) {
+    return <p className="text-xs" style={{ color: T.textQ }}>Aucun destinataire trouvé.</p>;
+  }
+
+  return (
+    <div className="space-y-1">
+      {shown.map((r) => {
+        const name = [r.first_name, r.last_name].filter(Boolean).join(" ") || r.email;
+        return (
+          <div key={r.id} className="flex items-center gap-2 rounded-xl px-2.5 py-1.5" style={{ background: "#F2F2F7" }}>
+            <div
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-bold"
+              style={{ background: T.accentLight, color: T.accent }}
+            >
+              {(r.first_name?.[0] ?? r.email[0]).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium" style={{ color: T.text }}>{name}</p>
+              <p className="truncate text-[10px]" style={{ color: T.textQ }}>{r.email}</p>
+            </div>
+          </div>
+        );
+      })}
+      {recipients.length > 5 && (
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="flex items-center gap-1 text-[11px] pt-0.5"
+          style={{ color: T.accent }}
+        >
+          {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          {expanded
+            ? "Réduire"
+            : `Voir les ${totalCount > recipients.length ? `${totalCount} destinataires (${recipients.length} affichés)` : `${recipients.length} autres`}`
+          }
+        </button>
+      )}
+      {totalCount > recipients.length && (
+        <p className="text-[10px]" style={{ color: T.textQ }}>
+          + {totalCount - recipients.length} autres non affichés
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ─── Form ────────────────────────────────────────────────────────────────────
 
 export function CampaignForm({
   shopId,
+  shopName,
   availableTags,
   availableCities = [],
   totalAudience,
@@ -256,12 +386,14 @@ export function CampaignForm({
   const [channel, setChannel] = useState<Channel>("email");
   const [audiencePreview, setAudiencePreview] = useState<number | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [recipients, setRecipients] = useState<RecipientPreview[] | null>(null);
+  const [loadingRecipients, setLoadingRecipients] = useState(false);
+  const [showRecipients, setShowRecipients] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
-  const showPhonePreview = channel === "push" || channel === "both";
   const hasIndividualSelection = selectedCustomerIds.size > 0;
 
   const toggleTag = (tag: string) => {
@@ -271,6 +403,8 @@ export function CampaignForm({
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
     setAudiencePreview(null);
+    setRecipients(null);
+    setShowRecipients(false);
   };
 
   const selectSegment = (seg: Segment) => {
@@ -283,6 +417,8 @@ export function CampaignForm({
       setSelectedTags([]);
       setAudiencePreview(seg.count);
     }
+    setRecipients(null);
+    setShowRecipients(false);
   };
 
   const handleCustomerChange = (next: Set<string>) => {
@@ -292,20 +428,40 @@ export function CampaignForm({
       setSelectedTags([]);
       setSelectedCity(null);
       setAudiencePreview(null);
+      setRecipients(null);
+      setShowRecipients(false);
     }
   };
 
-  const handlePreview = async () => {
-    setLoadingPreview(true);
+  const fetchAudience = useCallback(async (withRecipients: boolean) => {
+    if (withRecipients) {
+      setLoadingRecipients(true);
+    } else {
+      setLoadingPreview(true);
+    }
+
     const res = await fetch("/api/marketing/audience-preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shopId, targetTags: selectedTags, targetCity: selectedCity }),
+      body: JSON.stringify({
+        shopId,
+        targetTags: selectedTags.length > 0 ? selectedTags : undefined,
+        targetCity: selectedCity ?? undefined,
+        segmentType: selectedSegment?.type ?? undefined,
+        includeCustomers: withRecipients,
+      }),
     });
     const data = await res.json();
+
     setAudiencePreview(data.count ?? 0);
-    setLoadingPreview(false);
-  };
+    if (withRecipients) {
+      setRecipients(data.customers ?? []);
+      setShowRecipients(true);
+      setLoadingRecipients(false);
+    } else {
+      setLoadingPreview(false);
+    }
+  }, [shopId, selectedTags, selectedCity, selectedSegment]);
 
   const handleSend = () => {
     if (!title || !message) {
@@ -342,6 +498,7 @@ export function CampaignForm({
       setTitle(""); setMessage(""); setSelectedTags([]);
       setSelectedCity(null); setSelectedSegment(null);
       setSelectedCustomerIds(new Set()); setAudiencePreview(null);
+      setRecipients(null); setShowRecipients(false);
       router.refresh();
     });
   };
@@ -393,8 +550,15 @@ export function CampaignForm({
     ? selectedCustomerIds.size
     : audiencePreview ?? (selectedTags.length === 0 && !selectedSegment && !selectedCity ? totalAudience : null);
 
+  // Pour les sélections individuelles, on extrait les receveurs depuis la liste customers
+  const individualRecipients: RecipientPreview[] = hasIndividualSelection
+    ? customers.filter((c) => selectedCustomerIds.has(c.id))
+    : [];
+
   const chipActive = { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent };
   const chipInactive = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer };
+
+  const showPreviewPanel = true; // always show right panel
 
   return (
     <div className="bento-card p-5 space-y-5">
@@ -410,8 +574,8 @@ export function CampaignForm({
           </button>
         </div>
       ) : (
-        <div className={cn("space-y-5", showPhonePreview && "grid lg:grid-cols-2 lg:gap-8 lg:space-y-0")}>
-          {/* Form fields */}
+        <div className={cn("space-y-5", showPreviewPanel && "grid lg:grid-cols-2 lg:gap-8 lg:space-y-0")}>
+          {/* ── Left: form fields ── */}
           <div className="space-y-5">
             {/* Modèles flash */}
             <div>
@@ -429,6 +593,23 @@ export function CampaignForm({
                   >
                     <span style={{ color: "#5865F2" }}>{t.icon}</span>
                     <span className="text-[11px] font-medium" style={{ color: T.textSec }}>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Canal */}
+            <div>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Comment envoyer ?</p>
+              <div className="flex gap-2">
+                {(["email", "push", "both"] as Channel[]).map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setChannel(c)}
+                    className="rounded-xl px-3 py-1.5 text-xs font-medium transition-all"
+                    style={channel === c ? chipActive : chipInactive}
+                  >
+                    {c === "email" ? "Par email" : c === "push" ? "Sur le téléphone" : "Email + Téléphone"}
                   </button>
                 ))}
               </div>
@@ -464,23 +645,6 @@ export function CampaignForm({
               <p className="mt-1 text-right text-[10px]" style={{ color: T.textQ }}>{message.length} car.</p>
             </div>
 
-            {/* Canal */}
-            <div>
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Comment envoyer ?</p>
-              <div className="flex gap-2">
-                {(["email", "push", "both"] as Channel[]).map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setChannel(c)}
-                    className="rounded-xl px-3 py-1.5 text-xs font-medium transition-all"
-                    style={channel === c ? chipActive : chipInactive}
-                  >
-                    {c === "email" ? "Par email" : c === "push" ? "Sur le téléphone" : "Email + Téléphone"}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* ── Audience ── */}
             <div className="rounded-2xl p-4 space-y-4" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
               <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
@@ -497,14 +661,20 @@ export function CampaignForm({
                         key={seg.id}
                         onClick={() => selectSegment(seg)}
                         disabled={hasIndividualSelection}
-                        className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all disabled:opacity-30"
+                        className="flex flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left transition-all disabled:opacity-30"
                         style={
                           selectedSegment?.id === seg.id
                             ? { background: "#FFF9E6", border: "1px solid #FDE68A", color: "#92610A" }
                             : { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }
                         }
                       >
-                        {seg.label} <span style={{ opacity: 0.6 }}>({seg.count})</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold">{seg.label}</span>
+                          <span className="text-xs font-bold tabular-nums" style={{ color: selectedSegment?.id === seg.id ? "#FF9500" : T.accent }}>
+                            {seg.count}
+                          </span>
+                        </div>
+                        <span className="text-[10px] opacity-70">{seg.description}</span>
                       </button>
                     ))}
                   </div>
@@ -526,6 +696,8 @@ export function CampaignForm({
                           if (hasIndividualSelection) return;
                           setSelectedCity((prev) => (prev === city ? null : city));
                           setAudiencePreview(null);
+                          setRecipients(null);
+                          setShowRecipients(false);
                         }}
                         disabled={hasIndividualSelection}
                         className="flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium transition-all disabled:opacity-30"
@@ -536,16 +708,6 @@ export function CampaignForm({
                       </button>
                     ))}
                   </div>
-                  {selectedCity && !hasIndividualSelection && (
-                    <button
-                      onClick={handlePreview}
-                      disabled={loadingPreview}
-                      className="mt-2 text-xs underline underline-offset-2 disabled:opacity-50"
-                      style={{ color: T.accent }}
-                    >
-                      {loadingPreview ? "Calcul…" : "Voir combien vont le recevoir"}
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -625,17 +787,6 @@ export function CampaignForm({
                       </button>
                     ))}
                   </div>
-
-                  {selectedTags.length > 0 && !hasIndividualSelection && (
-                    <button
-                      onClick={handlePreview}
-                      disabled={loadingPreview}
-                      className="text-xs underline underline-offset-2 disabled:opacity-50"
-                      style={{ color: T.accent }}
-                    >
-                      {loadingPreview ? "Calcul…" : "Voir combien vont le recevoir"}
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -662,16 +813,68 @@ export function CampaignForm({
                 </div>
               )}
 
-              {/* Résumé audience */}
-              {estimatedAudience !== null && (
-                <div className="flex items-center gap-2 pt-1">
-                  <Users className="h-3.5 w-3.5" style={{ color: T.textQ }} />
-                  <span className="text-xs" style={{ color: T.textTer }}>
-                    {estimatedAudience} client(e){estimatedAudience !== 1 ? "s" : ""} concerné(e)
-                    {estimatedAudience !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              )}
+              {/* Résumé audience + actions */}
+              <div className="space-y-2 pt-1">
+                {estimatedAudience !== null && (
+                  <div className="flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5" style={{ color: T.textQ }} />
+                    <span className="text-xs" style={{ color: T.textTer }}>
+                      <strong style={{ color: T.text }}>{estimatedAudience}</strong>{" "}
+                      client(e){estimatedAudience !== 1 ? "s" : ""} vont recevoir ce message
+                    </span>
+                  </div>
+                )}
+
+                {/* Bouton "Calculer + voir les noms" */}
+                {!hasIndividualSelection && (selectedTags.length > 0 || selectedCity || selectedSegment) && (
+                  <div className="flex flex-wrap gap-2">
+                    {audiencePreview === null && (
+                      <button
+                        onClick={() => fetchAudience(false)}
+                        disabled={loadingPreview}
+                        className="text-xs underline underline-offset-2 disabled:opacity-50"
+                        style={{ color: T.accent }}
+                      >
+                        {loadingPreview ? "Calcul…" : "Calculer l'audience"}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        if (showRecipients) {
+                          setShowRecipients(false);
+                        } else {
+                          fetchAudience(true);
+                        }
+                      }}
+                      disabled={loadingRecipients}
+                      className="text-xs underline underline-offset-2 disabled:opacity-50"
+                      style={{ color: T.accent }}
+                    >
+                      {loadingRecipients
+                        ? "Chargement…"
+                        : showRecipients
+                        ? "Masquer les noms"
+                        : "Voir qui reçoit ce message"}
+                    </button>
+                  </div>
+                )}
+
+                {/* Liste des destinataires (segment/tag/city) */}
+                {!hasIndividualSelection && showRecipients && recipients !== null && (
+                  <RecipientsList
+                    recipients={recipients}
+                    totalCount={audiencePreview ?? recipients.length}
+                  />
+                )}
+
+                {/* Liste des destinataires (sélection individuelle) */}
+                {hasIndividualSelection && selectedCustomerIds.size > 0 && (
+                  <RecipientsList
+                    recipients={individualRecipients}
+                    totalCount={individualRecipients.length}
+                  />
+                )}
+              </div>
             </div>
 
             {/* Error */}
@@ -701,18 +904,67 @@ export function CampaignForm({
             </button>
           </div>
 
-          {/* iPhone preview */}
-          {showPhonePreview && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Smartphone className="h-3.5 w-3.5" style={{ color: T.textQ }} />
-                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-                  Aperçu notification
-                </p>
+          {/* ── Right: preview panel ── */}
+          <div className="space-y-5">
+            {/* Email preview */}
+            {(channel === "email" || channel === "both") && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Mail className="h-3.5 w-3.5" style={{ color: T.textQ }} />
+                  <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+                    Aperçu email
+                  </p>
+                  <span className="text-[10px]" style={{ color: T.textQ }}>— tel que reçu par le client</span>
+                </div>
+                <EmailPreview shopName={shopName} title={title} message={message} />
               </div>
-              <IphonePreview title={title} message={message} />
-            </div>
-          )}
+            )}
+
+            {/* Push preview */}
+            {(channel === "push" || channel === "both") && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="h-3.5 w-3.5" style={{ color: T.textQ }} />
+                  <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+                    Aperçu notification
+                  </p>
+                </div>
+                <IphonePreview title={title} message={message} />
+              </div>
+            )}
+
+            {/* Info canal email */}
+            {channel === "email" && (
+              <div className="rounded-xl p-3 space-y-2" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Ce qui est envoyé</p>
+                <ul className="space-y-1 text-xs" style={{ color: T.textTer }}>
+                  <li>• Email avec votre message au nom de votre boutique</li>
+                  <li>• Uniquement aux clients inscrits et non désabonnés</li>
+                  <li>• Lien de désabonnement inclus automatiquement</li>
+                </ul>
+              </div>
+            )}
+            {channel === "push" && (
+              <div className="rounded-xl p-3 space-y-2" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Ce qui est envoyé</p>
+                <ul className="space-y-1 text-xs" style={{ color: T.textTer }}>
+                  <li>• Notification push sur le téléphone du client</li>
+                  <li>• Uniquement aux clients ayant autorisé les notifications</li>
+                  <li>• Apparaît même si l'appli est fermée</li>
+                </ul>
+              </div>
+            )}
+            {channel === "both" && (
+              <div className="rounded-xl p-3 space-y-2" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Ce qui est envoyé</p>
+                <ul className="space-y-1 text-xs" style={{ color: T.textTer }}>
+                  <li>• Email + notification push simultanément</li>
+                  <li>• Email : tous les clients opt-in</li>
+                  <li>• Push : clients avec notifications activées</li>
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

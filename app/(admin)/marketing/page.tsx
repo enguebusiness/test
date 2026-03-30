@@ -72,14 +72,15 @@ export default async function MarketingPage() {
   const sixtyDaysAgo = new Date();
   sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
 
-  const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, predictions] =
+  const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, shopRes, predictions] =
     await Promise.all([
-      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
+      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, channel, sent_at, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
       admin.from("visits").select("tags").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(300),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null),
       admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
       admin.from("customers").select("id, first_name, last_name, email, visit_count").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).order("last_name", { ascending: true }).limit(300),
       admin.from("visits").select("customer_id, store_location").eq("shop_id", shopId).not("store_location", "is", null).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
+      admin.from("shops").select("name").eq("id", shopId).single(),
       computePredictions(shopId),
     ]);
 
@@ -87,6 +88,7 @@ export default async function MarketingPage() {
   tagsRes.data?.forEach((v) => v.tags?.forEach((t: string) => allTags.add(t)));
 
   const campaigns = campaignsRes.data ?? [];
+  const shopName = (shopRes.data as any)?.name as string | undefined;
   const totalAudience = audienceRes.count ?? 0;
   const recentVisitorIds = new Set((activeVisitorsRes.data ?? []).map((v) => v.customer_id));
   const allCustomers = (customersRes.data ?? []) as { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number; }[];
@@ -206,6 +208,7 @@ export default async function MarketingPage() {
         </p>
         <CampaignForm
           shopId={shopId}
+          shopName={shopName}
           availableTags={[...allTags]}
           availableCities={availableCities}
           totalAudience={totalAudience}
@@ -221,40 +224,61 @@ export default async function MarketingPage() {
             Messages déjà envoyés
           </p>
           <div className="bento-card overflow-hidden">
-            {campaigns.map((c, idx) => (
-              <div
-                key={c.id}
-                className="flex items-start justify-between px-4 py-3"
-                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate" style={{ color: T.text }}>{c.title}</p>
-                  <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{c.message}</p>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                      style={c.status === "sent"
-                        ? { background: "#E8FAF0", color: "#15803D" }
-                        : { background: "#F2F2F7", color: T.textTer }}
-                    >
-                      {c.status === "sent" ? "Envoyé" : "Brouillon"}
-                    </span>
-                    {(c.target_tags as string[] | null)?.length && (
-                      <span className="text-[10px]" style={{ color: T.textQ }}>
-                        {(c.target_tags as string[]).join(", ")}
+            {campaigns.map((c, idx) => {
+              const casted = c as typeof c & { channel?: string; sent_at?: string };
+              const channelLabel =
+                casted.channel === "push" ? "Notification" :
+                casted.channel === "both" ? "Email + Notif." : "Email";
+              const channelColor =
+                casted.channel === "push" ? { bg: "#FFF3E0", color: "#FF9500" } :
+                casted.channel === "both" ? { bg: "#EEF0FF", color: "#5865F2" } :
+                { bg: "#E8F4FF", color: "#0A84FF" };
+              const sentDate = casted.sent_at
+                ? new Date(casted.sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })
+                : new Date(c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-start justify-between px-4 py-3.5"
+                  style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{c.title}</p>
+                    <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{c.message}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {c.status === "sent" ? (
+                        <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#E8FAF0", color: "#15803D" }}>
+                          Envoyé
+                        </span>
+                      ) : (
+                        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textTer }}>
+                          Brouillon
+                        </span>
+                      )}
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={channelColor}>
+                        {channelLabel}
                       </span>
-                    )}
+                      {(c.target_tags as string[] | null)?.length && (
+                        <span className="rounded-full px-2 py-0.5 text-[10px]" style={{ background: "#F2F2F7", color: T.textQ }}>
+                          {(c.target_tags as string[]).join(", ")}
+                        </span>
+                      )}
+                      <span className="text-[10px]" style={{ color: T.textQ }}>{sentDate}</span>
+                    </div>
                   </div>
+                  {c.status === "sent" && (
+                    <div className="ml-4 shrink-0 text-right">
+                      <p className="text-xl font-black tabular-nums" style={{ color: T.text }}>
+                        {c.sent_count}
+                      </p>
+                      <p className="text-[10px]" style={{ color: T.textQ }}>
+                        envoi{(c.sent_count ?? 0) > 1 ? "s" : ""}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                {c.status === "sent" && (
-                  <div className="ml-4 shrink-0 text-right">
-                    <p className="text-sm font-bold tabular-nums" style={{ color: T.text }}>
-                      {c.sent_count} envoi{c.sent_count > 1 ? "s" : ""}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

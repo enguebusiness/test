@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
-import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
+import { useState, useEffect, useTransition, useRef } from "react";
+import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon } from "lucide-react";
 
 interface Product {
   id: string;
   name: string;
   description: string | null;
   price_cents: number | null;
+  photo_url: string | null;
   trigger_needs: string[] | null;
   coat_types: string[];
   active: boolean;
@@ -49,13 +50,30 @@ function ProductModal({
   const [priceStr, setPriceStr]     = useState(initial?.price_cents != null ? (initial.price_cents / 100).toFixed(2) : "");
   const [needs, setNeeds]           = useState<string[]>(initial?.trigger_needs ?? []);
   const [coatTypes, setCoatTypes]   = useState<string[]>(initial?.coat_types ?? []);
+  const [photoUrl, setPhotoUrl]     = useState<string | null>(initial?.photo_url ?? null);
+  const [uploading, setUploading]   = useState(false);
   const [error, setError]           = useState<string | null>(null);
+  const fileInputRef                = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
 
   const toggleNeed = (v: string) =>
     setNeeds((prev) => prev.includes(v) ? prev.filter((n) => n !== v) : [...prev, v]);
   const toggleCoat = (v: string) =>
     setCoatTypes((prev) => prev.includes(v) ? prev.filter((n) => n !== v) : [...prev, v]);
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/admin/upload", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) { setError(data.error ?? "Erreur upload"); setUploading(false); return; }
+    setPhotoUrl(data.url);
+    setUploading(false);
+  };
 
   const handleSave = () => {
     if (!name.trim()) { setError("Le nom est requis"); return; }
@@ -67,7 +85,7 @@ function ProductModal({
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), description: desc.trim() || null, price_cents, trigger_needs: needs, coat_types: coatTypes }),
+        body: JSON.stringify({ name: name.trim(), description: desc.trim() || null, price_cents, trigger_needs: needs, coat_types: coatTypes, photo_url: photoUrl }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
@@ -90,6 +108,66 @@ function ProductModal({
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
             <X className="h-4 w-4" />
           </button>
+        </div>
+
+        {/* Photo upload */}
+        <div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={handlePhotoChange}
+          />
+          {photoUrl ? (
+            <div className="relative">
+              <img
+                src={photoUrl}
+                alt="Photo produit"
+                className="w-full h-40 object-cover rounded-2xl"
+                style={{ border: "1px solid #EBEBED" }}
+              />
+              <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-2xl opacity-0 hover:opacity-100 transition-opacity" style={{ background: "rgba(0,0,0,0.35)" }}>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
+                  style={{ background: "rgba(255,255,255,0.15)" }}
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Changer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhotoUrl(null)}
+                  className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
+                  style={{ background: "rgba(255,60,60,0.5)" }}
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl py-6 transition-colors hover:bg-[#F2F2F7] disabled:opacity-50"
+              style={{ border: "2px dashed #EBEBED" }}
+            >
+              {uploading ? (
+                <span className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+              ) : (
+                <ImageIcon className="h-6 w-6" style={{ color: "#C7C7CC" }} />
+              )}
+              <span className="text-sm" style={{ color: "#AEAEB2" }}>
+                {uploading ? "Upload en cours…" : "Ajouter une photo"}
+              </span>
+              <span className="text-xs" style={{ color: "#C7C7CC" }}>JPEG, PNG, WebP — max 5 Mo</span>
+            </button>
+          )}
         </div>
 
         <div className="space-y-3">
@@ -228,6 +306,19 @@ export default function ProductsPage() {
         <div className="flex flex-col gap-3">
           {products.map((product) => (
             <div key={product.id} className="flex items-start gap-4 rounded-2xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", opacity: product.active ? 1 : 0.5 }}>
+              {/* Photo thumbnail */}
+              {product.photo_url ? (
+                <img
+                  src={product.photo_url}
+                  alt={product.name}
+                  className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                  style={{ border: "1px solid #EBEBED" }}
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl" style={{ background: "#F2F2F7" }}>
+                  <ImageIcon className="h-5 w-5" style={{ color: "#C7C7CC" }} />
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold" style={{ color: "#1C1C1E" }}>{product.name}</p>
