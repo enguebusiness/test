@@ -18,7 +18,7 @@ export async function GET(
     if (campaignId) {
       const admin = getSupabaseAdminClient();
       // Fire and forget — don't block the response
-      admin.rpc("increment_campaign_open", { campaign_id: campaignId }).then(() => {});
+      (admin as any).rpc("increment_campaign_open", { campaign_id: campaignId }).then(() => {});
     }
   } catch {
     // Ignore errors — always return the pixel
