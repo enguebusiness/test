@@ -3,9 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactCompiler: true,
 
-  // Forcer Webpack (Turbopack a un bug avec les chemins contenant des caractères accentués)
-  turbopack: undefined,
-
   // sharp a des binaires natifs — ne pas bundler avec webpack
   serverExternalPackages: ["sharp"],
 

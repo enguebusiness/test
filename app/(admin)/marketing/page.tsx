@@ -5,6 +5,7 @@ import { CampaignForm } from "./CampaignForm";
 import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campagnes" };
 
 const T = {
@@ -81,7 +82,7 @@ export default async function MarketingPage() {
       admin.from("customers").select("id, first_name, last_name, email, visit_count").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).order("last_name", { ascending: true }).limit(300),
       admin.from("visits").select("customer_id, store_location").eq("shop_id", shopId).not("store_location", "is", null).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
       admin.from("shops").select("name").eq("id", shopId).single(),
-      computePredictions(shopId),
+      computePredictions(shopId).catch(() => [] as TagInsight[]),
     ]);
 
   const allTags = new Set<string>();
@@ -230,9 +231,9 @@ export default async function MarketingPage() {
                 casted.channel === "push" ? "Notification" :
                 casted.channel === "both" ? "Email + Notif." : "Email";
               const channelColor =
-                casted.channel === "push" ? { bg: "#FFF3E0", color: "#FF9500" } :
-                casted.channel === "both" ? { bg: "#EEF0FF", color: "#5865F2" } :
-                { bg: "#E8F4FF", color: "#0A84FF" };
+                casted.channel === "push" ? { background: "#FFF3E0", color: "#FF9500" } :
+                casted.channel === "both" ? { background: "#EEF0FF", color: "#5865F2" } :
+                { background: "#E8F4FF", color: "#0A84FF" };
               const sentDate = casted.sent_at
                 ? new Date(casted.sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })
                 : new Date(c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
