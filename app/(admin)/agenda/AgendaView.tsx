@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft } from "lucide-react";
+import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -593,6 +594,8 @@ function AppointmentModal({
   );
   const [showNewPetInput, setShowNewPetInput] = useState(false);
   const [newPetName,      setNewPetName]     = useState("");
+  const [newPetBreed,     setNewPetBreed]    = useState("");
+  const [newPetCoat,      setNewPetCoat]     = useState("");
 
   const [saving,  setSaving]  = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -676,10 +679,12 @@ function AppointmentModal({
       // Add new pet if the user typed a name (overrides chip selection)
       let petId = selectedPet?.id ?? null;
       if (newPetName.trim() && selectedCust) {
+        if (!newPetBreed.trim()) { setError("Race requise pour le nouveau chien"); setSaving(false); return; }
+        if (!newPetCoat) { setError("Type de poil requis pour le nouveau chien"); setSaving(false); return; }
         const pr = await fetch("/api/pets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ customerId: selectedCust.id, name: newPetName.trim() }),
+          body: JSON.stringify({ customerId: selectedCust.id, name: newPetName.trim(), breed: newPetBreed.trim(), coat_type: newPetCoat }),
         });
         if (pr.ok) { const p = await pr.json(); petId = p.id; }
       }
@@ -911,25 +916,69 @@ function AppointmentModal({
                 )}
               </div>
               {showNewPetInput || pets.length === 0 ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    autoFocus={showNewPetInput}
-                    type="text"
-                    value={newPetName}
-                    onChange={e => setNewPetName(e.target.value)}
-                    placeholder="Nom du chien *"
-                    className="flex-1 rounded-xl px-3 py-2.5 text-sm focus:outline-none"
-                    style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
-                  />
-                  {showNewPetInput && (
-                    <button
-                      onClick={() => { setShowNewPetInput(false); setNewPetName(""); }}
-                      className="rounded-xl p-2.5"
-                      style={{ background: "#F2F2F7", color: "#8E8E93" }}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      autoFocus={showNewPetInput}
+                      type="text"
+                      value={newPetName}
+                      onChange={e => setNewPetName(e.target.value)}
+                      placeholder="Nom du chien *"
+                      className="flex-1 rounded-xl px-3 py-2.5 text-sm focus:outline-none"
+                      style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+                    />
+                    {showNewPetInput && (
+                      <button
+                        onClick={() => { setShowNewPetInput(false); setNewPetName(""); setNewPetBreed(""); setNewPetCoat(""); }}
+                        className="rounded-xl p-2.5"
+                        style={{ background: "#F2F2F7", color: "#8E8E93" }}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  {/* Race — obligatoire */}
+                  <div>
+                    <input
+                      type="text"
+                      value={newPetBreed}
+                      onChange={e => setNewPetBreed(e.target.value)}
+                      placeholder="Race *"
+                      className="w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none"
+                      style={{ background: "#F2F2F7", color: "#1C1C1E", border: newPetBreed ? "1.5px solid #5865F2" : "none" }}
+                    />
+                    {(() => {
+                      const suggestions = BREEDS.includes(newPetBreed)
+                        ? []
+                        : newPetBreed.trim()
+                          ? BREEDS.filter(b => b.toLowerCase().includes(newPetBreed.toLowerCase())).slice(0, 8)
+                          : BREEDS.slice(0, 8);
+                      return suggestions.length > 0 ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {suggestions.map(b => (
+                            <button key={b} type="button" onClick={() => setNewPetBreed(b)}
+                              className="rounded-full px-3 py-1 text-xs font-medium"
+                              style={{ background: "#F2F2F7", color: "#48484A" }}>
+                              {b}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null;
+                    })()}
+                  </div>
+                  {/* Type de poil — obligatoire */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {COAT_TYPES.map(c => (
+                      <button key={c.value} type="button"
+                        onClick={() => setNewPetCoat(newPetCoat === c.value ? "" : c.value)}
+                        className="rounded-full px-3 py-1 text-xs font-medium transition-all"
+                        style={newPetCoat === c.value
+                          ? { background: "#5865F2", color: "#FFFFFF" }
+                          : { background: "#F2F2F7", color: "#48484A" }}>
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="flex gap-2 flex-wrap">

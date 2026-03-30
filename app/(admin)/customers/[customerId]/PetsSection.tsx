@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 
 interface Pet {
   id: string;
@@ -37,13 +38,6 @@ const NEED_LABELS: Record<string, string> = {
   puces_tiques:    "Puces/tiques",
 };
 
-const COAT_TYPES = [
-  { value: "court",      label: "Court" },
-  { value: "long",       label: "Long" },
-  { value: "frisé",      label: "Frisé" },
-  { value: "fil_de_fer", label: "Fil de fer" },
-  { value: "autre",      label: "Autre" },
-];
 
 const T = {
   text:     "#1C1C1E",
@@ -303,8 +297,16 @@ function PetModal({
   const [saving,     setSaving]     = useState(false);
   const [error,      setError]      = useState<string | null>(null);
 
+  const breedSuggestions = BREEDS.includes(breed)
+    ? []
+    : breed.trim()
+      ? BREEDS.filter(b => b.toLowerCase().includes(breed.toLowerCase())).slice(0, 10)
+      : BREEDS.slice(0, 10);
+
   const handleSave = async () => {
     if (!name.trim()) { setError("Nom requis"); return; }
+    if (!pet && !breed.trim()) { setError("Race requise"); return; }
+    if (!pet && !coat_type) { setError("Type de poil requis"); return; }
     setSaving(true);
     setError(null);
     try {
@@ -362,18 +364,33 @@ function PetModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: T.textTer }}>Race</label>
+            <label className="block text-xs font-semibold mb-1" style={{ color: T.textTer }}>
+              Race{!pet && <span style={{ color: "#FF3B30" }}> *</span>}
+            </label>
             <input
               value={breed}
               onChange={e => setBreed(e.target.value)}
-              placeholder="Ex: Golden Retriever"
+              placeholder="Labrador, Golden…"
               className="w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none"
-              style={{ background: T.bg, color: T.text, border: "none" }}
+              style={{ background: T.bg, color: T.text, border: breed ? `1.5px solid ${T.accent}` : "none" }}
             />
+            {breedSuggestions.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {breedSuggestions.map(b => (
+                  <button key={b} type="button" onClick={() => setBreed(b)}
+                    className="rounded-full px-3 py-1 text-xs font-medium transition-all"
+                    style={{ background: T.bg, color: T.textSec }}>
+                    {b}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5" style={{ color: T.textTer }}>Type de poil</label>
+            <label className="block text-xs font-semibold mb-1.5" style={{ color: T.textTer }}>
+              Type de poil{!pet && <span style={{ color: "#FF3B30" }}> *</span>}
+            </label>
             <div className="flex gap-1.5 flex-wrap">
               {COAT_TYPES.map(c => (
                 <button
