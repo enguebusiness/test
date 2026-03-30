@@ -6,7 +6,6 @@ import {
   Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square,
   MapPin, Zap, Package, Star, Coffee, Sparkles, Mail, ChevronDown, ChevronUp,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 interface Customer {
   id: string;
@@ -585,8 +584,6 @@ export function CampaignForm({
   const chipActive = { background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent };
   const chipInactive = { background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer };
 
-  const showPreviewPanel = true; // always show right panel
-
   return (
     <div className="bento-card p-5 space-y-5">
       {success ? (
@@ -601,7 +598,7 @@ export function CampaignForm({
           </button>
         </div>
       ) : (
-        <div className={cn("space-y-5", showPreviewPanel && "grid lg:grid-cols-2 lg:gap-8 lg:space-y-0")}>
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           {/* ── Left: form fields ── */}
           <div className="space-y-5">
             {/* Modèles flash */}

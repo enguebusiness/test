@@ -126,13 +126,16 @@ function ChannelPicker({
 
 function AutomationBlock({
   icon, iconBg, iconColor, title, description, enabled, onToggle,
-  audienceLabel, recommended, children,
+  audienceLabel, recommended,
+  howItWorks,
+  children,
 }: {
   icon: React.ReactNode; iconBg: string; iconColor: string;
   title: string; description: string;
   enabled: boolean; onToggle: (v: boolean) => void;
   audienceLabel?: string;
   recommended?: boolean;
+  howItWorks?: { trigger: string; who: string; what: string };
   children: React.ReactNode;
 }) {
   return (
@@ -142,9 +145,9 @@ function AutomationBlock({
         border: enabled ? `1.5px solid ${T.accent}` : "1px solid #E5E5EA",
         boxShadow: enabled ? "0 0 0 4px #EEF0FF" : undefined,
       }}>
+      {/* Header row */}
       <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
-        onClick={() => onToggle(!enabled)}
-        style={{ borderBottom: enabled ? "1px solid #F2F2F7" : undefined }}>
+        onClick={() => onToggle(!enabled)}>
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
           style={{ background: enabled ? iconBg : "#F2F2F7", color: enabled ? iconColor : "#AEAEB2", transition: "all .2s" }}>
           {icon}
@@ -179,7 +182,32 @@ function AutomationBlock({
           }
         </button>
       </div>
-      {enabled && <div className="px-5 py-4 space-y-4">{children}</div>}
+
+      {/* How it works — always visible */}
+      {howItWorks && (
+        <div className="mx-5 mb-4 grid grid-cols-3 rounded-2xl overflow-hidden"
+          style={{ border: "1px solid #F2F2F7" }}>
+          {[
+            { emoji: "⚡", label: "Déclencheur", value: howItWorks.trigger },
+            { emoji: "👥", label: "Qui reçoit ?", value: howItWorks.who },
+            { emoji: "📨", label: "Ce qui est envoyé", value: howItWorks.what },
+          ].map((item, i) => (
+            <div key={i} className="px-3 py-2.5" style={{ borderLeft: i > 0 ? "1px solid #F2F2F7" : undefined, background: "#FAFAFA" }}>
+              <p className="text-[9px] font-bold uppercase tracking-widest mb-1" style={{ color: T.textQ }}>
+                {item.emoji} {item.label}
+              </p>
+              <p className="text-[11px] leading-tight font-medium" style={{ color: T.textSec }}>{item.value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Settings — only when enabled */}
+      {enabled && (
+        <div className="px-5 pb-5 space-y-4" style={{ borderTop: "1px solid #F2F2F7", paddingTop: 16 }}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -377,6 +405,11 @@ export default function AutomationsPage() {
         onToggle={(v) => update("reengagement_enabled", v)}
         recommended
         audienceLabel={stats.inactiveCount > 0 ? `${stats.inactiveCount} client(e)s concerné(e)s aujourd'hui` : "Aucun client inactif pour l'instant"}
+        howItWorks={{
+          trigger: `Client absent depuis ${config.reengagement_days} jours`,
+          who: "Vos client(e)s inactifs — opt-in, non désinscrits",
+          what: config.reengagement_channel === "email" ? "Un email personnalisé avec votre message" : "Une notification push sur leur téléphone",
+        }}
       >
         <div className="space-y-4">
           <ChannelPicker value={config.reengagement_channel}
@@ -428,6 +461,11 @@ export default function AutomationsPage() {
             ? `${stats.withBirthdateCount} client(e)s avec une date d'anniversaire`
             : "Renseignez les anniversaires dans les fiches clients"
         }
+        howItWorks={{
+          trigger: "Le jour de l'anniversaire du/de la client(e), à 10h",
+          who: "Client(e)s dont vous avez la date de naissance",
+          what: config.birthday_channel === "email" ? "Un email de vœux avec votre message" : "Une notification push de vœux",
+        }}
       >
         <div className="space-y-4">
           <ChannelPicker value={config.birthday_channel}
@@ -475,6 +513,11 @@ export default function AutomationsPage() {
             onToggle={(v) => update("post_session_enabled", v)}
             recommended
             audienceLabel="Envoyé automatiquement après chaque séance terminée"
+            howItWorks={{
+              trigger: `Séance marquée "terminée" dans le planning`,
+              who: "Le/la propriétaire de l'animal — par email",
+              what: `Compte-rendu complet : photo, produits conseillés, prochain RDV — envoyé ${config.post_session_delay_hours}h après`,
+            }}
           >
             <div className="space-y-4">
               <div>
@@ -512,6 +555,11 @@ export default function AutomationsPage() {
             enabled={config.consumable_enabled}
             onToggle={(v) => update("consumable_enabled", v)}
             audienceLabel="Déclenché quand un produit est recommandé en compte-rendu"
+            howItWorks={{
+              trigger: `Vous recommandez un produit dans le compte-rendu`,
+              who: "Le/la propriétaire concerné(e) — par email",
+              what: `Rappel ${config.consumable_delay_days}j plus tard : "votre produit est peut-être épuisé"`,
+            }}
           >
             <div className="space-y-4">
               <div>
@@ -545,6 +593,11 @@ export default function AutomationsPage() {
             enabled={config.pet_birthday_enabled}
             onToggle={(v) => update("pet_birthday_enabled", v)}
             audienceLabel="Renseignez la date de naissance dans les fiches animaux"
+            howItWorks={{
+              trigger: "Le jour de l'anniversaire de l'animal, à 10h",
+              who: "Le/la propriétaire — si l'animal a une date de naissance renseignée",
+              what: "Un email de vœux au nom de votre salon — crée un lien affectif fort",
+            }}
           >
             <div className="space-y-4">
               <InputField label="Objet de l'email" value={config.pet_birthday_subject}
@@ -589,11 +642,9 @@ export default function AutomationsPage() {
                 <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
                   Vos clients recommandent votre salon à leurs amis — tout le monde gagne
                 </p>
-                {!referral.referral_enabled && (
-                  <p className="mt-1 text-[10px] font-semibold" style={{ color: T.textQ }}>
-                    Lien de parrainage partageable depuis la fiche client
-                  </p>
-                )}
+                <p className="mt-1 text-[10px] font-semibold" style={{ color: referral.referral_enabled ? T.accent : T.textQ }}>
+                  Lien de parrainage partageable depuis la fiche client
+                </p>
               </div>
               <button onClick={(e) => { e.stopPropagation(); setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled })); }}
                 className="shrink-0 ml-1">
@@ -602,8 +653,25 @@ export default function AutomationsPage() {
                   : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />}
               </button>
             </div>
+            {/* How referral works — always visible */}
+            <div className="mx-5 mb-4 grid grid-cols-3 rounded-2xl overflow-hidden"
+              style={{ border: "1px solid #F2F2F7" }}>
+              {[
+                { emoji: "⚡", label: "Déclencheur", value: "Votre client partage son lien unique" },
+                { emoji: "👥", label: "Qui reçoit ?", value: "Le parrain + le filleul (nouvel ami)" },
+                { emoji: "🎁", label: "Ce qui se passe", value: "Chacun reçoit la récompense que vous définissez" },
+              ].map((item, i) => (
+                <div key={i} className="px-3 py-2.5" style={{ borderLeft: i > 0 ? "1px solid #F2F2F7" : undefined, background: "#FAFAFA" }}>
+                  <p className="text-[9px] font-bold uppercase tracking-widest mb-1" style={{ color: T.textQ }}>
+                    {item.emoji} {item.label}
+                  </p>
+                  <p className="text-[11px] leading-tight font-medium" style={{ color: T.textSec }}>{item.value}</p>
+                </div>
+              ))}
+            </div>
+
             {referral.referral_enabled && (
-              <div className="px-5 py-4 space-y-4">
+              <div className="px-5 pb-5 space-y-4" style={{ borderTop: "1px solid #F2F2F7", paddingTop: 16 }}>
                 <InputField label="Récompense pour le parrain (votre client)"
                   value={referral.referral_referrer_reward}
                   onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
