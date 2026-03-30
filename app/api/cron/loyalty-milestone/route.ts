@@ -2,14 +2,29 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getResend } from "@/lib/email/resend-internal";
 
+// Types locaux — colonnes ajoutées par migration 044, pas encore dans les types générés
+type MilestoneConfig = {
+  shop_id: string;
+  loyalty_milestone_visits: number;
+  loyalty_milestone_subject: string;
+  loyalty_milestone_message: string;
+};
+type MilestoneCustomer = {
+  id: string;
+  email: string;
+  first_name: string | null;
+  visit_count: number;
+  loyalty_milestone_notified_count: number;
+};
+
 export async function GET() {
   const admin = getSupabaseAdminClient();
+  const db = admin as any;
 
-  // Get all shops with loyalty milestone enabled
-  const { data: configs } = await admin
+  const { data: configs } = await db
     .from("automation_configs")
     .select("shop_id, loyalty_milestone_visits, loyalty_milestone_subject, loyalty_milestone_message")
-    .eq("loyalty_milestone_enabled", true);
+    .eq("loyalty_milestone_enabled", true) as { data: MilestoneConfig[] | null };
 
   if (!configs || configs.length === 0) {
     return NextResponse.json({ sent: 0 });
@@ -23,42 +38,34 @@ export async function GET() {
   for (const config of configs) {
     const milestone = config.loyalty_milestone_visits ?? 10;
 
-    // Get shop name
-    const { data: shop } = await admin
-      .from("shops")
-      .select("name")
-      .eq("id", config.shop_id)
-      .single();
-
+    const { data: shop } = await admin.from("shops").select("name").eq("id", config.shop_id).single();
     const shopName = (shop as any)?.name ?? "";
 
-    // Find customers who hit a new milestone tier
-    const { data: customers } = await admin
+    const { data: customers } = await db
       .from("customers")
       .select("id, email, first_name, visit_count, loyalty_milestone_notified_count")
       .eq("shop_id", config.shop_id)
       .eq("opted_in", true)
       .is("unsubscribed_at", null)
       .not("email", "is", null)
-      .gte("visit_count", milestone);
+      .gte("visit_count", milestone) as { data: MilestoneCustomer[] | null };
 
     if (!customers) continue;
 
     for (const customer of customers) {
       const vc = customer.visit_count ?? 0;
       const nc = customer.loyalty_milestone_notified_count ?? 0;
-      // Check if customer has hit a new milestone tier
       if (Math.floor(vc / milestone) <= Math.floor(nc / milestone)) continue;
 
       const reachedVisits = Math.floor(vc / milestone) * milestone;
       const firstName = customer.first_name ?? "";
 
-      const subject = (config.loyalty_milestone_subject ?? "")
+      const subject = config.loyalty_milestone_subject
         .replace("{visits}", String(reachedVisits))
         .replace("{firstName}", firstName)
         .replace("{shopName}", shopName);
 
-      const message = (config.loyalty_milestone_message ?? "")
+      const message = config.loyalty_milestone_message
         .replace("{visits}", String(reachedVisits))
         .replace("{firstName}", firstName)
         .replace("{shopName}", shopName);
@@ -71,8 +78,7 @@ export async function GET() {
           html: buildMilestoneHtml({ shopName, firstName, subject, message, appUrl, email: customer.email, shopId: config.shop_id }),
         });
 
-        await admin
-          .from("customers")
+        await db.from("customers")
           .update({ loyalty_milestone_notified_count: vc })
           .eq("id", customer.id);
 
@@ -103,7 +109,7 @@ function buildMilestoneHtml(p: { shopName: string; firstName: string; subject: s
 a{color:#5865F2;text-decoration:none}
 </style></head><body><div class="wrap"><div class="card">
 <div class="header"><p class="shop">Programme fidélité</p><div class="logo-line"><div class="dot"></div><p class="shop-name">${esc(p.shopName)}</p></div></div>
-<div class="body"><p class="greeting">${greeting}</p><p class="title">${esc(p.subject)}</p><p class="message">${esc(p.message).replace(/\n/g,"<br>")}</p>
+<div class="body"><p class="greeting">${greeting}</p><p class="title">${esc(p.subject)}</p><p class="message">${esc(p.message).replace(/\n/g, "<br>")}</p>
 <span class="badge">⭐ Merci pour votre fidélité !</span></div>
 <div class="divider"></div>
 <div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${unsubUrl}">Se désinscrire</a></div>

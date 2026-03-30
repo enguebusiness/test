@@ -2,15 +2,28 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getResend } from "@/lib/email/resend-internal";
 
+// Types locaux — colonnes ajoutées par migration 044, pas encore dans les types générés
+type RewardConfig = {
+  shop_id: string;
+  reward_unlocked_subject: string;
+  reward_unlocked_message: string;
+};
+type FreshVoucher = {
+  id: string;
+  customer_id: string;
+  discount_pct: number | null;
+  reward_label: string | null;
+};
+
 export async function GET() {
   const admin = getSupabaseAdminClient();
+  const db = admin as any;
   const since = new Date(Date.now() - 48 * 3_600_000).toISOString();
 
-  // Find shops with reward_unlocked automation enabled
-  const { data: configs } = await admin
+  const { data: configs } = await db
     .from("automation_configs")
     .select("shop_id, reward_unlocked_subject, reward_unlocked_message")
-    .eq("reward_unlocked_enabled", true);
+    .eq("reward_unlocked_enabled", true) as { data: RewardConfig[] | null };
 
   if (!configs || configs.length === 0) {
     return NextResponse.json({ sent: 0 });
@@ -22,26 +35,20 @@ export async function GET() {
   let sent = 0;
 
   for (const config of configs) {
-    const { data: shop } = await admin
-      .from("shops")
-      .select("name")
-      .eq("id", config.shop_id)
-      .single();
+    const { data: shop } = await admin.from("shops").select("name").eq("id", config.shop_id).single();
     const shopName = (shop as any)?.name ?? "";
 
-    // Find fresh vouchers for this shop without reward email sent
-    const { data: vouchers } = await admin
+    const { data: vouchers } = await db
       .from("vouchers")
       .select("id, customer_id, discount_pct, reward_label")
       .eq("shop_id", config.shop_id)
       .is("reward_email_sent_at", null)
       .is("redeemed_at", null)
-      .gte("issued_at", since);
+      .gte("issued_at", since) as { data: FreshVoucher[] | null };
 
     if (!vouchers?.length) continue;
 
-    // Get customers for these vouchers
-    const customerIds = vouchers.map(v => v.customer_id);
+    const customerIds = vouchers.map((v) => v.customer_id);
     const { data: customers } = await admin
       .from("customers")
       .select("id, email, first_name")
@@ -52,20 +59,19 @@ export async function GET() {
 
     if (!customers?.length) continue;
 
-    const customerMap = new Map(customers.map(c => [c.id, c]));
+    const customerMap = new Map(customers.map((c) => [c.id, c]));
 
     for (const voucher of vouchers) {
       const customer = customerMap.get(voucher.customer_id);
       if (!customer?.email) continue;
 
       const firstName = customer.first_name ?? "";
-      const subject = (config.reward_unlocked_subject ?? "")
+      const subject = config.reward_unlocked_subject
         .replace("{firstName}", firstName)
         .replace("{shopName}", shopName);
-      const message = (config.reward_unlocked_message ?? "")
+      const message = config.reward_unlocked_message
         .replace("{firstName}", firstName)
         .replace("{shopName}", shopName);
-
       const rewardLabel = voucher.reward_label ?? (voucher.discount_pct ? `-${voucher.discount_pct}%` : "une récompense");
 
       try {
@@ -76,8 +82,7 @@ export async function GET() {
           html: buildRewardHtml({ shopName, firstName, subject, message, rewardLabel, appUrl, email: customer.email, shopId: config.shop_id }),
         });
 
-        await admin
-          .from("vouchers")
+        await db.from("vouchers")
           .update({ reward_email_sent_at: new Date().toISOString() })
           .eq("id", voucher.id);
 
@@ -110,7 +115,7 @@ function buildRewardHtml(p: { shopName: string; firstName: string; subject: stri
 a{color:#5865F2;text-decoration:none}
 </style></head><body><div class="wrap"><div class="card">
 <div class="header"><p class="shop">Programme fidélité</p><div class="logo-line"><div class="dot"></div><p class="shop-name">${esc(p.shopName)}</p></div></div>
-<div class="body"><p class="greeting">${greeting}</p><p class="title">${esc(p.subject)}</p><p class="message">${esc(p.message).replace(/\n/g,"<br>")}</p>
+<div class="body"><p class="greeting">${greeting}</p><p class="title">${esc(p.subject)}</p><p class="message">${esc(p.message).replace(/\n/g, "<br>")}</p>
 <div class="reward-box"><p class="reward-label">🎁 ${esc(p.rewardLabel)}</p><p class="reward-sub">À présenter en boutique</p></div></div>
 <div class="divider"></div>
 <div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${unsubUrl}">Se désinscrire</a></div>
