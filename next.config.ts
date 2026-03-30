@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // Forcer Webpack (Turbopack a un bug avec les chemins contenant des caractères accentués)
   turbopack: undefined,
 
+  // sharp a des binaires natifs — ne pas bundler avec webpack
+  serverExternalPackages: ["sharp"],
+
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
   },
