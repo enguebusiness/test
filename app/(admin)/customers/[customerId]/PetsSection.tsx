@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Camera } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 
 interface Pet {
@@ -11,6 +11,7 @@ interface Pet {
   coat_type: string | null;
   notes: string | null;
   birth_date: string | null;
+  photo_url: string | null;
 }
 
 interface GroomingVisit {
@@ -145,7 +146,13 @@ export function PetsSection({ customerId }: { customerId: string }) {
               <div className="flex items-center justify-between px-4 py-3" style={{ background: "#FFFFFF" }}>
                 <button className="flex-1 min-w-0 text-left" onClick={() => togglePetHistory(pet.id)}>
                   <div className="flex items-center gap-2">
-                    <span className="text-base">🐾</span>
+                    {pet.photo_url ? (
+                      <img src={pet.photo_url} alt={pet.name}
+                        className="h-8 w-8 rounded-full object-cover shrink-0"
+                        style={{ border: "1.5px solid #E5E5EA" }} />
+                    ) : (
+                      <span className="text-base">🐾</span>
+                    )}
                     <span className="text-sm font-bold" style={{ color: T.text }}>{pet.name}</span>
                     {pet.breed && (
                       <span className="text-xs rounded-full px-2 py-0.5" style={{ background: T.bg, color: T.textSec }}>
@@ -294,8 +301,28 @@ function PetModal({
   const [coat_type,  setCoatType]   = useState(pet?.coat_type ?? "");
   const [notes,      setNotes]      = useState(pet?.notes ?? "");
   const [birth_date, setBirthDate]  = useState(pet?.birth_date?.slice(0, 10) ?? "");
+  const [photo_url,  setPhotoUrl]   = useState<string | null>(pet?.photo_url ?? null);
+  const [uploading,  setUploading]  = useState(false);
   const [saving,     setSaving]     = useState(false);
   const [error,      setError]      = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      if (res.ok) {
+        const { url } = await res.json();
+        setPhotoUrl(url);
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const breedSuggestions = BREEDS.includes(breed)
     ? []
@@ -315,7 +342,7 @@ function PetModal({
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId, name, breed: breed || null, coat_type: coat_type || null, notes: notes || null, birth_date: birth_date || null }),
+        body: JSON.stringify({ customerId, name, breed: breed || null, coat_type: coat_type || null, notes: notes || null, birth_date: birth_date || null, photo_url: photo_url || null }),
       });
       if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }
       onSaved(await res.json());
@@ -352,6 +379,35 @@ function PetModal({
         </div>
 
         <div className="px-5 pb-5 space-y-3">
+          {/* Photo */}
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={() => photoInputRef.current?.click()}
+              className="relative shrink-0 group"
+              disabled={uploading}>
+              {photo_url ? (
+                <img src={photo_url} alt="Photo"
+                  className="h-16 w-16 rounded-2xl object-cover"
+                  style={{ border: "1.5px solid #E5E5EA" }} />
+              ) : (
+                <div className="h-16 w-16 rounded-2xl flex items-center justify-center text-2xl"
+                  style={{ background: "#F2F2F7" }}>
+                  🐾
+                </div>
+              )}
+              <div className="absolute inset-0 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                style={{ background: "rgba(0,0,0,0.35)" }}>
+                {uploading
+                  ? <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                  : <Camera className="h-4 w-4 text-white" />}
+              </div>
+            </button>
+            <div>
+              <p className="text-xs font-semibold" style={{ color: T.textSec }}>Photo de l'animal</p>
+              <p className="text-[10px] mt-0.5" style={{ color: T.textQ }}>JPEG, PNG, WebP — max 10 Mo</p>
+            </div>
+            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+          </div>
+
           <div>
             <label className="block text-xs font-semibold mb-1" style={{ color: T.textTer }}>Nom *</label>
             <input

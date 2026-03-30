@@ -12,10 +12,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
   const body = await request.json();
-  const { name, breed, coat_type, notes, birth_date } = body;
+  const { name, breed, coat_type, notes, birth_date, photo_url } = body;
 
   const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
+  const { data, error } = await (admin as any)
     .from("pets")
     .update({
       ...(name !== undefined    ? { name: name.trim() }          : {}),
@@ -23,6 +23,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       ...(coat_type !== undefined ? { coat_type: coat_type || null } : {}),
       ...(notes !== undefined   ? { notes: notes?.trim() || null } : {}),
       ...(birth_date !== undefined ? { birth_date: birth_date || null } : {}),
+      ...(photo_url !== undefined ? { photo_url: photo_url || null } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)

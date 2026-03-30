@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CampaignForm } from "./CampaignForm";
+import { CampaignHistory } from "./CampaignHistory";
 import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 
@@ -238,82 +239,7 @@ export default async function MarketingPage() {
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
             Messages déjà envoyés
           </p>
-          <div className="bento-card overflow-hidden">
-            {campaigns.map((c, idx) => {
-              const casted = c as typeof c & { channel?: string; sent_at?: string };
-              const channelLabel =
-                casted.channel === "push" ? "Notification" :
-                casted.channel === "both" ? "Email + Notif." : "Email";
-              const channelColor =
-                casted.channel === "push" ? { background: "#FFF3E0", color: "#FF9500" } :
-                casted.channel === "both" ? { background: "#EEF0FF", color: "#5865F2" } :
-                { background: "#E8F4FF", color: "#0A84FF" };
-              const sentDate = casted.sent_at
-                ? new Date(casted.sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })
-                : c.scheduled_at
-                ? new Date(c.scheduled_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-                : new Date(c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-              const openRate = c.status === "sent" && (c.sent_count ?? 0) > 0 && c.open_count > 0
-                ? Math.round((c.open_count / (c.sent_count ?? 1)) * 100)
-                : null;
-              return (
-                <div
-                  key={c.id}
-                  className="flex items-start justify-between px-4 py-3.5"
-                  style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{c.title}</p>
-                    <p className="mt-0.5 text-xs truncate" style={{ color: T.textTer }}>{c.message}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {c.status === "sent" ? (
-                        <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#E8FAF0", color: "#15803D" }}>
-                          Envoyé
-                        </span>
-                      ) : c.status === "scheduled" ? (
-                        <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#FFF3E0", color: "#FF9500" }}>
-                          Planifié · {c.scheduled_at ? new Date(c.scheduled_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}
-                        </span>
-                      ) : (
-                        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textTer }}>
-                          Brouillon
-                        </span>
-                      )}
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={channelColor}>
-                        {channelLabel}
-                      </span>
-                      {(c.target_tags as string[] | null)?.length && (
-                        <span className="rounded-full px-2 py-0.5 text-[10px]" style={{ background: "#F2F2F7", color: T.textQ }}>
-                          {(c.target_tags as string[]).join(", ")}
-                        </span>
-                      )}
-                      <span className="text-[10px]" style={{ color: T.textQ }}>{sentDate}</span>
-                    </div>
-                  </div>
-                  {c.status === "sent" && (
-                    <div className="ml-4 shrink-0 text-right space-y-1">
-                      <div>
-                        <p className="text-xl font-black tabular-nums leading-none" style={{ color: T.text }}>
-                          {c.sent_count}
-                        </p>
-                        <p className="text-[10px]" style={{ color: T.textQ }}>
-                          envoi{(c.sent_count ?? 0) > 1 ? "s" : ""}
-                        </p>
-                      </div>
-                      {openRate !== null && (
-                        <div>
-                          <p className="text-sm font-bold tabular-nums leading-none" style={{ color: "#15803D" }}>
-                            {openRate}%
-                          </p>
-                          <p className="text-[10px]" style={{ color: T.textQ }}>ouvertures</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <CampaignHistory campaigns={campaigns} />
         </div>
       )}
     </div>

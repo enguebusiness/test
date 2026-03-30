@@ -182,9 +182,14 @@ export async function POST(request: NextRequest) {
     }
 
     // ─── Marquer la campagne comme envoyée ────────────────────────────────────
-    await admin
+    await (admin as any)
       .from("campaigns")
-      .update({ status: "sent", sent_at: new Date().toISOString(), sent_count: sentCount })
+      .update({
+        status: "sent",
+        sent_at: new Date().toISOString(),
+        sent_count: sentCount,
+        recipient_ids: customerIds,
+      })
       .eq("id", campaignId);
 
     return NextResponse.json({ success: true, sentCount });
