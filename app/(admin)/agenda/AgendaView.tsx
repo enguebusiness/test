@@ -558,7 +558,8 @@ function AppointmentModal({
   const today = new Date();
   const base  = prefillDate ?? (appt ? new Date(appt.starts_at) : today);
 
-  const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
+  const toDateStr = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const defaultStartMin = prefillStartMin ?? (appt
     ? new Date(appt.starts_at).getHours() * 60 + new Date(appt.starts_at).getMinutes()
     : 9 * 60);
