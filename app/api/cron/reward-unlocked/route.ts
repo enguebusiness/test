@@ -15,7 +15,10 @@ type FreshVoucher = {
   reward_label: string | null;
 };
 
-export async function GET() {
+export async function GET(request: import("next/server").NextRequest) {
+  if (request.headers.get("x-cron-secret") !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const admin = getSupabaseAdminClient();
   const db = admin as any;
   const since = new Date(Date.now() - 48 * 3_600_000).toISOString();

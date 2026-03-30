@@ -6,10 +6,11 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  * Déclenché toutes les heures par le scheduler externe (Dokploy/cron).
  * Envoie les campagnes planifiées dont la date est passée.
  */
-export async function GET() {
+export async function GET(request: import("next/server").NextRequest) {
+  if (request.headers.get("x-cron-secret") !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const secret = process.env.CRON_SECRET;
-  // No auth check needed since it's called by internal scheduler only
-
   const admin = getSupabaseAdminClient();
 
   // Find all scheduled campaigns whose time has come

@@ -17,7 +17,10 @@ type MilestoneCustomer = {
   loyalty_milestone_notified_count: number;
 };
 
-export async function GET() {
+export async function GET(request: import("next/server").NextRequest) {
+  if (request.headers.get("x-cron-secret") !== process.env.CRON_SECRET) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const admin = getSupabaseAdminClient();
   const db = admin as any;
 
