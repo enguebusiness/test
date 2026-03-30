@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import path from "path";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+
+  // Fix workspace root detection (package-lock.json dans le dossier parent)
+  outputFileTracingRoot: path.join(__dirname),
 
   // sharp a des binaires natifs — ne pas bundler avec webpack
   serverExternalPackages: ["sharp"],
