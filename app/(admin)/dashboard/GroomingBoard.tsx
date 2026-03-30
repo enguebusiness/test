@@ -92,7 +92,7 @@ function SessionRecapDrawer({
 }: {
   appointment: Appointment;
   products: Product[];
-  onSave: (recommendedIds: string[]) => Promise<void>;
+  onSave: (recommendedIds: string[], photoUrl: string | null) => Promise<void>;
   onClose: () => void;
 }) {
   const petCoat = appointment.pet?.coat_type ?? null;
@@ -100,14 +100,35 @@ function SessionRecapDrawer({
     p.coat_types.length === 0 || (petCoat && p.coat_types.includes(petCoat))
   );
   const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const toggle = (id: string) =>
     setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      if (res.ok) {
+        const { url } = await res.json();
+        setPhotoUrl(url);
+      }
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
-    await onSave(recommended);
+    await onSave(recommended, photoUrl);
     setSaving(false);
   };
 
@@ -132,6 +153,27 @@ function SessionRecapDrawer({
         </div>
 
         <div className="overflow-y-auto p-5 space-y-3" style={{ maxHeight: "calc(90vh - 140px)" }}>
+          {/* Photo */}
+          <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"
+            onChange={handleFile} />
+          {photoUrl ? (
+            <div className="relative rounded-2xl overflow-hidden">
+              <img src={photoUrl} alt="Photo séance" className="w-full object-cover" style={{ maxHeight: 200 }} />
+              <button onClick={() => setPhotoUrl(null)}
+                className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full"
+                style={{ background: "rgba(0,0,0,0.5)" }}>
+                <X className="h-3.5 w-3.5 text-white" />
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => fileRef.current?.click()} disabled={uploading}
+              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3 transition-opacity disabled:opacity-60"
+              style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: "#5865F2" }}>
+              <Camera className="h-4 w-4" />
+              <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Ajouter une photo"}</span>
+            </button>
+          )}
+
           {relevant.length === 0 ? (
             <div className="text-center py-8">
               <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
@@ -676,13 +718,13 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
     }
   };
 
-  // Save session recap (recommended products)
-  const handleSaveRecap = async (recommendedIds: string[]) => {
+  // Save session recap (recommended products + optional photo)
+  const handleSaveRecap = async (recommendedIds: string[], photoUrl: string | null) => {
     if (!selectedId) return;
     const res = await fetch(`/api/appointments/${selectedId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds }),
+      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds, sessionPhotoUrl: photoUrl }),
     });
     if (res.ok) {
       const updated: Appointment = await res.json();
