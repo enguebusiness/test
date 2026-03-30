@@ -63,7 +63,6 @@ function esc(s: string): string {
 // ─── Email preview HTML (mirrors buildCampaignHtml in /api/marketing/send) ───
 
 function buildEmailPreviewHtml(shopName: string, title: string, message: string): string {
-  const greeting = "Bonjour Marie,";
   const sName = esc(shopName || "Votre boutique");
   const t = esc(title || "Titre de votre message");
   const m = esc(message || "Le contenu de votre message apparaîtra ici.").replace(/\n/g, "<br>");
@@ -71,29 +70,38 @@ function buildEmailPreviewHtml(shopName: string, title: string, message: string)
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
 *{box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fafaf8;margin:0;padding:24px 12px}
-.c{max-width:520px;margin:0 auto;background:#fff;border-radius:6px;border:1px solid #e5e5e5;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06)}
-.h{background:#1a1a2e;padding:22px 32px}
-.b{color:#e8c547;font-size:17px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0}
-.cnt{padding:28px 32px}
-.g{font-size:17px;font-weight:600;color:#1a1a2e;margin:0 0 14px}
-.t{font-size:13px;color:#1a1a2e;font-weight:700;margin:0 0 10px}
-.m{font-size:14px;line-height:22px;color:#555;margin:0 0 28px}
-.f{padding:20px 32px;border-top:1px solid #e5e5e5;font-size:11px;color:#aaa;line-height:1.6}
-a{color:#888}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F2F2F7;margin:0;padding:24px 16px}
+.wrap{max-width:520px;margin:0 auto}
+.card{background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.header{background:#5865F2;padding:24px 32px 20px}
+.shop{color:rgba(255,255,255,.65);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px}
+.logo-line{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;background:#fff;border-radius:50%;opacity:.9}
+.shop-name{color:#fff;font-size:18px;font-weight:800;margin:0;letter-spacing:-.02em}
+.body{padding:28px 32px}
+.greeting{font-size:15px;color:#8E8E93;margin:0 0 20px}
+.title{font-size:20px;font-weight:800;color:#1C1C1E;margin:0 0 12px;letter-spacing:-.02em;line-height:1.3}
+.message{font-size:15px;line-height:26px;color:#48484A;margin:0;white-space:pre-wrap}
+.divider{height:1px;background:#F2F2F7;margin:28px 0}
+.footer{padding:0 32px 24px;font-size:11px;color:#AEAEB2;line-height:1.7}
+a{color:#5865F2;text-decoration:none}
 </style></head>
-<body><div class="c">
-<div class="h"><p class="b">${sName}</p></div>
-<div class="cnt">
-  <p class="g">${greeting}</p>
-  <p class="t">${t}</p>
-  <p class="m">${m}</p>
+<body><div class="wrap"><div class="card">
+<div class="header">
+  <p class="shop">Programme fidélité</p>
+  <div class="logo-line"><div class="dot"></div><p class="shop-name">${sName}</p></div>
 </div>
-<div class="f">
-  Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité ${sName}.<br>
+<div class="body">
+  <p class="greeting">Bonjour Marie,</p>
+  <p class="title">${t}</p>
+  <p class="message">${m}</p>
+  <div class="divider"></div>
+</div>
+<div class="footer">
+  Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${sName}</strong>.<br>
   <a href="#">Se désinscrire</a>
 </div>
-</div></body></html>`;
+</div></div></body></html>`;
 }
 
 // ─── Email preview component ─────────────────────────────────────────────────

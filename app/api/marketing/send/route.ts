@@ -186,6 +186,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
+function esc(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 function buildCampaignHtml(params: {
   shopName: string;
   firstName: string;
@@ -196,32 +200,53 @@ function buildCampaignHtml(params: {
   shopId: string;
 }) {
   const { shopName, firstName, title, message, appUrl, email, shopId } = params;
-  const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
+  const greeting = firstName ? `Bonjour ${esc(firstName)},` : "Bonjour,";
+  const sName = esc(shopName);
+  const t = esc(title);
+  const m = esc(message).replace(/\n/g, "<br>");
+  const unsubUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
 
   return `<!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="UTF-8"><style>
-body{font-family:-apple-system,sans-serif;background:#fafaf8;margin:0;padding:40px 20px}
-.c{max-width:560px;margin:0 auto;background:#fff;border-radius:4px;border:1px solid #e5e5e5;overflow:hidden}
-.h{background:#1a1a2e;padding:28px 40px}
-.b{color:#e8c547;font-size:18px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin:0}
-.cnt{padding:32px 40px}
-.g{font-size:18px;font-weight:600;color:#1a1a2e;margin:0 0 16px}
-.t{font-size:14px;color:#1a1a2e;font-weight:600;margin:0 0 12px}
-.m{font-size:15px;line-height:24px;color:#444;margin:0 0 32px;white-space:pre-wrap}
-.f{padding:24px 40px;border-top:1px solid #e5e5e5;font-size:12px;color:#999}
-a{color:#666}
-</style></head>
-<body><div class="c">
-<div class="h"><p class="b">${shopName}</p></div>
-<div class="cnt">
-  <p class="g">${greeting}</p>
-  <p class="t">${title}</p>
-  <p class="m">${message}</p>
-</div>
-<div class="f">
-  Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité ${shopName}.<br>
-  <a href="${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}">Se désinscrire</a>
-</div>
-</div></body></html>`;
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:#F2F2F7;margin:0;padding:40px 20px}
+.wrap{max-width:560px;margin:0 auto}
+.card{background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.header{background:#5865F2;padding:28px 40px 24px}
+.shop-label{color:rgba(255,255,255,.6);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin:0 0 8px}
+.logo-row{display:flex;align-items:center;gap:10px}
+.dot{width:9px;height:9px;background:#fff;border-radius:50%}
+.shop-name{color:#ffffff;font-size:20px;font-weight:800;margin:0;letter-spacing:-.02em}
+.body{padding:36px 40px 8px}
+.greeting{font-size:15px;color:#8E8E93;margin:0 0 20px}
+.title{font-size:22px;font-weight:800;color:#1C1C1E;margin:0 0 14px;letter-spacing:-.02em;line-height:1.3}
+.message{font-size:15px;line-height:27px;color:#48484A;margin:0;white-space:pre-wrap}
+.divider{height:1px;background:#F2F2F7;margin:32px 40px 0}
+.footer{padding:20px 40px 28px;font-size:12px;color:#AEAEB2;line-height:1.7}
+a{color:#5865F2;text-decoration:none}
+@media(max-width:600px){.body,.footer,.divider{padding-left:24px;padding-right:24px}.header{padding-left:24px;padding-right:24px}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="header">
+    <p class="shop-label">Programme fidélité</p>
+    <div class="logo-row"><div class="dot"></div><p class="shop-name">${sName}</p></div>
+  </div>
+  <div class="body">
+    <p class="greeting">${greeting}</p>
+    <p class="title">${t}</p>
+    <p class="message">${m}</p>
+  </div>
+  <div class="divider"></div>
+  <div class="footer">
+    Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${sName}</strong>.<br>
+    <a href="${unsubUrl}">Se désinscrire</a>
+  </div>
+</div></div>
+</body></html>`;
 }
