@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
-import { Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save, Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint } from "lucide-react";
+import {
+  Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
+  Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
+  Users, ChevronDown, ChevronUp, Sparkles, TrendingUp,
+} from "lucide-react";
 
 interface ReferralConfig {
   referral_enabled: boolean;
@@ -19,7 +23,6 @@ interface AutomationConfig {
   birthday_channel: "email" | "push";
   birthday_subject: string;
   birthday_message: string;
-  // Grooming-specific
   post_session_enabled: boolean;
   post_session_delay_hours: number;
   post_session_subject: string;
@@ -68,11 +71,10 @@ const T = {
   border: "#E5E5EA", bg: "#F8F9FA",
 };
 
+// ─── Channel picker ───────────────────────────────────────────────────────────
+
 function ChannelPicker({
-  value,
-  onChange,
-  emailCount,
-  pushCount,
+  value, onChange, emailCount, pushCount,
 }: {
   value: "email" | "push";
   onChange: (v: "email" | "push") => void;
@@ -87,47 +89,134 @@ function ChannelPicker({
       <div className="grid grid-cols-2 gap-2">
         {(["email", "push"] as const).map((ch) => {
           const active = value === ch;
-          const count = ch === "email" ? emailCount : pushCount;
-          const label = ch === "email" ? "Email" : "Notification push";
           const sub = ch === "email"
             ? `${emailCount} client(e)s`
-            : pushCount === 0
-              ? "Aucune notification activée"
-              : `${pushCount} avec notif activée`;
+            : pushCount === 0 ? "Aucune notification activée" : `${pushCount} avec notif`;
           const Icon = ch === "email" ? Mail : Bell;
           return (
-            <button
-              key={ch}
-              onClick={() => onChange(ch)}
+            <button key={ch} onClick={() => onChange(ch)}
               className="flex flex-col items-start gap-1 rounded-xl p-3 text-left transition-all"
               style={{
-                background: active ? T.accentLight : "#F8F9FA",
-                border: `1.5px solid ${active ? "#5865F2" : T.border}`,
+                background: active ? T.accentLight : T.bg,
+                border: `1.5px solid ${active ? T.accent : T.border}`,
                 opacity: ch === "push" && pushCount === 0 ? 0.5 : 1,
               }}
-              disabled={ch === "push" && pushCount === 0}
-            >
+              disabled={ch === "push" && pushCount === 0}>
               <div className="flex items-center gap-1.5">
                 <Icon className="h-3.5 w-3.5" style={{ color: active ? T.accent : T.textTer }} />
                 <span className="text-xs font-bold" style={{ color: active ? T.accent : T.text }}>
-                  {label}
+                  {ch === "email" ? "Email" : "Notification push"}
                 </span>
               </div>
-              <span className="text-[10px]" style={{ color: active ? "#3730A3" : T.textQ }}>
-                {sub}
-              </span>
+              <span className="text-[10px]" style={{ color: active ? "#3730A3" : T.textQ }}>{sub}</span>
             </button>
           );
         })}
       </div>
       {value === "push" && pushCount > 0 && (
         <p className="mt-1.5 text-[10px]" style={{ color: T.textTer }}>
-          Envoyé uniquement aux client(e)s qui ont activé les notifications (wallet ou application).
+          Envoyé aux client(e)s qui ont activé les notifications (wallet ou application).
         </p>
       )}
     </div>
   );
 }
+
+// ─── Automation block ─────────────────────────────────────────────────────────
+
+function AutomationBlock({
+  icon, iconBg, iconColor, title, description, enabled, onToggle,
+  audienceLabel, recommended, children,
+}: {
+  icon: React.ReactNode; iconBg: string; iconColor: string;
+  title: string; description: string;
+  enabled: boolean; onToggle: (v: boolean) => void;
+  audienceLabel?: string;
+  recommended?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-3xl overflow-hidden transition-all"
+      style={{
+        background: "#FFFFFF",
+        border: enabled ? `1.5px solid ${T.accent}` : "1px solid #E5E5EA",
+        boxShadow: enabled ? "0 0 0 4px #EEF0FF" : undefined,
+      }}>
+      <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
+        onClick={() => onToggle(!enabled)}
+        style={{ borderBottom: enabled ? "1px solid #F2F2F7" : undefined }}>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+          style={{ background: enabled ? iconBg : "#F2F2F7", color: enabled ? iconColor : "#AEAEB2", transition: "all .2s" }}>
+          {icon}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="text-sm font-bold" style={{ color: enabled ? T.text : T.textSec }}>{title}</p>
+            {recommended && !enabled && (
+              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                style={{ background: "#FFF9E6", color: "#92610A" }}>
+                Conseillé
+              </span>
+            )}
+            {enabled && (
+              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                style={{ background: "#E8FAF0", color: "#15803D" }}>
+                Actif
+              </span>
+            )}
+          </div>
+          <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{description}</p>
+          {audienceLabel && (
+            <p className="mt-1 text-[10px] font-semibold" style={{ color: enabled ? T.accent : T.textQ }}>
+              {audienceLabel}
+            </p>
+          )}
+        </div>
+        <button onClick={(e) => { e.stopPropagation(); onToggle(!enabled); }} className="shrink-0 ml-1">
+          {enabled
+            ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
+            : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />
+          }
+        </button>
+      </div>
+      {enabled && <div className="px-5 py-4 space-y-4">{children}</div>}
+    </div>
+  );
+}
+
+// ─── Input / Textarea ─────────────────────────────────────────────────────────
+
+function InputField({ label, value, onChange, placeholder }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string;
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+        {label}
+      </label>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+        style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, color: T.text }} />
+    </div>
+  );
+}
+
+function TextareaField({ label, value, onChange }: {
+  label: string; value: string; onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+        {label}
+      </label>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3}
+        className="w-full resize-none rounded-xl px-3 py-2.5 text-sm outline-none"
+        style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, color: T.text }} />
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AutomationsPage() {
   const [config, setConfig] = useState<AutomationConfig>(DEFAULT_CONFIG);
@@ -143,7 +232,7 @@ export default function AutomationsPage() {
       .then((r) => r.json())
       .then((data) => {
         if (data.config) setConfig({ ...DEFAULT_CONFIG, ...data.config });
-        if (data.stats) setStats(data.stats);
+        if (data.stats)  setStats(data.stats);
         if (data.shopType) setShopType(data.shopType);
         if (data.referral) setReferral(data.referral);
         setLoading(false);
@@ -162,17 +251,15 @@ export default function AutomationsPage() {
         }),
       ];
       if (shopType === "grooming") {
-        calls.push(
-          fetch("/api/admin/shop-settings", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              referralEnabled: referral.referral_enabled,
-              referralReferrerReward: referral.referral_referrer_reward,
-              referralRefereeReward: referral.referral_referee_reward,
-            }),
-          })
-        );
+        calls.push(fetch("/api/admin/shop-settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            referralEnabled: referral.referral_enabled,
+            referralReferrerReward: referral.referral_referrer_reward,
+            referralRefereeReward: referral.referral_referee_reward,
+          }),
+        }));
       }
       const results = await Promise.all(calls);
       if (results.every(r => r.ok)) setSaved(true);
@@ -184,11 +271,16 @@ export default function AutomationsPage() {
     setConfig((c) => ({ ...c, [key]: value }));
   };
 
+  const activeCount = [
+    config.reengagement_enabled, config.birthday_enabled,
+    ...(shopType === "grooming" ? [config.post_session_enabled, config.consumable_enabled, config.pet_birthday_enabled, referral.referral_enabled] : []),
+  ].filter(Boolean).length;
+
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse">
-        {[0, 1].map((i) => (
-          <div key={i} className="h-48 rounded-3xl" style={{ background: "#F2F2F7" }} />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-20 rounded-3xl" style={{ background: "#F2F2F7" }} />
         ))}
       </div>
     );
@@ -196,8 +288,9 @@ export default function AutomationsPage() {
 
   return (
     <div className="space-y-6">
+
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black" style={{ color: T.text, letterSpacing: "-0.03em" }}>
             Pilote automatique
@@ -206,55 +299,99 @@ export default function AutomationsPage() {
             Activez une fois — Récurrence envoie les messages à votre place
           </p>
         </div>
-        <button
-          onClick={handleSave}
-          disabled={isPending}
-          className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold disabled:opacity-60"
-          style={{ background: saved ? "#E8FAF0" : T.accentLight, color: saved ? "#15803D" : T.accent }}
-        >
+        <button onClick={handleSave} disabled={isPending}
+          className="shrink-0 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold disabled:opacity-60 transition-all"
+          style={{ background: saved ? "#E8FAF0" : T.accentLight, color: saved ? "#15803D" : T.accent }}>
           <Save className="h-4 w-4" />
-          {isPending ? "Sauvegarde…" : saved ? "Sauvegardé" : "Sauvegarder"}
+          {isPending ? "Sauvegarde…" : saved ? "Sauvegardé ✓" : "Sauvegarder"}
         </button>
       </div>
 
-      {/* Stats bar */}
-      <div className="grid grid-cols-3 gap-3">
-        <StatChip icon={<RefreshCw className="h-4 w-4" />} iconBg="#FFF9E6" iconColor="#F59E0B"
-          value={stats.inactiveCount} label="absentes depuis 30j" />
-        <StatChip icon={<Cake className="h-4 w-4" />} iconBg="#FFF0F6" iconColor="#EC4899"
-          value={stats.withBirthdateCount} label="anniversaires connus" />
-        <StatChip icon={<Bell className="h-4 w-4" />} iconBg={T.accentLight} iconColor={T.accent}
-          value={stats.pushSegmentCount} label="notifs téléphone actives" />
+      {/* Impact summary */}
+      <div className="rounded-2xl p-4 grid grid-cols-3 divide-x divide-[#F2F2F7]"
+        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+        {[
+          {
+            icon: <RefreshCw className="h-4 w-4" />,
+            iconBg: "#FFF9E6", iconColor: "#F59E0B",
+            value: stats.inactiveCount,
+            label: "clients à relancer",
+            hint: stats.inactiveCount === 0 ? "Aucun inactif" : `+30j sans visite`,
+          },
+          {
+            icon: <Cake className="h-4 w-4" />,
+            iconBg: "#FFF0F6", iconColor: "#EC4899",
+            value: stats.withBirthdateCount,
+            label: "anniversaires",
+            hint: stats.withBirthdateCount === 0 ? "Collectez les dates" : "dans la base",
+          },
+          {
+            icon: <Bell className="h-4 w-4" />,
+            iconBg: T.accentLight, iconColor: T.accent,
+            value: stats.pushSegmentCount,
+            label: "notifs actives",
+            hint: stats.pushSegmentCount === 0 ? "Wallet ou app" : "reçoivent les push",
+          },
+        ].map((s, i) => (
+          <div key={i} className="flex items-center gap-3 px-4 first:pl-0 last:pr-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+              style={{ background: s.iconBg, color: s.iconColor }}>
+              {s.icon}
+            </div>
+            <div>
+              <p className="text-xl font-black tabular-nums leading-none" style={{ color: T.text }}>{s.value}</p>
+              <p className="text-[10px] leading-tight mt-0.5" style={{ color: T.textQ }}>{s.label}</p>
+              <p className="text-[9px] leading-tight" style={{ color: s.value > 0 ? "#34C759" : T.textQ }}>{s.hint}</p>
+            </div>
+          </div>
+        ))}
       </div>
+
+      {/* Active count banner */}
+      {activeCount === 0 ? (
+        <div className="rounded-2xl px-4 py-3 flex items-center gap-3"
+          style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+          <Sparkles className="h-4 w-4 shrink-0" style={{ color: "#F59E0B" }} />
+          <p className="text-xs leading-snug" style={{ color: "#92610A" }}>
+            <strong>Aucune automatisation active.</strong> Activez-en au moins une — ça prend 30 secondes et tourne ensuite tout seul.
+          </p>
+        </div>
+      ) : (
+        <div className="rounded-2xl px-4 py-3 flex items-center gap-3"
+          style={{ background: "#E8FAF0", border: "1px solid #A8E6BC" }}>
+          <TrendingUp className="h-4 w-4 shrink-0" style={{ color: "#15803D" }} />
+          <p className="text-xs leading-snug" style={{ color: "#15803D" }}>
+            <strong>{activeCount} automatisation{activeCount > 1 ? "s" : ""} active{activeCount > 1 ? "s" : ""}.</strong>{" "}
+            Récurrence envoie les messages à votre place, 7j/7.
+          </p>
+        </div>
+      )}
 
       {/* Re-engagement */}
       <AutomationBlock
         icon={<RefreshCw className="h-5 w-5" />}
         iconBg="#FFF9E6" iconColor="#F59E0B"
         title="Rappeler les client(e)s perdu(e)s"
-        description="Envoie un message quand un(e) client(e) n'est plus venu(e)"
+        description={`Message automatique après ${config.reengagement_days} jours sans visite`}
         enabled={config.reengagement_enabled}
         onToggle={(v) => update("reengagement_enabled", v)}
+        recommended
+        audienceLabel={stats.inactiveCount > 0 ? `${stats.inactiveCount} client(e)s concerné(e)s aujourd'hui` : "Aucun client inactif pour l'instant"}
       >
         <div className="space-y-4">
-          <ChannelPicker
-            value={config.reengagement_channel}
+          <ChannelPicker value={config.reengagement_channel}
             onChange={(v) => update("reengagement_channel", v)}
             emailCount={stats.inactiveCount}
-            pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)}
-          />
+            pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
           <div>
             <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
               Contacter après combien de jours d'absence ?
             </label>
             <div className="flex items-center gap-3">
-              <input
-                type="range" min={7} max={90} step={1}
+              <input type="range" min={7} max={90} step={1}
                 value={config.reengagement_days}
                 onChange={(e) => update("reengagement_days", Number(e.target.value))}
-                className="flex-1"
-                style={{ accentColor: "#F59E0B" }}
-              />
+                className="flex-1" style={{ accentColor: "#F59E0B" }} />
               <span className="w-16 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
                 style={{ background: "#FFF9E6", color: "#92610A" }}>
                 {config.reengagement_days}j
@@ -285,14 +422,18 @@ export default function AutomationsPage() {
         description="Message automatique le jour J — sans rien faire"
         enabled={config.birthday_enabled}
         onToggle={(v) => update("birthday_enabled", v)}
+        recommended
+        audienceLabel={
+          stats.withBirthdateCount > 0
+            ? `${stats.withBirthdateCount} client(e)s avec une date d'anniversaire`
+            : "Renseignez les anniversaires dans les fiches clients"
+        }
       >
         <div className="space-y-4">
-          <ChannelPicker
-            value={config.birthday_channel}
+          <ChannelPicker value={config.birthday_channel}
             onChange={(v) => update("birthday_channel", v)}
             emailCount={stats.withBirthdateCount}
-            pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)}
-          />
+            pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
           {config.birthday_channel === "email" && (
             <>
               <InputField label="Objet de l'email" value={config.birthday_subject}
@@ -315,23 +456,25 @@ export default function AutomationsPage() {
         </div>
       </AutomationBlock>
 
-      {/* Grooming-specific automations */}
+      {/* Grooming-specific */}
       {shopType === "grooming" && (
         <>
-          <div className="pt-2">
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "#AEAEB2" }}>
+          <div className="pt-1">
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
               Toilettage — automatisations spécifiques
             </p>
           </div>
 
-          {/* Post-session email */}
+          {/* Post-session */}
           <AutomationBlock
             icon={<Scissors className="h-5 w-5" />}
             iconBg="#E8F8EE" iconColor="#1A7F3C"
             title="Compte-rendu après séance"
-            description={`Envoyé ${config.post_session_delay_hours}h après la séance — avec photo et produits recommandés`}
+            description={`Email ${config.post_session_delay_hours}h après la séance — avec photo et produits recommandés`}
             enabled={config.post_session_enabled}
             onToggle={(v) => update("post_session_enabled", v)}
+            recommended
+            audienceLabel="Envoyé automatiquement après chaque séance terminée"
           >
             <div className="space-y-4">
               <div>
@@ -342,8 +485,7 @@ export default function AutomationsPage() {
                   <input type="range" min={1} max={48} step={1}
                     value={config.post_session_delay_hours}
                     onChange={(e) => update("post_session_delay_hours", Number(e.target.value))}
-                    className="flex-1" style={{ accentColor: "#1A7F3C" }}
-                  />
+                    className="flex-1" style={{ accentColor: "#1A7F3C" }} />
                   <span className="w-16 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
                     style={{ background: "#E8F8EE", color: "#1A7F3C" }}>
                     {config.post_session_delay_hours}h
@@ -355,20 +497,21 @@ export default function AutomationsPage() {
               <TextareaField label="Message" value={config.post_session_message}
                 onChange={(v) => update("post_session_message", v)} />
               <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
-                Variables disponibles : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
-                {" "}<code>{"{shopName}"}</code>, <code>{"{recommendations}"}</code> (liste des produits recommandés)
+                Variables : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
+                {" "}<code>{"{shopName}"}</code>, <code>{"{recommendations}"}</code>
               </div>
             </div>
           </AutomationBlock>
 
-          {/* Consumable reminder */}
+          {/* Consumable */}
           <AutomationBlock
             icon={<ShoppingBag className="h-5 w-5" />}
             iconBg="#FFF3E0" iconColor="#FF9500"
             title="Rappel consommable produit"
-            description={`Envoyé ${config.consumable_delay_days} jours après la recommandation lors de la séance`}
+            description={`Email ${config.consumable_delay_days}j après la recommandation lors de la séance`}
             enabled={config.consumable_enabled}
             onToggle={(v) => update("consumable_enabled", v)}
+            audienceLabel="Déclenché quand un produit est recommandé en compte-rendu"
           >
             <div className="space-y-4">
               <div>
@@ -379,8 +522,7 @@ export default function AutomationsPage() {
                   <input type="range" min={14} max={90} step={1}
                     value={config.consumable_delay_days}
                     onChange={(e) => update("consumable_delay_days", Number(e.target.value))}
-                    className="flex-1" style={{ accentColor: "#FF9500" }}
-                  />
+                    className="flex-1" style={{ accentColor: "#FF9500" }} />
                   <span className="w-20 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
                     style={{ background: "#FFF3E0", color: "#92610A" }}>
                     {config.consumable_delay_days}j
@@ -399,9 +541,10 @@ export default function AutomationsPage() {
             icon={<PawPrint className="h-5 w-5" />}
             iconBg="#FFF0F6" iconColor="#EC4899"
             title="Anniversaire de l'animal"
-            description="Email envoyé le jour J — uniquement si l'animal a moins de 11 ans"
+            description="Email le jour J — uniquement si l'animal a moins de 11 ans"
             enabled={config.pet_birthday_enabled}
             onToggle={(v) => update("pet_birthday_enabled", v)}
+            audienceLabel="Renseignez la date de naissance dans les fiches animaux"
           >
             <div className="space-y-4">
               <InputField label="Objet de l'email" value={config.pet_birthday_subject}
@@ -409,161 +552,84 @@ export default function AutomationsPage() {
               <TextareaField label="Message" value={config.pet_birthday_message}
                 onChange={(v) => update("pet_birthday_message", v)} />
               <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
-                Variables disponibles : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
-                {" "}<code>{"{shopName}"}</code>, <code>{"{petAge}"}</code> (âge en années)
+                Variables : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
+                {" "}<code>{"{shopName}"}</code>, <code>{"{petAge}"}</code>
               </div>
-              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
-                Les animaux dont la date de naissance est inconnue ou renseignée il y a plus de 11 ans ne reçoivent pas cet email.
+              <div className="rounded-xl px-3 py-2.5 text-xs"
+                style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
+                Les animaux sans date de naissance ou de plus de 11 ans ne reçoivent pas cet email.
               </div>
             </div>
           </AutomationBlock>
+
+          {/* Referral */}
+          <div className="rounded-3xl overflow-hidden transition-all"
+            style={{
+              background: "#FFFFFF",
+              border: referral.referral_enabled ? `1.5px solid ${T.accent}` : "1px solid #E5E5EA",
+              boxShadow: referral.referral_enabled ? "0 0 0 4px #EEF0FF" : undefined,
+            }}>
+            <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
+              onClick={() => setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled }))}
+              style={{ borderBottom: referral.referral_enabled ? "1px solid #F2F2F7" : undefined }}>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all"
+                style={{ background: referral.referral_enabled ? "#FFF0F6" : "#F2F2F7", color: referral.referral_enabled ? "#EC4899" : "#AEAEB2" }}>
+                <Share2 className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-bold" style={{ color: referral.referral_enabled ? T.text : T.textSec }}>
+                    Programme parrainage clients
+                  </p>
+                  {referral.referral_enabled && (
+                    <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                      style={{ background: "#E8FAF0", color: "#15803D" }}>Actif</span>
+                  )}
+                </div>
+                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
+                  Vos clients recommandent votre salon à leurs amis — tout le monde gagne
+                </p>
+                {!referral.referral_enabled && (
+                  <p className="mt-1 text-[10px] font-semibold" style={{ color: T.textQ }}>
+                    Lien de parrainage partageable depuis la fiche client
+                  </p>
+                )}
+              </div>
+              <button onClick={(e) => { e.stopPropagation(); setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled })); }}
+                className="shrink-0 ml-1">
+                {referral.referral_enabled
+                  ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
+                  : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />}
+              </button>
+            </div>
+            {referral.referral_enabled && (
+              <div className="px-5 py-4 space-y-4">
+                <InputField label="Récompense pour le parrain (votre client)"
+                  value={referral.referral_referrer_reward}
+                  onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
+                  placeholder="Ex : -10% sur son prochain toilettage" />
+                <InputField label="Récompense pour le filleul (le nouvel ami)"
+                  value={referral.referral_referee_reward}
+                  onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
+                  placeholder="Ex : 5€ offerts sur le premier toilettage" />
+                <p className="text-[11px]" style={{ color: T.textTer }}>
+                  Cliquez sur <strong>Sauvegarder</strong> pour enregistrer.
+                </p>
+              </div>
+            )}
+          </div>
         </>
       )}
 
-      {/* Programme parrainage clients */}
-      {shopType === "grooming" && (
-        <div className="rounded-3xl overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
-          <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
-            onClick={() => setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled }))}
-            style={{ borderBottom: referral.referral_enabled ? "1px solid #E5E5EA" : undefined }}>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-              style={{ background: "#FFF0F6", color: "#EC4899" }}>
-              <Share2 className="h-5 w-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Programme parrainage clients</p>
-              <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>
-                Vos clients recommandent votre salon à leurs amis — tout le monde gagne
-              </p>
-            </div>
-            <button onClick={(e) => { e.stopPropagation(); setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled })); }} className="shrink-0">
-              {referral.referral_enabled
-                ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
-                : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />}
-            </button>
-          </div>
-          {referral.referral_enabled && (
-            <div className="px-5 py-4 space-y-4">
-              <InputField
-                label="Récompense pour le parrain (votre client)"
-                value={referral.referral_referrer_reward}
-                onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
-                placeholder="Ex : -10% sur son prochain toilettage"
-              />
-              <InputField
-                label="Récompense pour le filleul (le nouvel ami)"
-                value={referral.referral_referee_reward}
-                onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
-                placeholder="Ex : 5€ offerts sur le premier toilettage"
-              />
-              <p className="text-[11px]" style={{ color: T.textTer }}>
-                Utilisez le bouton <strong>Sauvegarder</strong> en haut pour enregistrer.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Info */}
+      {/* Footer info */}
       <div className="rounded-2xl px-4 py-3 flex items-start gap-2.5"
         style={{ background: T.accentLight, border: "1px solid #C7CCFF" }}>
         <Bot className="h-4 w-4 shrink-0 mt-0.5" style={{ color: T.accent }} />
         <p className="text-xs leading-relaxed" style={{ color: "#3730A3" }}>
-          Les messages partent à 10h du matin. Chaque client(e) ne reçoit le message "absence" qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications s'affichent sur les téléphones des client(e)s qui ont leur wallet ou l'appli installée.
+          Les messages partent à 10h du matin. Le message "absence" n'est envoyé qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications push s'affichent sur les téléphones des client(e)s qui ont leur wallet ou l'appli installée.
         </p>
       </div>
-    </div>
-  );
-}
 
-// ─── Sub-components ──────────────────────────────────────────────────────────
-
-function StatChip({ icon, iconBg, iconColor, value, label }: {
-  icon: React.ReactNode; iconBg: string; iconColor: string; value: number; label: string;
-}) {
-  return (
-    <div className="rounded-2xl p-3" style={{ background: "#FFFFFF", border: `1px solid ${T.border}` }}>
-      <div className="flex items-center gap-2">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-          style={{ background: iconBg, color: iconColor }}>
-          {icon}
-        </div>
-        <div>
-          <p className="text-lg font-black tabular-nums leading-none" style={{ color: T.text }}>{value}</p>
-          <p className="mt-0.5 text-[10px] leading-tight" style={{ color: T.textQ }}>{label}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function InputField({ label, value, onChange, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        {label}
-      </label>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-        style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, color: T.text }}
-      />
-    </div>
-  );
-}
-
-function TextareaField({ label, value, onChange }: {
-  label: string; value: string; onChange: (v: string) => void;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        {label}
-      </label>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={3}
-        className="w-full resize-none rounded-xl px-3 py-2.5 text-sm outline-none"
-        style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, color: T.text }}
-      />
-    </div>
-  );
-}
-
-function AutomationBlock({
-  icon, iconBg, iconColor, title, description, enabled, onToggle, children,
-}: {
-  icon: React.ReactNode; iconBg: string; iconColor: string; title: string;
-  description: string; enabled: boolean; onToggle: (v: boolean) => void; children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-3xl overflow-hidden" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
-      <div
-        className="flex items-center gap-3 px-5 py-4 cursor-pointer"
-        onClick={() => onToggle(!enabled)}
-        style={{ borderBottom: enabled ? "1px solid #E5E5EA" : undefined }}
-      >
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-          style={{ background: iconBg, color: iconColor }}>
-          {icon}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>{title}</p>
-          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{description}</p>
-        </div>
-        <button onClick={(e) => { e.stopPropagation(); onToggle(!enabled); }} className="shrink-0">
-          {enabled
-            ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
-            : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />
-          }
-        </button>
-      </div>
-      {enabled && <div className="px-5 py-4">{children}</div>}
     </div>
   );
 }
