@@ -17,10 +17,19 @@ const T = {
   radiusSm:  "12px",
 };
 
-function monday(d: Date): Date {
-  const day = d.getDay(); // 0=Sun
-  const diff = (day === 0 ? -6 : 1 - day);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+// Retourne le timestamp UTC correspondant à minuit heure Paris pour un jour donné.
+// Gère automatiquement le changement d'heure (DST) via Intl.
+function parisMidnightUTC(year: number, month: number, day: number): Date {
+  // month : 1-indexé
+  const ymd = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const utcMidnight = new Date(`${ymd}T00:00:00Z`);
+  // Heure parisienne quand UTC = minuit ce jour-là (ex : 1h en hiver, 2h en été)
+  const parisHour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Paris", hour: "numeric", hour12: false,
+    }).format(utcMidnight)
+  );
+  return new Date(utcMidnight.getTime() - parisHour * 3_600_000);
 }
 
 function KpiCard({ label, value, sub, trend, icon }: {
@@ -55,30 +64,26 @@ export async function GroomingDashboard() {
   if (!shopId) return null;
   const admin = getSupabaseAdminClient();
 
-  // Le serveur tourne en UTC — on ramène l'heure courante en heure Paris (UTC+2)
-  const TZ_OFFSET_MS    = 2 * 3_600_000; // UTC+2
-  const nowUTC          = new Date();
-  const nowParis        = new Date(nowUTC.getTime() + TZ_OFFSET_MS);
+  const nowUTC = new Date();
 
-  // Helpers : construire des bornes en heure Paris puis les convertir en UTC pour Supabase
-  const parisDateUTC = (y: number, m: number, d: number) =>
-    new Date(Date.UTC(y, m, d) - TZ_OFFSET_MS);
+  // Récupère l'année / mois / jour courants en heure Paris (gère DST)
+  const parisYMD = new Intl.DateTimeFormat("sv", { timeZone: "Europe/Paris" }).format(nowUTC);
+  const [py, pm, pd] = parisYMD.split("-").map(Number); // pm : 1-indexé
 
-  const py = nowParis.getUTCFullYear();
-  const pm = nowParis.getUTCMonth();
-  const pd = nowParis.getUTCDate();
+  // Jour de la semaine Paris (0=Dim) — calculé au midi Paris pour éviter les ambiguïtés DST
+  const parisNoon    = new Date(parisMidnightUTC(py, pm, pd).getTime() + 12 * 3_600_000);
+  const parisWeekday = parisNoon.getUTCDay();
+  const mondayOffset = parisWeekday === 0 ? -6 : 1 - parisWeekday;
 
-  const thisMonthStart  = parisDateUTC(py, pm, 1).toISOString();
-  const nextMonthStart  = parisDateUTC(py, pm + 1, 1).toISOString();
-  const lastMonthStart  = parisDateUTC(py, pm - 1, 1).toISOString();
-  const parisWeekday    = nowParis.getUTCDay(); // 0=Dim … sur serveur UTC, UTC = Paris
-  const mondayOffset    = parisWeekday === 0 ? -6 : 1 - parisWeekday;
-  const thisWeekStart   = parisDateUTC(py, pm, pd + mondayOffset).toISOString();
-  const nextWeekStart   = parisDateUTC(py, pm, pd + mondayOffset + 7).toISOString();
-  const churnThreshold  = new Date(nowUTC.getTime() - 63 * 86_400_000).toISOString();
-  const todayStart      = parisDateUTC(py, pm, pd).toISOString();
-  const todayEnd        = parisDateUTC(py, pm, pd + 1).toISOString();
-  const now             = nowParis; // pour le rendu (date affichée)
+  const todayStart     = parisMidnightUTC(py, pm, pd).toISOString();
+  const todayEnd       = parisMidnightUTC(py, pm, pd + 1).toISOString();
+  const thisMonthStart = parisMidnightUTC(py, pm, 1).toISOString();
+  const nextMonthStart = parisMidnightUTC(py, pm + 1, 1).toISOString();
+  const lastMonthStart = parisMidnightUTC(py, pm - 1, 1).toISOString();
+  const thisWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset).toISOString();
+  const nextWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset + 7).toISOString();
+  const churnThreshold = new Date(nowUTC.getTime() - 63 * 86_400_000).toISOString();
+  const now            = parisNoon; // pour l'affichage de la date du jour
 
   const [
     rdvThisMonthRes,
@@ -158,7 +163,7 @@ export async function GroomingDashboard() {
       <div>
         <h1 className="text-2xl font-black" style={{ color: T.text, letterSpacing: "-0.02em" }}>Tableau de bord</h1>
         <p className="text-sm mt-0.5" style={{ color: T.textTer }}>
-          {now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          {nowUTC.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         </p>
       </div>
 
