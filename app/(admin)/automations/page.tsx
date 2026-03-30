@@ -294,6 +294,21 @@ const REWARD_VARIANTS: EmailVariant[] = [
   { label: "Bravo !", subject: "Bravo {firstName} ! Carte complète 🥳", message: "Votre programme fidélité porte ses fruits ! Une récompense exclusive vous attend chez {shopName}. Venez la récupérer !" },
   { label: "Mérité", subject: "C'est mérité {firstName} ! ✨", message: "Bonjour {firstName}, votre fidélité chez {shopName} est récompensée. Un cadeau vous attend — il n'y a plus qu'à venir le chercher !" },
 ];
+const POST_SESSION_VARIANTS: EmailVariant[] = [
+  { label: "Classique", subject: "Le compte-rendu de {petName} ✨", message: "Bonjour {firstName}, voici le compte-rendu de la séance de {petName} chez {shopName}. {recommendations}" },
+  { label: "Chaleureux", subject: "{petName} a été parfait(e) aujourd'hui 🐾", message: "Bonjour {firstName}, {petName} s'est très bien comporté(e) aujourd'hui. Voici notre bilan et nos recommandations. À très bientôt chez {shopName} !" },
+  { label: "Professionnel", subject: "Compte-rendu séance — {petName} chez {shopName}", message: "Bonjour {firstName}, merci de votre confiance. Retrouvez ci-dessous le bilan de la séance de {petName}. {recommendations}" },
+];
+const CONSUMABLE_VARIANTS: EmailVariant[] = [
+  { label: "Rappel doux", subject: "Il est peut-être temps de racheter votre produit", message: "Bonjour {firstName}, le produit recommandé pour {petName} est peut-être bientôt épuisé. N'hésitez pas à passer nous voir !" },
+  { label: "Direct", subject: "Votre produit pour {petName} arrive bientôt à épuisement 🛍️", message: "Bonjour {firstName}, lors de la dernière séance de {petName} nous vous avions recommandé un produit — il est peut-être temps de renouveler !" },
+  { label: "Fidélité", subject: "Un petit rappel pour {petName} ✨", message: "Bonjour {firstName}, lors de la dernière visite de {petName} chez {shopName} nous vous avions fait une recommandation produit. Besoin d'en racheter ? On vous attend !" },
+];
+const PET_BIRTHDAY_VARIANTS: EmailVariant[] = [
+  { label: "Classique", subject: "Joyeux anniversaire {petName} ! 🐾", message: "Bonjour {firstName}, aujourd'hui c'est l'anniversaire de {petName} ! Toute l'équipe lui souhaite une belle journée. Un petit cadeau l'attend à sa prochaine séance chez {shopName}." },
+  { label: "Festif", subject: "{petName} fête son anniversaire aujourd'hui 🎂", message: "Bonjour {firstName}, c'est le grand jour pour {petName} ! Toute l'équipe de {shopName} lui souhaite un joyeux anniversaire. À très bientôt pour une séance spéciale !" },
+  { label: "Affectueux", subject: "Bon anniversaire {petName} 🎉", message: "Bonjour {firstName}, on pense à {petName} aujourd'hui pour son anniversaire ! Toute l'équipe de {shopName} lui envoie plein d'amour. On vous attend très vite !" },
+];
 
 function VariantChips({ variants, onSelect }: {
   variants: EmailVariant[];
@@ -328,7 +343,10 @@ function buildEmailPreviewHtml(opts: {
   const resolve = (s: string) => esc(s
     .replace(/\{firstName\}/g, fn)
     .replace(/\{shopName\}/g, opts.shopName || "Votre boutique")
-    .replace(/\{visits\}/g, String(opts.visits ?? 10)));
+    .replace(/\{visits\}/g, String(opts.visits ?? 10))
+    .replace(/\{petName\}/g, "Luna")
+    .replace(/\{petAge\}/g, "3")
+    .replace(/\{recommendations\}/g, "Shampoing doux recommandé — disponible en boutique."));
   let extra = "";
   if (opts.type === "reward_unlocked") {
     extra = `<div style="margin:14px 0 0;background:#FFF9E6;border:1.5px solid #FDE68A;border-radius:12px;padding:12px 16px;text-align:center"><p style="font-size:18px;font-weight:900;color:#92610A;margin:0">🎁 Votre récompense</p><p style="font-size:10px;color:#B07A20;margin-top:3px">À présenter en boutique</p></div>`;
@@ -703,13 +721,18 @@ export default function AutomationsPage() {
                   </span>
                 </div>
               </div>
+              <VariantChips variants={POST_SESSION_VARIANTS} onSelect={(v) => { update("post_session_subject", v.subject); update("post_session_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.post_session_subject}
                 onChange={(v) => update("post_session_subject", v)} />
               <TextareaField label="Message" value={config.post_session_message}
                 onChange={(v) => update("post_session_message", v)} />
+              <EmailPreview shopName={shopName} subject={config.post_session_subject} message={config.post_session_message} />
               <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
                 Variables : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
                 {" "}<code>{"{shopName}"}</code>, <code>{"{recommendations}"}</code>
+              </div>
+              <div className="flex items-center justify-end">
+                <TestButton type="post_session" subject={config.post_session_subject} message={config.post_session_message} />
               </div>
             </div>
           </AutomationBlock>
@@ -745,10 +768,15 @@ export default function AutomationsPage() {
                   </span>
                 </div>
               </div>
+              <VariantChips variants={CONSUMABLE_VARIANTS} onSelect={(v) => { update("consumable_subject", v.subject); update("consumable_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.consumable_subject}
                 onChange={(v) => update("consumable_subject", v)} />
               <TextareaField label="Message" value={config.consumable_message}
                 onChange={(v) => update("consumable_message", v)} />
+              <EmailPreview shopName={shopName} subject={config.consumable_subject} message={config.consumable_message} />
+              <div className="flex items-center justify-end">
+                <TestButton type="consumable" subject={config.consumable_subject} message={config.consumable_message} />
+              </div>
             </div>
           </AutomationBlock>
 
@@ -768,10 +796,12 @@ export default function AutomationsPage() {
             }}
           >
             <div className="space-y-4">
+              <VariantChips variants={PET_BIRTHDAY_VARIANTS} onSelect={(v) => { update("pet_birthday_subject", v.subject); update("pet_birthday_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.pet_birthday_subject}
                 onChange={(v) => update("pet_birthday_subject", v)} />
               <TextareaField label="Message" value={config.pet_birthday_message}
                 onChange={(v) => update("pet_birthday_message", v)} />
+              <EmailPreview shopName={shopName} subject={config.pet_birthday_subject} message={config.pet_birthday_message} type="birthday" />
               <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
                 Variables : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
                 {" "}<code>{"{shopName}"}</code>, <code>{"{petAge}"}</code>
@@ -779,6 +809,9 @@ export default function AutomationsPage() {
               <div className="rounded-xl px-3 py-2.5 text-xs"
                 style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
                 Les animaux sans date de naissance ou de plus de 11 ans ne reçoivent pas cet email.
+              </div>
+              <div className="flex items-center justify-end">
+                <TestButton type="pet_birthday" subject={config.pet_birthday_subject} message={config.pet_birthday_message} />
               </div>
             </div>
           </AutomationBlock>

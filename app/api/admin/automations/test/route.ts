@@ -26,7 +26,10 @@ export async function POST(request: NextRequest) {
   const resolve = (s: string) =>
     s.replace(/\{firstName\}/g, firstName)
      .replace(/\{shopName\}/g, shopName)
-     .replace(/\{visits\}/g, String(visits ?? 10));
+     .replace(/\{visits\}/g, String(visits ?? 10))
+     .replace(/\{petName\}/g, "Luna")
+     .replace(/\{petAge\}/g, "3")
+     .replace(/\{recommendations\}/g, "Shampoing doux recommandé — disponible en boutique.");
 
   const resolvedSubject = resolve(subject ?? "");
   const resolvedMessage = resolve(message ?? "");
