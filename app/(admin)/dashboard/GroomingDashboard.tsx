@@ -20,9 +20,8 @@ const T = {
 // Retourne le timestamp UTC correspondant à minuit heure Paris pour un jour donné.
 // Gère automatiquement le changement d'heure (DST) via Intl.
 function parisMidnightUTC(year: number, month: number, day: number): Date {
-  // month : 1-indexé
-  const ymd = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  const utcMidnight = new Date(`${ymd}T00:00:00Z`);
+  // Date.UTC gère le débordement des jours/mois automatiquement (ex : jour 37 → mois suivant)
+  const utcMidnight = new Date(Date.UTC(year, month - 1, day));
   // Heure parisienne quand UTC = minuit ce jour-là (ex : 1h en hiver, 2h en été)
   const parisHour = Number(
     new Intl.DateTimeFormat("en-US", {
