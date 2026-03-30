@@ -17,9 +17,13 @@ export async function GET() {
 
   const admin = getSupabaseAdminClient();
 
-  const shopRes = await admin.from("shops").select("shop_type, referral_enabled, referral_referrer_reward, referral_referee_reward").eq("id", ctx.shopId).single();
+  const shopRes = await admin.from("shops").select("name, shop_type, referral_enabled, referral_referrer_reward, referral_referee_reward").eq("id", ctx.shopId).single();
 
-  const [configRes, inactiveRes, birthdayRes, pushSubsRes] = await Promise.all([
+  const startOfMonth = new Date();
+  startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
+  const currentYear = new Date().getFullYear();
+
+  const [configRes, inactiveRes, birthdayRes, pushSubsRes, reengagementRes, birthdayYearRes] = await Promise.all([
     admin.from("automation_configs").select("*").eq("shop_id", ctx.shopId).maybeSingle(),
     // Clientes avec last_visit_at > 30 jours et visit_count > 0
     admin
@@ -44,6 +48,18 @@ export async function GET() {
       .eq("opted_in", true)
       .is("unsubscribed_at", null)
       .or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null"),
+    // Réactivation envoyée ce mois
+    admin
+      .from("customers")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", ctx.shopId)
+      .gte("reengagement_sent_at", startOfMonth.toISOString()),
+    // Anniversaires envoyés cette année
+    admin
+      .from("customers")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", ctx.shopId)
+      .eq("birthday_sent_year", currentYear),
   ]);
 
   // Clientes avec push web (push_subscriptions) — count distinct via count head
@@ -52,11 +68,19 @@ export async function GET() {
     .select("customer_id", { count: "exact", head: true })
     .eq("shop_id", ctx.shopId);
 
+  // Récompenses envoyées ce mois (nouvelle colonne → as any)
+  const { count: rewardSentCount } = await (admin as any)
+    .from("vouchers")
+    .select("id", { count: "exact", head: true })
+    .eq("shop_id", ctx.shopId)
+    .gte("reward_email_sent_at", startOfMonth.toISOString());
+
   const walletPushCount = pushSubsRes.count ?? 0;
 
   const shopData = shopRes.data as any;
   return NextResponse.json({
     config: configRes.data,
+    shopName: shopData?.name ?? "",
     shopType: shopData?.shop_type ?? "retail",
     referral: {
       referral_enabled:         shopData?.referral_enabled ?? false,
@@ -68,6 +92,9 @@ export async function GET() {
       withBirthdateCount: birthdayRes.count ?? 0,
       // Segment push = wallet (Apple/Google) + push web (dédupliqué, approximatif)
       pushSegmentCount: Math.max(walletPushCount, pushWebCount ?? 0),
+      reengagementSentMonth: reengagementRes.count ?? 0,
+      birthdaySentYear: birthdayYearRes.count ?? 0,
+      rewardUnlockedSentMonth: rewardSentCount ?? 0,
     },
   });
 }

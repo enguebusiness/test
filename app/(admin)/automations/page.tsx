@@ -4,7 +4,7 @@ import { useState, useEffect, useTransition } from "react";
 import {
   Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
   Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
-  Users, ChevronDown, ChevronUp, Sparkles, TrendingUp, Trophy, Gift,
+  Users, ChevronDown, ChevronUp, Sparkles, TrendingUp, Trophy, Gift, Send,
 } from "lucide-react";
 
 interface ReferralConfig {
@@ -47,6 +47,9 @@ interface Stats {
   inactiveCount: number;
   withBirthdateCount: number;
   pushSegmentCount: number;
+  reengagementSentMonth: number;
+  birthdaySentYear: number;
+  rewardUnlockedSentMonth: number;
 }
 
 const DEFAULT_CONFIG: AutomationConfig = {
@@ -142,6 +145,7 @@ function AutomationBlock({
   icon, iconBg, iconColor, title, description, enabled, onToggle,
   audienceLabel, recommended,
   howItWorks,
+  sentCount, sentLabel,
   children,
 }: {
   icon: React.ReactNode; iconBg: string; iconColor: string;
@@ -150,6 +154,8 @@ function AutomationBlock({
   audienceLabel?: string;
   recommended?: boolean;
   howItWorks?: { trigger: string; who: string; what: string };
+  sentCount?: number;
+  sentLabel?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -179,6 +185,12 @@ function AutomationBlock({
               <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
                 style={{ background: "#E8FAF0", color: "#15803D" }}>
                 Actif
+              </span>
+            )}
+            {enabled && sentCount !== undefined && sentCount > 0 && (
+              <span className="rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                style={{ background: "#F2F2F7", color: T.textTer }}>
+                {sentCount} {sentLabel ?? "envois ce mois"}
               </span>
             )}
           </div>
@@ -258,12 +270,138 @@ function TextareaField({ label, value, onChange }: {
   );
 }
 
+// ─── Variant chips ────────────────────────────────────────────────────────────
+
+type EmailVariant = { label: string; subject: string; message: string };
+
+const REENGAGEMENT_VARIANTS: EmailVariant[] = [
+  { label: "Chaleureux", subject: "Vous nous manquez ! 💛", message: "Cela fait un moment que vous n'êtes pas passé(e) nous voir. On a hâte de vous retrouver chez {shopName} !" },
+  { label: "Bref & direct", subject: "Un signe de vie ? 👋", message: "On ne vous a pas vu depuis un moment — votre place vous attend chez {shopName} !" },
+  { label: "Offre spéciale", subject: "Un cadeau vous attend ✨", message: "Pour marquer votre retour chez {shopName}, nous avons une petite surprise pour vous. À très bientôt !" },
+];
+const BIRTHDAY_VARIANTS: EmailVariant[] = [
+  { label: "Classique", subject: "Joyeux anniversaire {firstName} ! 🎂", message: "Toute l'équipe {shopName} vous souhaite un très joyeux anniversaire. Un cadeau vous attend en boutique !" },
+  { label: "Surprise", subject: "On a pensé à vous aujourd'hui 🎁", message: "Bonjour {firstName}, c'est votre jour ! Passez nous voir — on a une petite surprise pour vous chez {shopName}." },
+  { label: "Chaleureux", subject: "Bonne fête {firstName} ✨", message: "Bonjour {firstName}, toute l'équipe de {shopName} vous souhaite une journée magnifique. Merci d'être parmi nos fidèles client(e)s." },
+];
+const MILESTONE_VARIANTS: EmailVariant[] = [
+  { label: "Célébration", subject: "Félicitations — {visits} passages ! 🎉", message: "Bonjour {firstName}, vous venez d'atteindre {visits} passages chez {shopName}. Merci infiniment pour votre fidélité !" },
+  { label: "Exclusivité", subject: "{visits} passages — vous faites partie du club ⭐", message: "Bonjour {firstName}, {visits} visites chez {shopName}, c'est exceptionnel ! Vous faites partie de nos client(e)s les plus fidèles." },
+  { label: "Simple & sincère", subject: "Merci pour vos {visits} passages 🙏", message: "Bonjour {firstName}, un grand merci pour votre confiance. {visits} passages chez {shopName}, ça compte énormément pour nous." },
+];
+const REWARD_VARIANTS: EmailVariant[] = [
+  { label: "Annonce", subject: "Votre récompense vous attend ! 🎁", message: "Bonjour {firstName}, votre carte de fidélité chez {shopName} est complète. Votre récompense vous attend en boutique !" },
+  { label: "Bravo !", subject: "Bravo {firstName} ! Carte complète 🥳", message: "Votre programme fidélité porte ses fruits ! Une récompense exclusive vous attend chez {shopName}. Venez la récupérer !" },
+  { label: "Mérité", subject: "C'est mérité {firstName} ! ✨", message: "Bonjour {firstName}, votre fidélité chez {shopName} est récompensée. Un cadeau vous attend — il n'y a plus qu'à venir le chercher !" },
+];
+
+function VariantChips({ variants, onSelect }: {
+  variants: EmailVariant[];
+  onSelect: (v: EmailVariant) => void;
+}) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+        Modèles prêts à l'emploi
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {variants.map((v, i) => (
+          <button key={i} onClick={() => onSelect(v)} type="button"
+            className="rounded-full px-3 py-1 text-[11px] font-semibold transition-all hover:opacity-80"
+            style={{ background: "#EEF0FF", color: T.accent, border: "1px solid #C7CCFF" }}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Email preview ────────────────────────────────────────────────────────────
+
+function buildEmailPreviewHtml(opts: {
+  shopName: string; subject: string; message: string;
+  type?: string; visits?: number;
+}): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const fn = "Marie";
+  const resolve = (s: string) => esc(s
+    .replace(/\{firstName\}/g, fn)
+    .replace(/\{shopName\}/g, opts.shopName || "Votre boutique")
+    .replace(/\{visits\}/g, String(opts.visits ?? 10)));
+  let extra = "";
+  if (opts.type === "reward_unlocked") {
+    extra = `<div style="margin:14px 0 0;background:#FFF9E6;border:1.5px solid #FDE68A;border-radius:12px;padding:12px 16px;text-align:center"><p style="font-size:18px;font-weight:900;color:#92610A;margin:0">🎁 Votre récompense</p><p style="font-size:10px;color:#B07A20;margin-top:3px">À présenter en boutique</p></div>`;
+  } else if (opts.type === "loyalty_milestone") {
+    extra = `<span style="display:inline-block;margin:12px 0 0;background:#E8FAF0;color:#15803D;padding:6px 14px;border-radius:50px;font-weight:700;font-size:12px">⭐ Merci pour votre fidélité !</span>`;
+  } else if (opts.type === "birthday") {
+    extra = `<div style="margin:12px 0 0;text-align:center;font-size:26px">🎂🎉</div>`;
+  }
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F2F2F7;margin:0;padding:14px}</style></head><body><div style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08)"><div style="background:#5865F2;padding:16px 20px 12px"><p style="color:rgba(255,255,255,.6);font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin:0 0 3px">Programme fidélité</p><div style="display:flex;align-items:center;gap:5px"><div style="width:5px;height:5px;background:#fff;border-radius:50%"></div><p style="color:#fff;font-size:13px;font-weight:800;margin:0">${esc(opts.shopName || "Votre boutique")}</p></div></div><div style="padding:18px 20px"><p style="font-size:11px;color:#8E8E93;margin:0 0 8px">Bonjour ${fn},</p><p style="font-size:15px;font-weight:800;color:#1C1C1E;margin:0 0 7px;line-height:1.3">${resolve(opts.subject)}</p><p style="font-size:11px;line-height:18px;color:#48484A;margin:0">${resolve(opts.message).replace(/\n/g, "<br>")}</p>${extra}</div><div style="height:1px;background:#F2F2F7"></div><div style="padding:10px 20px;font-size:8px;color:#AEAEB2">Programme de fidélité <strong>${esc(opts.shopName || "Votre boutique")}</strong></div></div></body></html>`;
+}
+
+function EmailPreview({ shopName, subject, message, type, visits }: {
+  shopName: string; subject: string; message: string; type?: string; visits?: number;
+}) {
+  const html = buildEmailPreviewHtml({ shopName, subject, message, type, visits });
+  return (
+    <div>
+      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+        Aperçu du rendu email
+      </label>
+      <div style={{ height: 290, overflow: "hidden", borderRadius: 14, border: "1px solid #E5E5EA", position: "relative" }}>
+        <iframe
+          srcDoc={html}
+          style={{ position: "absolute", top: 0, left: 0, width: "154%", height: "154%", border: "none", transformOrigin: "top left", transform: "scale(0.65)" }}
+          sandbox="allow-same-origin"
+          title="Aperçu email"
+        />
+      </div>
+    </div>
+  );
+}
+
+// ─── Test button ──────────────────────────────────────────────────────────────
+
+function TestButton({ type, subject, message, visits }: {
+  type: string; subject: string; message: string; visits?: number;
+}) {
+  const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const handleTest = async () => {
+    setStatus("sending");
+    try {
+      const res = await fetch("/api/admin/automations/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, subject, message, visits }),
+      });
+      setStatus(res.ok ? "done" : "error");
+    } catch { setStatus("error"); }
+    setTimeout(() => setStatus("idle"), 3000);
+  };
+  return (
+    <button onClick={handleTest} disabled={status === "sending"} type="button"
+      className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60"
+      style={{
+        background: status === "done" ? "#E8FAF0" : status === "error" ? "#FFF0F0" : "#F2F2F7",
+        color: status === "done" ? "#15803D" : status === "error" ? "#DC2626" : T.textTer,
+      }}>
+      <Send className="h-3 w-3" />
+      {status === "idle" && "M'envoyer un test"}
+      {status === "sending" && "Envoi…"}
+      {status === "done" && "Envoyé sur votre email ✓"}
+      {status === "error" && "Erreur d'envoi"}
+    </button>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AutomationsPage() {
   const [config, setConfig] = useState<AutomationConfig>(DEFAULT_CONFIG);
-  const [stats, setStats] = useState<Stats>({ inactiveCount: 0, withBirthdateCount: 0, pushSegmentCount: 0 });
+  const [stats, setStats] = useState<Stats>({ inactiveCount: 0, withBirthdateCount: 0, pushSegmentCount: 0, reengagementSentMonth: 0, birthdaySentYear: 0, rewardUnlockedSentMonth: 0 });
   const [shopType, setShopType] = useState<string>("retail");
+  const [shopName, setShopName] = useState<string>("Votre boutique");
   const [referral, setReferral] = useState<ReferralConfig>({ referral_enabled: false, referral_referrer_reward: "", referral_referee_reward: "" });
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
@@ -276,6 +414,7 @@ export default function AutomationsPage() {
         if (data.config) setConfig({ ...DEFAULT_CONFIG, ...data.config });
         if (data.stats)  setStats(data.stats);
         if (data.shopType) setShopType(data.shopType);
+        if (data.shopName) setShopName(data.shopName);
         if (data.referral) setReferral(data.referral);
         setLoading(false);
       })
@@ -425,6 +564,8 @@ export default function AutomationsPage() {
           who: "Vos client(e)s inactifs — opt-in, non désinscrits",
           what: config.reengagement_channel === "email" ? "Un email personnalisé avec votre message" : "Une notification push sur leur téléphone",
         }}
+        sentCount={stats.reengagementSentMonth}
+        sentLabel="envois ce mois"
       >
         <div className="space-y-4">
           <ChannelPicker value={config.reengagement_channel}
@@ -448,10 +589,12 @@ export default function AutomationsPage() {
           </div>
           {config.reengagement_channel === "email" && (
             <>
+              <VariantChips variants={REENGAGEMENT_VARIANTS} onSelect={(v) => { update("reengagement_subject", v.subject); update("reengagement_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.reengagement_subject}
                 onChange={(v) => update("reengagement_subject", v)} />
               <TextareaField label="Message" value={config.reengagement_message}
                 onChange={(v) => update("reengagement_message", v)} />
+              <EmailPreview shopName={shopName} subject={config.reengagement_subject} message={config.reengagement_message} type="reengagement" />
             </>
           )}
           {config.reengagement_channel === "push" && (
@@ -459,6 +602,9 @@ export default function AutomationsPage() {
               onChange={(v) => update("reengagement_message", v)}
               placeholder="Votre message push (court, 80 car. max)" />
           )}
+          <div className="flex items-center justify-end pt-1">
+            <TestButton type="reengagement" subject={config.reengagement_subject} message={config.reengagement_message} />
+          </div>
         </div>
       </AutomationBlock>
 
@@ -481,6 +627,8 @@ export default function AutomationsPage() {
           who: "Client(e)s dont vous avez la date de naissance",
           what: config.birthday_channel === "email" ? "Un email de vœux avec votre message" : "Une notification push de vœux",
         }}
+        sentCount={stats.birthdaySentYear}
+        sentLabel="envois cette année"
       >
         <div className="space-y-4">
           <ChannelPicker value={config.birthday_channel}
@@ -489,10 +637,12 @@ export default function AutomationsPage() {
             pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
           {config.birthday_channel === "email" && (
             <>
+              <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.birthday_subject}
                 onChange={(v) => update("birthday_subject", v)} />
               <TextareaField label="Message" value={config.birthday_message}
                 onChange={(v) => update("birthday_message", v)} />
+              <EmailPreview shopName={shopName} subject={config.birthday_subject} message={config.birthday_message} type="birthday" />
             </>
           )}
           {config.birthday_channel === "push" && (
@@ -506,6 +656,9 @@ export default function AutomationsPage() {
               Aucune date d'anniversaire renseignée. Collectez-les via la fiche client(e).
             </div>
           )}
+          <div className="flex items-center justify-end pt-1">
+            <TestButton type="birthday" subject={config.birthday_subject} message={config.birthday_message} />
+          </div>
         </div>
       </AutomationBlock>
 
@@ -743,12 +896,17 @@ export default function AutomationsPage() {
               </span>
             </div>
           </div>
+          <VariantChips variants={MILESTONE_VARIANTS} onSelect={(v) => { update("loyalty_milestone_subject", v.subject); update("loyalty_milestone_message", v.message); }} />
           <InputField label="Objet de l'email" value={config.loyalty_milestone_subject}
             onChange={(v) => update("loyalty_milestone_subject", v)} />
           <TextareaField label="Message" value={config.loyalty_milestone_message}
             onChange={(v) => update("loyalty_milestone_message", v)} />
+          <EmailPreview shopName={shopName} subject={config.loyalty_milestone_subject} message={config.loyalty_milestone_message} type="loyalty_milestone" visits={config.loyalty_milestone_visits} />
           <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
             Variables : <code>{"{firstName}"}</code>, <code>{"{visits}"}</code>, <code>{"{shopName}"}</code>
+          </div>
+          <div className="flex items-center justify-end">
+            <TestButton type="loyalty_milestone" subject={config.loyalty_milestone_subject} message={config.loyalty_milestone_message} visits={config.loyalty_milestone_visits} />
           </div>
         </div>
       </AutomationBlock>
@@ -768,14 +926,21 @@ export default function AutomationsPage() {
           who: "Le/la client(e) concerné(e) — par email",
           what: "Email avec la récompense en gros, à présenter en boutique",
         }}
+        sentCount={stats.rewardUnlockedSentMonth}
+        sentLabel="envois ce mois"
       >
         <div className="space-y-4">
+          <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
           <InputField label="Objet de l'email" value={config.reward_unlocked_subject}
             onChange={(v) => update("reward_unlocked_subject", v)} />
           <TextareaField label="Message" value={config.reward_unlocked_message}
             onChange={(v) => update("reward_unlocked_message", v)} />
+          <EmailPreview shopName={shopName} subject={config.reward_unlocked_subject} message={config.reward_unlocked_message} type="reward_unlocked" />
           <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
             Variables : <code>{"{firstName}"}</code>, <code>{"{shopName}"}</code>
+          </div>
+          <div className="flex items-center justify-end">
+            <TestButton type="reward_unlocked" subject={config.reward_unlocked_subject} message={config.reward_unlocked_message} />
           </div>
         </div>
       </AutomationBlock>
