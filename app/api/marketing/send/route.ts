@@ -7,42 +7,55 @@ import { getResend } from "@/lib/email/resend-internal";
 /**
  * POST /api/marketing/send
  * Envoie une campagne (email et/ou push) à un segment de clients.
- * Réservé au rôle "admin".
+ * Réservé au rôle "admin" ou appelé en interne par le cron scheduled-campaigns.
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await getSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const isCron = request.headers.get("x-cron-secret") === (process.env.CRON_SECRET ?? "__none__");
 
-    if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+    let shopId: string | null = null;
 
-    const role = user.app_metadata?.role;
-    if (role !== "admin") {
-      return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
+    if (!isCron) {
+      const supabase = await getSupabaseServerClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+      if (user.app_metadata?.role !== "admin") {
+        return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
+      }
+      shopId = await getShopId();
     }
 
-    const shopId = await getShopId();
-    if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-
     const body = await request.json();
-    const { campaignId } = body as { campaignId: string };
+    const { campaignId } = body as { campaignId: string; shopId?: string };
 
     const admin = getSupabaseAdminClient();
 
-    // Récupération de la campagne
+    // For cron, get shopId from the campaign itself
+    if (isCron && !shopId) {
+      const { data: row } = await admin.from("campaigns").select("shop_id").eq("id", campaignId).single();
+      shopId = (row as any)?.shop_id ?? null;
+    }
+
+    if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+
+    // Récupération de la campagne (draft ou scheduled)
     const { data: campaign } = await admin
       .from("campaigns")
       .select("*")
       .eq("id", campaignId)
       .eq("shop_id", shopId)
-      .eq("status", "draft")
+      .in("status", ["draft", "scheduled"])
       .single();
 
     if (!campaign) {
       return NextResponse.json({ error: "Campagne introuvable ou déjà envoyée" }, { status: 404 });
     }
 
-    const c = campaign as typeof campaign & { target_customer_ids: string[] | null };
+    const c = campaign as typeof campaign & {
+      target_customer_ids: string[] | null;
+      target_city: string | null;
+      image_url: string | null;
+    };
 
     const { data: shop } = await admin.from("shops").select("name, admin_email").eq("id", shopId).single();
 
@@ -50,7 +63,6 @@ export async function POST(request: NextRequest) {
     let customerIds: string[];
 
     if (c.target_customer_ids && c.target_customer_ids.length > 0) {
-      // Sélection individuelle — filtrer quand même les désinscrits
       const { data: customers } = await admin
         .from("customers")
         .select("id")
@@ -58,20 +70,16 @@ export async function POST(request: NextRequest) {
         .eq("opted_in", true)
         .is("unsubscribed_at", null)
         .in("id", c.target_customer_ids);
-
       customerIds = customers?.map((c) => c.id) ?? [];
     } else if (campaign.target_tags && campaign.target_tags.length > 0) {
-      // Clients ayant au moins une visite avec l'un des tags ciblés
       const { data: visits } = await admin
         .from("visits")
         .select("customer_id")
         .eq("shop_id", shopId)
         .overlaps("tags", campaign.target_tags)
         .limit(30000);
-
       customerIds = [...new Set(visits?.map((v) => v.customer_id) ?? [])];
     } else {
-      // Tous les clients optés et non désinscrits
       const { data: customers } = await admin
         .from("customers")
         .select("id")
@@ -79,18 +87,16 @@ export async function POST(request: NextRequest) {
         .eq("opted_in", true)
         .is("unsubscribed_at", null)
         .limit(10000);
-
       customerIds = customers?.map((c) => c.id) ?? [];
     }
 
     // ─── Filtre ville ─────────────────────────────────────────────────────────
-    const targetCity = (campaign as typeof campaign & { target_city: string | null }).target_city;
-    if (targetCity && customerIds.length > 0) {
+    if (c.target_city && customerIds.length > 0) {
       const { data: cityVisits } = await admin
         .from("visits")
         .select("customer_id")
         .eq("shop_id", shopId)
-        .eq("store_location", targetCity)
+        .eq("store_location", c.target_city)
         .limit(20000);
       const citySet = new Set((cityVisits ?? []).map((v) => v.customer_id));
       customerIds = customerIds.filter((id) => citySet.has(id));
@@ -111,21 +117,27 @@ export async function POST(request: NextRequest) {
 
       const resend = getResend();
       const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+
+      // Open tracking token = base64url(campaignId)
+      const openToken = Buffer.from(campaignId).toString("base64url");
 
       const emailResults = await Promise.allSettled(
-        (customers ?? []).map((c) =>
+        (customers ?? []).map((customer) =>
           resend.emails.send({
             from,
-            to: c.email,
+            to: customer.email,
             subject: campaign.title,
             html: buildCampaignHtml({
               shopName: shop?.name ?? "",
-              firstName: c.first_name ?? "",
+              firstName: customer.first_name ?? "",
               title: campaign.title,
               message: campaign.message,
-              appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
-              email: c.email,
+              imageUrl: c.image_url ?? null,
+              appUrl,
+              email: customer.email,
               shopId,
+              openToken,
             }),
           })
         )
@@ -160,12 +172,8 @@ export async function POST(request: NextRequest) {
         })
       );
 
-      // Nettoyer les subscriptions expirées
       if (staleEndpoints.length > 0) {
-        await admin
-          .from("push_subscriptions")
-          .delete()
-          .in("endpoint", staleEndpoints);
+        await admin.from("push_subscriptions").delete().in("endpoint", staleEndpoints);
       }
 
       if (campaign.channel === "push") {
@@ -195,16 +203,24 @@ function buildCampaignHtml(params: {
   firstName: string;
   title: string;
   message: string;
+  imageUrl: string | null;
   appUrl: string;
   email: string;
   shopId: string;
+  openToken: string;
 }) {
-  const { shopName, firstName, title, message, appUrl, email, shopId } = params;
+  const { shopName, firstName, title, message, imageUrl, appUrl, email, shopId, openToken } = params;
   const greeting = firstName ? `Bonjour ${esc(firstName)},` : "Bonjour,";
   const sName = esc(shopName);
   const t = esc(title);
   const m = esc(message).replace(/\n/g, "<br>");
   const unsubUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
+  const pixelUrl = `${appUrl}/api/track/open/${openToken}`;
+
+  // Convert relative image URL to absolute
+  const absoluteImageUrl = imageUrl
+    ? (imageUrl.startsWith("http") ? imageUrl : `${appUrl}${imageUrl}`)
+    : null;
 
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -221,6 +237,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,san
 .logo-row{display:flex;align-items:center;gap:10px}
 .dot{width:9px;height:9px;background:#fff;border-radius:50%}
 .shop-name{color:#ffffff;font-size:20px;font-weight:800;margin:0;letter-spacing:-.02em}
+.campaign-img{width:100%;display:block;border-bottom:1px solid #F2F2F7}
 .body{padding:36px 40px 8px}
 .greeting{font-size:15px;color:#8E8E93;margin:0 0 20px}
 .title{font-size:22px;font-weight:800;color:#1C1C1E;margin:0 0 14px;letter-spacing:-.02em;line-height:1.3}
@@ -237,6 +254,7 @@ a{color:#5865F2;text-decoration:none}
     <p class="shop-label">Programme fidélité</p>
     <div class="logo-row"><div class="dot"></div><p class="shop-name">${sName}</p></div>
   </div>
+  ${absoluteImageUrl ? `<img src="${absoluteImageUrl}" alt="" class="campaign-img" style="max-height:300px;object-fit:cover;">` : ""}
   <div class="body">
     <p class="greeting">${greeting}</p>
     <p class="title">${t}</p>
@@ -248,5 +266,6 @@ a{color:#5865F2;text-decoration:none}
     <a href="${unsubUrl}">Se désinscrire</a>
   </div>
 </div></div>
+<img src="${pixelUrl}" width="1" height="1" style="display:none;border:0" alt="">
 </body></html>`;
 }

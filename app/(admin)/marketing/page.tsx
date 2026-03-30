@@ -75,7 +75,7 @@ export default async function MarketingPage() {
 
   const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, shopRes, predictions] =
     await Promise.all([
-      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, channel, sent_at, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
+      admin.from("campaigns").select("id, title, message, status, sent_count, open_count, target_tags, channel, sent_at, scheduled_at, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
       admin.from("visits").select("tags").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(300),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null),
       admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
@@ -226,7 +226,7 @@ export default async function MarketingPage() {
           </p>
           <div className="bento-card overflow-hidden">
             {campaigns.map((c, idx) => {
-              const casted = c as typeof c & { channel?: string; sent_at?: string };
+              const casted = c as typeof c & { channel?: string; sent_at?: string; scheduled_at?: string; open_count?: number };
               const channelLabel =
                 casted.channel === "push" ? "Notification" :
                 casted.channel === "both" ? "Email + Notif." : "Email";
@@ -236,7 +236,12 @@ export default async function MarketingPage() {
                 { background: "#E8F4FF", color: "#0A84FF" };
               const sentDate = casted.sent_at
                 ? new Date(casted.sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })
+                : casted.scheduled_at
+                ? new Date(casted.scheduled_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
                 : new Date(c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+              const openRate = c.status === "sent" && (c.sent_count ?? 0) > 0 && (casted.open_count ?? 0) > 0
+                ? Math.round(((casted.open_count ?? 0) / (c.sent_count ?? 1)) * 100)
+                : null;
               return (
                 <div
                   key={c.id}
@@ -250,6 +255,10 @@ export default async function MarketingPage() {
                       {c.status === "sent" ? (
                         <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#E8FAF0", color: "#15803D" }}>
                           Envoyé
+                        </span>
+                      ) : c.status === "scheduled" ? (
+                        <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+                          Planifié · {sentDate}
                         </span>
                       ) : (
                         <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textTer }}>
@@ -268,13 +277,23 @@ export default async function MarketingPage() {
                     </div>
                   </div>
                   {c.status === "sent" && (
-                    <div className="ml-4 shrink-0 text-right">
-                      <p className="text-xl font-black tabular-nums" style={{ color: T.text }}>
-                        {c.sent_count}
-                      </p>
-                      <p className="text-[10px]" style={{ color: T.textQ }}>
-                        envoi{(c.sent_count ?? 0) > 1 ? "s" : ""}
-                      </p>
+                    <div className="ml-4 shrink-0 text-right space-y-1">
+                      <div>
+                        <p className="text-xl font-black tabular-nums leading-none" style={{ color: T.text }}>
+                          {c.sent_count}
+                        </p>
+                        <p className="text-[10px]" style={{ color: T.textQ }}>
+                          envoi{(c.sent_count ?? 0) > 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      {openRate !== null && (
+                        <div>
+                          <p className="text-sm font-bold tabular-nums leading-none" style={{ color: "#15803D" }}>
+                            {openRate}%
+                          </p>
+                          <p className="text-[10px]" style={{ color: T.textQ }}>ouvertures</p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

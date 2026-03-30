@@ -4,7 +4,7 @@ import { useState, useEffect, useTransition } from "react";
 import {
   Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
   Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
-  Users, ChevronDown, ChevronUp, Sparkles, TrendingUp,
+  Users, ChevronDown, ChevronUp, Sparkles, TrendingUp, Trophy, Gift,
 } from "lucide-react";
 
 interface ReferralConfig {
@@ -34,6 +34,13 @@ interface AutomationConfig {
   pet_birthday_enabled: boolean;
   pet_birthday_subject: string;
   pet_birthday_message: string;
+  loyalty_milestone_enabled: boolean;
+  loyalty_milestone_visits: number;
+  loyalty_milestone_subject: string;
+  loyalty_milestone_message: string;
+  reward_unlocked_enabled: boolean;
+  reward_unlocked_subject: string;
+  reward_unlocked_message: string;
 }
 
 interface Stats {
@@ -63,6 +70,13 @@ const DEFAULT_CONFIG: AutomationConfig = {
   pet_birthday_enabled: false,
   pet_birthday_subject: "Joyeux anniversaire {petName} ! 🐾",
   pet_birthday_message: "Bonjour {firstName}, aujourd'hui c'est l'anniversaire de {petName} ! Toute l'équipe lui souhaite une belle journée. Un petit cadeau l'attend à sa prochaine séance chez {shopName}.",
+  loyalty_milestone_enabled: false,
+  loyalty_milestone_visits: 10,
+  loyalty_milestone_subject: "Félicitations — {visits} passages ! 🎉",
+  loyalty_milestone_message: "Bonjour {firstName}, vous venez d'atteindre {visits} passages chez {shopName}. Merci pour votre fidélité !",
+  reward_unlocked_enabled: false,
+  reward_unlocked_subject: "Votre récompense vous attend ! 🎁",
+  reward_unlocked_message: "Bonjour {firstName}, votre carte de fidélité chez {shopName} est complète. Votre récompense vous attend en boutique !",
 };
 
 const T = {
@@ -301,6 +315,7 @@ export default function AutomationsPage() {
 
   const activeCount = [
     config.reengagement_enabled, config.birthday_enabled,
+    config.loyalty_milestone_enabled, config.reward_unlocked_enabled,
     ...(shopType === "grooming" ? [config.post_session_enabled, config.consumable_enabled, config.pet_birthday_enabled, referral.referral_enabled] : []),
   ].filter(Boolean).length;
 
@@ -688,6 +703,82 @@ export default function AutomationsPage() {
           </div>
         </>
       )}
+
+      {/* ── Fidélité ── */}
+      <div className="pt-1">
+        <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
+          Programme fidélité — automatisations universelles
+        </p>
+      </div>
+
+      {/* Loyalty milestone */}
+      <AutomationBlock
+        icon={<Trophy className="h-5 w-5" />}
+        iconBg="#FFF9E6" iconColor="#F59E0B"
+        title="Féliciter les paliers de fidélité"
+        description={`Email automatique à chaque multiple de ${config.loyalty_milestone_visits} visites`}
+        enabled={config.loyalty_milestone_enabled}
+        onToggle={(v) => update("loyalty_milestone_enabled", v)}
+        recommended
+        audienceLabel={`Déclenché à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… passages`}
+        howItWorks={{
+          trigger: `Client atteint un multiple de ${config.loyalty_milestone_visits} passages`,
+          who: "Tout client opt-in ayant un email",
+          what: "Un email de félicitations personnalisé — renforce l'attachement",
+        }}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+              Palier (en nombre de passages)
+            </label>
+            <div className="flex items-center gap-3">
+              <input type="range" min={3} max={30} step={1}
+                value={config.loyalty_milestone_visits}
+                onChange={(e) => update("loyalty_milestone_visits", Number(e.target.value))}
+                className="flex-1" style={{ accentColor: "#F59E0B" }} />
+              <span className="w-20 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
+                style={{ background: "#FFF9E6", color: "#92610A" }}>
+                {config.loyalty_milestone_visits} visit.
+              </span>
+            </div>
+          </div>
+          <InputField label="Objet de l'email" value={config.loyalty_milestone_subject}
+            onChange={(v) => update("loyalty_milestone_subject", v)} />
+          <TextareaField label="Message" value={config.loyalty_milestone_message}
+            onChange={(v) => update("loyalty_milestone_message", v)} />
+          <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
+            Variables : <code>{"{firstName}"}</code>, <code>{"{visits}"}</code>, <code>{"{shopName}"}</code>
+          </div>
+        </div>
+      </AutomationBlock>
+
+      {/* Reward unlocked */}
+      <AutomationBlock
+        icon={<Gift className="h-5 w-5" />}
+        iconBg="#E8FAF0" iconColor="#15803D"
+        title="Récompense débloquée"
+        description="Email automatique dès que la carte de fidélité est complète"
+        enabled={config.reward_unlocked_enabled}
+        onToggle={(v) => update("reward_unlocked_enabled", v)}
+        recommended
+        audienceLabel="Envoyé dans les 48h après la création du bon de réduction"
+        howItWorks={{
+          trigger: "Carte de fidélité complète → bon de réduction créé",
+          who: "Le/la client(e) concerné(e) — par email",
+          what: "Email avec la récompense en gros, à présenter en boutique",
+        }}
+      >
+        <div className="space-y-4">
+          <InputField label="Objet de l'email" value={config.reward_unlocked_subject}
+            onChange={(v) => update("reward_unlocked_subject", v)} />
+          <TextareaField label="Message" value={config.reward_unlocked_message}
+            onChange={(v) => update("reward_unlocked_message", v)} />
+          <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
+            Variables : <code>{"{firstName}"}</code>, <code>{"{shopName}"}</code>
+          </div>
+        </div>
+      </AutomationBlock>
 
       {/* Footer info */}
       <div className="rounded-2xl px-4 py-3 flex items-start gap-2.5"

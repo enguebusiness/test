@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useTransition, useMemo, useCallback } from "react";
+import React, { useState, useTransition, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square,
   MapPin, Zap, Package, Star, Coffee, Sparkles, Mail, ChevronDown, ChevronUp,
+  Image, X, Clock, Calendar,
 } from "lucide-react";
 
 interface Customer {
@@ -61,7 +62,7 @@ function esc(s: string): string {
 
 // ─── Email preview HTML (mirrors buildCampaignHtml in /api/marketing/send) ───
 
-function buildEmailPreviewHtml(shopName: string, title: string, message: string): string {
+function buildEmailPreviewHtml(shopName: string, title: string, message: string, imageUrl?: string | null): string {
   const sName = esc(shopName || "Votre boutique");
   const t = esc(title || "Titre de votre message");
   const m = esc(message || "Le contenu de votre message apparaîtra ici.").replace(/\n/g, "<br>");
@@ -83,6 +84,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .message{font-size:15px;line-height:26px;color:#48484A;margin:0;white-space:pre-wrap}
 .divider{height:1px;background:#F2F2F7;margin:28px 0}
 .footer{padding:0 32px 24px;font-size:11px;color:#AEAEB2;line-height:1.7}
+.campaign-img{width:100%;display:block;border-bottom:1px solid #F2F2F7}
 a{color:#5865F2;text-decoration:none}
 </style></head>
 <body><div class="wrap"><div class="card">
@@ -90,6 +92,7 @@ a{color:#5865F2;text-decoration:none}
   <p class="shop">Programme fidélité</p>
   <div class="logo-line"><div class="dot"></div><p class="shop-name">${sName}</p></div>
 </div>
+${imageUrl ? `<img src="${imageUrl}" alt="" class="campaign-img" style="max-height:220px;object-fit:cover;">` : ""}
 <div class="body">
   <p class="greeting">Bonjour Marie,</p>
   <p class="title">${t}</p>
@@ -105,8 +108,8 @@ a{color:#5865F2;text-decoration:none}
 
 // ─── Email preview component ─────────────────────────────────────────────────
 
-function EmailPreview({ shopName, title, message }: { shopName?: string; title: string; message: string }) {
-  const html = buildEmailPreviewHtml(shopName ?? "Votre boutique", title, message);
+function EmailPreview({ shopName, title, message, imageUrl }: { shopName?: string; title: string; message: string; imageUrl?: string | null }) {
+  const html = buildEmailPreviewHtml(shopName ?? "Votre boutique", title, message, imageUrl);
   return (
     <iframe
       srcDoc={html}
@@ -396,9 +399,14 @@ export function CampaignForm({
   const [recipients, setRecipients] = useState<RecipientPreview[] | null>(null);
   const [loadingRecipients, setLoadingRecipients] = useState(false);
   const [showRecipients, setShowRecipients] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   const hasIndividualSelection = selectedCustomerIds.size > 0;
@@ -470,6 +478,22 @@ export function CampaignForm({
     }
   }, [shopId, selectedTags, selectedCity, selectedSegment]);
 
+  const handleImageUpload = async (file: File) => {
+    setUploadingImage(true);
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const res = await fetch("/api/admin/upload", { method: "POST", body: form });
+      const { url, error: uploadError } = await res.json();
+      if (uploadError) { setError(uploadError); return; }
+      setImageUrl(url);
+    } catch {
+      setError("Erreur lors de l'upload de l'image.");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const buildCampaignBody = () => ({
     shopId, title, message,
     targetTags: !hasIndividualSelection && selectedTags.length > 0 ? selectedTags : null,
@@ -477,6 +501,8 @@ export function CampaignForm({
     targetCity: !hasIndividualSelection ? (selectedCity ?? null) : null,
     channel,
     segmentType: !hasIndividualSelection ? (selectedSegment?.type ?? null) : null,
+    imageUrl: imageUrl ?? null,
+    scheduledAt: isScheduled && scheduledAt ? new Date(scheduledAt).toISOString() : null,
   });
 
   const resetForm = () => {
@@ -484,6 +510,7 @@ export function CampaignForm({
     setSelectedCity(null); setSelectedSegment(null);
     setSelectedCustomerIds(new Set()); setAudiencePreview(null);
     setRecipients(null); setShowRecipients(false);
+    setImageUrl(null); setIsScheduled(false); setScheduledAt("");
   };
 
   const handleSaveDraft = () => {
@@ -505,6 +532,7 @@ export function CampaignForm({
 
   const handleSend = () => {
     if (!title || !message) { setError("Titre et message sont requis."); return; }
+    if (isScheduled && !scheduledAt) { setError("Choisissez une date d'envoi."); return; }
     setError(null);
     startTransition(async () => {
       const createRes = await fetch("/api/marketing/campaigns", {
@@ -514,6 +542,13 @@ export function CampaignForm({
       });
       const { campaignId, error: createError } = await createRes.json();
       if (createError) { setError(createError); return; }
+
+      if (isScheduled) {
+        setSuccess(`Campagne planifiée pour le ${new Date(scheduledAt).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} ✓`);
+        resetForm();
+        router.refresh();
+        return;
+      }
 
       const sendRes = await fetch("/api/marketing/send", {
         method: "POST",
@@ -598,9 +633,9 @@ export function CampaignForm({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+        <div style={{ display: "flex", gap: 32, alignItems: "flex-start" }}>
           {/* ── Left: form fields ── */}
-          <div className="space-y-5">
+          <div className="space-y-5" style={{ flex: 1, minWidth: 0 }}>
             {/* Modèles flash */}
             <div>
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
@@ -668,6 +703,42 @@ export function CampaignForm({
               />
               <p className="mt-1 text-right text-[10px]" style={{ color: T.textQ }}>{message.length} car.</p>
             </div>
+
+            {/* Image (email seulement) */}
+            {(channel === "email" || channel === "both") && (
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: T.textQ }}>
+                  Image (optionnel)
+                </label>
+                {imageUrl ? (
+                  <div className="relative rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
+                    <img src={imageUrl} alt="" className="w-full object-cover" style={{ maxHeight: 180 }} />
+                    <button
+                      onClick={() => setImageUrl(null)}
+                      className="absolute top-2 right-2 flex items-center justify-center rounded-full h-6 w-6"
+                      style={{ background: "rgba(0,0,0,0.5)" }}
+                    >
+                      <X className="h-3.5 w-3.5 text-white" />
+                    </button>
+                  </div>
+                ) : (
+                  <label
+                    className="flex items-center gap-2 w-full rounded-xl py-3 px-4 cursor-pointer transition-colors"
+                    style={{ background: "#FAFAFA", border: "1.5px dashed #E5E5EA", color: uploadingImage ? T.textQ : T.textTer }}
+                  >
+                    <Image className="h-4 w-4 shrink-0" />
+                    <span className="text-sm">{uploadingImage ? "Envoi en cours…" : "Ajouter une photo à l'email"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={uploadingImage}
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImageUpload(f); }}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
 
             {/* ── Audience ── */}
             <div className="rounded-2xl p-4 space-y-4" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
@@ -912,6 +983,36 @@ export function CampaignForm({
               </div>
             )}
 
+            {/* Envoi planifié */}
+            <div className="rounded-2xl p-3 space-y-2.5" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-3.5 w-3.5 shrink-0" style={{ color: T.textQ }} />
+                  <span className="text-xs font-semibold" style={{ color: T.textSec }}>Planifier l'envoi</span>
+                </div>
+                <button
+                  onClick={() => setIsScheduled((v) => !v)}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-all"
+                  style={isScheduled ? { background: T.accentLight, color: T.accent } : { background: "#F2F2F7", color: T.textTer }}
+                >
+                  {isScheduled ? "Activé" : "Envoyer plus tard"}
+                </button>
+              </div>
+              {isScheduled && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-3.5 w-3.5 shrink-0" style={{ color: T.textQ }} />
+                  <input
+                    type="datetime-local"
+                    value={scheduledAt}
+                    onChange={(e) => setScheduledAt(e.target.value)}
+                    min={new Date().toISOString().slice(0, 16)}
+                    className="flex-1 rounded-xl px-3 py-2 text-sm outline-none"
+                    style={inputStyle}
+                  />
+                </div>
+              )}
+            </div>
+
             {/* Actions */}
             <div className="flex gap-2">
               <button
@@ -930,16 +1031,18 @@ export function CampaignForm({
               >
                 {isPending ? (
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : isScheduled ? (
+                  <Calendar className="h-4 w-4" />
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
-                Envoyer maintenant
+                {isScheduled ? "Planifier" : "Envoyer maintenant"}
               </button>
             </div>
           </div>
 
           {/* ── Right: preview panel ── */}
-          <div className="space-y-5">
+          <div className="space-y-5" style={{ width: 380, flexShrink: 0, position: "sticky", top: 16 }}>
             {/* Email preview */}
             {(channel === "email" || channel === "both") && (
               <div className="space-y-2">
@@ -950,7 +1053,7 @@ export function CampaignForm({
                   </p>
                   <span className="text-[10px]" style={{ color: T.textQ }}>— tel que reçu par le client</span>
                 </div>
-                <EmailPreview shopName={shopName} title={title} message={message} />
+                <EmailPreview shopName={shopName} title={title} message={message} imageUrl={imageUrl} />
               </div>
             )}
 

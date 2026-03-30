@@ -13,11 +13,13 @@ export async function POST(request: NextRequest) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const { title, message, targetTags, targetCustomerIds, targetCity, channel } = await request.json();
+  const { title, message, targetTags, targetCustomerIds, targetCity, channel, imageUrl, scheduledAt, segmentType } = await request.json();
 
   if (!title || !message) {
     return NextResponse.json({ error: "Titre et message requis" }, { status: 400 });
   }
+
+  const isScheduled = !!scheduledAt;
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin
@@ -30,7 +32,9 @@ export async function POST(request: NextRequest) {
       target_customer_ids: targetCustomerIds?.length ? targetCustomerIds : null,
       target_city: (!targetCustomerIds?.length && targetCity) ? targetCity : null,
       channel: channel ?? "email",
-      status: "draft",
+      image_url: imageUrl ?? null,
+      scheduled_at: isScheduled ? scheduledAt : null,
+      status: isScheduled ? "scheduled" : "draft",
     })
     .select("id")
     .single();
