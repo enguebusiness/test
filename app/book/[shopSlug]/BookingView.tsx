@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Check, AlertCircle, Loader2 } from "lucide-react";
 
 const SERVICES = [
@@ -58,6 +59,9 @@ function StepHeader({ stepNum, onBack }: { stepNum: number; onBack?: () => void 
 }
 
 export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: string; shopName: string }) {
+  const searchParams = useSearchParams();
+  const refCode = useRef<string | null>(searchParams.get("ref"));
+
   const [step, setStep]     = useState<"service" | "datetime" | "info" | "done">("service");
   const [service, setService] = useState(SERVICES[0]);
   const [weekStart, setWeekStart] = useState(() => {
@@ -97,14 +101,15 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          firstName: firstName.trim() || null,
-          lastName:  lastName.trim()  || null,
-          email:     email.trim(),
-          petName:   petName.trim()   || null,
-          service:   service.value,
-          startsAt:  selectedSlot,
-          duration:  service.duration,
-          notes:     null,
+          firstName:    firstName.trim() || null,
+          lastName:     lastName.trim()  || null,
+          email:        email.trim(),
+          petName:      petName.trim()   || null,
+          service:      service.value,
+          startsAt:     selectedSlot,
+          duration:     service.duration,
+          notes:        null,
+          referralCode: refCode.current || undefined,
         }),
       });
       if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }

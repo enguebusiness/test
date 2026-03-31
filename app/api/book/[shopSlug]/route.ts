@@ -41,7 +41,7 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { firstName, lastName, email, petName, service, startsAt, duration = 60, notes } = body;
+  const { firstName, lastName, email, petName, service, startsAt, duration = 60, notes, referralCode } = body;
 
   if (!email || !startsAt) {
     return NextResponse.json({ error: "email et startsAt requis" }, { status: 400 });
@@ -112,19 +112,33 @@ export async function POST(
     }
   }
 
+  // Valider le code de parrainage si fourni (doit appartenir à cette boutique)
+  let validatedReferralCode: string | null = null;
+  if (referralCode && typeof referralCode === "string" && referralCode.trim()) {
+    const refCode = referralCode.trim().toUpperCase();
+    const { data: refRow } = await (admin as any)
+      .from("referral_codes")
+      .select("id")
+      .eq("code", refCode)
+      .eq("shop_id", shopId)
+      .maybeSingle();
+    if (refRow) validatedReferralCode = refCode;
+  }
+
   // Create appointment
   const { data: appt, error } = await admin
     .from("appointments")
     .insert({
-      shop_id:     shopId,
-      customer_id: customer?.id ?? null,
-      pet_id:      petId,
-      service:     service || null,
-      starts_at:   startsAt,
-      ends_at:     endsAt,
-      notes:       notes?.trim() || null,
-      status:      "scheduled",
-    })
+      shop_id:       shopId,
+      customer_id:   customer?.id ?? null,
+      pet_id:        petId,
+      service:       service || null,
+      starts_at:     startsAt,
+      ends_at:       endsAt,
+      notes:         notes?.trim() || null,
+      status:        "scheduled",
+      referral_code: validatedReferralCode,
+    } as any)
     .select("id")
     .single();
 

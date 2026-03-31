@@ -16,16 +16,16 @@ export default async function AgendaPage() {
   const admin = getSupabaseAdminClient();
   const { data: shopRaw } = await admin
     .from("shops")
-    .select("name, shop_type")
+    .select("name, shop_type, slug")
     .eq("id", shopId)
     .single();
-  const shop = shopRaw as { name: string; shop_type: string } | null;
+  const shop = shopRaw as { name: string; shop_type: string; slug: string } | null;
 
   if (shop?.shop_type !== "grooming") redirect("/admin/dashboard");
 
   return (
     <div className="h-full flex flex-col -mx-6 -my-8 min-[900px]:mx-0 min-[900px]:my-0">
-      <AgendaView shopName={shop?.name ?? ""} />
+      <AgendaView shopName={shop?.name ?? ""} shopSlug={shop?.slug ?? ""} />
     </div>
   );
 }

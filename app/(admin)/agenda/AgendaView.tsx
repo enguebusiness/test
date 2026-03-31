@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2 } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -146,9 +146,10 @@ function shortName(c: Customer | null | undefined): string {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function AgendaView({ shopName }: { shopName: string }) {
+export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?: string }) {
   const router = useRouter();
   const [view, setView] = useState<"week" | "month">("week");
+  const [linkCopied, setLinkCopied] = useState(false);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [monthDate, setMonthDate] = useState(() => startOfMonth(new Date()));
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -350,6 +351,23 @@ export function AgendaView({ shopName }: { shopName: string }) {
         >
           Auj.
         </button>
+        {shopSlug && (
+          <button
+            onClick={() => {
+              const url = `${window.location.origin}/book/${shopSlug}`;
+              navigator.clipboard.writeText(url).then(() => {
+                setLinkCopied(true);
+                setTimeout(() => setLinkCopied(false), 2000);
+              });
+            }}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors shrink-0"
+            style={linkCopied ? { background: "#E8FAF0", color: "#15803D" } : { background: "#F2F2F7", color: "#8E8E93" }}
+            title="Copier le lien de réservation en ligne"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{linkCopied ? "Lien copié !" : "Lien rdv"}</span>
+          </button>
+        )}
         <button
           onClick={() => setModal({ mode: "new", prefillDate: today })}
           className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors shrink-0"

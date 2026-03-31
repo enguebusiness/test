@@ -22,6 +22,8 @@ import {
   CalendarDays,
   ShoppingBag,
   Eye,
+  Package,
+  UserPlus,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -199,12 +201,14 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
         {shopType === "grooming" ? (
           /* ── Nav toilettage : 5 liens essentiels uniquement ── */
           <div className="flex flex-col gap-0.5">
-            <NavLink href="/admin/dashboard"    label="Accueil"    icon={Home}        />
-            <NavLink href="/admin/agenda"       label="Agenda"     icon={CalendarDays} />
-            <NavLink href="/admin/customers"    label="Clientes"   icon={Users}       />
-            <NavLink href="/admin/products"     label="Produits"   icon={ShoppingBag} />
-            <NavLink href="/admin/automations"  label="Marketing"  icon={Bot}         />
-            <NavLink href="/admin/settings"     label="Réglages"   icon={Settings}    />
+            <NavLink href="/admin/dashboard"              label="Accueil"    icon={Home}        />
+            <NavLink href="/admin/agenda"                 label="Agenda"     icon={CalendarDays} />
+            <NavLink href="/admin/customers"              label="Clientes"   icon={Users}       />
+            <NavLink href="/admin/packs"                  label="Packs"      icon={Package}     />
+            <NavLink href="/admin/products"               label="Produits"   icon={ShoppingBag} />
+            <NavLink href="/admin/automations"            label="Marketing"  icon={Bot}         />
+            <NavLink href="/admin/campagne-parrainage"    label="Parrainage" icon={UserPlus}    />
+            <NavLink href="/admin/settings"               label="Réglages"   icon={Settings}    />
           </div>
         ) : (
           /* ── Nav retail : tous les liens ── */

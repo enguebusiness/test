@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logAdminAction } from "@/lib/audit";
+import { sendReferralRewardEmail } from "@/lib/email/resend";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -84,6 +85,97 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
     } catch (e) {
       console.error("[appointments PATCH] auto-visit error:", e);
+    }
+  }
+
+  // ─── Pack séances : si RDV terminé et client a un pack actif → débit ────
+  if ((status === "completed" || status === "done") && data?.customer_id && !(data as any).pack_id) {
+    try {
+      const packDb = admin as any;
+      const { data: allPacks } = await packDb
+        .from("customer_packs")
+        .select("id, sessions_total, sessions_used")
+        .eq("shop_id", shopId)
+        .eq("customer_id", data.customer_id as string)
+        .order("created_at", { ascending: true })
+        .limit(20);
+
+      const packToDebit = ((allPacks ?? []) as any[]).find(
+        (p: any) => p.sessions_used < p.sessions_total
+      );
+
+      if (packToDebit) {
+        await packDb
+          .from("customer_packs")
+          .update({ sessions_used: packToDebit.sessions_used + 1 })
+          .eq("id", packToDebit.id)
+          .eq("shop_id", shopId);
+
+        await admin
+          .from("appointments")
+          .update({ pack_id: packToDebit.id } as any)
+          .eq("id", id);
+      }
+    } catch (e) {
+      console.error("[appointments PATCH] pack debit error:", e);
+    }
+  }
+
+  // ─── Parrainage : si RDV terminé et referral_code présent → récompense ───
+  if ((status === "completed" || status === "done") && data) {
+    const apptReferralCode = (data as any).referral_code as string | null;
+    if (apptReferralCode) {
+      // Lancer en non-bloquant
+      (async () => {
+        try {
+          const admin2 = getSupabaseAdminClient() as any;
+          // Trouver le referral_code row
+          const { data: refRow } = await admin2
+            .from("referral_codes")
+            .select("id, customer_id, customer:customers(first_name, last_name, email)")
+            .eq("code", apptReferralCode)
+            .eq("shop_id", shopId)
+            .maybeSingle();
+
+          if (!refRow) return;
+          const referrer = refRow.customer;
+          if (!referrer?.email) return;
+
+          // Vérifier si déjà converti pour cet appointment
+          const { data: existing } = await admin2
+            .from("referral_conversions")
+            .select("id")
+            .eq("appointment_id", id)
+            .maybeSingle();
+          if (existing) return; // déjà traité
+
+          // Enregistrer la conversion
+          await admin2.from("referral_conversions").insert({
+            shop_id:          shopId,
+            referral_code_id: refRow.id,
+            appointment_id:   id,
+            new_customer_id:  (data as any).customer_id ?? null,
+            reward_sent_at:   new Date().toISOString(),
+          });
+
+          // Récupérer le nom de la boutique
+          const { data: shopRow } = await admin2.from("shops").select("name").eq("id", shopId).single();
+          const shopName = (shopRow as any)?.name ?? "";
+
+          // Nom du nouveau client (celui qui vient d'être servi)
+          const newClientFirst = (data as any).customer?.first_name ?? "une amie";
+
+          await sendReferralRewardEmail({
+            to:                 referrer.email,
+            firstName:          referrer.first_name ?? "",
+            shopName,
+            rewardDescription:  "la récompense convenue avec votre toiletteuse",
+            referredFirstName:  newClientFirst,
+          });
+        } catch (e) {
+          console.error("[appointments PATCH] referral reward error:", e);
+        }
+      })();
     }
   }
 

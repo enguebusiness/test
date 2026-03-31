@@ -12,6 +12,8 @@ import { BreedReminderEmail } from "@/emails/BreedReminderEmail";
 import { PostSessionEmail } from "@/emails/PostSessionEmail";
 import { ConsumableReminderEmail } from "@/emails/ConsumableReminderEmail";
 import { PetBirthdayEmail } from "@/emails/PetBirthdayEmail";
+import { ReferralInviteEmail } from "@/emails/ReferralInviteEmail";
+import { ReferralRewardEmail } from "@/emails/ReferralRewardEmail";
 
 // Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
 function getResend() {
@@ -329,6 +331,36 @@ export async function sendMonthlyReport(params: MonthlyReportParams) {
     from: buildFrom(params.shopName),
     to: params.to,
     subject: `${params.shopName} — Rapport de fidélité ${params.month}`,
+    html,
+  });
+}
+
+// ─── Parrainage client : invitation ──────────────────────────────────────────
+
+export async function sendReferralInviteEmail(params: {
+  to: string; firstName: string; shopName: string;
+  referralUrl: string; rewardDescription: string;
+}) {
+  const html = await render(ReferralInviteEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🎁 ${params.firstName}, parrainez vos amies et gagnez ${params.rewardDescription}`,
+    html,
+  });
+}
+
+// ─── Parrainage client : récompense débloquée ─────────────────────────────────
+
+export async function sendReferralRewardEmail(params: {
+  to: string; firstName: string; shopName: string;
+  rewardDescription: string; referredFirstName: string;
+}) {
+  const html = await render(ReferralRewardEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🎉 Votre parrainage a fonctionné — ${params.rewardDescription} vous attend !`,
     html,
   });
 }
