@@ -30,14 +30,17 @@ export async function POST(
   const { shopSlug } = await params;
   const admin = getSupabaseAdminClient();
 
-  const { data: shop } = await admin
+  const { data: shop, error: shopError } = await admin
     .from("shops")
     .select("id, name, address, shop_type, active, slug")
     .eq("slug", shopSlug)
     .single();
 
-  if (!shop || !(shop as any).active) {
-    return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+  if (shopError || !shop) {
+    return NextResponse.json({ error: `Shop non trouvé (slug: ${shopSlug}, err: ${shopError?.message})` }, { status: 404 });
+  }
+  if (!(shop as any).active) {
+    return NextResponse.json({ error: `Shop inactif (slug: ${shopSlug})` }, { status: 404 });
   }
 
   const body = await request.json();
