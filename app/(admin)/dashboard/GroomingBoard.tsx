@@ -153,10 +153,10 @@ function SessionRecapDrawer({
         </div>
 
         <div className="overflow-y-auto p-5 space-y-3" style={{ maxHeight: "calc(90vh - 140px)" }}>
-          {/* Photo — input positionné hors écran (pas display:none) pour que capture= fonctionne sur mobile */}
+          {/* Photo — position fixed hors écran, dimensions réelles pour que capture= fonctionne sur iOS */}
           <input ref={fileRef} id="session-photo-input" type="file" accept="image/*" capture="environment"
             onChange={handleFile}
-            style={{ position: "absolute", opacity: 0, width: 0, height: 0, overflow: "hidden" }} />
+            style={{ position: "fixed", top: "-200px", left: "-200px", opacity: 0, width: "1px", height: "1px" }} />
           {photoUrl ? (
             <div className="relative rounded-2xl overflow-hidden">
               <img src={photoUrl} alt="Photo séance" className="w-full object-cover" style={{ maxHeight: 200 }} />

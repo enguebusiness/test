@@ -25,7 +25,7 @@ export function SellerNav({ shopName: _, isAdminOverride }: SellerNavProps) {
 
   const handleSwitchToAdmin = async () => {
     await fetch("/api/admin/view-mode", { method: "DELETE" });
-    router.refresh();
+    window.location.href = "/admin/dashboard";
   };
 
   return (

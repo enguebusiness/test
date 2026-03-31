@@ -102,7 +102,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
 
   const handleSwitchToSeller = async () => {
     await fetch("/api/admin/view-mode", { method: "POST" });
-    router.refresh();
+    window.location.href = "/admin/dashboard";
   };
 
   function isActive(href: string) {
