@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import {
   Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
   Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
-  Users, ChevronDown, ChevronUp, Sparkles, TrendingUp, Trophy, Gift, Send,
+  Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw,
 } from "lucide-react";
+
+// ─── Interfaces ───────────────────────────────────────────────────────────────
 
 interface ReferralConfig {
   referral_enabled: boolean;
@@ -52,6 +54,8 @@ interface Stats {
   rewardUnlockedSentMonth: number;
 }
 
+// ─── Constants ────────────────────────────────────────────────────────────────
+
 const DEFAULT_CONFIG: AutomationConfig = {
   reengagement_enabled: false,
   reengagement_days: 30,
@@ -87,190 +91,6 @@ const T = {
   accent: "#5865F2", accentLight: "#EEF0FF",
   border: "#E5E5EA", bg: "#F8F9FA",
 };
-
-// ─── Channel picker ───────────────────────────────────────────────────────────
-
-function ChannelPicker({
-  value, onChange, emailCount, pushCount,
-}: {
-  value: "email" | "push";
-  onChange: (v: "email" | "push") => void;
-  emailCount: number;
-  pushCount: number;
-}) {
-  return (
-    <div>
-      <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        Par quel moyen ?
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        {(["email", "push"] as const).map((ch) => {
-          const active = value === ch;
-          const sub = ch === "email"
-            ? `${emailCount} client(e)s`
-            : pushCount === 0 ? "Aucune notification activée" : `${pushCount} avec notif`;
-          const Icon = ch === "email" ? Mail : Bell;
-          return (
-            <button key={ch} onClick={() => onChange(ch)}
-              className="flex flex-col items-start gap-1 rounded-xl p-3 text-left transition-all"
-              style={{
-                background: active ? T.accentLight : T.bg,
-                border: `1.5px solid ${active ? T.accent : T.border}`,
-                opacity: ch === "push" && pushCount === 0 ? 0.5 : 1,
-              }}
-              disabled={ch === "push" && pushCount === 0}>
-              <div className="flex items-center gap-1.5">
-                <Icon className="h-3.5 w-3.5" style={{ color: active ? T.accent : T.textTer }} />
-                <span className="text-xs font-bold" style={{ color: active ? T.accent : T.text }}>
-                  {ch === "email" ? "Email" : "Notification push"}
-                </span>
-              </div>
-              <span className="text-[10px]" style={{ color: active ? "#3730A3" : T.textQ }}>{sub}</span>
-            </button>
-          );
-        })}
-      </div>
-      {value === "push" && pushCount > 0 && (
-        <p className="mt-1.5 text-[10px]" style={{ color: T.textTer }}>
-          Envoyé aux client(e)s qui ont activé les notifications (wallet ou application).
-        </p>
-      )}
-    </div>
-  );
-}
-
-// ─── Automation block ─────────────────────────────────────────────────────────
-
-function AutomationBlock({
-  icon, iconBg, iconColor, title, description, enabled, onToggle,
-  audienceLabel, recommended,
-  howItWorks,
-  sentCount, sentLabel,
-  children,
-}: {
-  icon: React.ReactNode; iconBg: string; iconColor: string;
-  title: string; description: string;
-  enabled: boolean; onToggle: (v: boolean) => void;
-  audienceLabel?: string;
-  recommended?: boolean;
-  howItWorks?: { trigger: string; who: string; what: string };
-  sentCount?: number;
-  sentLabel?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-3xl overflow-hidden transition-all"
-      style={{
-        background: "#FFFFFF",
-        border: enabled ? `1.5px solid ${T.accent}` : "1px solid #E5E5EA",
-        boxShadow: enabled ? "0 0 0 4px #EEF0FF" : undefined,
-      }}>
-      {/* Header row */}
-      <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
-        onClick={() => onToggle(!enabled)}>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-          style={{ background: enabled ? iconBg : "#F2F2F7", color: enabled ? iconColor : "#AEAEB2", transition: "all .2s" }}>
-          {icon}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm font-bold" style={{ color: enabled ? T.text : T.textSec }}>{title}</p>
-            {recommended && !enabled && (
-              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-                style={{ background: "#FFF9E6", color: "#92610A" }}>
-                Conseillé
-              </span>
-            )}
-            {enabled && (
-              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-                style={{ background: "#E8FAF0", color: "#15803D" }}>
-                Actif
-              </span>
-            )}
-            {enabled && sentCount !== undefined && sentCount > 0 && (
-              <span className="rounded-full px-2 py-0.5 text-[9px] font-semibold"
-                style={{ background: "#F2F2F7", color: T.textTer }}>
-                {sentCount} {sentLabel ?? "envois ce mois"}
-              </span>
-            )}
-          </div>
-          <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{description}</p>
-          {audienceLabel && (
-            <p className="mt-1 text-[10px] font-semibold" style={{ color: enabled ? T.accent : T.textQ }}>
-              {audienceLabel}
-            </p>
-          )}
-        </div>
-        <button onClick={(e) => { e.stopPropagation(); onToggle(!enabled); }} className="shrink-0 ml-1">
-          {enabled
-            ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
-            : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />
-          }
-        </button>
-      </div>
-
-      {/* How it works — always visible */}
-      {howItWorks && (
-        <div className="mx-5 mb-4 grid grid-cols-3 rounded-2xl overflow-hidden"
-          style={{ border: "1px solid #F2F2F7" }}>
-          {[
-            { emoji: "⚡", label: "Déclencheur", value: howItWorks.trigger },
-            { emoji: "👥", label: "Qui reçoit ?", value: howItWorks.who },
-            { emoji: "📨", label: "Ce qui est envoyé", value: howItWorks.what },
-          ].map((item, i) => (
-            <div key={i} className="px-3 py-2.5" style={{ borderLeft: i > 0 ? "1px solid #F2F2F7" : undefined, background: "#FAFAFA" }}>
-              <p className="text-[9px] font-bold uppercase tracking-widest mb-1" style={{ color: T.textQ }}>
-                {item.emoji} {item.label}
-              </p>
-              <p className="text-[11px] leading-tight font-medium" style={{ color: T.textSec }}>{item.value}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Settings — only when enabled */}
-      {enabled && (
-        <div className="px-5 pb-5 space-y-4" style={{ borderTop: "1px solid #F2F2F7", paddingTop: 16 }}>
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Input / Textarea ─────────────────────────────────────────────────────────
-
-function InputField({ label, value, onChange, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        {label}
-      </label>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-        style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, color: T.text }} />
-    </div>
-  );
-}
-
-function TextareaField({ label, value, onChange }: {
-  label: string; value: string; onChange: (v: string) => void;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        {label}
-      </label>
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3}
-        className="w-full resize-none rounded-xl px-3 py-2.5 text-sm outline-none"
-        style={{ background: "#FFFFFF", border: `1px solid ${T.border}`, color: T.text }} />
-    </div>
-  );
-}
-
-// ─── Variant chips ────────────────────────────────────────────────────────────
 
 type EmailVariant = { label: string; subject: string; message: string };
 
@@ -310,33 +130,19 @@ const PET_BIRTHDAY_VARIANTS: EmailVariant[] = [
   { label: "Affectueux", subject: "Bon anniversaire {petName} 🎉", message: "Bonjour {firstName}, on pense à {petName} aujourd'hui pour son anniversaire ! Toute l'équipe de {shopName} lui envoie plein d'amour. On vous attend très vite !" },
 ];
 
-function VariantChips({ variants, onSelect }: {
-  variants: EmailVariant[];
-  onSelect: (v: EmailVariant) => void;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        Modèles prêts à l'emploi
-      </label>
-      <div className="flex flex-wrap gap-2">
-        {variants.map((v, i) => (
-          <button key={i} onClick={() => onSelect(v)} type="button"
-            className="rounded-full px-3 py-1 text-[11px] font-semibold transition-all hover:opacity-80"
-            style={{ background: "#EEF0FF", color: T.accent, border: "1px solid #C7CCFF" }}>
-            {v.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function useDebounce<T>(value: T, delay: number): T {
+  const [dbv, setDbv] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDbv(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return dbv;
 }
 
-// ─── Email preview ────────────────────────────────────────────────────────────
-
 function buildEmailPreviewHtml(opts: {
-  shopName: string; subject: string; message: string;
-  type?: string; visits?: number;
+  shopName: string; subject: string; message: string; type?: string; visits?: number;
 }): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const fn = "Marie";
@@ -358,58 +164,362 @@ function buildEmailPreviewHtml(opts: {
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F2F2F7;margin:0;padding:14px}</style></head><body><div style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08)"><div style="background:#5865F2;padding:16px 20px 12px"><p style="color:rgba(255,255,255,.6);font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin:0 0 3px">Programme fidélité</p><div style="display:flex;align-items:center;gap:5px"><div style="width:5px;height:5px;background:#fff;border-radius:50%"></div><p style="color:#fff;font-size:13px;font-weight:800;margin:0">${esc(opts.shopName || "Votre boutique")}</p></div></div><div style="padding:18px 20px"><p style="font-size:11px;color:#8E8E93;margin:0 0 8px">Bonjour ${fn},</p><p style="font-size:15px;font-weight:800;color:#1C1C1E;margin:0 0 7px;line-height:1.3">${resolve(opts.subject)}</p><p style="font-size:11px;line-height:18px;color:#48484A;margin:0">${resolve(opts.message).replace(/\n/g, "<br>")}</p>${extra}</div><div style="height:1px;background:#F2F2F7"></div><div style="padding:10px 20px;font-size:8px;color:#AEAEB2">Programme de fidélité <strong>${esc(opts.shopName || "Votre boutique")}</strong></div></div></body></html>`;
 }
 
-function EmailPreview({ shopName, subject, message, type, visits }: {
-  shopName: string; subject: string; message: string; type?: string; visits?: number;
+// ─── Small reusable UI ────────────────────────────────────────────────────────
+
+function InputField({ label, value, onChange, placeholder }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string;
 }) {
-  const html = buildEmailPreviewHtml({ shopName, subject, message, type, visits });
   return (
     <div>
-      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
-        Aperçu du rendu email
+      <label style={{ display: "block", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+        {label}
       </label>
-      <div style={{ height: 290, overflow: "hidden", borderRadius: 14, border: "1px solid #E5E5EA", position: "relative" }}>
-        <iframe
-          srcDoc={html}
-          style={{ position: "absolute", top: 0, left: 0, width: "154%", height: "154%", border: "none", transformOrigin: "top left", transform: "scale(0.65)" }}
-          sandbox="allow-same-origin"
-          title="Aperçu email"
-        />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        style={{ width: "100%", padding: "8px 12px", borderRadius: 10, border: `1px solid ${T.border}`, fontSize: 13, outline: "none", color: T.text, background: "#fff", boxSizing: "border-box" }} />
+    </div>
+  );
+}
+
+function TextareaField({ label, value, onChange }: {
+  label: string; value: string; onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <label style={{ display: "block", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+        {label}
+      </label>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3}
+        style={{ width: "100%", padding: "8px 12px", borderRadius: 10, border: `1px solid ${T.border}`, fontSize: 13, outline: "none", color: T.text, background: "#fff", resize: "none", boxSizing: "border-box" }} />
+    </div>
+  );
+}
+
+function VariantChips({ variants, onSelect }: { variants: EmailVariant[]; onSelect: (v: EmailVariant) => void }) {
+  return (
+    <div>
+      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+        Modèles prêts à l'emploi
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {variants.map((v, i) => (
+          <button key={i} onClick={() => onSelect(v)} type="button"
+            style={{ padding: "4px 12px", borderRadius: 50, fontSize: 11, fontWeight: 600, background: "#EEF0FF", color: T.accent, border: "1px solid #C7CCFF", cursor: "pointer" }}>
+            {v.label}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
-// ─── Test button ──────────────────────────────────────────────────────────────
+function ChannelPicker({ value, onChange, emailCount, pushCount }: {
+  value: "email" | "push"; onChange: (v: "email" | "push") => void; emailCount: number; pushCount: number;
+}) {
+  return (
+    <div>
+      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+        Par quel moyen ?
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        {(["email", "push"] as const).map((ch) => {
+          const active = value === ch;
+          const sub = ch === "email" ? `${emailCount} client(e)s` : pushCount === 0 ? "Aucune notif activée" : `${pushCount} avec notif`;
+          const Icon = ch === "email" ? Mail : Bell;
+          return (
+            <button key={ch} onClick={() => onChange(ch)} disabled={ch === "push" && pushCount === 0}
+              style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "10px 12px", borderRadius: 12, border: `1.5px solid ${active ? T.accent : T.border}`, background: active ? T.accentLight : T.bg, cursor: "pointer", opacity: ch === "push" && pushCount === 0 ? 0.5 : 1, textAlign: "left" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <Icon size={13} color={active ? T.accent : T.textTer} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: active ? T.accent : T.text }}>{ch === "email" ? "Email" : "Push"}</span>
+              </div>
+              <span style={{ fontSize: 10, color: active ? "#3730A3" : T.textQ }}>{sub}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-function TestButton({ type, subject, message, visits }: {
+// ─── iPhone mockup ────────────────────────────────────────────────────────────
+
+function IPhoneMockup({ shopName, subject, message, type, visits }: {
+  shopName: string; subject: string; message: string; type?: string; visits?: number;
+}) {
+  const html = buildEmailPreviewHtml({ shopName, subject, message, type, visits });
+  return (
+    <div style={{ width: 182, background: "#1C1C1E", borderRadius: 36, padding: "10px 7px 12px", boxShadow: "0 0 0 2px #3A3A3C, 0 16px 40px rgba(0,0,0,0.22)", display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+      {/* Dynamic island */}
+      <div style={{ width: 72, height: 18, background: "#000", borderRadius: 10, marginBottom: 8 }} />
+      {/* Screen */}
+      <div style={{ width: "100%", background: "#f1f3f4", borderRadius: 26, overflow: "hidden", height: 350 }}>
+        {/* Gmail-style header */}
+        <div style={{ background: "#fff", borderBottom: "1px solid #E8EAED", padding: "7px 10px", display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ width: 16, height: 16, borderRadius: 3, background: "#EA4335", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ color: "#fff", fontSize: 9, fontWeight: 800, lineHeight: 1 }}>M</span>
+          </div>
+          <span style={{ fontSize: 9, color: "#5F6368", fontWeight: 500 }}>Gmail</span>
+          <span style={{ fontSize: 8, color: "#AEAEB2", marginLeft: "auto" }}>Boîte de réception</span>
+        </div>
+        {/* Email iframe */}
+        <div style={{ height: "calc(100% - 31px)", overflow: "hidden", position: "relative" }}>
+          <iframe
+            srcDoc={html}
+            style={{ position: "absolute", top: 0, left: 0, width: "330%", height: "330%", border: "none", transformOrigin: "top left", transform: "scale(0.303)" }}
+            sandbox="allow-same-origin"
+            title="Aperçu email"
+          />
+        </div>
+      </div>
+      {/* Home bar */}
+      <div style={{ width: 56, height: 4, background: "#4A4A4A", borderRadius: 2, marginTop: 10 }} />
+    </div>
+  );
+}
+
+// ─── Audience list ────────────────────────────────────────────────────────────
+
+type AudienceCustomer = { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number };
+
+function AudienceList({ type, days }: { type: string; days?: number }) {
+  const [items, setItems] = useState<AudienceCustomer[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const debouncedDays = useDebounce(days, 700);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const p = new URLSearchParams({ type });
+    if (debouncedDays !== undefined) p.set("days", String(debouncedDays));
+    try {
+      const r = await fetch(`/api/admin/automations/audience?${p}`);
+      if (r.ok) {
+        const d = await r.json();
+        setItems(d.customers ?? []);
+        setTotal(d.total ?? 0);
+      }
+    } catch { /* ignore */ }
+    setLoading(false);
+  }, [type, debouncedDays]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) {
+    return (
+      <div style={{ marginTop: 16 }}>
+        <div style={{ height: 10, background: "#F2F2F7", borderRadius: 6, width: "45%", marginBottom: 8 }} />
+        {[1, 2, 3].map((i) => (
+          <div key={i} style={{ height: 34, background: "#F2F2F7", borderRadius: 8, marginBottom: 5, opacity: 1 - i * 0.25 }} />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginTop: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ }}>
+          {total} destinataire{total !== 1 ? "s" : ""}
+        </span>
+        <button onClick={load} title="Actualiser" style={{ background: "none", border: "none", cursor: "pointer", padding: 2, display: "flex", alignItems: "center" }}>
+          <RotateCw size={12} color={T.textQ} />
+        </button>
+      </div>
+      {total === 0 ? (
+        <div style={{ padding: "10px 12px", background: "#FFFBEB", borderRadius: 10, fontSize: 11, color: "#92610A" }}>
+          Aucun destinataire pour l'instant
+        </div>
+      ) : (
+        <div style={{ maxHeight: 200, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: 12, background: "#FAFAFA" }}>
+          {items.map((c, i) => {
+            const initials = `${c.first_name?.[0] ?? ""}${c.last_name?.[0] ?? ""}`.toUpperCase() || "?";
+            const name = `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() || c.email;
+            return (
+              <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", borderBottom: i < items.length - 1 ? `1px solid #F2F2F7` : undefined }}>
+                <div style={{ width: 26, height: 26, borderRadius: "50%", background: T.accentLight, color: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 700, flexShrink: 0 }}>
+                  {initials}
+                </div>
+                <span style={{ fontSize: 12, color: T.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                <span style={{ fontSize: 10, color: T.textQ, flexShrink: 0 }}>{c.visit_count}×</span>
+              </div>
+            );
+          })}
+          {total > items.length && (
+            <div style={{ padding: "8px 12px", fontSize: 11, color: T.textQ, textAlign: "center" }}>
+              + {total - items.length} autres
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Info popup ───────────────────────────────────────────────────────────────
+
+function InfoPopup({ title, content, onClose }: { title: string; content: string; onClose: () => void }) {
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }} onClick={onClose}>
+      <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.32)", backdropFilter: "blur(2px)" }} />
+      <div style={{ position: "relative", background: "#fff", borderRadius: 22, padding: 24, maxWidth: 400, width: "100%", zIndex: 1, boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+          <span style={{ fontSize: 15, fontWeight: 800, color: T.text }}>{title}</span>
+          <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <X size={14} color={T.textTer} />
+          </button>
+        </div>
+        <p style={{ fontSize: 13, color: T.textSec, lineHeight: 1.75, whiteSpace: "pre-line", margin: 0 }}>{content}</p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Test section ─────────────────────────────────────────────────────────────
+
+function TestSection({ type, subject, message, visits }: {
   type: string; subject: string; message: string; visits?: number;
 }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
-  const handleTest = async () => {
+
+  const handleSend = async () => {
+    if (!email) return;
     setStatus("sending");
     try {
       const res = await fetch("/api/admin/automations/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, subject, message, visits }),
+        body: JSON.stringify({ type, subject, message, visits, toEmail: email }),
       });
       setStatus(res.ok ? "done" : "error");
+      if (res.ok) setTimeout(() => { setOpen(false); setStatus("idle"); setEmail(""); }, 2500);
     } catch { setStatus("error"); }
-    setTimeout(() => setStatus("idle"), 3000);
   };
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", borderRadius: 10, background: "#F2F2F7", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, color: T.textTer }}>
+        <Send size={11} />
+        Envoyer un test
+      </button>
+    );
+  }
+
   return (
-    <button onClick={handleTest} disabled={status === "sending"} type="button"
-      className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all disabled:opacity-60"
-      style={{
-        background: status === "done" ? "#E8FAF0" : status === "error" ? "#FFF0F0" : "#F2F2F7",
-        color: status === "done" ? "#15803D" : status === "error" ? "#DC2626" : T.textTer,
-      }}>
-      <Send className="h-3 w-3" />
-      {status === "idle" && "M'envoyer un test"}
-      {status === "sending" && "Envoi…"}
-      {status === "done" && "Envoyé sur votre email ✓"}
-      {status === "error" && "Erreur d'envoi"}
-    </button>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
+      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="votre@email.com" autoFocus
+        onKeyDown={(e) => e.key === "Enter" && email && handleSend()}
+        style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: `1px solid ${T.border}`, fontSize: 12, outline: "none", color: T.text, minWidth: 0 }} />
+      <button onClick={handleSend} disabled={!email || status === "sending"}
+        style={{ padding: "6px 10px", borderRadius: 8, background: status === "done" ? "#E8FAF0" : status === "error" ? "#FFF0F0" : T.accentLight, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, color: status === "done" ? "#15803D" : status === "error" ? "#DC2626" : T.accent, whiteSpace: "nowrap" }}>
+        {status === "idle" && "Envoyer"}
+        {status === "sending" && "…"}
+        {status === "done" && "✓ Envoyé"}
+        {status === "error" && "Erreur"}
+      </button>
+      <button onClick={() => { setOpen(false); setStatus("idle"); }} style={{ width: 26, height: 26, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <X size={11} color={T.textTer} />
+      </button>
+    </div>
+  );
+}
+
+// ─── Automation card ──────────────────────────────────────────────────────────
+
+type AutomationCardProps = {
+  icon: ReactNode;
+  iconBg: string;
+  iconColor: string;
+  title: string;
+  enabled: boolean;
+  onToggle: (v: boolean) => void;
+  infoTitle: string;
+  infoContent: string;
+  onSave: () => Promise<void>;
+  previewSubject: string;
+  previewMessage: string;
+  previewType?: string;
+  previewVisits?: number;
+  audienceType: string;
+  audienceDays?: number;
+  testType: string;
+  shopName: string;
+  children: ReactNode;
+};
+
+function AutomationCard({
+  icon, iconBg, iconColor, title, enabled, onToggle,
+  infoTitle, infoContent, onSave,
+  previewSubject, previewMessage, previewType, previewVisits,
+  audienceType, audienceDays, testType, shopName, children,
+}: AutomationCardProps) {
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+
+  const handleSave = async () => {
+    setSaveState("saving");
+    try {
+      await onSave();
+      setSaveState("saved");
+      setTimeout(() => setSaveState("idle"), 2500);
+    } catch { setSaveState("idle"); }
+  };
+
+  return (
+    <>
+      <div style={{ background: "#fff", border: enabled ? `1.5px solid ${T.accent}` : `1px solid ${T.border}`, borderRadius: 24, overflow: "hidden", boxShadow: enabled ? "0 0 0 4px #EEF0FF" : "0 1px 4px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" }}>
+        {/* Header */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: `1px solid #F2F2F7` }}>
+          <div style={{ width: 38, height: 38, background: enabled ? iconBg : "#F2F2F7", color: enabled ? iconColor : "#AEAEB2", borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all .2s" }}>
+            {icon}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{title}</span>
+              {enabled && <span style={{ fontSize: 9, fontWeight: 700, background: "#E8FAF0", color: "#15803D", borderRadius: 50, padding: "2px 7px" }}>Actif</span>}
+            </div>
+          </div>
+          <button onClick={() => setInfoOpen(true)} title="Comment ça fonctionne ?" style={{ width: 28, height: 28, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <Info size={13} color={T.textTer} />
+          </button>
+          <button onClick={() => onToggle(!enabled)} style={{ background: "none", border: "none", cursor: "pointer", flexShrink: 0, padding: 0 }}>
+            {enabled ? <ToggleRight size={28} color="#22C55E" /> : <ToggleLeft size={28} color="#C7C7CC" />}
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ display: "flex", flex: 1 }}>
+          {/* Left panel */}
+          <div style={{ flex: 1, padding: "16px 16px 14px", minWidth: 0, borderRight: `1px solid #F2F2F7`, display: "flex", flexDirection: "column" }}>
+            <div style={{ opacity: enabled ? 1 : 0.55, pointerEvents: enabled ? "auto" : "none", display: "flex", flexDirection: "column", gap: 14 }}>
+              {children}
+            </div>
+            <AudienceList type={audienceType} days={audienceDays} />
+            {/* Footer actions */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14, paddingTop: 14, borderTop: `1px solid #F2F2F7` }}>
+              <TestSection type={testType} subject={previewSubject} message={previewMessage} visits={previewVisits} />
+              <div style={{ flex: 1 }} />
+              <button onClick={handleSave} disabled={saveState === "saving"}
+                style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 14px", borderRadius: 10, background: saveState === "saved" ? "#E8FAF0" : T.accentLight, border: "none", cursor: "pointer", fontWeight: 700, fontSize: 12, color: saveState === "saved" ? "#15803D" : T.accent, flexShrink: 0 }}>
+                <Save size={13} />
+                {saveState === "idle" && "Sauvegarder"}
+                {saveState === "saving" && "Sauvegarde…"}
+                {saveState === "saved" && "Sauvegardé ✓"}
+              </button>
+            </div>
+          </div>
+
+          {/* Right panel — iPhone mockup */}
+          <div style={{ width: 214, padding: "18px 14px", display: "flex", justifyContent: "center", alignItems: "flex-start", flexShrink: 0, background: "#F8F9FA" }}>
+            <div style={{ position: "sticky", top: 20 }}>
+              <IPhoneMockup shopName={shopName} subject={previewSubject} message={previewMessage} type={previewType} visits={previewVisits} />
+            </div>
+          </div>
+        </div>
+      </div>
+      {infoOpen && <InfoPopup title={infoTitle} content={infoContent} onClose={() => setInfoOpen(false)} />}
+    </>
   );
 }
 
@@ -422,15 +532,14 @@ export default function AutomationsPage() {
   const [shopName, setShopName] = useState<string>("Votre boutique");
   const [referral, setReferral] = useState<ReferralConfig>({ referral_enabled: false, referral_referrer_reward: "", referral_referee_reward: "" });
   const [loading, setLoading] = useState(true);
-  const [saved, setSaved] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [referralSaveState, setReferralSaveState] = useState<"idle" | "saving" | "saved">("idle");
 
   useEffect(() => {
     fetch("/api/admin/automations")
       .then((r) => r.json())
       .then((data) => {
         if (data.config) setConfig({ ...DEFAULT_CONFIG, ...data.config });
-        if (data.stats)  setStats(data.stats);
+        if (data.stats) setStats(data.stats);
         if (data.shopType) setShopType(data.shopType);
         if (data.shopName) setShopName(data.shopName);
         if (data.referral) setReferral(data.referral);
@@ -439,35 +548,45 @@ export default function AutomationsPage() {
       .catch(() => setLoading(false));
   }, []);
 
-  const handleSave = () => {
-    setSaved(false);
-    startTransition(async () => {
-      const calls: Promise<Response>[] = [
-        fetch("/api/admin/automations", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(config),
-        }),
-      ];
-      if (shopType === "grooming") {
-        calls.push(fetch("/api/admin/shop-settings", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            referralEnabled: referral.referral_enabled,
-            referralReferrerReward: referral.referral_referrer_reward,
-            referralRefereeReward: referral.referral_referee_reward,
-          }),
-        }));
-      }
-      const results = await Promise.all(calls);
-      if (results.every(r => r.ok)) setSaved(true);
-    });
+  const update = (key: keyof AutomationConfig, value: string | number | boolean) => {
+    setConfig((c) => ({ ...c, [key]: value }));
   };
 
-  const update = (key: keyof AutomationConfig, value: string | number | boolean) => {
-    setSaved(false);
-    setConfig((c) => ({ ...c, [key]: value }));
+  const handleSave = async () => {
+    const res = await fetch("/api/admin/automations", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    });
+    if (!res.ok) throw new Error("Save failed");
+  };
+
+  const handleSaveAll = async () => {
+    await fetch("/api/admin/automations", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    });
+    if (shopType === "grooming") {
+      await fetch("/api/admin/shop-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          referralEnabled: referral.referral_enabled,
+          referralReferrerReward: referral.referral_referrer_reward,
+          referralRefereeReward: referral.referral_referee_reward,
+        }),
+      });
+    }
+  };
+
+  const handleReferralSave = async () => {
+    setReferralSaveState("saving");
+    try {
+      await handleSaveAll();
+      setReferralSaveState("saved");
+      setTimeout(() => setReferralSaveState("idle"), 2500);
+    } catch { setReferralSaveState("idle"); }
   };
 
   const activeCount = [
@@ -478,70 +597,47 @@ export default function AutomationsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4 animate-pulse">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-20 rounded-3xl" style={{ background: "#F2F2F7" }} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} style={{ height: 300, borderRadius: 24, background: "#F2F2F7", animation: "pulse 1.5s ease-in-out infinite" }} />
         ))}
       </div>
     );
   }
 
+  const gridStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 };
+  const sectionDivider = (label: string) => (
+    <div style={{ gridColumn: "1 / -1", paddingTop: 8 }}>
+      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: "#AEAEB2", margin: 0 }}>
+        {label}
+      </p>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black" style={{ color: T.text, letterSpacing: "-0.03em" }}>
-            Pilote automatique
-          </h1>
-          <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
-            Activez une fois — Récurrence envoie les messages à votre place
-          </p>
-        </div>
-        <button onClick={handleSave} disabled={isPending}
-          className="shrink-0 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold disabled:opacity-60 transition-all"
-          style={{ background: saved ? "#E8FAF0" : T.accentLight, color: saved ? "#15803D" : T.accent }}>
-          <Save className="h-4 w-4" />
-          {isPending ? "Sauvegarde…" : saved ? "Sauvegardé ✓" : "Sauvegarder"}
-        </button>
+      <div>
+        <h1 className="text-2xl font-black" style={{ color: T.text, letterSpacing: "-0.03em" }}>Pilote automatique</h1>
+        <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>Activez une fois — Récurrence envoie les messages à votre place</p>
       </div>
 
-      {/* Impact summary */}
-      <div className="rounded-2xl p-4 grid grid-cols-3 divide-x divide-[#F2F2F7]"
-        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+      {/* Stats bar */}
+      <div style={{ background: "#fff", border: `1px solid ${T.border}`, borderRadius: 16, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", overflow: "hidden" }}>
         {[
-          {
-            icon: <RefreshCw className="h-4 w-4" />,
-            iconBg: "#FFF9E6", iconColor: "#F59E0B",
-            value: stats.inactiveCount,
-            label: "clients à relancer",
-            hint: stats.inactiveCount === 0 ? "Aucun inactif" : `+30j sans visite`,
-          },
-          {
-            icon: <Cake className="h-4 w-4" />,
-            iconBg: "#FFF0F6", iconColor: "#EC4899",
-            value: stats.withBirthdateCount,
-            label: "anniversaires",
-            hint: stats.withBirthdateCount === 0 ? "Collectez les dates" : "dans la base",
-          },
-          {
-            icon: <Bell className="h-4 w-4" />,
-            iconBg: T.accentLight, iconColor: T.accent,
-            value: stats.pushSegmentCount,
-            label: "notifs actives",
-            hint: stats.pushSegmentCount === 0 ? "Wallet ou app" : "reçoivent les push",
-          },
+          { icon: <RefreshCw size={16} />, bg: "#FFF9E6", color: "#F59E0B", value: stats.inactiveCount, label: "à relancer", hint: "+30j sans visite" },
+          { icon: <Cake size={16} />, bg: "#FFF0F6", color: "#EC4899", value: stats.withBirthdateCount, label: "anniversaires", hint: "dans la base" },
+          { icon: <Bell size={16} />, bg: T.accentLight, color: T.accent, value: stats.pushSegmentCount, label: "notifs actives", hint: "wallet ou app" },
         ].map((s, i) => (
-          <div key={i} className="flex items-center gap-3 px-4 first:pl-0 last:pr-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-              style={{ background: s.iconBg, color: s.iconColor }}>
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderLeft: i > 0 ? `1px solid #F2F2F7` : undefined }}>
+            <div style={{ width: 32, height: 32, background: s.bg, color: s.color, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               {s.icon}
             </div>
             <div>
-              <p className="text-xl font-black tabular-nums leading-none" style={{ color: T.text }}>{s.value}</p>
-              <p className="text-[10px] leading-tight mt-0.5" style={{ color: T.textQ }}>{s.label}</p>
-              <p className="text-[9px] leading-tight" style={{ color: s.value > 0 ? "#34C759" : T.textQ }}>{s.hint}</p>
+              <p style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1, margin: 0 }}>{s.value}</p>
+              <p style={{ fontSize: 10, color: T.textQ, margin: 0 }}>{s.label}</p>
+              <p style={{ fontSize: 9, color: s.value > 0 ? "#34C759" : T.textQ, margin: 0 }}>{s.hint}</p>
             </div>
           </div>
         ))}
@@ -549,58 +645,48 @@ export default function AutomationsPage() {
 
       {/* Active count banner */}
       {activeCount === 0 ? (
-        <div className="rounded-2xl px-4 py-3 flex items-center gap-3"
-          style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
-          <Sparkles className="h-4 w-4 shrink-0" style={{ color: "#F59E0B" }} />
-          <p className="text-xs leading-snug" style={{ color: "#92610A" }}>
+        <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 14, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
+          <Sparkles size={16} color="#F59E0B" />
+          <p style={{ fontSize: 12, color: "#92610A", margin: 0 }}>
             <strong>Aucune automatisation active.</strong> Activez-en au moins une — ça prend 30 secondes et tourne ensuite tout seul.
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl px-4 py-3 flex items-center gap-3"
-          style={{ background: "#E8FAF0", border: "1px solid #A8E6BC" }}>
-          <TrendingUp className="h-4 w-4 shrink-0" style={{ color: "#15803D" }} />
-          <p className="text-xs leading-snug" style={{ color: "#15803D" }}>
+        <div style={{ background: "#E8FAF0", border: "1px solid #A8E6BC", borderRadius: 14, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
+          <TrendingUp size={16} color="#15803D" />
+          <p style={{ fontSize: 12, color: "#15803D", margin: 0 }}>
             <strong>{activeCount} automatisation{activeCount > 1 ? "s" : ""} active{activeCount > 1 ? "s" : ""}.</strong>{" "}
             Récurrence envoie les messages à votre place, 7j/7.
           </p>
         </div>
       )}
 
-      {/* Re-engagement */}
-      <AutomationBlock
-        icon={<RefreshCw className="h-5 w-5" />}
-        iconBg="#FFF9E6" iconColor="#F59E0B"
-        title="Rappeler les client(e)s perdu(e)s"
-        description={`Message automatique après ${config.reengagement_days} jours sans visite`}
-        enabled={config.reengagement_enabled}
-        onToggle={(v) => update("reengagement_enabled", v)}
-        recommended
-        audienceLabel={stats.inactiveCount > 0 ? `${stats.inactiveCount} client(e)s concerné(e)s aujourd'hui` : "Aucun client inactif pour l'instant"}
-        howItWorks={{
-          trigger: `Client absent depuis ${config.reengagement_days} jours`,
-          who: "Vos client(e)s inactifs — opt-in, non désinscrits",
-          what: config.reengagement_channel === "email" ? "Un email personnalisé avec votre message" : "Une notification push sur leur téléphone",
-        }}
-        sentCount={stats.reengagementSentMonth}
-        sentLabel="envois ce mois"
-      >
-        <div className="space-y-4">
-          <ChannelPicker value={config.reengagement_channel}
-            onChange={(v) => update("reengagement_channel", v)}
-            emailCount={stats.inactiveCount}
-            pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
+      {/* Grid */}
+      <div style={gridStyle}>
+
+        {/* Re-engagement */}
+        <AutomationCard
+          icon={<RefreshCw size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
+          title="Rappeler les client(e)s perdu(e)s"
+          enabled={config.reengagement_enabled} onToggle={(v) => update("reengagement_enabled", v)}
+          infoTitle="Rappel des client(e)s inactifs"
+          infoContent={`Déclencheur : Votre client(e) n'a pas visité depuis ${config.reengagement_days} jours.\n\nQui reçoit : Toutes vos client(e)s opt-in qui n'ont pas eu de visite récente, non désinscrits.\n\nCe qui est envoyé : Un ${config.reengagement_channel === "email" ? "email personnalisé" : "message push"} avec votre message.\n\nFréquence : Une seule fois par période d'inactivité.`}
+          onSave={handleSave}
+          previewSubject={config.reengagement_subject} previewMessage={config.reengagement_message} previewType="reengagement"
+          audienceType="reengagement" audienceDays={config.reengagement_days}
+          testType="reengagement" shopName={shopName}
+        >
+          <ChannelPicker value={config.reengagement_channel} onChange={(v) => update("reengagement_channel", v)}
+            emailCount={stats.inactiveCount} pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
           <div>
-            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+            <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
               Contacter après combien de jours d'absence ?
-            </label>
-            <div className="flex items-center gap-3">
-              <input type="range" min={7} max={90} step={1}
-                value={config.reengagement_days}
+            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <input type="range" min={7} max={90} step={1} value={config.reengagement_days}
                 onChange={(e) => update("reengagement_days", Number(e.target.value))}
-                className="flex-1" style={{ accentColor: "#F59E0B" }} />
-              <span className="w-16 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
-                style={{ background: "#FFF9E6", color: "#92610A" }}>
+                style={{ flex: 1, accentColor: "#F59E0B" }} />
+              <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
                 {config.reengagement_days}j
               </span>
             </div>
@@ -608,381 +694,249 @@ export default function AutomationsPage() {
           {config.reengagement_channel === "email" && (
             <>
               <VariantChips variants={REENGAGEMENT_VARIANTS} onSelect={(v) => { update("reengagement_subject", v.subject); update("reengagement_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.reengagement_subject}
-                onChange={(v) => update("reengagement_subject", v)} />
-              <TextareaField label="Message" value={config.reengagement_message}
-                onChange={(v) => update("reengagement_message", v)} />
-              <EmailPreview shopName={shopName} subject={config.reengagement_subject} message={config.reengagement_message} type="reengagement" />
+              <InputField label="Objet de l'email" value={config.reengagement_subject} onChange={(v) => update("reengagement_subject", v)} />
+              <TextareaField label="Message" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} />
             </>
           )}
           {config.reengagement_channel === "push" && (
-            <InputField label="Texte de la notification" value={config.reengagement_message}
-              onChange={(v) => update("reengagement_message", v)}
-              placeholder="Votre message push (court, 80 car. max)" />
+            <InputField label="Texte de la notification" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} placeholder="Votre message push (court, 80 car. max)" />
           )}
-          <div className="flex items-center justify-end pt-1">
-            <TestButton type="reengagement" subject={config.reengagement_subject} message={config.reengagement_message} />
-          </div>
-        </div>
-      </AutomationBlock>
+        </AutomationCard>
 
-      {/* Birthday */}
-      <AutomationBlock
-        icon={<Cake className="h-5 w-5" />}
-        iconBg="#FFF0F6" iconColor="#EC4899"
-        title="Souhaiter les anniversaires"
-        description="Message automatique le jour J — sans rien faire"
-        enabled={config.birthday_enabled}
-        onToggle={(v) => update("birthday_enabled", v)}
-        recommended
-        audienceLabel={
-          stats.withBirthdateCount > 0
-            ? `${stats.withBirthdateCount} client(e)s avec une date d'anniversaire`
-            : "Renseignez les anniversaires dans les fiches clients"
-        }
-        howItWorks={{
-          trigger: "Le jour de l'anniversaire du/de la client(e), à 10h",
-          who: "Client(e)s dont vous avez la date de naissance",
-          what: config.birthday_channel === "email" ? "Un email de vœux avec votre message" : "Une notification push de vœux",
-        }}
-        sentCount={stats.birthdaySentYear}
-        sentLabel="envois cette année"
-      >
-        <div className="space-y-4">
-          <ChannelPicker value={config.birthday_channel}
-            onChange={(v) => update("birthday_channel", v)}
-            emailCount={stats.withBirthdateCount}
-            pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
+        {/* Birthday */}
+        <AutomationCard
+          icon={<Cake size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
+          title="Souhaiter les anniversaires"
+          enabled={config.birthday_enabled} onToggle={(v) => update("birthday_enabled", v)}
+          infoTitle="Message d'anniversaire client(e)"
+          infoContent={`Déclencheur : Le jour de l'anniversaire du/de la client(e), à 10h du matin.\n\nQui reçoit : Les client(e)s dont vous avez renseigné la date de naissance.\n\nCe qui est envoyé : Un ${config.birthday_channel === "email" ? "email de vœux" : "message push"} avec votre message.\n\nFréquence : Une fois par an.`}
+          onSave={handleSave}
+          previewSubject={config.birthday_subject} previewMessage={config.birthday_message} previewType="birthday"
+          audienceType="birthday"
+          testType="birthday" shopName={shopName}
+        >
+          <ChannelPicker value={config.birthday_channel} onChange={(v) => update("birthday_channel", v)}
+            emailCount={stats.withBirthdateCount} pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
           {config.birthday_channel === "email" && (
             <>
               <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.birthday_subject}
-                onChange={(v) => update("birthday_subject", v)} />
-              <TextareaField label="Message" value={config.birthday_message}
-                onChange={(v) => update("birthday_message", v)} />
-              <EmailPreview shopName={shopName} subject={config.birthday_subject} message={config.birthday_message} type="birthday" />
+              <InputField label="Objet de l'email" value={config.birthday_subject} onChange={(v) => update("birthday_subject", v)} />
+              <TextareaField label="Message" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} />
             </>
           )}
           {config.birthday_channel === "push" && (
-            <InputField label="Texte de la notification" value={config.birthday_message}
-              onChange={(v) => update("birthday_message", v)}
-              placeholder="Votre message push (court, 80 car. max)" />
+            <InputField label="Texte de la notification" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} placeholder="Votre message push (court, 80 car. max)" />
           )}
           {stats.withBirthdateCount === 0 && (
-            <div className="rounded-xl px-3 py-2.5 text-xs"
-              style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
-              Aucune date d'anniversaire renseignée. Collectez-les via la fiche client(e).
+            <div style={{ padding: "10px 12px", background: "#FFFBEB", borderRadius: 10, fontSize: 11, color: "#92610A", border: "1px solid #FDE68A" }}>
+              Aucune date d'anniversaire renseignée. Collectez-les dans les fiches clients.
             </div>
           )}
-          <div className="flex items-center justify-end pt-1">
-            <TestButton type="birthday" subject={config.birthday_subject} message={config.birthday_message} />
-          </div>
-        </div>
-      </AutomationBlock>
+        </AutomationCard>
 
-      {/* Grooming-specific */}
-      {shopType === "grooming" && (
-        <>
-          <div className="pt-1">
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-              Toilettage — automatisations spécifiques
-            </p>
-          </div>
+        {/* Grooming-specific section */}
+        {shopType === "grooming" && (
+          <>
+            {sectionDivider("Toilettage — automatisations spécifiques")}
 
-          {/* Post-session */}
-          <AutomationBlock
-            icon={<Scissors className="h-5 w-5" />}
-            iconBg="#E8F8EE" iconColor="#1A7F3C"
-            title="Compte-rendu après séance"
-            description={`Email ${config.post_session_delay_hours}h après la séance — avec photo et produits recommandés`}
-            enabled={config.post_session_enabled}
-            onToggle={(v) => update("post_session_enabled", v)}
-            recommended
-            audienceLabel="Envoyé automatiquement après chaque séance terminée"
-            howItWorks={{
-              trigger: `Séance marquée "terminée" dans le planning`,
-              who: "Le/la propriétaire de l'animal — par email",
-              what: `Compte-rendu complet : photo, produits conseillés, prochain RDV — envoyé ${config.post_session_delay_hours}h après`,
-            }}
-          >
-            <div className="space-y-4">
+            {/* Post-session */}
+            <AutomationCard
+              icon={<Scissors size={20} />} iconBg="#E8F8EE" iconColor="#1A7F3C"
+              title="Compte-rendu après séance"
+              enabled={config.post_session_enabled} onToggle={(v) => update("post_session_enabled", v)}
+              infoTitle="Compte-rendu post-séance"
+              infoContent={`Déclencheur : Séance marquée "terminée" dans le planning, envoi ${config.post_session_delay_hours}h après.\n\nQui reçoit : Le/la propriétaire de l'animal, par email.\n\nCe qui est envoyé : Un compte-rendu complet avec les recommandations produits.\n\nVariables disponibles : {firstName}, {petName}, {shopName}, {recommendations}`}
+              onSave={handleSave}
+              previewSubject={config.post_session_subject} previewMessage={config.post_session_message}
+              audienceType="post_session"
+              testType="post_session" shopName={shopName}
+            >
               <div>
-                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
                   Délai après la séance
-                </label>
-                <div className="flex items-center gap-3">
-                  <input type="range" min={1} max={48} step={1}
-                    value={config.post_session_delay_hours}
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={1} max={48} step={1} value={config.post_session_delay_hours}
                     onChange={(e) => update("post_session_delay_hours", Number(e.target.value))}
-                    className="flex-1" style={{ accentColor: "#1A7F3C" }} />
-                  <span className="w-16 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
-                    style={{ background: "#E8F8EE", color: "#1A7F3C" }}>
+                    style={{ flex: 1, accentColor: "#1A7F3C" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#E8F8EE", color: "#1A7F3C", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
                     {config.post_session_delay_hours}h
                   </span>
                 </div>
               </div>
               <VariantChips variants={POST_SESSION_VARIANTS} onSelect={(v) => { update("post_session_subject", v.subject); update("post_session_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.post_session_subject}
-                onChange={(v) => update("post_session_subject", v)} />
-              <TextareaField label="Message" value={config.post_session_message}
-                onChange={(v) => update("post_session_message", v)} />
-              <EmailPreview shopName={shopName} subject={config.post_session_subject} message={config.post_session_message} />
-              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
-                Variables : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
-                {" "}<code>{"{shopName}"}</code>, <code>{"{recommendations}"}</code>
-              </div>
-              <div className="flex items-center justify-end">
-                <TestButton type="post_session" subject={config.post_session_subject} message={config.post_session_message} />
-              </div>
-            </div>
-          </AutomationBlock>
+              <InputField label="Objet de l'email" value={config.post_session_subject} onChange={(v) => update("post_session_subject", v)} />
+              <TextareaField label="Message" value={config.post_session_message} onChange={(v) => update("post_session_message", v)} />
+            </AutomationCard>
 
-          {/* Consumable */}
-          <AutomationBlock
-            icon={<ShoppingBag className="h-5 w-5" />}
-            iconBg="#FFF3E0" iconColor="#FF9500"
-            title="Rappel consommable produit"
-            description={`Email ${config.consumable_delay_days}j après la recommandation lors de la séance`}
-            enabled={config.consumable_enabled}
-            onToggle={(v) => update("consumable_enabled", v)}
-            audienceLabel="Déclenché quand un produit est recommandé en compte-rendu"
-            howItWorks={{
-              trigger: `Vous recommandez un produit dans le compte-rendu`,
-              who: "Le/la propriétaire concerné(e) — par email",
-              what: `Rappel ${config.consumable_delay_days}j plus tard : "votre produit est peut-être épuisé"`,
-            }}
-          >
-            <div className="space-y-4">
+            {/* Consumable */}
+            <AutomationCard
+              icon={<ShoppingBag size={20} />} iconBg="#FFF3E0" iconColor="#FF9500"
+              title="Rappel consommable produit"
+              enabled={config.consumable_enabled} onToggle={(v) => update("consumable_enabled", v)}
+              infoTitle="Rappel produit consommable"
+              infoContent={`Déclencheur : Vous recommandez un produit dans le compte-rendu de séance.\n\nQui reçoit : Le/la propriétaire concerné(e), par email, ${config.consumable_delay_days} jours après la recommandation.\n\nCe qui est envoyé : Un rappel pour renouveler le produit recommandé.\n\nVariables disponibles : {firstName}, {petName}, {shopName}`}
+              onSave={handleSave}
+              previewSubject={config.consumable_subject} previewMessage={config.consumable_message}
+              audienceType="consumable"
+              testType="consumable" shopName={shopName}
+            >
               <div>
-                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
                   Délai après recommandation
-                </label>
-                <div className="flex items-center gap-3">
-                  <input type="range" min={14} max={90} step={1}
-                    value={config.consumable_delay_days}
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={14} max={90} step={1} value={config.consumable_delay_days}
                     onChange={(e) => update("consumable_delay_days", Number(e.target.value))}
-                    className="flex-1" style={{ accentColor: "#FF9500" }} />
-                  <span className="w-20 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
-                    style={{ background: "#FFF3E0", color: "#92610A" }}>
+                    style={{ flex: 1, accentColor: "#FF9500" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF3E0", color: "#92610A", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
                     {config.consumable_delay_days}j
                   </span>
                 </div>
               </div>
               <VariantChips variants={CONSUMABLE_VARIANTS} onSelect={(v) => { update("consumable_subject", v.subject); update("consumable_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.consumable_subject}
-                onChange={(v) => update("consumable_subject", v)} />
-              <TextareaField label="Message" value={config.consumable_message}
-                onChange={(v) => update("consumable_message", v)} />
-              <EmailPreview shopName={shopName} subject={config.consumable_subject} message={config.consumable_message} />
-              <div className="flex items-center justify-end">
-                <TestButton type="consumable" subject={config.consumable_subject} message={config.consumable_message} />
-              </div>
-            </div>
-          </AutomationBlock>
+              <InputField label="Objet de l'email" value={config.consumable_subject} onChange={(v) => update("consumable_subject", v)} />
+              <TextareaField label="Message" value={config.consumable_message} onChange={(v) => update("consumable_message", v)} />
+            </AutomationCard>
 
-          {/* Pet birthday */}
-          <AutomationBlock
-            icon={<PawPrint className="h-5 w-5" />}
-            iconBg="#FFF0F6" iconColor="#EC4899"
-            title="Anniversaire de l'animal"
-            description="Email le jour J — uniquement si l'animal a moins de 11 ans"
-            enabled={config.pet_birthday_enabled}
-            onToggle={(v) => update("pet_birthday_enabled", v)}
-            audienceLabel="Renseignez la date de naissance dans les fiches animaux"
-            howItWorks={{
-              trigger: "Le jour de l'anniversaire de l'animal, à 10h",
-              who: "Le/la propriétaire — si l'animal a une date de naissance renseignée",
-              what: "Un email de vœux au nom de votre salon — crée un lien affectif fort",
-            }}
-          >
-            <div className="space-y-4">
+            {/* Pet birthday */}
+            <AutomationCard
+              icon={<PawPrint size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
+              title="Anniversaire de l'animal"
+              enabled={config.pet_birthday_enabled} onToggle={(v) => update("pet_birthday_enabled", v)}
+              infoTitle="Anniversaire de l'animal"
+              infoContent={`Déclencheur : Le jour de l'anniversaire de l'animal (renseigné dans sa fiche), à 10h.\n\nQui reçoit : Le/la propriétaire, si l'animal a moins de 11 ans et une date de naissance renseignée.\n\nCe qui est envoyé : Un email de vœux au nom de votre salon.\n\nFréquence : Une fois par an par animal.\n\nVariables disponibles : {firstName}, {petName}, {petAge}, {shopName}`}
+              onSave={handleSave}
+              previewSubject={config.pet_birthday_subject} previewMessage={config.pet_birthday_message} previewType="birthday"
+              audienceType="pet_birthday"
+              testType="pet_birthday" shopName={shopName}
+            >
               <VariantChips variants={PET_BIRTHDAY_VARIANTS} onSelect={(v) => { update("pet_birthday_subject", v.subject); update("pet_birthday_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.pet_birthday_subject}
-                onChange={(v) => update("pet_birthday_subject", v)} />
-              <TextareaField label="Message" value={config.pet_birthday_message}
-                onChange={(v) => update("pet_birthday_message", v)} />
-              <EmailPreview shopName={shopName} subject={config.pet_birthday_subject} message={config.pet_birthday_message} type="birthday" />
-              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
-                Variables : <code>{"{firstName}"}</code>, <code>{"{petName}"}</code>,
-                {" "}<code>{"{shopName}"}</code>, <code>{"{petAge}"}</code>
-              </div>
-              <div className="rounded-xl px-3 py-2.5 text-xs"
-                style={{ background: "#FFFBEB", color: "#92610A", border: "1px solid #FDE68A" }}>
-                Les animaux sans date de naissance ou de plus de 11 ans ne reçoivent pas cet email.
-              </div>
-              <div className="flex items-center justify-end">
-                <TestButton type="pet_birthday" subject={config.pet_birthday_subject} message={config.pet_birthday_message} />
-              </div>
-            </div>
-          </AutomationBlock>
+              <InputField label="Objet de l'email" value={config.pet_birthday_subject} onChange={(v) => update("pet_birthday_subject", v)} />
+              <TextareaField label="Message" value={config.pet_birthday_message} onChange={(v) => update("pet_birthday_message", v)} />
+            </AutomationCard>
 
-          {/* Referral */}
-          <div className="rounded-3xl overflow-hidden transition-all"
-            style={{
-              background: "#FFFFFF",
-              border: referral.referral_enabled ? `1.5px solid ${T.accent}` : "1px solid #E5E5EA",
-              boxShadow: referral.referral_enabled ? "0 0 0 4px #EEF0FF" : undefined,
-            }}>
-            <div className="flex items-center gap-3 px-5 py-4 cursor-pointer"
-              onClick={() => setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled }))}
-              style={{ borderBottom: referral.referral_enabled ? "1px solid #F2F2F7" : undefined }}>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all"
-                style={{ background: referral.referral_enabled ? "#FFF0F6" : "#F2F2F7", color: referral.referral_enabled ? "#EC4899" : "#AEAEB2" }}>
-                <Share2 className="h-5 w-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold" style={{ color: referral.referral_enabled ? T.text : T.textSec }}>
-                    Programme parrainage clients
-                  </p>
-                  {referral.referral_enabled && (
-                    <span className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-                      style={{ background: "#E8FAF0", color: "#15803D" }}>Actif</span>
-                  )}
+            {/* Referral */}
+            <div style={{ background: "#fff", border: referral.referral_enabled ? `1.5px solid ${T.accent}` : `1px solid ${T.border}`, borderRadius: 24, overflow: "hidden", boxShadow: referral.referral_enabled ? "0 0 0 4px #EEF0FF" : "0 1px 4px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" }}>
+              {/* Header */}
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: `1px solid #F2F2F7` }}>
+                <div style={{ width: 38, height: 38, background: referral.referral_enabled ? "#FFF0F6" : "#F2F2F7", color: referral.referral_enabled ? "#EC4899" : "#AEAEB2", borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Share2 size={20} />
                 </div>
-                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
-                  Vos clients recommandent votre salon à leurs amis — tout le monde gagne
-                </p>
-                <p className="mt-1 text-[10px] font-semibold" style={{ color: referral.referral_enabled ? T.accent : T.textQ }}>
-                  Lien de parrainage partageable depuis la fiche client
-                </p>
-              </div>
-              <button onClick={(e) => { e.stopPropagation(); setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled })); }}
-                className="shrink-0 ml-1">
-                {referral.referral_enabled
-                  ? <ToggleRight className="h-7 w-7" style={{ color: "#22C55E" }} />
-                  : <ToggleLeft className="h-7 w-7" style={{ color: "#C7C7CC" }} />}
-              </button>
-            </div>
-            {/* How referral works — always visible */}
-            <div className="mx-5 mb-4 grid grid-cols-3 rounded-2xl overflow-hidden"
-              style={{ border: "1px solid #F2F2F7" }}>
-              {[
-                { emoji: "⚡", label: "Déclencheur", value: "Votre client partage son lien unique" },
-                { emoji: "👥", label: "Qui reçoit ?", value: "Le parrain + le filleul (nouvel ami)" },
-                { emoji: "🎁", label: "Ce qui se passe", value: "Chacun reçoit la récompense que vous définissez" },
-              ].map((item, i) => (
-                <div key={i} className="px-3 py-2.5" style={{ borderLeft: i > 0 ? "1px solid #F2F2F7" : undefined, background: "#FAFAFA" }}>
-                  <p className="text-[9px] font-bold uppercase tracking-widest mb-1" style={{ color: T.textQ }}>
-                    {item.emoji} {item.label}
-                  </p>
-                  <p className="text-[11px] leading-tight font-medium" style={{ color: T.textSec }}>{item.value}</p>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>Programme parrainage</span>
+                    {referral.referral_enabled && <span style={{ fontSize: 9, fontWeight: 700, background: "#E8FAF0", color: "#15803D", borderRadius: 50, padding: "2px 7px" }}>Actif</span>}
+                  </div>
                 </div>
-              ))}
-            </div>
-
-            {referral.referral_enabled && (
-              <div className="px-5 pb-5 space-y-4" style={{ borderTop: "1px solid #F2F2F7", paddingTop: 16 }}>
-                <InputField label="Récompense pour le parrain (votre client)"
-                  value={referral.referral_referrer_reward}
-                  onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
-                  placeholder="Ex : -10% sur son prochain toilettage" />
-                <InputField label="Récompense pour le filleul (le nouvel ami)"
-                  value={referral.referral_referee_reward}
-                  onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
-                  placeholder="Ex : 5€ offerts sur le premier toilettage" />
-                <p className="text-[11px]" style={{ color: T.textTer }}>
-                  Cliquez sur <strong>Sauvegarder</strong> pour enregistrer.
-                </p>
+                <button onClick={() => setReferral(r => ({ ...r, referral_enabled: !r.referral_enabled }))} style={{ background: "none", border: "none", cursor: "pointer", flexShrink: 0, padding: 0 }}>
+                  {referral.referral_enabled ? <ToggleRight size={28} color="#22C55E" /> : <ToggleLeft size={28} color="#C7C7CC" />}
+                </button>
               </div>
-            )}
-          </div>
-        </>
-      )}
+              {/* Body */}
+              <div style={{ display: "flex", flex: 1 }}>
+                {/* Left */}
+                <div style={{ flex: 1, padding: "16px 16px 14px", minWidth: 0, borderRight: `1px solid #F2F2F7`, display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ opacity: referral.referral_enabled ? 1 : 0.55, pointerEvents: referral.referral_enabled ? "auto" : "none", display: "flex", flexDirection: "column", gap: 14 }}>
+                    <InputField label="Récompense pour le parrain (votre client)"
+                      value={referral.referral_referrer_reward}
+                      onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
+                      placeholder="Ex : -10% sur son prochain toilettage" />
+                    <InputField label="Récompense pour le filleul (le nouvel ami)"
+                      value={referral.referral_referee_reward}
+                      onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
+                      placeholder="Ex : 5€ offerts sur le premier toilettage" />
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14, paddingTop: 14, borderTop: `1px solid #F2F2F7` }}>
+                    <button onClick={handleReferralSave} disabled={referralSaveState === "saving"}
+                      style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 14px", borderRadius: 10, background: referralSaveState === "saved" ? "#E8FAF0" : T.accentLight, border: "none", cursor: "pointer", fontWeight: 700, fontSize: 12, color: referralSaveState === "saved" ? "#15803D" : T.accent }}>
+                      <Save size={13} />
+                      {referralSaveState === "idle" && "Sauvegarder"}
+                      {referralSaveState === "saving" && "Sauvegarde…"}
+                      {referralSaveState === "saved" && "Sauvegardé ✓"}
+                    </button>
+                  </div>
+                </div>
+                {/* Right — how it works */}
+                <div style={{ width: 214, padding: "18px 14px", background: "#F8F9FA", flexShrink: 0 }}>
+                  <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 14 }}>Comment ça marche</p>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                    {[
+                      { emoji: "🔗", text: "Votre client partage son lien unique à ses amis" },
+                      { emoji: "👋", text: "Un ami s'inscrit via ce lien" },
+                      { emoji: "🎁", text: "Le parrain et le filleul reçoivent chacun leur récompense" },
+                    ].map((s, i) => (
+                      <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                        <span style={{ fontSize: 18, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>{s.emoji}</span>
+                        <span style={{ fontSize: 12, color: T.textSec, lineHeight: 1.5 }}>{s.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 16, padding: "10px 12px", background: T.accentLight, borderRadius: 10, fontSize: 11, color: "#3730A3" }}>
+                    Le lien de parrainage est disponible dans chaque fiche client.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
 
-      {/* ── Fidélité ── */}
-      <div className="pt-1">
-        <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>
-          Programme fidélité — automatisations universelles
-        </p>
-      </div>
+        {/* Fidélité section */}
+        {sectionDivider("Programme fidélité — automatisations universelles")}
 
-      {/* Loyalty milestone */}
-      <AutomationBlock
-        icon={<Trophy className="h-5 w-5" />}
-        iconBg="#FFF9E6" iconColor="#F59E0B"
-        title="Féliciter les paliers de fidélité"
-        description={`Email automatique à chaque multiple de ${config.loyalty_milestone_visits} visites`}
-        enabled={config.loyalty_milestone_enabled}
-        onToggle={(v) => update("loyalty_milestone_enabled", v)}
-        recommended
-        audienceLabel={`Déclenché à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… passages`}
-        howItWorks={{
-          trigger: `Client atteint un multiple de ${config.loyalty_milestone_visits} passages`,
-          who: "Tout client opt-in ayant un email",
-          what: "Un email de félicitations personnalisé — renforce l'attachement",
-        }}
-      >
-        <div className="space-y-4">
+        {/* Loyalty milestone */}
+        <AutomationCard
+          icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
+          title="Féliciter les paliers de fidélité"
+          enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
+          infoTitle="Paliers de fidélité"
+          infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages (${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}…).\n\nQui reçoit : Tout(e) client(e) opt-in ayant un email.\n\nCe qui est envoyé : Un email de félicitations personnalisé.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
+          onSave={handleSave}
+          previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
+          audienceType="loyalty_milestone"
+          testType="loyalty_milestone" shopName={shopName}
+        >
           <div>
-            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+            <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
               Palier (en nombre de passages)
-            </label>
-            <div className="flex items-center gap-3">
-              <input type="range" min={3} max={30} step={1}
-                value={config.loyalty_milestone_visits}
+            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <input type="range" min={3} max={30} step={1} value={config.loyalty_milestone_visits}
                 onChange={(e) => update("loyalty_milestone_visits", Number(e.target.value))}
-                className="flex-1" style={{ accentColor: "#F59E0B" }} />
-              <span className="w-20 text-center rounded-xl px-3 py-1.5 text-sm font-bold tabular-nums"
-                style={{ background: "#FFF9E6", color: "#92610A" }}>
+                style={{ flex: 1, accentColor: "#F59E0B" }} />
+              <span style={{ width: 62, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
                 {config.loyalty_milestone_visits} visit.
               </span>
             </div>
           </div>
           <VariantChips variants={MILESTONE_VARIANTS} onSelect={(v) => { update("loyalty_milestone_subject", v.subject); update("loyalty_milestone_message", v.message); }} />
-          <InputField label="Objet de l'email" value={config.loyalty_milestone_subject}
-            onChange={(v) => update("loyalty_milestone_subject", v)} />
-          <TextareaField label="Message" value={config.loyalty_milestone_message}
-            onChange={(v) => update("loyalty_milestone_message", v)} />
-          <EmailPreview shopName={shopName} subject={config.loyalty_milestone_subject} message={config.loyalty_milestone_message} type="loyalty_milestone" visits={config.loyalty_milestone_visits} />
-          <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
-            Variables : <code>{"{firstName}"}</code>, <code>{"{visits}"}</code>, <code>{"{shopName}"}</code>
-          </div>
-          <div className="flex items-center justify-end">
-            <TestButton type="loyalty_milestone" subject={config.loyalty_milestone_subject} message={config.loyalty_milestone_message} visits={config.loyalty_milestone_visits} />
-          </div>
-        </div>
-      </AutomationBlock>
+          <InputField label="Objet de l'email" value={config.loyalty_milestone_subject} onChange={(v) => update("loyalty_milestone_subject", v)} />
+          <TextareaField label="Message" value={config.loyalty_milestone_message} onChange={(v) => update("loyalty_milestone_message", v)} />
+        </AutomationCard>
 
-      {/* Reward unlocked */}
-      <AutomationBlock
-        icon={<Gift className="h-5 w-5" />}
-        iconBg="#E8FAF0" iconColor="#15803D"
-        title="Récompense débloquée"
-        description="Email automatique dès que la carte de fidélité est complète"
-        enabled={config.reward_unlocked_enabled}
-        onToggle={(v) => update("reward_unlocked_enabled", v)}
-        recommended
-        audienceLabel="Envoyé dans les 48h après la création du bon de réduction"
-        howItWorks={{
-          trigger: "Carte de fidélité complète → bon de réduction créé",
-          who: "Le/la client(e) concerné(e) — par email",
-          what: "Email avec la récompense en gros, à présenter en boutique",
-        }}
-        sentCount={stats.rewardUnlockedSentMonth}
-        sentLabel="envois ce mois"
-      >
-        <div className="space-y-4">
+        {/* Reward unlocked */}
+        <AutomationCard
+          icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
+          title="Récompense débloquée"
+          enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
+          infoTitle="Notification de récompense"
+          infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est complète et un bon de réduction a été créé.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h.\n\nCe qui est envoyé : Un email avec la récompense mise en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
+          onSave={handleSave}
+          previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
+          audienceType="reward_unlocked"
+          testType="reward_unlocked" shopName={shopName}
+        >
           <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
-          <InputField label="Objet de l'email" value={config.reward_unlocked_subject}
-            onChange={(v) => update("reward_unlocked_subject", v)} />
-          <TextareaField label="Message" value={config.reward_unlocked_message}
-            onChange={(v) => update("reward_unlocked_message", v)} />
-          <EmailPreview shopName={shopName} subject={config.reward_unlocked_subject} message={config.reward_unlocked_message} type="reward_unlocked" />
-          <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: "#EEF0FF", color: "#3730A3" }}>
-            Variables : <code>{"{firstName}"}</code>, <code>{"{shopName}"}</code>
-          </div>
-          <div className="flex items-center justify-end">
-            <TestButton type="reward_unlocked" subject={config.reward_unlocked_subject} message={config.reward_unlocked_message} />
-          </div>
-        </div>
-      </AutomationBlock>
+          <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />
+          <TextareaField label="Message" value={config.reward_unlocked_message} onChange={(v) => update("reward_unlocked_message", v)} />
+        </AutomationCard>
+
+      </div>
 
       {/* Footer info */}
-      <div className="rounded-2xl px-4 py-3 flex items-start gap-2.5"
-        style={{ background: T.accentLight, border: "1px solid #C7CCFF" }}>
-        <Bot className="h-4 w-4 shrink-0 mt-0.5" style={{ color: T.accent }} />
-        <p className="text-xs leading-relaxed" style={{ color: "#3730A3" }}>
+      <div style={{ background: T.accentLight, border: "1px solid #C7CCFF", borderRadius: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <Bot size={16} color={T.accent} style={{ marginTop: 1, flexShrink: 0 }} />
+        <p style={{ fontSize: 12, color: "#3730A3", lineHeight: 1.6, margin: 0 }}>
           Les messages partent à 10h du matin. Le message "absence" n'est envoyé qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications push s'affichent sur les téléphones des client(e)s qui ont leur wallet ou l'appli installée.
         </p>
       </div>

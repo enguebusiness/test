@@ -16,7 +16,8 @@ export async function POST(request: NextRequest) {
   const adminEmail = user.email;
   if (!adminEmail) return NextResponse.json({ error: "Email introuvable" }, { status: 400 });
 
-  const { type, subject, message, visits } = await request.json();
+  const { type, subject, message, visits, toEmail } = await request.json();
+  const emailTarget = (typeof toEmail === "string" && toEmail.trim()) ? toEmail.trim() : adminEmail;
 
   const admin = getSupabaseAdminClient();
   const { data: shop } = await admin.from("shops").select("name").eq("id", shopId).single();
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   try {
     await resend.emails.send({
       from,
-      to: adminEmail,
+      to: emailTarget,
       subject: `[TEST] ${resolvedSubject}`,
       html,
     });
