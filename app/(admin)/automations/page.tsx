@@ -161,7 +161,7 @@ function buildEmailPreviewHtml(opts: {
   } else if (opts.type === "birthday") {
     extra = `<div style="margin:12px 0 0;text-align:center;font-size:26px">🎂🎉</div>`;
   }
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F2F2F7;margin:0;padding:14px}</style></head><body><div style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08)"><div style="background:#5865F2;padding:16px 20px 12px"><p style="color:rgba(255,255,255,.6);font-size:8px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin:0 0 3px">Programme fidélité</p><div style="display:flex;align-items:center;gap:5px"><div style="width:5px;height:5px;background:#fff;border-radius:50%"></div><p style="color:#fff;font-size:13px;font-weight:800;margin:0">${esc(opts.shopName || "Votre boutique")}</p></div></div><div style="padding:18px 20px"><p style="font-size:11px;color:#8E8E93;margin:0 0 8px">Bonjour ${fn},</p><p style="font-size:15px;font-weight:800;color:#1C1C1E;margin:0 0 7px;line-height:1.3">${resolve(opts.subject)}</p><p style="font-size:11px;line-height:18px;color:#48484A;margin:0">${resolve(opts.message).replace(/\n/g, "<br>")}</p>${extra}</div><div style="height:1px;background:#F2F2F7"></div><div style="padding:10px 20px;font-size:8px;color:#AEAEB2">Programme de fidélité <strong>${esc(opts.shopName || "Votre boutique")}</strong></div></div></body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F2F2F7;margin:0;padding:20px}</style></head><body><div style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)"><div style="background:#5865F2;padding:22px 28px 18px"><p style="color:rgba(255,255,255,.6);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin:0 0 5px">Programme fidélité</p><div style="display:flex;align-items:center;gap:8px"><div style="width:8px;height:8px;background:#fff;border-radius:50%"></div><p style="color:#fff;font-size:18px;font-weight:800;margin:0">${esc(opts.shopName || "Votre boutique")}</p></div></div><div style="padding:24px 28px"><p style="font-size:14px;color:#8E8E93;margin:0 0 12px">Bonjour ${fn},</p><p style="font-size:20px;font-weight:800;color:#1C1C1E;margin:0 0 12px;line-height:1.3">${resolve(opts.subject)}</p><p style="font-size:15px;line-height:1.7;color:#48484A;margin:0">${resolve(opts.message).replace(/\n/g, "<br>")}</p>${extra}</div><div style="height:1px;background:#F2F2F7"></div><div style="padding:14px 28px;font-size:11px;color:#AEAEB2">Programme de fidélité <strong>${esc(opts.shopName || "Votre boutique")}</strong></div></div></body></html>`;
 }
 
 // ─── Small reusable UI ────────────────────────────────────────────────────────
@@ -241,38 +241,50 @@ function ChannelPicker({ value, onChange, emailCount, pushCount }: {
   );
 }
 
-// ─── iPhone mockup ────────────────────────────────────────────────────────────
+// ─── Email client preview ─────────────────────────────────────────────────────
 
-function IPhoneMockup({ shopName, subject, message, type, visits }: {
+function EmailClientPreview({ shopName, subject, message, type, visits }: {
   shopName: string; subject: string; message: string; type?: string; visits?: number;
 }) {
   const html = buildEmailPreviewHtml({ shopName, subject, message, type, visits });
+  const resolvedSubject = subject
+    .replace(/\{firstName\}/g, "Marie")
+    .replace(/\{shopName\}/g, shopName || "Votre boutique")
+    .replace(/\{visits\}/g, String(visits ?? 10))
+    .replace(/\{petName\}/g, "Luna")
+    .replace(/\{petAge\}/g, "3");
   return (
-    <div style={{ width: 182, background: "#1C1C1E", borderRadius: 36, padding: "10px 7px 12px", boxShadow: "0 0 0 2px #3A3A3C, 0 16px 40px rgba(0,0,0,0.22)", display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
-      {/* Dynamic island */}
-      <div style={{ width: 72, height: 18, background: "#000", borderRadius: 10, marginBottom: 8 }} />
-      {/* Screen */}
-      <div style={{ width: "100%", background: "#f1f3f4", borderRadius: 26, overflow: "hidden", height: 350 }}>
-        {/* Gmail-style header */}
-        <div style={{ background: "#fff", borderBottom: "1px solid #E8EAED", padding: "7px 10px", display: "flex", alignItems: "center", gap: 6 }}>
-          <div style={{ width: 16, height: 16, borderRadius: 3, background: "#EA4335", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <span style={{ color: "#fff", fontSize: 9, fontWeight: 800, lineHeight: 1 }}>M</span>
-          </div>
-          <span style={{ fontSize: 9, color: "#5F6368", fontWeight: 500 }}>Gmail</span>
-          <span style={{ fontSize: 8, color: "#AEAEB2", marginLeft: "auto" }}>Boîte de réception</span>
+    <div style={{ border: "1px solid #E5E5EA", borderRadius: 14, overflow: "hidden", background: "#fff", boxShadow: "0 2px 16px rgba(0,0,0,0.07)" }}>
+      {/* macOS-style header */}
+      <div style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA", padding: "10px 14px 13px" }}>
+        <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+          {(["#FF5F57", "#FEBC2E", "#28C840"] as const).map((c) => (
+            <div key={c} style={{ width: 12, height: 12, borderRadius: "50%", background: c }} />
+          ))}
         </div>
-        {/* Email iframe */}
-        <div style={{ height: "calc(100% - 31px)", overflow: "hidden", position: "relative" }}>
-          <iframe
-            srcDoc={html}
-            style={{ position: "absolute", top: 0, left: 0, width: "330%", height: "330%", border: "none", transformOrigin: "top left", transform: "scale(0.303)" }}
-            sandbox="allow-same-origin"
-            title="Aperçu email"
-          />
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 34, height: 34, borderRadius: "50%", background: T.accent, color: "#fff", fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            {(shopName || "S")[0].toUpperCase()}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ fontSize: 13, fontWeight: 700, color: T.text, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {resolvedSubject || "(Sans objet)"}
+            </p>
+            <p style={{ fontSize: 11, color: T.textTer, margin: "2px 0 0" }}>
+              {shopName || "Votre boutique"} <span style={{ color: T.textQ }}>→</span> Marie · 10:00
+            </p>
+          </div>
         </div>
       </div>
-      {/* Home bar */}
-      <div style={{ width: 56, height: 4, background: "#4A4A4A", borderRadius: 2, marginTop: 10 }} />
+      {/* Email body — full scale, no zoom */}
+      <div style={{ height: 460, overflow: "hidden" }}>
+        <iframe
+          srcDoc={html}
+          style={{ width: "100%", height: "1000px", border: "none", display: "block" }}
+          sandbox="allow-same-origin"
+          title="Aperçu email"
+        />
+      </div>
     </div>
   );
 }
@@ -510,10 +522,11 @@ function AutomationCard({
             </div>
           </div>
 
-          {/* Right panel — iPhone mockup */}
-          <div style={{ width: 214, padding: "18px 14px", display: "flex", justifyContent: "center", alignItems: "flex-start", flexShrink: 0, background: "#F8F9FA" }}>
+          {/* Right panel — Email preview */}
+          <div style={{ flex: "0 0 46%", padding: "18px 20px", background: "#F8F9FA" }}>
+            <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 10 }}>Aperçu en direct</p>
             <div style={{ position: "sticky", top: 20 }}>
-              <IPhoneMockup shopName={shopName} subject={previewSubject} message={previewMessage} type={previewType} visits={previewVisits} />
+              <EmailClientPreview shopName={shopName} subject={previewSubject} message={previewMessage} type={previewType} visits={previewVisits} />
             </div>
           </div>
         </div>
@@ -597,7 +610,7 @@ export default function AutomationsPage() {
 
   if (loading) {
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} style={{ height: 300, borderRadius: 24, background: "#F2F2F7", animation: "pulse 1.5s ease-in-out infinite" }} />
         ))}
@@ -605,9 +618,9 @@ export default function AutomationsPage() {
     );
   }
 
-  const gridStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 };
+  const gridStyle: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 20 };
   const sectionDivider = (label: string) => (
-    <div style={{ gridColumn: "1 / -1", paddingTop: 8 }}>
+    <div style={{ paddingTop: 8 }}>
       <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: "#AEAEB2", margin: 0 }}>
         {label}
       </p>
@@ -858,7 +871,7 @@ export default function AutomationsPage() {
                   </div>
                 </div>
                 {/* Right — how it works */}
-                <div style={{ width: 214, padding: "18px 14px", background: "#F8F9FA", flexShrink: 0 }}>
+                <div style={{ flex: "0 0 40%", padding: "18px 20px", background: "#F8F9FA" }}>
                   <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 14 }}>Comment ça marche</p>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {[
