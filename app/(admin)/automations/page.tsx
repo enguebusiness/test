@@ -6,6 +6,7 @@ import {
   Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
   Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw,
 } from "lucide-react";
+import { BroadcastEmail } from "./BroadcastEmail";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -1044,6 +1045,18 @@ export default function AutomationsPage() {
           Les messages partent à 10h du matin. Le message "absence" n'est envoyé qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications push s'affichent sur les téléphones des client(e)s qui ont leur wallet ou l'appli installée.
         </p>
       </div>
+
+      {shopType === "grooming" && (
+        <div style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", borderRadius: 24, padding: 24 }}>
+          <div style={{ marginBottom: 16 }}>
+            <p style={{ fontSize: 15, fontWeight: 800, color: "#1C1C1E", margin: 0 }}>Message à toute la base</p>
+            <p style={{ fontSize: 12, color: "#8E8E93", marginTop: 4, marginBottom: 0 }}>
+              Un événement, une annonce, une nouveauté — envoyez un email à tous vos clients d'un coup.
+            </p>
+          </div>
+          <BroadcastEmail />
+        </div>
+      )}
 
     </div>
   );

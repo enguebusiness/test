@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -30,7 +31,70 @@ interface Product {
   name: string;
   price_cents: number | null;
   coat_types: string[];
+  trigger_needs: string[] | null;
   description: string | null;
+}
+
+// ─── Product suggestion algorithm ─────────────────────────────────────────────
+
+// Pet coat_type values (from pet-data.ts) → product coat_types array values
+const PET_TO_PRODUCT_COAT: Record<string, string> = {
+  court:      "court",
+  long:       "long",
+  frisé:      "boucle",
+  fil_de_fer: "fil",
+};
+
+// Coat type → likely grooming problems (trigger_needs values)
+const COAT_TO_NEEDS: Record<string, string[]> = {
+  court:      ["odeur"],
+  long:       ["noeuds", "oreilles"],
+  frisé:      ["noeuds", "oreilles"],
+  fil_de_fer: ["noeuds", "oreilles"],
+  autre:      [],
+};
+
+const NEED_LABELS: Record<string, string> = {
+  noeuds:          "Nœuds / matages",
+  coussinets_secs: "Coussinets secs",
+  odeur:           "Mauvaise odeur",
+  oreilles:        "Oreilles encrassées",
+  tartre:          "Tartre / dents",
+  puces_tiques:    "Puces / tiques",
+};
+
+interface ScoredProduct extends Product {
+  score: number;
+  reason: string | null;
+}
+
+function scoreProducts(products: Product[], petCoat: string | null): ScoredProduct[] {
+  const productCoat = petCoat ? (PET_TO_PRODUCT_COAT[petCoat] ?? null) : null;
+  const likelyNeeds = petCoat ? (COAT_TO_NEEDS[petCoat] ?? []) : [];
+
+  return products.map(p => {
+    let score = 0;
+    const matchedNeeds: string[] = [];
+
+    if (productCoat && p.coat_types.includes(productCoat)) score += 3;
+
+    const needs = p.trigger_needs ?? [];
+    for (const need of likelyNeeds) {
+      if (needs.includes(need)) {
+        score += 2;
+        matchedNeeds.push(need);
+      }
+    }
+
+    let reason: string | null = null;
+    if (matchedNeeds.length > 0) {
+      reason = matchedNeeds.map(n => NEED_LABELS[n]).join(" · ");
+    } else if (score > 0) {
+      reason = petCoat ? `Adapté pelage ${petCoat}` : null;
+    }
+
+    return { ...p, score, reason };
+  });
 }
 
 interface CustomerSearchResult {
@@ -85,6 +149,51 @@ function isToday(iso: string) {
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
 }
 
+// ─── Product row (reused in SessionRecapDrawer) ───────────────────────────────
+
+function ProductRow({
+  p, recommended, toggle, showReason,
+}: {
+  p: ScoredProduct;
+  recommended: string[];
+  toggle: (id: string) => void;
+  showReason: boolean;
+}) {
+  const checked = recommended.includes(p.id);
+  return (
+    <button
+      onClick={() => toggle(p.id)}
+      className={cn(
+        "w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
+        checked ? "ring-2 ring-[#5865F2]" : ""
+      )}
+      style={{ background: checked ? "#EEF0FF" : "#F2F2F7" }}
+    >
+      <div className={cn(
+        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+        checked ? "border-[#5865F2] bg-[#5865F2]" : "border-[#C7C7CC] bg-white"
+      )}>
+        {checked && <Check className="h-3 w-3 text-white" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>{p.name}</p>
+        <div className="flex items-center gap-2 flex-wrap">
+          {p.price_cents && (
+            <p className="text-[11px]" style={{ color: "#8E8E93" }}>
+              {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
+            </p>
+          )}
+          {showReason && p.reason && (
+            <span className="text-[10px] font-medium rounded-full px-2 py-0.5" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+              {p.reason}
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 // ─── Session recap drawer ─────────────────────────────────────────────────────
 
 function SessionRecapDrawer({
@@ -96,9 +205,17 @@ function SessionRecapDrawer({
   onClose: () => void;
 }) {
   const petCoat = appointment.pet?.coat_type ?? null;
-  const relevant = products.filter(p =>
-    p.coat_types.length === 0 || (petCoat && p.coat_types.includes(petCoat))
-  );
+  const productCoat = petCoat ? (PET_TO_PRODUCT_COAT[petCoat] ?? null) : null;
+
+  // Score all products; include universal (empty coat_types) and coat-matched ones
+  const allScored = scoreProducts(
+    products.filter(p => p.coat_types.length === 0 || (productCoat && p.coat_types.includes(productCoat)) || (p.trigger_needs ?? []).some(n => (COAT_TO_NEEDS[petCoat ?? ""] ?? []).includes(n))),
+    petCoat
+  ).sort((a, b) => b.score - a.score);
+
+  const suggested = allScored.filter(p => p.score > 0);
+  const other = allScored.filter(p => p.score === 0);
+
   const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
   const [uploading, setUploading] = useState(false);
@@ -175,7 +292,16 @@ function SessionRecapDrawer({
             </label>
           )}
 
-          {relevant.length === 0 ? (
+          {allScored.length > 0 && suggested.length > 0 && (
+            <div className="rounded-2xl px-4 py-3 mb-1" style={{ background: "#EEF0FF", border: "1px solid #C7CCFF" }}>
+              <p className="text-[12px] font-semibold" style={{ color: "#5865F2" }}>💬 Phrase à dire :</p>
+              <p className="text-[13px] mt-1" style={{ color: "#1C1C1E" }}>
+                "Au fait, pour {appointment.pet?.name ?? "lui"} j'ai quelque chose qui correspond exactement à son profil — vous voulez voir ?"
+              </p>
+            </div>
+          )}
+
+          {allScored.length === 0 ? (
             <div className="text-center py-8">
               <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
               <p className="text-[13px]" style={{ color: "#8E8E93" }}>
@@ -183,33 +309,28 @@ function SessionRecapDrawer({
                 <br />Ajoutez-en depuis la page Produits.
               </p>
             </div>
-          ) : relevant.map(p => {
-            const checked = recommended.includes(p.id);
-            return (
-              <button key={p.id}
-                onClick={() => toggle(p.id)}
-                className={cn(
-                  "w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
-                  checked ? "ring-2 ring-[#5865F2]" : ""
-                )}
-                style={{ background: checked ? "#EEF0FF" : "#F2F2F7" }}>
-                <div className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-                  checked ? "border-[#5865F2] bg-[#5865F2]" : "border-[#C7C7CC] bg-white"
-                )}>
-                  {checked && <Check className="h-3 w-3 text-white" />}
+          ) : (
+            <>
+              {suggested.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#5865F2" }}>
+                    ✦ Suggestions pour ce profil
+                  </p>
+                  {suggested.map(p => <ProductRow key={p.id} p={p} recommended={recommended} toggle={toggle} showReason />)}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>{p.name}</p>
-                  {p.price_cents && (
-                    <p className="text-[11px]" style={{ color: "#8E8E93" }}>
-                      {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
+              )}
+              {other.length > 0 && (
+                <div className="space-y-2">
+                  {suggested.length > 0 && (
+                    <p className="text-[10px] font-bold uppercase tracking-widest px-1 mt-3" style={{ color: "#C7C7CC" }}>
+                      Autres produits
                     </p>
                   )}
+                  {other.map(p => <ProductRow key={p.id} p={p} recommended={recommended} toggle={toggle} showReason={false} />)}
                 </div>
-              </button>
-            );
-          })}
+              )}
+            </>
+          )}
         </div>
 
         <div className="px-5 py-4" style={{ borderTop: "1px solid #F2F2F7" }}>
@@ -314,6 +435,11 @@ function DetailPanel({
           <p className="text-[12px] mt-0.5" style={{ color: "#8E8E93" }}>
             {fmtTime(appt.starts_at)} — {fmtTime(appt.ends_at)} · {SERVICES[appt.service ?? ""] ?? appt.service ?? "Prestation"}
           </p>
+          {appt.customer && (
+            <Link href={`/admin/customers/${appt.customer.id}`} className="text-[12px] font-medium" style={{ color: "#5865F2" }}>
+              Voir la fiche complète →
+            </Link>
+          )}
         </div>
         <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold"
           style={{ background: cfg.bg, color: cfg.color }}>
