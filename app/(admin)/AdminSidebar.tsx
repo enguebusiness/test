@@ -204,9 +204,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
           <div className="flex flex-col gap-0.5">
             <NavLink href="/admin/dashboard"              label="Accueil"    icon={Home}        />
             <NavLink href="/admin/agenda"                 label="Agenda"     icon={CalendarDays} />
-            <NavLink href="/admin/customers"              label="Clientes"   icon={Users}       />
-            <NavLink href="/admin/packs"                  label="Packs"      icon={Package}     />
-            <NavLink href="/admin/abonnements"            label="Abonnements" icon={Repeat}     />
+            <NavLink href="/admin/customers"              label="Clients"    icon={Users}       />
             <NavLink href="/admin/products"               label="Produits"   icon={ShoppingBag} />
             <NavLink href="/admin/automations"            label="Marketing"  icon={Bot}         />
             <NavLink href="/admin/campagne-parrainage"    label="Parrainage" icon={UserPlus}    />

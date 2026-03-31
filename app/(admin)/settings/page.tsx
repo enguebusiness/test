@@ -48,11 +48,13 @@ export default async function SettingsPage() {
   const admin = getSupabaseAdminClient();
   const [sellersRes, shopRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
-    admin.from("shops").select("name, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
+    admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
   ]);
 
+  const isGrooming = (shopRes.data as any)?.shop_type === "grooming";
+
   const shopData = shopRes.data as {
-    name?: string; visit_tags?: string[]; visit_reward_threshold?: number;
+    name?: string; shop_type?: string; visit_tags?: string[]; visit_reward_threshold?: number;
     wallet_bg_color?: string | null; wallet_fg_color?: string | null; wallet_label_color?: string | null;
     wallet_logo_url?: string | null; wallet_strip_url?: string | null; wallet_logo_text?: string | null;
     wallet_tagline?: string | null; wallet_program_name?: string | null;
@@ -83,34 +85,43 @@ export default async function SettingsPage() {
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="1" title="Catégories d'achat" description="Ce que vous vendez — vos vendeur(euse)s choisissent la catégorie à chaque passage.">
-        <ShopTagsManager initialTags={visitTags} />
-      </SectionCard>
+      {!isGrooming && (
+        <>
+          <SectionCard number="1" title="Catégories d'achat" description="Ce que vous vendez — vos vendeur(euse)s choisissent la catégorie à chaque passage.">
+            <ShopTagsManager initialTags={visitTags} />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
 
-      <div style={{ borderTop: "1px solid #E5E5EA" }} />
+      {!isGrooming && (
+        <>
+          <SectionCard number="2" title="Carte de fidélité" description="La carte que vos client(e)s voient sur leur téléphone.">
+            <div className="space-y-6">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Apple Wallet</p>
+                <AppleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Google Wallet</p>
+                <GoogleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
+              </div>
+            </div>
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
 
-      <SectionCard number="2" title="Carte de fidélité" description="La carte que vos client(e)s voient sur leur téléphone.">
-        <div className="space-y-6">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Apple Wallet</p>
-            <AppleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
-          </div>
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest mb-3" style={{ color: T.textQ }}>Google Wallet</p>
-            <GoogleWalletPreview design={walletDesign} visitCount={3} threshold={rewardThreshold} />
-          </div>
-        </div>
-      </SectionCard>
+      {!isGrooming && (
+        <>
+          <SectionCard number="3" title="Paiement en ligne (Stripe)" description="Configurez vos clés Stripe et activez le paiement à la réservation pour chaque prestation.">
+            <StripeSettings />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
 
-      <div style={{ borderTop: "1px solid #E5E5EA" }} />
-
-      <SectionCard number="3" title="Paiement en ligne (Stripe)" description="Configurez vos clés Stripe et activez le paiement à la réservation pour chaque prestation.">
-        <StripeSettings />
-      </SectionCard>
-
-      <div style={{ borderTop: "1px solid #E5E5EA" }} />
-
-      <SectionCard number="4" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number={isGrooming ? "1" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
