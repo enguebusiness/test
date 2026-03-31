@@ -23,6 +23,7 @@ interface Appointment {
   session_photo_url: string | null;
   recommended_product_ids: string[];
   price_cents: number | null;
+  session_notes: string | null;
   customer: { id: string; first_name: string | null; last_name: string | null; email: string; phone: string | null; visit_count: number } | null;
   pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null } | null;
 }
@@ -202,7 +203,7 @@ function SessionRecapDrawer({
 }: {
   appointment: Appointment;
   products: Product[];
-  onSave: (recommendedIds: string[], photoUrl: string | null, priceCents: number | null) => Promise<void>;
+  onSave: (recommendedIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => Promise<void>;
   onClose: () => void;
 }) {
   const petCoat = appointment.pet?.coat_type ?? null;
@@ -222,6 +223,7 @@ function SessionRecapDrawer({
   const [priceInput, setPriceInput] = useState<string>(
     appointment.price_cents ? (appointment.price_cents / 100).toFixed(2) : ""
   );
+  const [sessionNotes, setSessionNotes] = useState<string>(appointment.session_notes ?? "");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -251,7 +253,7 @@ function SessionRecapDrawer({
     setSaving(true);
     const parsed = parseFloat(priceInput.replace(",", "."));
     const priceCents = !isNaN(parsed) && parsed > 0 ? Math.round(parsed * 100) : null;
-    await onSave(recommended, photoUrl, priceCents);
+    await onSave(recommended, photoUrl, priceCents, sessionNotes);
     setSaving(false);
   };
 
@@ -297,6 +299,21 @@ function SessionRecapDrawer({
                 <span className="text-xl font-black" style={{ color: "#8E8E93" }}>€</span>
               </div>
             </div>
+          </div>
+
+          {/* Notes de séance / soins utilisés */}
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+              Soins utilisés
+            </p>
+            <textarea
+              value={sessionNotes}
+              onChange={e => setSessionNotes(e.target.value)}
+              placeholder="Shampoing utilisé, soin appliqué, remarques…"
+              rows={2}
+              className="w-full rounded-2xl px-4 py-3 text-[13px] resize-none focus:outline-none"
+              style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+            />
           </div>
 
           {/* Photo — position fixed hors écran, dimensions réelles pour que capture= fonctionne sur iOS */}
@@ -875,12 +892,12 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
   };
 
   // Save session recap (recommended products + optional photo)
-  const handleSaveRecap = async (recommendedIds: string[], photoUrl: string | null, priceCents: number | null) => {
+  const handleSaveRecap = async (recommendedIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => {
     if (!selectedId) return;
     const res = await fetch(`/api/appointments/${selectedId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds, sessionPhotoUrl: photoUrl, priceCents }),
+      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds, sessionPhotoUrl: photoUrl, priceCents, sessionNotes }),
     });
     if (res.ok) {
       const updated: Appointment = await res.json();

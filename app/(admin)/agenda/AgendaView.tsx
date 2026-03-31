@@ -609,8 +609,8 @@ function AppointmentModal({
 
   // Pet
   const [pets,            setPets]           = useState<Pet[]>([]);
-  const [selectedPet,     setSelectedPet]    = useState<Pet | null>(
-    appt?.pet ?? (prefillPetId ? { id: prefillPetId, name: prefillPetName ?? "", breed: null, coat_type: null } : null)
+  const [selectedPets,    setSelectedPets]   = useState<Pet[]>(
+    appt?.pet ? [appt.pet] : (prefillPetId ? [{ id: prefillPetId, name: prefillPetName ?? "", breed: null, coat_type: null }] : [])
   );
   const [showNewPetInput, setShowNewPetInput] = useState(false);
   const [newPetName,      setNewPetName]     = useState("");
@@ -640,7 +640,7 @@ function AppointmentModal({
 
   // Pets for selected customer
   useEffect(() => {
-    if (!selectedCust) { setPets([]); setSelectedPet(null); return; }
+    if (!selectedCust) { setPets([]); setSelectedPets([]); return; }
     fetch(`/api/pets?customerId=${selectedCust.id}`)
       .then(r => r.json())
       .then((data: Pet[]) => {
@@ -648,9 +648,9 @@ function AppointmentModal({
         // If prefill pet provided, find the real object; otherwise auto-select if single pet
         if (prefillPetId) {
           const match = data.find(p => p.id === prefillPetId);
-          if (match) setSelectedPet(match);
+          if (match) setSelectedPets([match]);
         } else if (data.length === 1) {
-          setSelectedPet(data[0]);
+          setSelectedPets([data[0]]);
         }
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -671,7 +671,7 @@ function AppointmentModal({
     setSelectedCust(c);
     setCustomerQ(shortName(c));
     setShowCustDrop(false);
-    setSelectedPet(null);
+    setSelectedPets([]);
     setShowNewClient(false);
   };
 
@@ -708,6 +708,38 @@ function AppointmentModal({
     setSaving(true);
     setError(null);
     try {
+      // Multi-dog: si plusieurs chiens sélectionnés (mode new uniquement)
+      if (mode === "new" && selectedPets.length > 1 && !newPetName.trim()) {
+        const dateBase = new Date(dateStr + "T00:00:00");
+        const startsAt = new Date(dateBase);
+        startsAt.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
+        const endsAt = new Date(dateBase);
+        endsAt.setHours(Math.floor(endMin / 60), endMin % 60, 0, 0);
+        const addedBy = typeof sessionStorage !== "undefined" ? (sessionStorage.getItem("seller_name") ?? undefined) : undefined;
+        const results = await Promise.all(
+          selectedPets.map(pet =>
+            fetch("/api/appointments", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                customerId: selectedCust?.id ?? null,
+                petId: pet.id,
+                service: service || null,
+                startsAt: startsAt.toISOString(),
+                endsAt: endsAt.toISOString(),
+                notes: notes || null,
+                status,
+                addedBy,
+              }),
+            })
+          )
+        );
+        if (results.some(r => !r.ok)) { setError("Erreur lors de la création"); setSaving(false); return; }
+        const appts: Appointment[] = await Promise.all(results.map(r => r.json()));
+        appts.forEach(a => onSaved(a));
+        return;
+      }
+
       const dateBase = new Date(dateStr + "T00:00:00");
       const startsAt = new Date(dateBase);
       startsAt.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
@@ -715,7 +747,7 @@ function AppointmentModal({
       endsAt.setHours(Math.floor(endMin / 60), endMin % 60, 0, 0);
 
       // Add new pet if the user typed a name (overrides chip selection)
-      let petId = selectedPet?.id ?? null;
+      let petId = selectedPets[0]?.id ?? null;
       if (newPetName.trim() && selectedCust) {
         if (!newPetBreed.trim()) { setError("Race requise pour le nouveau chien"); setSaving(false); return; }
         if (!newPetCoat) { setError("Type de poil requis pour le nouveau chien"); setSaving(false); return; }
@@ -858,7 +890,7 @@ function AppointmentModal({
               <label className="text-xs font-semibold" style={{ color: "#8E8E93" }}>Client(e)</label>
               {!showNewClient && (
                 <button
-                  onClick={() => { setShowNewClient(true); setShowCustDrop(false); setCustomerQ(""); setSelectedCust(null); setSelectedPet(null); }}
+                  onClick={() => { setShowNewClient(true); setShowCustDrop(false); setCustomerQ(""); setSelectedCust(null); setSelectedPets([]); }}
                   className="text-xs font-semibold flex items-center gap-0.5"
                   style={{ color: "#5865F2" }}
                 >
@@ -922,7 +954,7 @@ function AppointmentModal({
                 <input
                   type="text"
                   value={customerQ}
-                  onChange={e => { setCustomerQ(e.target.value); setShowCustDrop(true); if (!e.target.value) { setSelectedCust(null); setSelectedPet(null); } }}
+                  onChange={e => { setCustomerQ(e.target.value); setShowCustDrop(true); if (!e.target.value) { setSelectedCust(null); setSelectedPets([]); } }}
                   onFocus={() => setShowCustDrop(true)}
                   placeholder="Rechercher un(e) client(e)…"
                   className="w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none"
@@ -951,10 +983,12 @@ function AppointmentModal({
           {selectedCust && (
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold" style={{ color: "#8E8E93" }}>Animal</label>
+                <label className="text-xs font-semibold" style={{ color: "#8E8E93" }}>
+                  Animal{selectedPets.length > 1 ? ` (${selectedPets.length} chiens)` : ""}
+                </label>
                 {pets.length > 0 && !showNewPetInput && (
                   <button
-                    onClick={() => { setShowNewPetInput(true); setSelectedPet(null); }}
+                    onClick={() => { setShowNewPetInput(true); setSelectedPets([]); }}
                     className="text-xs font-semibold flex items-center gap-0.5"
                     style={{ color: "#5865F2" }}
                   >
@@ -1029,18 +1063,33 @@ function AppointmentModal({
                 </div>
               ) : (
                 <div className="flex gap-2 flex-wrap">
-                  {pets.map(p => (
-                    <button
-                      key={p.id}
-                      onClick={() => setSelectedPet(selectedPet?.id === p.id ? null : p)}
-                      className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all"
-                      style={selectedPet?.id === p.id
-                        ? { background: "#5865F2", color: "#FFFFFF" }
-                        : { background: "#F2F2F7", color: "#48484A" }}
-                    >
-                      🐾 {p.name}{p.breed ? ` · ${p.breed}` : ""}
-                    </button>
-                  ))}
+                  {pets.map(p => {
+                    const isSelected = selectedPets.some(sp => sp.id === p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => {
+                          if (mode === "edit") {
+                            // Edit mode : sélection unique
+                            setSelectedPets(prev => prev[0]?.id === p.id ? [] : [p]);
+                          } else {
+                            // New mode : multi-sélection
+                            setSelectedPets(prev =>
+                              prev.some(sp => sp.id === p.id)
+                                ? prev.filter(sp => sp.id !== p.id)
+                                : [...prev, p]
+                            );
+                          }
+                        }}
+                        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all"
+                        style={isSelected
+                          ? { background: "#5865F2", color: "#FFFFFF" }
+                          : { background: "#F2F2F7", color: "#48484A" }}
+                      >
+                        🐾 {p.name}{p.breed ? ` · ${p.breed}` : ""}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1075,14 +1124,14 @@ function AppointmentModal({
                 {allProducts
                   .sort((a, b) => {
                     // Prioritize products matching pet's coat_type
-                    const coatType = selectedPet?.coat_type;
+                    const coatType = selectedPets[0]?.coat_type;
                     const aMatch = coatType && a.coat_types?.includes(coatType) ? -1 : 0;
                     const bMatch = coatType && b.coat_types?.includes(coatType) ? -1 : 0;
                     return aMatch - bMatch;
                   })
                   .map(p => {
                     const sel = selectedProductIds.includes(p.id);
-                    const matches = selectedPet?.coat_type && p.coat_types?.includes(selectedPet.coat_type);
+                    const matches = selectedPets[0]?.coat_type && p.coat_types?.includes(selectedPets[0].coat_type);
                     return (
                       <button
                         key={p.id}
@@ -1103,9 +1152,9 @@ function AppointmentModal({
                     );
                   })}
               </div>
-              {selectedPet?.coat_type && (
+              {selectedPets[0]?.coat_type && (
                 <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
-                  ✨ = recommandé pour pelage {selectedPet.coat_type}
+                  ✨ = recommandé pour pelage {selectedPets[0].coat_type}
                 </p>
               )}
             </div>

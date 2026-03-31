@@ -30,8 +30,9 @@ export async function GET(request: NextRequest) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const from = request.nextUrl.searchParams.get("from");
-  const to   = request.nextUrl.searchParams.get("to");
+  const from  = request.nextUrl.searchParams.get("from");
+  const to    = request.nextUrl.searchParams.get("to");
+  const petId = request.nextUrl.searchParams.get("petId");
 
   const admin = getSupabaseAdminClient();
   let query = admin
@@ -44,8 +45,9 @@ export async function GET(request: NextRequest) {
     .eq("shop_id", shopId)
     .order("starts_at");
 
-  if (from) query = query.gte("starts_at", from);
-  if (to)   query = query.lte("starts_at", to);
+  if (from)  query = query.gte("starts_at", from);
+  if (to)    query = query.lte("starts_at", to);
+  if (petId) query = query.eq("pet_id", petId);
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
