@@ -1,6 +1,6 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { CalendarDays, TrendingUp, TrendingDown, Minus, Users, AlertTriangle, Clock } from "lucide-react";
+import { CalendarDays, TrendingUp, TrendingDown, Minus, Users, AlertTriangle, Clock, Euro } from "lucide-react";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 const T = {
@@ -91,6 +91,8 @@ export async function GroomingDashboard() {
     todayApptRes,
     churnPetsRes,
     newCustomersRes,
+    revenueThisMonthRes,
+    revenueLastMonthRes,
   ] = await Promise.all([
     // RDV ce mois
     admin.from("appointments").select("id", { count: "exact", head: true })
@@ -123,6 +125,16 @@ export async function GroomingDashboard() {
     // Nouveaux clients ce mois
     admin.from("customers").select("id", { count: "exact", head: true })
       .eq("shop_id", shopId).gte("created_at", thisMonthStart),
+    // CA ce mois (séances terminées avec prix)
+    admin.from("appointments").select("price_cents")
+      .eq("shop_id", shopId).in("status", ["completed", "done", "ready"])
+      .not("price_cents", "is", null)
+      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
+    // CA mois dernier
+    admin.from("appointments").select("price_cents")
+      .eq("shop_id", shopId).in("status", ["completed", "done", "ready"])
+      .not("price_cents", "is", null)
+      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
   ]);
 
   const rdvThisMonth  = rdvThisMonthRes.count ?? 0;
@@ -131,6 +143,14 @@ export async function GroomingDashboard() {
   const newCustomers  = newCustomersRes.count ?? 0;
   const todayAppts    = (todayApptRes.data ?? []) as any[];
   const churnCustomers = (churnPetsRes.data ?? []) as any[];
+
+  const caThisMonth  = ((revenueThisMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
+  const caLastMonth  = ((revenueLastMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
+  const caFormatted  = (caThisMonth / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const caTrend      = caLastMonth === 0 ? "neutral" : caThisMonth > caLastMonth ? "up" : caThisMonth < caLastMonth ? "down" : "neutral";
+  const caDiff       = caLastMonth > 0
+    ? `${caThisMonth > caLastMonth ? "+" : ""}${Math.round((caThisMonth - caLastMonth) / 100)} € vs mois dernier`
+    : caThisMonth > 0 ? "Premier mois de données" : "Ajoutez le prix à chaque séance";
 
   const rdvTrend = rdvLastMonth === 0 ? "neutral"
     : rdvThisMonth > rdvLastMonth ? "up"
@@ -167,7 +187,12 @@ export async function GroomingDashboard() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <KpiCard
+          label="CA ce mois" value={caThisMonth > 0 ? caFormatted : "—"}
+          sub={caDiff} trend={caTrend as "up" | "down" | "neutral"}
+          icon={<Euro className="h-4 w-4" />}
+        />
         <KpiCard
           label="RDV ce mois" value={rdvThisMonth}
           sub={rdvDiff} trend={rdvTrend as "up" | "down" | "neutral"}

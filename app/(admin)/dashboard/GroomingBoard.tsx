@@ -22,6 +22,7 @@ interface Appointment {
   notes: string | null;
   session_photo_url: string | null;
   recommended_product_ids: string[];
+  price_cents: number | null;
   customer: { id: string; first_name: string | null; last_name: string | null; email: string; phone: string | null; visit_count: number } | null;
   pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null } | null;
 }
@@ -201,7 +202,7 @@ function SessionRecapDrawer({
 }: {
   appointment: Appointment;
   products: Product[];
-  onSave: (recommendedIds: string[], photoUrl: string | null) => Promise<void>;
+  onSave: (recommendedIds: string[], photoUrl: string | null, priceCents: number | null) => Promise<void>;
   onClose: () => void;
 }) {
   const petCoat = appointment.pet?.coat_type ?? null;
@@ -218,6 +219,9 @@ function SessionRecapDrawer({
 
   const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
+  const [priceInput, setPriceInput] = useState<string>(
+    appointment.price_cents ? (appointment.price_cents / 100).toFixed(2) : ""
+  );
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -245,7 +249,9 @@ function SessionRecapDrawer({
 
   const handleSave = async () => {
     setSaving(true);
-    await onSave(recommended, photoUrl);
+    const parsed = parseFloat(priceInput.replace(",", "."));
+    const priceCents = !isNaN(parsed) && parsed > 0 ? Math.round(parsed * 100) : null;
+    await onSave(recommended, photoUrl, priceCents);
     setSaving(false);
   };
 
@@ -270,6 +276,29 @@ function SessionRecapDrawer({
         </div>
 
         <div className="overflow-y-auto p-5 space-y-3" style={{ maxHeight: "calc(90vh - 140px)" }}>
+          {/* Prix de la prestation */}
+          <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
+            <div className="flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+                Prix de la prestation
+              </p>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={priceInput}
+                  onChange={e => setPriceInput(e.target.value)}
+                  className="w-28 bg-transparent text-xl font-black outline-none tabular-nums"
+                  style={{ color: "#1C1C1E" }}
+                  step="0.50"
+                  min="0"
+                />
+                <span className="text-xl font-black" style={{ color: "#8E8E93" }}>€</span>
+              </div>
+            </div>
+          </div>
+
           {/* Photo — position fixed hors écran, dimensions réelles pour que capture= fonctionne sur iOS */}
           <input ref={fileRef} id="session-photo-input" type="file" accept="image/*" capture="environment"
             onChange={handleFile}
@@ -846,12 +875,12 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
   };
 
   // Save session recap (recommended products + optional photo)
-  const handleSaveRecap = async (recommendedIds: string[], photoUrl: string | null) => {
+  const handleSaveRecap = async (recommendedIds: string[], photoUrl: string | null, priceCents: number | null) => {
     if (!selectedId) return;
     const res = await fetch(`/api/appointments/${selectedId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds, sessionPhotoUrl: photoUrl }),
+      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds, sessionPhotoUrl: photoUrl, priceCents }),
     });
     if (res.ok) {
       const updated: Appointment = await res.json();
