@@ -143,15 +143,18 @@ function useDebounce<T>(value: T, delay: number): T {
 
 function buildEmailPreviewHtml(opts: {
   shopName: string; subject: string; message: string; type?: string; visits?: number;
+  firstName?: string; petName?: string; petAge?: string;
 }): string {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const fn = "Marie";
+  const fn = opts.firstName ?? "Marie";
+  const pn = opts.petName ?? "Luna";
+  const pa = opts.petAge ?? "3";
   const resolve = (s: string) => esc(s
     .replace(/\{firstName\}/g, fn)
     .replace(/\{shopName\}/g, opts.shopName || "Votre boutique")
     .replace(/\{visits\}/g, String(opts.visits ?? 10))
-    .replace(/\{petName\}/g, "Luna")
-    .replace(/\{petAge\}/g, "3")
+    .replace(/\{petName\}/g, pn)
+    .replace(/\{petAge\}/g, pa)
     .replace(/\{recommendations\}/g, "Shampoing doux recommandé — disponible en boutique."));
   let extra = "";
   if (opts.type === "reward_unlocked") {
@@ -243,16 +246,20 @@ function ChannelPicker({ value, onChange, emailCount, pushCount }: {
 
 // ─── Email client preview ─────────────────────────────────────────────────────
 
-function EmailClientPreview({ shopName, subject, message, type, visits }: {
+function EmailClientPreview({ shopName, subject, message, type, visits, customer }: {
   shopName: string; subject: string; message: string; type?: string; visits?: number;
+  customer?: PersonalizationCustomer | null;
 }) {
-  const html = buildEmailPreviewHtml({ shopName, subject, message, type, visits });
+  const fn = customer?.first_name ?? "Marie";
+  const pn = customer?.pet_name ?? "Luna";
+  const pa = customer?.pet_age !== null && customer?.pet_age !== undefined ? String(Math.round(customer.pet_age)) : "3";
+  const html = buildEmailPreviewHtml({ shopName, subject, message, type, visits, firstName: fn, petName: pn, petAge: pa });
   const resolvedSubject = subject
-    .replace(/\{firstName\}/g, "Marie")
+    .replace(/\{firstName\}/g, fn)
     .replace(/\{shopName\}/g, shopName || "Votre boutique")
     .replace(/\{visits\}/g, String(visits ?? 10))
-    .replace(/\{petName\}/g, "Luna")
-    .replace(/\{petAge\}/g, "3");
+    .replace(/\{petName\}/g, pn)
+    .replace(/\{petAge\}/g, pa);
   return (
     <div style={{ border: "1px solid #E5E5EA", borderRadius: 14, overflow: "hidden", background: "#fff", boxShadow: "0 2px 16px rgba(0,0,0,0.07)" }}>
       {/* macOS-style header */}
@@ -292,6 +299,7 @@ function EmailClientPreview({ shopName, subject, message, type, visits }: {
 // ─── Audience list ────────────────────────────────────────────────────────────
 
 type AudienceCustomer = { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number };
+type PersonalizationCustomer = { id: string; first_name: string | null; last_name: string | null; email: string; pet_name: string | null; pet_age: number | null };
 
 function AudienceList({ type, days }: { type: string; days?: number }) {
   const [items, setItems] = useState<AudienceCustomer[]>([]);
@@ -386,10 +394,82 @@ function InfoPopup({ title, content, onClose }: { title: string; content: string
   );
 }
 
+// ─── Customer picker ──────────────────────────────────────────────────────────
+
+function CustomerPicker({ selected, onSelect }: {
+  selected: PersonalizationCustomer | null;
+  onSelect: (c: PersonalizationCustomer | null) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<PersonalizationCustomer[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const debouncedQuery = useDebounce(query, 350);
+
+  useEffect(() => {
+    if (debouncedQuery.length < 2) { setResults([]); return; }
+    setLoading(true);
+    fetch(`/api/admin/automations/test-preview?q=${encodeURIComponent(debouncedQuery)}`)
+      .then((r) => r.json())
+      .then((d) => { setResults(d.customers ?? []); setShowResults(true); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [debouncedQuery]);
+
+  if (selected) {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+        <span style={{ fontSize: 10, color: T.textQ, fontWeight: 600 }}>Personnalisé pour :</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 8px", background: T.accentLight, border: "1px solid #C7CCFF", borderRadius: 50, fontSize: 11, color: T.accent }}>
+          👤 {selected.first_name ?? ""} {selected.last_name ?? ""}
+          {selected.pet_name && <span style={{ color: "#6B7EFF" }}>· 🐾 {selected.pet_name}{selected.pet_age ? `, ${Math.round(selected.pet_age)} ans` : ""}</span>}
+        </span>
+        <button onClick={() => { onSelect(null); setQuery(""); setResults([]); }}
+          style={{ width: 18, height: 18, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <X size={9} color={T.textTer} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ position: "relative", marginBottom: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ fontSize: 10, color: T.textQ, fontWeight: 600, whiteSpace: "nowrap" }}>Personnaliser avec :</span>
+        <input type="text" value={query} onChange={(e) => { setQuery(e.target.value); setShowResults(true); }}
+          placeholder="Rechercher un client…" onBlur={() => setTimeout(() => setShowResults(false), 160)}
+          style={{ flex: 1, padding: "5px 10px", borderRadius: 8, border: `1px solid ${T.border}`, fontSize: 12, outline: "none", color: T.text }} />
+        {loading && <span style={{ fontSize: 10, color: T.textQ }}>…</span>}
+      </div>
+      {showResults && results.length > 0 && (
+        <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: "#fff", border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: "0 6px 24px rgba(0,0,0,0.12)", zIndex: 50, overflow: "hidden" }}>
+          {results.map((c, i) => (
+            <button key={c.id} onMouseDown={() => { onSelect(c); setQuery(""); setResults([]); setShowResults(false); }}
+              style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "none", border: "none", borderBottom: i < results.length - 1 ? `1px solid #F2F2F7` : undefined, cursor: "pointer", textAlign: "left" }}>
+              <div style={{ width: 28, height: 28, borderRadius: "50%", background: T.accentLight, color: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>
+                {(c.first_name?.[0] ?? "") + (c.last_name?.[0] ?? "")}
+              </div>
+              <div>
+                <p style={{ fontSize: 12, fontWeight: 600, color: T.text, margin: 0 }}>{c.first_name ?? ""} {c.last_name ?? ""}</p>
+                {c.pet_name ? (
+                  <p style={{ fontSize: 10, color: T.textTer, margin: 0 }}>🐾 {c.pet_name}{c.pet_age ? `, ${Math.round(c.pet_age)} ans` : ""}</p>
+                ) : (
+                  <p style={{ fontSize: 10, color: T.textQ, margin: 0 }}>Pas d'animal enregistré</p>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Test section ─────────────────────────────────────────────────────────────
 
-function TestSection({ type, subject, message, visits }: {
+function TestSection({ type, subject, message, visits, customer, onCustomerChange }: {
   type: string; subject: string; message: string; visits?: number;
+  customer: PersonalizationCustomer | null;
+  onCustomerChange: (c: PersonalizationCustomer | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -399,10 +479,16 @@ function TestSection({ type, subject, message, visits }: {
     if (!email) return;
     setStatus("sending");
     try {
+      const body: Record<string, unknown> = { type, subject, message, visits, toEmail: email };
+      if (customer) {
+        body.firstName = customer.first_name ?? undefined;
+        body.petName   = customer.pet_name   ?? undefined;
+        body.petAge    = customer.pet_age     ?? undefined;
+      }
       const res = await fetch("/api/admin/automations/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, subject, message, visits, toEmail: email }),
+        body: JSON.stringify(body),
       });
       setStatus(res.ok ? "done" : "error");
       if (res.ok) setTimeout(() => { setOpen(false); setStatus("idle"); setEmail(""); }, 2500);
@@ -419,20 +505,24 @@ function TestSection({ type, subject, message, visits }: {
   }
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
-      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="votre@email.com" autoFocus
-        onKeyDown={(e) => e.key === "Enter" && email && handleSend()}
-        style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: `1px solid ${T.border}`, fontSize: 12, outline: "none", color: T.text, minWidth: 0 }} />
-      <button onClick={handleSend} disabled={!email || status === "sending"}
-        style={{ padding: "6px 10px", borderRadius: 8, background: status === "done" ? "#E8FAF0" : status === "error" ? "#FFF0F0" : T.accentLight, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, color: status === "done" ? "#15803D" : status === "error" ? "#DC2626" : T.accent, whiteSpace: "nowrap" }}>
-        {status === "idle" && "Envoyer"}
-        {status === "sending" && "…"}
-        {status === "done" && "✓ Envoyé"}
-        {status === "error" && "Erreur"}
-      </button>
-      <button onClick={() => { setOpen(false); setStatus("idle"); }} style={{ width: 26, height: 26, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <X size={11} color={T.textTer} />
-      </button>
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+      <CustomerPicker selected={customer} onSelect={onCustomerChange} />
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ fontSize: 10, color: T.textQ, fontWeight: 600, whiteSpace: "nowrap" }}>Envoyer à :</span>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="votre@email.com" autoFocus
+          onKeyDown={(e) => e.key === "Enter" && email && handleSend()}
+          style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: `1px solid ${T.border}`, fontSize: 12, outline: "none", color: T.text, minWidth: 0 }} />
+        <button onClick={handleSend} disabled={!email || status === "sending"}
+          style={{ padding: "6px 10px", borderRadius: 8, background: status === "done" ? "#E8FAF0" : status === "error" ? "#FFF0F0" : T.accentLight, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, color: status === "done" ? "#15803D" : status === "error" ? "#DC2626" : T.accent, whiteSpace: "nowrap" }}>
+          {status === "idle" && "Envoyer"}
+          {status === "sending" && "…"}
+          {status === "done" && "✓ Envoyé"}
+          {status === "error" && "Erreur"}
+        </button>
+        <button onClick={() => { setOpen(false); setStatus("idle"); }} style={{ width: 26, height: 26, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <X size={11} color={T.textTer} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -468,6 +558,7 @@ function AutomationCard({
 }: AutomationCardProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [previewCustomer, setPreviewCustomer] = useState<PersonalizationCustomer | null>(null);
 
   const handleSave = async () => {
     setSaveState("saving");
@@ -510,7 +601,7 @@ function AutomationCard({
             <AudienceList type={audienceType} days={audienceDays} />
             {/* Footer actions */}
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14, paddingTop: 14, borderTop: `1px solid #F2F2F7` }}>
-              <TestSection type={testType} subject={previewSubject} message={previewMessage} visits={previewVisits} />
+              <TestSection type={testType} subject={previewSubject} message={previewMessage} visits={previewVisits} customer={previewCustomer} onCustomerChange={setPreviewCustomer} />
               <div style={{ flex: 1 }} />
               <button onClick={handleSave} disabled={saveState === "saving"}
                 style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 14px", borderRadius: 10, background: saveState === "saved" ? "#E8FAF0" : T.accentLight, border: "none", cursor: "pointer", fontWeight: 700, fontSize: 12, color: saveState === "saved" ? "#15803D" : T.accent, flexShrink: 0 }}>
@@ -526,7 +617,7 @@ function AutomationCard({
           <div style={{ flex: "0 0 46%", padding: "18px 20px", background: "#F8F9FA" }}>
             <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 10 }}>Aperçu en direct</p>
             <div style={{ position: "sticky", top: 20 }}>
-              <EmailClientPreview shopName={shopName} subject={previewSubject} message={previewMessage} type={previewType} visits={previewVisits} />
+              <EmailClientPreview shopName={shopName} subject={previewSubject} message={previewMessage} type={previewType} visits={previewVisits} customer={previewCustomer} />
             </div>
           </div>
         </div>
@@ -902,8 +993,8 @@ export default function AutomationsPage() {
           icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
           title="Féliciter les paliers de fidélité"
           enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
-          infoTitle="Paliers de fidélité"
-          infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages (${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}…).\n\nQui reçoit : Tout(e) client(e) opt-in ayant un email.\n\nCe qui est envoyé : Un email de félicitations personnalisé.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
+          infoTitle="Paliers intermédiaires de fidélité"
+          infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
           onSave={handleSave}
           previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
           audienceType="loyalty_milestone"
@@ -932,8 +1023,8 @@ export default function AutomationsPage() {
           icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
           title="Récompense débloquée"
           enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
-          infoTitle="Notification de récompense"
-          infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est complète et un bon de réduction a été créé.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h.\n\nCe qui est envoyé : Un email avec la récompense mise en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
+          infoTitle="Récompense débloquée (carte complète)"
+          infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
           onSave={handleSave}
           previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
           audienceType="reward_unlocked"

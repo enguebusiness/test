@@ -16,20 +16,23 @@ export async function POST(request: NextRequest) {
   const adminEmail = user.email;
   if (!adminEmail) return NextResponse.json({ error: "Email introuvable" }, { status: 400 });
 
-  const { type, subject, message, visits, toEmail } = await request.json();
+  const { type, subject, message, visits, toEmail, firstName: cfn, petName: cpn, petAge: cpa } = await request.json();
   const emailTarget = (typeof toEmail === "string" && toEmail.trim()) ? toEmail.trim() : adminEmail;
 
   const admin = getSupabaseAdminClient();
   const { data: shop } = await admin.from("shops").select("name").eq("id", shopId).single();
   const shopName = (shop as any)?.name ?? "Votre boutique";
 
-  const firstName = "Marie";
+  const firstName = (typeof cfn === "string" && cfn.trim()) ? cfn.trim() : "Marie";
+  const petName   = (typeof cpn === "string" && cpn.trim()) ? cpn.trim() : "Luna";
+  const petAge    = typeof cpa === "number" ? String(Math.max(0, Math.round(cpa))) : "3";
+
   const resolve = (s: string) =>
     s.replace(/\{firstName\}/g, firstName)
      .replace(/\{shopName\}/g, shopName)
      .replace(/\{visits\}/g, String(visits ?? 10))
-     .replace(/\{petName\}/g, "Luna")
-     .replace(/\{petAge\}/g, "3")
+     .replace(/\{petName\}/g, petName)
+     .replace(/\{petAge\}/g, petAge)
      .replace(/\{recommendations\}/g, "Shampoing doux recommandé — disponible en boutique.");
 
   const resolvedSubject = resolve(subject ?? "");
