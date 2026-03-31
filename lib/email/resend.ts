@@ -14,6 +14,8 @@ import { ConsumableReminderEmail } from "@/emails/ConsumableReminderEmail";
 import { PetBirthdayEmail } from "@/emails/PetBirthdayEmail";
 import { ReferralInviteEmail } from "@/emails/ReferralInviteEmail";
 import { ReferralRewardEmail } from "@/emails/ReferralRewardEmail";
+import { ReferralWelcomeEmail } from "@/emails/ReferralWelcomeEmail";
+import { SubscriptionRebookEmail } from "@/emails/SubscriptionRebookEmail";
 
 // Lazy-init : évite l'erreur au build (RESEND_API_KEY non défini hors runtime)
 function getResend() {
@@ -158,6 +160,7 @@ export async function sendAppointmentConfirmEmail(params: {
   to: string; firstName: string; shopName: string;
   petName?: string | null; service?: string | null;
   dateLabel: string; durationLabel: string; shopAddress?: string | null;
+  modificationToken?: string; shopSlug?: string;
 }) {
   const html = await render(AppointmentConfirmEmail(params));
   return getResend().emails.send({
@@ -350,7 +353,35 @@ export async function sendReferralInviteEmail(params: {
   });
 }
 
+// ─── Abonnement : rappel rebook après séance ──────────────────────────────────
+
+export async function sendSubscriptionRebookEmail(params: {
+  to: string; firstName: string; shopName: string;
+  petName?: string | null; intervalWeeks: number; bookingUrl: string;
+}) {
+  const html = await render(SubscriptionRebookEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🐾 Prenez le prochain RDV de ${params.petName ?? "votre compagnon"} — ${params.shopName}`,
+    html,
+  });
+}
+
 // ─── Parrainage client : récompense débloquée ─────────────────────────────────
+
+export async function sendReferralWelcomeEmail(params: {
+  to: string; firstName: string; shopName: string;
+  referrerFirstName: string; rewardDescription: string;
+}) {
+  const html = await render(ReferralWelcomeEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `🎁 ${params.referrerFirstName} vous a offert un cadeau chez ${params.shopName}`,
+    html,
+  });
+}
 
 export async function sendReferralRewardEmail(params: {
   to: string; firstName: string; shopName: string;

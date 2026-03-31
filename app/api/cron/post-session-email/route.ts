@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
       // Ne pas envoyer si le client s'est désabonné ou n'a pas opté
       if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
 
-      // Résoudre les noms des produits recommandés
+      // Résoudre les produits recommandés — manuels d'abord, sinon auto par pelage
       const productIds: string[] = (appt as any).recommended_product_ids ?? [];
       let recommendedProducts: Array<{ name: string; photoUrl?: string | null; description?: string | null }> = [];
 
@@ -89,6 +89,20 @@ export async function GET(request: NextRequest) {
           .in("id", productIds);
 
         recommendedProducts = (products ?? []).map((p: any) => ({
+          name: p.name,
+          photoUrl: p.photo_url ?? null,
+          description: p.description ?? null,
+        }));
+      } else if (pet?.coat_type) {
+        // Auto-suggestion : produits compatibles avec le pelage du chien
+        const { data: autoProducts } = await (admin as any)
+          .from("shop_products")
+          .select("id, name, photo_url, description, coat_types")
+          .eq("shop_id", c.shop_id)
+          .contains("coat_types", [pet.coat_type])
+          .limit(3);
+
+        recommendedProducts = (autoProducts ?? []).map((p: any) => ({
           name: p.name,
           photoUrl: p.photo_url ?? null,
           description: p.description ?? null,

@@ -5,6 +5,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
 import { ShopTagsManager } from "./ShopTagsManager";
+import { StripeSettings } from "./StripeSettings";
 import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/WalletCardPreview";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -103,7 +104,13 @@ export default async function SettingsPage() {
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="3" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number="3" title="Paiement en ligne (Stripe)" description="Configurez vos clés Stripe et activez le paiement à la réservation pour chaque prestation.">
+        <StripeSettings />
+      </SectionCard>
+
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
+
+      <SectionCard number="4" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">

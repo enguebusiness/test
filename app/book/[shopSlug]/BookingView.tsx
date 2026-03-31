@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Check, AlertCircle, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, AlertCircle, Loader2, Lock } from "lucide-react";
 
 const SERVICES = [
   { value: "toilettage_complet", label: "Toilettage complet", duration: 120 },
@@ -18,8 +18,13 @@ function toDateStr(d: Date) { return d.toISOString().slice(0, 10); }
 function fmtTime(iso: string) {
   return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
+function fmtDateLong(iso: string) {
+  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
 
-function StepHeader({ stepNum, onBack }: { stepNum: number; onBack?: () => void }) {
+type Step = "service" | "datetime" | "info" | "done";
+
+function StepHeader({ stepNum, onBack, steps = 3 }: { stepNum: number; onBack?: () => void; steps?: number }) {
   return (
     <div className="relative flex items-center justify-center mb-6">
       {onBack && (
@@ -31,7 +36,7 @@ function StepHeader({ stepNum, onBack }: { stepNum: number; onBack?: () => void 
         </button>
       )}
       <div className="flex items-center gap-2">
-        {[1, 2, 3].map((n) => (
+        {Array.from({ length: steps }, (_, i) => i + 1).map((n) => (
           <div key={n} className="flex items-center gap-2">
             <div
               className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition-all"
@@ -45,9 +50,9 @@ function StepHeader({ stepNum, onBack }: { stepNum: number; onBack?: () => void 
             >
               {n < stepNum ? <Check className="h-4 w-4" /> : n}
             </div>
-            {n < 3 && (
+            {n < steps && (
               <div
-                className="h-0.5 w-8"
+                className="h-0.5 w-6"
                 style={{ background: n < stepNum ? "#5865F2" : "#E5E5EA" }}
               />
             )}
@@ -58,19 +63,40 @@ function StepHeader({ stepNum, onBack }: { stepNum: number; onBack?: () => void 
   );
 }
 
-export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: string; shopName: string }) {
+function SlotSummary({ slot, service }: { slot: string; service: { label: string } }) {
+  return (
+    <div className="rounded-2xl px-4 py-4" style={{ background: "#EEF0FF" }}>
+      <p className="text-sm font-semibold capitalize" style={{ color: "#5865F2" }}>
+        {service.label} · {fmtDateLong(slot)} à {fmtTime(slot)}
+      </p>
+    </div>
+  );
+}
+
+export function BookingView({
+  shopSlug,
+  shopName,
+  shopStripePublishableKey,
+  bookingPrices,
+}: {
+  shopSlug: string;
+  shopName: string;
+  shopStripePublishableKey?: string | null;
+  bookingPrices?: Array<{ service: string; price_cents: number; require_payment: boolean }>;
+}) {
   const searchParams = useSearchParams();
   const refCode = useRef<string | null>(searchParams.get("ref"));
 
-  const [step, setStep]     = useState<"service" | "datetime" | "info" | "done">("service");
+  const [step, setStep]     = useState<Step>("service");
   const [service, setService] = useState(SERVICES[0]);
   const [weekStart, setWeekStart] = useState(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0); return d;
   });
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [slots,        setSlots]        = useState<string[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate]   = useState<string | null>(null);
+  const [slots,        setSlots]          = useState<string[]>([]);
+  const [occupied,     setOccupied]       = useState<Array<{ starts_at: string; ends_at: string }>>([]);
+  const [loadingSlots, setLoadingSlots]   = useState(false);
+  const [selectedSlot, setSelectedSlot]   = useState<string | null>(null);
 
   const [firstName, setFirstName] = useState("");
   const [lastName,  setLastName]  = useState("");
@@ -81,14 +107,20 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
+  // Determine if current service requires payment
+  const servicePrice = bookingPrices?.find(p => p.service === service.value);
+  const requiresPayment = !!(shopStripePublishableKey && servicePrice?.require_payment && servicePrice.price_cents > 0);
+  const priceEuros = servicePrice ? (servicePrice.price_cents / 100).toFixed(2).replace(".", ",") : null;
+
   useEffect(() => {
     if (!selectedDate) return;
     setLoadingSlots(true);
     setSlots([]);
+    setOccupied([]);
     setSelectedSlot(null);
     fetch(`/api/book/${shopSlug}/slots?date=${selectedDate}&duration=${service.duration}`)
       .then(r => r.json())
-      .then(d => setSlots(d.slots ?? []))
+      .then(d => { setSlots(d.slots ?? []); setOccupied(d.occupied ?? []); })
       .finally(() => setLoadingSlots(false));
   }, [selectedDate, service.duration, shopSlug]);
 
@@ -97,23 +129,45 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/book/${shopSlug}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          firstName:    firstName.trim() || null,
-          lastName:     lastName.trim()  || null,
-          email:        email.trim(),
-          petName:      petName.trim()   || null,
-          service:      service.value,
-          startsAt:     selectedSlot,
-          duration:     service.duration,
-          notes:        null,
-          referralCode: refCode.current || undefined,
-        }),
-      });
-      if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }
-      setStep("done");
+      if (requiresPayment && servicePrice) {
+        // Redirect to Stripe Checkout
+        const res = await fetch(`/api/book/${shopSlug}/checkout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            firstName:    firstName.trim() || null,
+            lastName:     lastName.trim()  || null,
+            email:        email.trim(),
+            petName:      petName.trim()   || null,
+            service:      service.value,
+            startsAt:     selectedSlot,
+            duration:     service.duration,
+            referralCode: refCode.current || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) { setError(data.error ?? "Erreur"); return; }
+        window.location.href = data.url;
+      } else {
+        // Booking sans paiement
+        const res = await fetch(`/api/book/${shopSlug}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            firstName:    firstName.trim() || null,
+            lastName:     lastName.trim()  || null,
+            email:        email.trim(),
+            petName:      petName.trim()   || null,
+            service:      service.value,
+            startsAt:     selectedSlot,
+            duration:     service.duration,
+            notes:        null,
+            referralCode: refCode.current || undefined,
+          }),
+        });
+        if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }
+        setStep("done");
+      }
     } catch {
       setError("Erreur réseau. Réessayez.");
     } finally {
@@ -133,11 +187,14 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
           <p className="mt-2 text-base" style={{ color: "#8E8E93" }}>
             Un email de confirmation vous a été envoyé à {email}.
           </p>
+          <p className="mt-1 text-sm" style={{ color: "#AEAEB2" }}>
+            Vous pouvez modifier votre créneau depuis cet email si besoin.
+          </p>
         </div>
         {selectedSlot && (
           <div className="w-full rounded-2xl px-6 py-5 text-center" style={{ background: "#EEF0FF" }}>
             <p className="text-base font-semibold capitalize" style={{ color: "#5865F2" }}>
-              {new Date(selectedSlot).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+              {fmtDateLong(selectedSlot)}
             </p>
             <p className="text-4xl font-black mt-1" style={{ color: "#1C1C1E" }}>
               {fmtTime(selectedSlot)}
@@ -153,22 +210,32 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
   if (step === "service") {
     return (
       <div className="space-y-6">
-        <StepHeader stepNum={1} />
+        <StepHeader stepNum={1} steps={requiresPayment ? 4 : 3} />
         <h2 className="text-2xl font-black" style={{ color: "#1C1C1E" }}>Quelle prestation ?</h2>
+        <p className="text-sm" style={{ color: "#8E8E93" }}>chez {shopName}</p>
         <div className="grid grid-cols-2 gap-3">
-          {SERVICES.map(s => (
-            <button
-              key={s.value}
-              onClick={() => { setService(s); setStep("datetime"); }}
-              className="rounded-2xl p-5 text-left transition-all active:scale-95"
-              style={{ background: "#F8F9FA", border: "2px solid #E5E5EA" }}
-            >
-              <p className="text-base font-bold leading-tight" style={{ color: "#1C1C1E" }}>{s.label}</p>
-              <p className="text-sm mt-1" style={{ color: "#8E8E93" }}>
-                ~{s.duration >= 60 ? `${s.duration / 60}h` : `${s.duration} min`}
-              </p>
-            </button>
-          ))}
+          {SERVICES.map(s => {
+            const sp = bookingPrices?.find(p => p.service === s.value);
+            return (
+              <button
+                key={s.value}
+                onClick={() => { setService(s); setStep("datetime"); }}
+                className="rounded-2xl p-5 text-left transition-all active:scale-95"
+                style={{ background: "#F8F9FA", border: "2px solid #E5E5EA" }}
+              >
+                <p className="text-base font-bold leading-tight" style={{ color: "#1C1C1E" }}>{s.label}</p>
+                <p className="text-sm mt-1" style={{ color: "#8E8E93" }}>
+                  ~{s.duration >= 60 ? `${Math.round(s.duration / 60 * 10) / 10}h` : `${s.duration} min`}
+                </p>
+                {sp?.price_cents ? (
+                  <p className="text-sm font-bold mt-2" style={{ color: "#5865F2" }}>
+                    {(sp.price_cents / 100).toFixed(2).replace(".", ",")} €
+                    {sp.require_payment && <span className="ml-1 text-[10px] font-normal">· paiement en ligne</span>}
+                  </p>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
       </div>
     );
@@ -176,9 +243,16 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
 
   // ─── Étape 2 : Jour + Créneau ────────────────────────────────────────────────
   if (step === "datetime") {
+    const allSlotTimes: Array<{ iso: string; available: boolean }> = [];
+    const allIsos = new Set([...slots, ...occupied.map(o => o.starts_at)]);
+    allIsos.forEach(iso => {
+      allSlotTimes.push({ iso, available: slots.includes(iso) });
+    });
+    allSlotTimes.sort((a, b) => a.iso.localeCompare(b.iso));
+
     return (
       <div className="space-y-5">
-        <StepHeader stepNum={2} onBack={() => setStep("service")} />
+        <StepHeader stepNum={2} onBack={() => setStep("service")} steps={requiresPayment ? 4 : 3} />
         <h2 className="text-2xl font-black" style={{ color: "#1C1C1E" }}>Jour et créneau</h2>
 
         {/* Navigation semaine */}
@@ -241,30 +315,56 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
               </div>
             )}
 
-            {!loadingSlots && slots.length === 0 && (
+            {!loadingSlots && allSlotTimes.length === 0 && (
               <p className="text-center py-8 text-base" style={{ color: "#8E8E93" }}>
                 Aucun créneau ce jour-là. Choisissez une autre date.
               </p>
             )}
 
-            {!loadingSlots && slots.length > 0 && (
-              <div className="grid grid-cols-3 gap-3">
-                {slots.map(slot => {
-                  const sel = slot === selectedSlot;
-                  return (
-                    <button
-                      key={slot}
-                      onClick={() => setSelectedSlot(sel ? null : slot)}
-                      className="rounded-2xl py-4 text-lg font-black transition-all active:scale-95"
-                      style={sel
-                        ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
-                        : { background: "#F8F9FA", border: "2px solid #E5E5EA", color: "#1C1C1E" }}
-                    >
-                      {fmtTime(slot)}
-                    </button>
-                  );
-                })}
-              </div>
+            {!loadingSlots && allSlotTimes.length > 0 && (
+              <>
+                <div className="grid grid-cols-3 gap-3">
+                  {allSlotTimes.map(({ iso, available }) => {
+                    const sel = iso === selectedSlot;
+                    if (!available) {
+                      return (
+                        <div
+                          key={iso}
+                          className="rounded-2xl py-4 text-lg font-black text-center"
+                          style={{ background: "#F2F2F7", color: "#AEAEB2", border: "2px solid #F2F2F7" }}
+                          title="Créneau déjà pris"
+                        >
+                          {fmtTime(iso)}
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={iso}
+                        onClick={() => setSelectedSlot(sel ? null : iso)}
+                        className="rounded-2xl py-4 text-lg font-black transition-all active:scale-95"
+                        style={sel
+                          ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
+                          : { background: "#F8F9FA", border: "2px solid #E5E5EA", color: "#1C1C1E" }}
+                      >
+                        {fmtTime(iso)}
+                      </button>
+                    );
+                  })}
+                </div>
+                {(occupied.length > 0 || slots.length > 0) && (
+                  <div className="flex items-center gap-4 mt-3 justify-center">
+                    <div className="flex items-center gap-1.5">
+                      <div className="h-3 w-3 rounded-sm" style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }} />
+                      <span className="text-xs" style={{ color: "#AEAEB2" }}>Déjà pris</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="h-3 w-3 rounded-sm" style={{ background: "#F8F9FA", border: "1px solid #C7CCFF" }} />
+                      <span className="text-xs" style={{ color: "#AEAEB2" }}>Disponible</span>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -285,16 +385,10 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
   // ─── Étape 3 : Coordonnées ───────────────────────────────────────────────────
   return (
     <div className="space-y-5">
-      <StepHeader stepNum={3} onBack={() => setStep("datetime")} />
+      <StepHeader stepNum={3} onBack={() => setStep("datetime")} steps={requiresPayment ? 4 : 3} />
       <h2 className="text-2xl font-black" style={{ color: "#1C1C1E" }}>Vos coordonnées</h2>
 
-      {selectedSlot && (
-        <div className="rounded-2xl px-4 py-4" style={{ background: "#EEF0FF" }}>
-          <p className="text-sm font-semibold capitalize" style={{ color: "#5865F2" }}>
-            {service.label} · {new Date(selectedSlot).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} à {fmtTime(selectedSlot)}
-          </p>
-        </div>
-      )}
+      {selectedSlot && <SlotSummary slot={selectedSlot} service={service} />}
 
       <div className="space-y-3">
         {[
@@ -328,11 +422,19 @@ export function BookingView({ shopSlug, shopName: _shopName }: { shopSlug: strin
         className="w-full rounded-2xl py-5 text-lg font-black text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95"
         style={{ background: "#5865F2" }}
       >
-        {saving ? <Loader2 className="h-6 w-6 animate-spin" /> : "Confirmer le rendez-vous"}
+        {saving ? (
+          <Loader2 className="h-6 w-6 animate-spin" />
+        ) : requiresPayment ? (
+          <><Lock className="h-5 w-5" /> Payer {priceEuros} € et confirmer</>
+        ) : (
+          "Confirmer le rendez-vous"
+        )}
       </button>
 
       <p className="text-center text-sm" style={{ color: "#AEAEB2" }}>
-        Un email de confirmation vous sera envoyé automatiquement.
+        {requiresPayment
+          ? "Paiement sécurisé via Stripe. Vous recevrez un email de confirmation."
+          : "Un email de confirmation vous sera envoyé automatiquement."}
       </p>
     </div>
   );

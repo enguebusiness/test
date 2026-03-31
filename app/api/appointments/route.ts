@@ -112,16 +112,18 @@ export async function POST(request: NextRequest) {
   // Send confirmation email (non-blocking)
   const customerEmail = (data as any)?.customer?.email;
   if (customerEmail) {
-    const { data: shop } = await admin.from("shops").select("name, address").eq("id", shopId).single();
+    const { data: shop } = await admin.from("shops").select("name, address, slug").eq("id", shopId).single();
     sendAppointmentConfirmEmail({
-      to:           customerEmail,
-      firstName:    (data as any)?.customer?.first_name ?? "",
-      shopName:     (shop as any)?.name ?? "",
-      petName:      (data as any)?.pet?.name ?? null,
-      service:      service ?? null,
-      dateLabel:    `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
-      durationLabel: fmtDuration(startsAt, endsAt),
-      shopAddress:  (shop as any)?.address ?? null,
+      to:                customerEmail,
+      firstName:         (data as any)?.customer?.first_name ?? "",
+      shopName:          (shop as any)?.name ?? "",
+      petName:           (data as any)?.pet?.name ?? null,
+      service:           service ?? null,
+      dateLabel:         `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
+      durationLabel:     fmtDuration(startsAt, endsAt),
+      shopAddress:       (shop as any)?.address ?? null,
+      modificationToken: String((data as any)?.modification_token ?? ""),
+      shopSlug:          (shop as any)?.slug ?? "",
     }).catch(console.error);
   }
 

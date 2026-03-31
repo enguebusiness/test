@@ -12,17 +12,23 @@ export default async function BookingPage({ params }: PageProps) {
   const { shopSlug } = await params;
   const admin = getSupabaseAdminClient();
 
-  const { data: shop } = await admin
+  const { data: shop } = await (admin as any)
     .from("shops")
-    .select("name, shop_type, active")
+    .select("name, shop_type, active, stripe_publishable_key")
     .eq("slug", shopSlug)
     .single();
 
-  if (!shop || !(shop as any).active || (shop as any).shop_type !== "grooming") {
+  if (!shop || !shop.active || shop.shop_type !== "grooming") {
     notFound();
   }
 
-  const shopName: string = (shop as any).name;
+  // Tarifs par prestation (si configurés)
+  const { data: prices } = await (admin as any)
+    .from("booking_prices")
+    .select("service, price_cents, require_payment")
+    .eq("shop_id", shop.id ?? "");
+
+  const shopName: string = shop.name;
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-10"
@@ -45,7 +51,12 @@ export default async function BookingPage({ params }: PageProps) {
 
         {/* Card */}
         <div className="rounded-3xl p-6" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
-          <BookingView shopSlug={shopSlug} shopName={shopName} />
+          <BookingView
+            shopSlug={shopSlug}
+            shopName={shopName}
+            shopStripePublishableKey={shop.stripe_publishable_key ?? null}
+            bookingPrices={prices ?? []}
+          />
         </div>
 
         <div className="flex items-center justify-center gap-1.5">

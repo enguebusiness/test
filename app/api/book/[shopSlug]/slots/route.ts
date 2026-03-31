@@ -45,6 +45,8 @@ export async function GET(
   const SLOT_STEP  = 30; // minutes between slot starts
 
   const slots: string[] = [];
+  const occupied: Array<{ starts_at: string; ends_at: string }> = [];
+
   for (let startMin = OPEN_HOUR * 60; startMin + duration <= CLOSE_HOUR * 60; startMin += SLOT_STEP) {
     const slotStart = new Date(dayStart);
     slotStart.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
@@ -57,8 +59,12 @@ export async function GET(
     const busy = (existing ?? []).some(e =>
       new Date(e.starts_at) < slotEnd && new Date(e.ends_at) > slotStart
     );
-    if (!busy) slots.push(slotStart.toISOString());
+    if (busy) {
+      occupied.push({ starts_at: slotStart.toISOString(), ends_at: slotEnd.toISOString() });
+    } else {
+      slots.push(slotStart.toISOString());
+    }
   }
 
-  return NextResponse.json({ shopId: (shop as any).id, shopName: (shop as any).name, slots });
+  return NextResponse.json({ shopId: (shop as any).id, shopName: (shop as any).name, slots, occupied });
 }

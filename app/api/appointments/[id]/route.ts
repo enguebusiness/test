@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logAdminAction } from "@/lib/audit";
-import { sendReferralRewardEmail } from "@/lib/email/resend";
+import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail } from "@/lib/email/resend";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -121,6 +121,64 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
   }
 
+  // ─── Abonnement : si RDV terminé → décrémenter sessions + email rebook ──
+  if ((status === "completed" || status === "done") && data?.customer_id) {
+    (async () => {
+      try {
+        const subDb = getSupabaseAdminClient() as any;
+        const { data: sub } = await subDb
+          .from("customer_subscriptions")
+          .select("id, sessions_remaining, plan_id, stripe_subscription_id")
+          .eq("shop_id", shopId)
+          .eq("customer_id", data.customer_id as string)
+          .eq("status", "active")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (!sub) return;
+
+        // Décrémenter les sessions restantes
+        const newRemaining = Math.max(0, sub.sessions_remaining - 1);
+        await subDb
+          .from("customer_subscriptions")
+          .update({ sessions_remaining: newRemaining, last_rebook_email_at: new Date().toISOString() })
+          .eq("id", sub.id);
+
+        // Récupérer infos plan + boutique
+        const [planRes, shopRes] = await Promise.all([
+          sub.plan_id
+            ? subDb.from("subscription_plans").select("interval_weeks").eq("id", sub.plan_id).single()
+            : Promise.resolve({ data: null }),
+          subDb.from("shops").select("name, slug").eq("id", shopId).single(),
+        ]);
+
+        const intervalWeeks: number = planRes?.data?.interval_weeks ?? 6;
+        const shopName: string = shopRes?.data?.name ?? "";
+        const shopSlug: string = shopRes?.data?.slug ?? "";
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
+        const bookingUrl = `${appUrl}/book/${shopSlug}`;
+
+        const customerEmail = (data as any).customer?.email;
+        const firstName     = (data as any).customer?.first_name ?? "";
+        const petName       = (data as any).pet?.name ?? null;
+
+        if (customerEmail) {
+          sendSubscriptionRebookEmail({
+            to: customerEmail,
+            firstName,
+            shopName,
+            petName,
+            intervalWeeks,
+            bookingUrl,
+          }).catch(console.error);
+        }
+      } catch (e) {
+        console.error("[appointments PATCH] subscription rebook error:", e);
+      }
+    })();
+  }
+
   // ─── Parrainage : si RDV terminé et referral_code présent → récompense ───
   if ((status === "completed" || status === "done") && data) {
     const apptReferralCode = (data as any).referral_code as string | null;
@@ -158,20 +216,38 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             reward_sent_at:   new Date().toISOString(),
           });
 
-          // Récupérer le nom de la boutique
-          const { data: shopRow } = await admin2.from("shops").select("name").eq("id", shopId).single();
-          const shopName = (shopRow as any)?.name ?? "";
+          // Récupérer le nom de la boutique + récompenses configurées
+          const { data: shopRow } = await admin2
+            .from("shops")
+            .select("name, referral_referrer_reward, referral_referee_reward")
+            .eq("id", shopId).single();
+          const shopName             = (shopRow as any)?.name ?? "";
+          const referrerReward       = (shopRow as any)?.referral_referrer_reward ?? "la récompense convenue avec votre toiletteuse";
+          const refereeReward        = (shopRow as any)?.referral_referee_reward  ?? null;
 
           // Nom du nouveau client (celui qui vient d'être servi)
           const newClientFirst = (data as any).customer?.first_name ?? "une amie";
 
-          await sendReferralRewardEmail({
-            to:                 referrer.email,
-            firstName:          referrer.first_name ?? "",
+          // Email de récompense pour la marraine
+          sendReferralRewardEmail({
+            to:                referrer.email,
+            firstName:         referrer.first_name ?? "",
             shopName,
-            rewardDescription:  "la récompense convenue avec votre toiletteuse",
-            referredFirstName:  newClientFirst,
-          });
+            rewardDescription: referrerReward,
+            referredFirstName: newClientFirst,
+          }).catch(console.error);
+
+          // Email de bienvenue pour la filleule (si récompense configurée)
+          const filleuleEmail = (data as any).customer?.email;
+          if (filleuleEmail && refereeReward) {
+            sendReferralWelcomeEmail({
+              to:                filleuleEmail,
+              firstName:         newClientFirst,
+              shopName,
+              referrerFirstName: referrer.first_name ?? "une cliente",
+              rewardDescription: refereeReward,
+            }).catch(console.error);
+          }
         } catch (e) {
           console.error("[appointments PATCH] referral reward error:", e);
         }

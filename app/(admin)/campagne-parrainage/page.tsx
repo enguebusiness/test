@@ -31,7 +31,8 @@ export default function CampagneParrainagePage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [reward, setReward] = useState("1 séance offerte");
+  const [reward,        setReward]        = useState("1 séance offerte");
+  const [filleuleReward, setFilleuleReward] = useState("");
   const [minVisits, setMinVisits] = useState(3);
   const [onlyNew, setOnlyNew] = useState(true);
   const [showCodes, setShowCodes] = useState(false);
@@ -44,7 +45,11 @@ export default function CampagneParrainagePage() {
     setLoading(true);
     fetch("/api/admin/campagne-parrainage")
       .then((r) => r.json())
-      .then(setStats)
+      .then((data) => {
+        setStats(data);
+        if (data.referrerReward) setReward(data.referrerReward);
+        if (data.refereeReward)  setFilleuleReward(data.refereeReward);
+      })
       .finally(() => setLoading(false));
   };
 
@@ -58,7 +63,7 @@ export default function CampagneParrainagePage() {
       const res = await fetch("/api/admin/campagne-parrainage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rewardDescription: reward.trim(), minVisits, onlyNew }),
+        body: JSON.stringify({ rewardDescription: reward.trim(), filleuleReward: filleuleReward.trim() || null, minVisits, onlyNew }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
@@ -134,6 +139,22 @@ export default function CampagneParrainagePage() {
           />
           <p className="text-[11px]" style={{ color: T.textTer }}>
             Ce texte apparaît dans l'email d'invitation et dans l'email de récompense.
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textQ }}>
+            Récompense pour la filleule (optionnel)
+          </label>
+          <input
+            type="text"
+            value={filleuleReward}
+            onChange={(e) => setFilleuleReward(e.target.value)}
+            placeholder="ex : -10% sur la première séance, 1 soin offert…"
+            style={inputStyle}
+          />
+          <p className="text-[11px]" style={{ color: T.textTer }}>
+            Si renseigné, la nouvelle cliente reçoit aussi un email de bienvenue avec ce cadeau.
           </p>
         </div>
 

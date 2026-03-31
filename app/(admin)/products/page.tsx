@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useTransition, useRef } from "react";
-import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon } from "lucide-react";
+import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon, Send } from "lucide-react";
 
 interface Product {
   id: string;
@@ -236,6 +236,16 @@ export default function ProductsPage() {
   const [deletePending, startDeleteTransition] = useTransition();
   const [togglePending, startToggleTransition] = useTransition();
 
+  // Product promo campaign
+  const [promoProductIds, setPromoProductIds] = useState<string[]>([]);
+  const [promoSubject, setPromoSubject]        = useState("");
+  const [promoMessage, setPromoMessage]        = useState("");
+  const [promoMinVisits, setPromoMinVisits]    = useState(1);
+  const [promoSending, setPromoSending]        = useState(false);
+  const [promoResult, setPromoResult]          = useState<{ sent: number; errors: number } | null>(null);
+  const [promoError, setPromoError]            = useState<string | null>(null);
+  const [showPromo, setShowPromo]              = useState(false);
+
   useEffect(() => {
     fetch("/api/products")
       .then((r) => r.json())
@@ -258,6 +268,22 @@ export default function ProductsPage() {
       if (res.ok) setProducts((prev) => prev.filter((p) => p.id !== id));
       setConfirmDeleteId(null);
     });
+  };
+
+  const handleSendPromo = async () => {
+    if (!promoProductIds.length) { setPromoError("Sélectionnez au moins un produit."); return; }
+    setPromoSending(true); setPromoError(null); setPromoResult(null);
+    try {
+      const res = await fetch("/api/admin/product-promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productIds: promoProductIds, customSubject: promoSubject || null, customMessage: promoMessage || null, minVisits: promoMinVisits }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setPromoError(data.error ?? "Erreur"); return; }
+      setPromoResult(data);
+    } catch { setPromoError("Erreur réseau."); }
+    finally { setPromoSending(false); }
   };
 
   const handleToggle = (product: Product) => {
@@ -380,6 +406,107 @@ export default function ProductsPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* ── Promotion produit ── */}
+      {!loading && products.filter(p => p.active).length > 0 && (
+        <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
+          <button
+            onClick={() => setShowPromo(v => !v)}
+            className="flex w-full items-center justify-between px-5 py-4"
+            style={{ background: "#FFFFFF" }}
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+                <Send className="h-4 w-4" style={{ color: "#5865F2" }} />
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Campagne promotion produit</p>
+                <p className="text-xs" style={{ color: "#8E8E93" }}>Envoyez vos produits à vos clientes par email</p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold" style={{ color: "#5865F2" }}>{showPromo ? "Fermer" : "Lancer"}</span>
+          </button>
+
+          {showPromo && (
+            <div className="px-5 pb-5 space-y-4" style={{ borderTop: "1px solid #F2F2F7" }}>
+              <div className="pt-4">
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#AEAEB2" }}>
+                  Produits à mettre en avant
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {products.filter(p => p.active).map(p => {
+                    const sel = promoProductIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => setPromoProductIds(prev => sel ? prev.filter(id => id !== p.id) : [...prev, p.id])}
+                        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+                        style={sel
+                          ? { background: "#5865F2", color: "#FFFFFF" }
+                          : { background: "#F2F2F7", color: "#48484A" }}
+                      >
+                        {sel && <Check className="h-3 w-3" />}
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#AEAEB2" }}>
+                    Visites minimum
+                  </p>
+                  <div className="flex gap-1.5">
+                    {[1, 2, 3, 5].map(v => (
+                      <button key={v} onClick={() => setPromoMinVisits(v)}
+                        className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
+                        style={promoMinVisits === v ? { background: "#5865F2", color: "#fff" } : { background: "#F2F2F7", color: "#48484A" }}>
+                        {v}+
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <input type="text" value={promoSubject} onChange={e => setPromoSubject(e.target.value)}
+                  placeholder="Objet de l'email (optionnel)"
+                  className="w-full rounded-xl px-4 py-3 text-sm outline-none"
+                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }} />
+                <textarea value={promoMessage} onChange={e => setPromoMessage(e.target.value)}
+                  placeholder="Message personnalisé (optionnel)"
+                  rows={2}
+                  className="w-full rounded-xl px-4 py-3 text-sm outline-none resize-none"
+                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }} />
+              </div>
+
+              {promoError && (
+                <div className="flex items-center gap-2 text-sm" style={{ color: "#FF3B30" }}>
+                  <AlertCircle className="h-4 w-4 shrink-0" />{promoError}
+                </div>
+              )}
+              {promoResult && (
+                <div className="flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0", color: "#15803D" }}>
+                  <Check className="h-4 w-4 shrink-0" />
+                  {promoResult.sent} email{promoResult.sent > 1 ? "s" : ""} envoyé{promoResult.sent > 1 ? "s" : ""}
+                  {promoResult.errors > 0 && ` — ${promoResult.errors} erreur${promoResult.errors > 1 ? "s" : ""}`}
+                </div>
+              )}
+
+              <button
+                onClick={handleSendPromo}
+                disabled={promoSending || !promoProductIds.length}
+                className="flex items-center justify-center gap-2 w-full rounded-xl py-3 text-sm font-bold transition-all disabled:opacity-40"
+                style={{ background: "#5865F2", color: "#FFFFFF" }}
+              >
+                {promoSending ? "Envoi en cours…" : <><Send className="h-4 w-4" /> Envoyer la promotion</>}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

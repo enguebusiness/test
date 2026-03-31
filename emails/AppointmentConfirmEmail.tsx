@@ -8,6 +8,8 @@ interface AppointmentConfirmEmailProps {
   dateLabel: string;   // "Mardi 3 juin à 14h00"
   durationLabel: string; // "1h00"
   shopAddress?: string | null;
+  modificationToken?: string;
+  shopSlug?: string;
 }
 
 const SERVICES: Record<string, string> = {
@@ -21,7 +23,12 @@ const SERVICES: Record<string, string> = {
 
 export function AppointmentConfirmEmail({
   firstName, shopName, petName, service, dateLabel, durationLabel, shopAddress,
+  modificationToken, shopSlug,
 }: AppointmentConfirmEmailProps) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
+  const modifyUrl = (modificationToken && shopSlug)
+    ? `${appUrl}/book/${shopSlug}/modify/${modificationToken}`
+    : null;
   const serviceLabel = service ? (SERVICES[service] ?? service) : null;
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
 
@@ -68,9 +75,32 @@ export function AppointmentConfirmEmail({
               )}
             </div>
 
-            <Text style={{ fontSize: "14px", color: "#48484A", lineHeight: "22px", margin: "0 0 8px" }}>
-              Si vous souhaitez annuler ou modifier ce rendez-vous, contactez directement le salon.
-            </Text>
+            {modifyUrl ? (
+              <div style={{ marginTop: "8px" }}>
+                <a
+                  href={modifyUrl}
+                  style={{
+                    display: "inline-block",
+                    background: "#F2F2F7",
+                    color: "#5865F2",
+                    fontSize: "14px",
+                    fontWeight: "600",
+                    textDecoration: "none",
+                    borderRadius: "12px",
+                    padding: "12px 20px",
+                  }}
+                >
+                  ✏️ Modifier mon créneau
+                </a>
+                <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: "8px 0 0" }}>
+                  Ce lien est valable 48h avant le rendez-vous.
+                </Text>
+              </div>
+            ) : (
+              <Text style={{ fontSize: "14px", color: "#48484A", lineHeight: "22px", margin: "0 0 8px" }}>
+                Si vous souhaitez annuler ou modifier ce rendez-vous, contactez directement le salon.
+              </Text>
+            )}
           </Section>
 
           <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>

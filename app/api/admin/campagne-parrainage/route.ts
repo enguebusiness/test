@@ -25,6 +25,11 @@ export async function GET(_req: NextRequest) {
   const admin = getSupabaseAdminClient();
   const db = admin as any;
 
+  // Récompenses configurées
+  const { data: shopRow } = await (admin as any).from("shops")
+    .select("referral_referrer_reward, referral_referee_reward")
+    .eq("id", shopId).single();
+
   // Nombre de clients éligibles (3+ visites, opted_in)
   const { count: eligible } = await admin
     .from("customers")
@@ -56,6 +61,8 @@ export async function GET(_req: NextRequest) {
     eligible: eligible ?? 0,
     totalSent,
     totalConversions,
+    referrerReward: (shopRow as any)?.referral_referrer_reward ?? null,
+    refereeReward:  (shopRow as any)?.referral_referee_reward  ?? null,
     codes: (codes ?? []).map((c: any) => ({
       id: c.id,
       code: c.code,
@@ -77,9 +84,10 @@ export async function POST(request: NextRequest) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
 
-  const { rewardDescription, minVisits = 3, onlyNew = false } =
+  const { rewardDescription, filleuleReward, minVisits = 3, onlyNew = false } =
     await request.json() as {
       rewardDescription: string;
+      filleuleReward?: string | null;
       minVisits?: number;
       onlyNew?: boolean;
     };
@@ -90,6 +98,11 @@ export async function POST(request: NextRequest) {
 
   const admin = getSupabaseAdminClient();
   const db = admin as any;
+
+  // Persister la récompense filleule dans la boutique si fournie
+  if (filleuleReward !== undefined) {
+    await (admin as any).from("shops").update({ referral_referee_reward: filleuleReward || null }).eq("id", shopId);
+  }
 
   // Shop info
   const { data: shopRaw } = await admin.from("shops").select("name, slug").eq("id", shopId).single();

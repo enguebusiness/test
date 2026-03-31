@@ -616,6 +616,13 @@ function AppointmentModal({
   const [newPetBreed,     setNewPetBreed]    = useState("");
   const [newPetCoat,      setNewPetCoat]     = useState("");
 
+  // Product recommendations
+  interface ShopProduct { id: string; name: string; photo_url?: string | null; coat_types?: string[] }
+  const [allProducts,      setAllProducts]      = useState<ShopProduct[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>(
+    (appt as any)?.recommended_product_ids ?? []
+  );
+
   const [saving,  setSaving]  = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
@@ -647,6 +654,17 @@ function AppointmentModal({
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCust]);
+
+  // Load shop products when switching to "done" status
+  useEffect(() => {
+    if ((status === "done" || status === "completed") && allProducts.length === 0) {
+      fetch("/api/products")
+        .then(r => r.json())
+        .then((data: ShopProduct[]) => setAllProducts(data ?? []))
+        .catch(() => {});
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   const selectCustomer = (c: Customer) => {
     setSelectedCust(c);
@@ -723,6 +741,7 @@ function AppointmentModal({
           notes:    notes || null,
           status,
           addedBy,
+          recommendedProductIds: (status === "done" || status === "completed") ? selectedProductIds : undefined,
         }),
       });
       if (!res.ok) { setError((await res.json()).error ?? "Erreur"); return; }
@@ -1036,6 +1055,52 @@ function AppointmentModal({
               ))}
             </div>
           </div>
+
+          {/* Product recommendations — shown when status is done/completed */}
+          {(status === "done" || status === "completed") && allProducts.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}>
+                Produits à recommander (envoyés dans l&apos;email post-séance)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {allProducts
+                  .sort((a, b) => {
+                    // Prioritize products matching pet's coat_type
+                    const coatType = selectedPet?.coat_type;
+                    const aMatch = coatType && a.coat_types?.includes(coatType) ? -1 : 0;
+                    const bMatch = coatType && b.coat_types?.includes(coatType) ? -1 : 0;
+                    return aMatch - bMatch;
+                  })
+                  .map(p => {
+                    const sel = selectedProductIds.includes(p.id);
+                    const matches = selectedPet?.coat_type && p.coat_types?.includes(selectedPet.coat_type);
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => setSelectedProductIds(prev =>
+                          sel ? prev.filter(id => id !== p.id) : [...prev, p.id]
+                        )}
+                        className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+                        style={sel
+                          ? { background: "#5865F2", color: "#FFFFFF" }
+                          : matches
+                          ? { background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFF" }
+                          : { background: "#F2F2F7", color: "#48484A" }}
+                      >
+                        {sel && <Check className="h-3 w-3" />}
+                        {p.name}
+                        {matches && !sel && <span style={{ opacity: 0.6 }}> ✨</span>}
+                      </button>
+                    );
+                  })}
+              </div>
+              {selectedPet?.coat_type && (
+                <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
+                  ✨ = recommandé pour pelage {selectedPet.coat_type}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Notes */}
           <div>
