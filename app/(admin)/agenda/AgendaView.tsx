@@ -43,7 +43,7 @@ const STATUS_STYLE: Record<string, { border: string; bg: string; text: string; l
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Pet      { id: string; name: string; breed: string | null; coat_type: string | null }
+interface Pet      { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null }
 interface Customer { id: string; first_name: string | null; last_name: string | null; email: string }
 
 interface Appointment {
@@ -616,6 +616,7 @@ function AppointmentModal({
   const [newPetName,      setNewPetName]     = useState("");
   const [newPetBreed,     setNewPetBreed]    = useState("");
   const [newPetCoat,      setNewPetCoat]     = useState("");
+  const [newPetNotes,     setNewPetNotes]    = useState("");
 
   // Product recommendations
   interface ShopProduct { id: string; name: string; photo_url?: string | null; coat_types?: string[] }
@@ -754,7 +755,7 @@ function AppointmentModal({
         const pr = await fetch("/api/pets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ customerId: selectedCust.id, name: newPetName.trim(), breed: newPetBreed.trim(), coat_type: newPetCoat }),
+          body: JSON.stringify({ customerId: selectedCust.id, name: newPetName.trim(), breed: newPetBreed.trim(), coat_type: newPetCoat, notes: newPetNotes.trim() || null }),
         });
         if (pr.ok) { const p = await pr.json(); petId = p.id; }
       }
@@ -1010,7 +1011,7 @@ function AppointmentModal({
                     />
                     {showNewPetInput && (
                       <button
-                        onClick={() => { setShowNewPetInput(false); setNewPetName(""); setNewPetBreed(""); setNewPetCoat(""); }}
+                        onClick={() => { setShowNewPetInput(false); setNewPetName(""); setNewPetBreed(""); setNewPetCoat(""); setNewPetNotes(""); }}
                         className="rounded-xl p-2.5"
                         style={{ background: "#F2F2F7", color: "#8E8E93" }}
                       >
@@ -1060,36 +1061,79 @@ function AppointmentModal({
                       </button>
                     ))}
                   </div>
+                  {/* Consignes particulières */}
+                  <textarea
+                    value={newPetNotes}
+                    onChange={e => setNewPetNotes(e.target.value)}
+                    placeholder="Consignes particulières (sensible aux pattes, ne pas sécher la tête…)"
+                    rows={2}
+                    className="w-full rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none"
+                    style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+                  />
                 </div>
               ) : (
-                <div className="flex gap-2 flex-wrap">
-                  {pets.map(p => {
-                    const isSelected = selectedPets.some(sp => sp.id === p.id);
+                <div className="space-y-2">
+                  <div className="flex gap-2 flex-wrap">
+                    {pets.map(p => {
+                      const isSelected = selectedPets.some(sp => sp.id === p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          onClick={() => {
+                            if (mode === "edit") {
+                              setSelectedPets(prev => prev[0]?.id === p.id ? [] : [p]);
+                            } else {
+                              setSelectedPets(prev =>
+                                prev.some(sp => sp.id === p.id)
+                                  ? prev.filter(sp => sp.id !== p.id)
+                                  : [...prev, p]
+                              );
+                            }
+                          }}
+                          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all"
+                          style={isSelected
+                            ? { background: "#5865F2", color: "#FFFFFF" }
+                            : { background: "#F2F2F7", color: "#48484A" }}
+                        >
+                          🐾 {p.name}{p.breed ? ` · ${p.breed}` : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Mini-fiche chien — visible quand 1 chien sélectionné */}
+                  {selectedPets.length === 1 && (() => {
+                    const pet = selectedPets[0];
+                    const COAT_NEEDS: Record<string, string[]> = {
+                      court:      ["Odeurs / peaux sensibles"],
+                      long:       ["Nœuds / emmêlements", "Oreilles"],
+                      frisé:      ["Nœuds serrés", "Oreilles"],
+                      fil_de_fer: ["Nœuds", "Pelage dur"],
+                    };
+                    const needs = pet.coat_type ? (COAT_NEEDS[pet.coat_type] ?? []) : [];
+                    if (!pet.notes && !pet.coat_type && needs.length === 0) return null;
                     return (
-                      <button
-                        key={p.id}
-                        onClick={() => {
-                          if (mode === "edit") {
-                            // Edit mode : sélection unique
-                            setSelectedPets(prev => prev[0]?.id === p.id ? [] : [p]);
-                          } else {
-                            // New mode : multi-sélection
-                            setSelectedPets(prev =>
-                              prev.some(sp => sp.id === p.id)
-                                ? prev.filter(sp => sp.id !== p.id)
-                                : [...prev, p]
-                            );
-                          }
-                        }}
-                        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all"
-                        style={isSelected
-                          ? { background: "#5865F2", color: "#FFFFFF" }
-                          : { background: "#F2F2F7", color: "#48484A" }}
-                      >
-                        🐾 {p.name}{p.breed ? ` · ${p.breed}` : ""}
-                      </button>
+                      <div className="rounded-xl px-3 py-2.5 space-y-1.5" style={{ background: "#F2F2F7" }}>
+                        {(pet.coat_type || needs.length > 0) && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {pet.coat_type && (
+                              <span className="text-[10px] font-semibold rounded-full px-2 py-0.5" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                                {COAT_TYPES.find(c => c.value === pet.coat_type)?.label ?? pet.coat_type}
+                              </span>
+                            )}
+                            {needs.map(n => (
+                              <span key={n} className="text-[10px] font-semibold rounded-full px-2 py-0.5" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+                                {n}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {pet.notes && (
+                          <p className="text-xs" style={{ color: "#48484A" }}>📝 {pet.notes}</p>
+                        )}
+                      </div>
                     );
-                  })}
+                  })()}
                 </div>
               )}
             </div>
