@@ -18,7 +18,7 @@ export async function GET(
     .eq("slug", shopSlug)
     .single();
 
-  if (!shop || !(shop as any).active || (shop as any).shop_type !== "grooming") {
+  if (!shop || !(shop as any).active) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
 

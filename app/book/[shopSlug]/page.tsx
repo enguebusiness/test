@@ -14,11 +14,11 @@ export default async function BookingPage({ params }: PageProps) {
 
   const { data: shop } = await (admin as any)
     .from("shops")
-    .select("name, shop_type, active, stripe_publishable_key")
+    .select("id, name, shop_type, active, stripe_publishable_key")
     .eq("slug", shopSlug)
     .single();
 
-  if (!shop || !shop.active || shop.shop_type !== "grooming") {
+  if (!shop || !shop.active) {
     notFound();
   }
 

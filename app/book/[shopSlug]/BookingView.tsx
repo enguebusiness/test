@@ -101,6 +101,7 @@ export function BookingView({
   const [firstName, setFirstName] = useState("");
   const [lastName,  setLastName]  = useState("");
   const [email,     setEmail]     = useState("");
+  const [phone,     setPhone]     = useState("");
   const [petName,   setPetName]   = useState("");
   const [saving,    setSaving]    = useState(false);
   const [error,     setError]     = useState<string | null>(null);
@@ -138,6 +139,7 @@ export function BookingView({
             firstName:    firstName.trim() || null,
             lastName:     lastName.trim()  || null,
             email:        email.trim(),
+            phone:        phone.trim()     || null,
             petName:      petName.trim()   || null,
             service:      service.value,
             startsAt:     selectedSlot,
@@ -157,6 +159,7 @@ export function BookingView({
             firstName:    firstName.trim() || null,
             lastName:     lastName.trim()  || null,
             email:        email.trim(),
+            phone:        phone.trim()     || null,
             petName:      petName.trim()   || null,
             service:      service.value,
             startsAt:     selectedSlot,
@@ -321,51 +324,67 @@ export function BookingView({
               </p>
             )}
 
-            {!loadingSlots && allSlotTimes.length > 0 && (
-              <>
-                <div className="grid grid-cols-3 gap-3">
-                  {allSlotTimes.map(({ iso, available }) => {
-                    const sel = iso === selectedSlot;
-                    if (!available) {
-                      return (
-                        <div
-                          key={iso}
-                          className="rounded-2xl py-4 text-lg font-black text-center"
-                          style={{ background: "#F2F2F7", color: "#AEAEB2", border: "2px solid #F2F2F7" }}
-                          title="Créneau déjà pris"
-                        >
-                          {fmtTime(iso)}
-                        </div>
-                      );
-                    }
-                    return (
-                      <button
-                        key={iso}
-                        onClick={() => setSelectedSlot(sel ? null : iso)}
-                        className="rounded-2xl py-4 text-lg font-black transition-all active:scale-95"
-                        style={sel
-                          ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
-                          : { background: "#F8F9FA", border: "2px solid #E5E5EA", color: "#1C1C1E" }}
-                      >
-                        {fmtTime(iso)}
-                      </button>
-                    );
-                  })}
-                </div>
-                {(occupied.length > 0 || slots.length > 0) && (
-                  <div className="flex items-center gap-4 mt-3 justify-center">
+            {!loadingSlots && allSlotTimes.length > 0 && (() => {
+              // Group by hour
+              const byHour: Record<number, typeof allSlotTimes> = {};
+              for (const s of allSlotTimes) {
+                const h = new Date(s.iso).getHours();
+                if (!byHour[h]) byHour[h] = [];
+                byHour[h].push(s);
+              }
+              const hours = Object.keys(byHour).map(Number).sort((a, b) => a - b);
+              return (
+                <div className="space-y-3">
+                  {hours.map(h => (
+                    <div key={h} className="flex gap-3 items-start">
+                      <div className="w-10 shrink-0 pt-3 text-right">
+                        <span className="text-[11px] font-bold" style={{ color: "#C7C7CC" }}>{String(h).padStart(2, "0")}h</span>
+                      </div>
+                      <div className="flex-1 flex flex-wrap gap-2">
+                        {byHour[h].map(({ iso, available }) => {
+                          const sel = iso === selectedSlot;
+                          const mins = String(new Date(iso).getMinutes()).padStart(2, "0");
+                          if (!available) {
+                            return (
+                              <div
+                                key={iso}
+                                className="rounded-xl px-4 py-2.5 text-sm font-bold"
+                                style={{ background: "#F2F2F7", color: "#C7C7CC" }}
+                                title="Créneau déjà pris"
+                              >
+                                {String(h).padStart(2, "0")}:{mins}
+                              </div>
+                            );
+                          }
+                          return (
+                            <button
+                              key={iso}
+                              onClick={() => setSelectedSlot(sel ? null : iso)}
+                              className="rounded-xl px-4 py-2.5 text-sm font-bold transition-all active:scale-95"
+                              style={sel
+                                ? { background: "#5865F2", color: "#FFFFFF" }
+                                : { background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7CCFF" }}
+                            >
+                              {String(h).padStart(2, "0")}:{mins}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-4 mt-1 pl-13 justify-end">
                     <div className="flex items-center gap-1.5">
-                      <div className="h-3 w-3 rounded-sm" style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }} />
-                      <span className="text-xs" style={{ color: "#AEAEB2" }}>Déjà pris</span>
+                      <div className="h-3 w-3 rounded-md" style={{ background: "#F2F2F7" }} />
+                      <span className="text-xs" style={{ color: "#AEAEB2" }}>Pris</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <div className="h-3 w-3 rounded-sm" style={{ background: "#F8F9FA", border: "1px solid #C7CCFF" }} />
-                      <span className="text-xs" style={{ color: "#AEAEB2" }}>Disponible</span>
+                      <div className="h-3 w-3 rounded-md" style={{ background: "#EEF0FF", border: "1px solid #C7CCFF" }} />
+                      <span className="text-xs" style={{ color: "#AEAEB2" }}>Libre</span>
                     </div>
                   </div>
-                )}
-              </>
-            )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -395,6 +414,7 @@ export function BookingView({
           { value: firstName, setter: setFirstName, placeholder: "Prénom",       type: "text"  },
           { value: lastName,  setter: setLastName,  placeholder: "Nom",           type: "text"  },
           { value: email,     setter: setEmail,     placeholder: "Email *",       type: "email" },
+          { value: phone,     setter: setPhone,     placeholder: "Téléphone",     type: "tel"   },
           { value: petName,   setter: setPetName,   placeholder: "Nom du chien",  type: "text"  },
         ].map(({ value, setter, placeholder, type }) => (
           <input

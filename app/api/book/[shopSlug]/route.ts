@@ -36,12 +36,12 @@ export async function POST(
     .eq("slug", shopSlug)
     .single();
 
-  if (!shop || !(shop as any).active || (shop as any).shop_type !== "grooming") {
+  if (!shop || !(shop as any).active) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
 
   const body = await request.json();
-  const { firstName, lastName, email, petName, service, startsAt, duration = 60, notes, referralCode } = body;
+  const { firstName, lastName, email, phone, petName, service, startsAt, duration = 60, notes, referralCode } = body;
 
   if (!email || !startsAt) {
     return NextResponse.json({ error: "email et startsAt requis" }, { status: 400 });
@@ -67,7 +67,7 @@ export async function POST(
   const { data: customer } = await admin
     .from("customers")
     .upsert(
-      { shop_id: shopId, email: email.toLowerCase().trim(), first_name: firstName?.trim() || null, last_name: lastName?.trim() || null },
+      { shop_id: shopId, email: email.toLowerCase().trim(), first_name: firstName?.trim() || null, last_name: lastName?.trim() || null, phone: phone?.trim() || null },
       { onConflict: "shop_id,email", ignoreDuplicates: false }
     )
     .select("id, first_name")

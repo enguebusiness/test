@@ -604,6 +604,7 @@ function AppointmentModal({
   const [newClientFirstName,  setNewClientFirstName]  = useState("");
   const [newClientLastName,   setNewClientLastName]   = useState("");
   const [newClientEmail,      setNewClientEmail]      = useState("");
+  const [newClientPhone,      setNewClientPhone]      = useState("");
   const [creatingClient,      setCreatingClient]      = useState(false);
 
   // Pet
@@ -681,7 +682,7 @@ function AppointmentModal({
       const res = await fetch("/api/customers/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName: newClientFirstName.trim(), lastName: newClientLastName.trim(), email: newClientEmail.trim(), marketingAccepted: true }),
+        body: JSON.stringify({ firstName: newClientFirstName.trim(), lastName: newClientLastName.trim(), email: newClientEmail.trim(), phone: newClientPhone.trim() || null, marketingAccepted: true }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur création client"); return; }
@@ -889,8 +890,16 @@ function AppointmentModal({
                   type="email"
                   value={newClientEmail}
                   onChange={e => setNewClientEmail(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && handleCreateClient()}
                   placeholder="Email *"
+                  className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
+                  style={{ background: "#FFFFFF", color: "#1C1C1E", border: "1px solid #E5E5EA" }}
+                />
+                <input
+                  type="tel"
+                  value={newClientPhone}
+                  onChange={e => setNewClientPhone(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleCreateClient()}
+                  placeholder="Téléphone"
                   className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
                   style={{ background: "#FFFFFF", color: "#1C1C1E", border: "1px solid #E5E5EA" }}
                 />

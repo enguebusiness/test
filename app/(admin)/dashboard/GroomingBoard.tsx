@@ -21,7 +21,7 @@ interface Appointment {
   notes: string | null;
   session_photo_url: string | null;
   recommended_product_ids: string[];
-  customer: { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number } | null;
+  customer: { id: string; first_name: string | null; last_name: string | null; email: string; phone: string | null; visit_count: number } | null;
   pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null } | null;
 }
 
@@ -402,7 +402,7 @@ function DetailPanel({
             <p className="text-[12px] font-semibold mb-2" style={{ color: "#1A7F3C" }}>
               {appt.pet?.name ?? "Le chien"} est prêt — prévenez {appt.customer.first_name ?? "le client"}
             </p>
-            <a href={`tel:`}
+            <a href={`tel:${appt.customer.phone ?? ""}`}
               className="flex items-center gap-2 rounded-xl px-4 py-2.5 font-bold text-[13px] text-white"
               style={{ background: "#34C759" }}>
               <Phone className="h-4 w-4" />

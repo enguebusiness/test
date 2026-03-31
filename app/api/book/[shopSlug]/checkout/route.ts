@@ -33,7 +33,7 @@ export async function POST(
     .eq("slug", shopSlug)
     .single();
 
-  if (!shop?.active || shop.shop_type !== "grooming") {
+  if (!shop?.active) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
   if (!shop.stripe_secret_key) {
