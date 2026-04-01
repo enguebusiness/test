@@ -244,6 +244,8 @@ export async function sendPostSessionEmail(params: {
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
+  referralUrl?: string | null;
+  referralRewardDescription?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject

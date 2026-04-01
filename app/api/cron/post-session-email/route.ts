@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       post_session_delay_hours,
       post_session_subject,
       post_session_message,
-      shops!inner(id, name, shop_type, active)
+      shops!inner(id, name, shop_type, active, slug, referral_enabled, referral_referrer_reward)
     `)
     .eq("post_session_enabled", true)
     .eq("shops.shop_type", "grooming")
@@ -38,9 +38,11 @@ export async function GET(request: NextRequest) {
 
   const now = Date.now();
 
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
+
   for (const config of configs) {
     const c = config as any;
-    const shop = c.shops as { id: string; name: string };
+    const shop = c.shops as { id: string; name: string; slug: string; referral_enabled: boolean; referral_referrer_reward: string | null };
     const delayMs = (c.post_session_delay_hours ?? 20) * 3_600_000;
 
     // RDV terminés il y a au moins delay_hours (fenêtre ±1h pour éviter les manqués)
@@ -109,6 +111,32 @@ export async function GET(request: NextRequest) {
         }));
       }
 
+      // ── Lien de parrainage ──────────────────────────────────────────────
+      let referralUrl: string | null = null;
+      if (shop.referral_enabled && shop.referral_referrer_reward) {
+        const db = admin as any;
+        let { data: refCode } = await db
+          .from("referral_codes")
+          .select("code")
+          .eq("shop_id", c.shop_id)
+          .eq("customer_id", customer.id)
+          .maybeSingle();
+        if (!refCode) {
+          const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+          let code = "";
+          for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+          const { data: inserted } = await db.from("referral_codes").insert({
+            shop_id: c.shop_id,
+            customer_id: customer.id,
+            code,
+          }).select("code").single();
+          refCode = inserted;
+        }
+        if (refCode?.code) {
+          referralUrl = `${appUrl}/book/${shop.slug}?ref=${refCode.code}`;
+        }
+      }
+
       try {
         // Construire le texte personnalisé pour {recommendations}
         // Croise race + pelage + description produit pour éviter le générique
@@ -133,14 +161,16 @@ export async function GET(request: NextRequest) {
           : null;
 
         await sendPostSessionEmail({
-          to:                  customer.email,
-          firstName:           customer.first_name ?? "",
-          shopName:            shop.name,
-          petName:             pet?.name ?? null,
-          sessionPhotoUrl:     (appt as any).session_photo_url ?? null,
+          to:                       customer.email,
+          firstName:                customer.first_name ?? "",
+          shopName:                 shop.name,
+          petName:                  pet?.name ?? null,
+          sessionPhotoUrl:          (appt as any).session_photo_url ?? null,
           recommendedProducts,
-          customSubject:       c.post_session_subject ?? null,
+          customSubject:            c.post_session_subject ?? null,
           customMessage,
+          referralUrl,
+          referralRewardDescription: shop.referral_referrer_reward ?? null,
         });
 
         // Marquer comme envoyé

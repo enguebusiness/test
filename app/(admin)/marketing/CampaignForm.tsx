@@ -39,6 +39,7 @@ interface CampaignFormProps {
   totalAudience: number;
   segments?: Segment[];
   customers?: Customer[];
+  defaultSegmentId?: string;
 }
 
 type Channel = "email" | "push" | "both";
@@ -384,6 +385,7 @@ export function CampaignForm({
   totalAudience,
   segments = [],
   customers = [],
+  defaultSegmentId,
 }: CampaignFormProps) {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -391,7 +393,9 @@ export function CampaignForm({
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
   const [filterParent, setFilterParent] = useState<string | null>(null);
   const [filterChild, setFilterChild] = useState<string | null>(null);
-  const [selectedSegment, setSelectedSegment] = useState<Segment | null>(null);
+  const [selectedSegment, setSelectedSegment] = useState<Segment | null>(
+    () => segments.find((s) => s.id === defaultSegmentId) ?? null
+  );
   const [selectedCustomerIds, setSelectedCustomerIds] = useState<Set<string>>(new Set());
   const [channel, setChannel] = useState<Channel>("email");
   const [audiencePreview, setAudiencePreview] = useState<number | null>(null);

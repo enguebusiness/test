@@ -9,7 +9,7 @@ import { rateLimitRegister } from "@/lib/rate-limit";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { firstName, lastName, email, phone, marketingAccepted = false, birthMonthDay } = body;
+    const { firstName, lastName, email, phone, phoneNormalized, smsOptedIn = false, marketingAccepted = false, birthMonthDay } = body;
 
     if (!email) {
       return NextResponse.json({ error: "Email requis" }, { status: 400 });
@@ -54,7 +54,9 @@ export async function POST(request: NextRequest) {
           first_name: firstName?.trim() || null,
           last_name: lastName?.trim() || null,
           phone: phone?.trim() || null,
+          phone_normalized: phoneNormalized ?? null,
           marketing_accepted: marketingAccepted,
+          ...(smsOptedIn && phoneNormalized ? { sms_opted_in: true, sms_opted_in_at: new Date().toISOString() } : {}),
           // opted_in set immediately when seller confirms verbal consent — never downgraded here
           ...(marketingAccepted ? { opted_in: true } : {}),
           ...(birthMonthDay && /^\d{2}-\d{2}$/.test(birthMonthDay) ? { birth_month_day: birthMonthDay } : {}),

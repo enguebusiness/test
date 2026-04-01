@@ -22,7 +22,18 @@ function fmtDateLong(iso: string) {
   return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 }
 
-type Step = "service" | "datetime" | "info" | "done";
+type Step = "service" | "datetime" | "lookup" | "info" | "done";
+
+interface LookupResult {
+  found: true;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  phone: string | null;
+  petName: string | null;
+  maskedEmail: string;
+  maskedPhone: string | null;
+}
 
 function StepHeader({ stepNum, onBack, steps = 3 }: { stepNum: number; onBack?: () => void; steps?: number }) {
   return (
@@ -106,6 +117,11 @@ export function BookingView({
   const [saving,    setSaving]    = useState(false);
   const [error,     setError]     = useState<string | null>(null);
 
+  // Lookup "retour client"
+  const [lookupInput,   setLookupInput]   = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupResult,  setLookupResult]  = useState<LookupResult | null>(null);
+
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   // Determine if current service requires payment
@@ -124,6 +140,37 @@ export function BookingView({
       .then(d => { setSlots(d.slots ?? []); setOccupied(d.occupied ?? []); })
       .finally(() => setLoadingSlots(false));
   }, [selectedDate, service.duration, shopSlug]);
+
+  const handleLookup = async () => {
+    const q = lookupInput.trim();
+    if (!q) return;
+    setLookupLoading(true);
+    setLookupResult(null);
+    try {
+      const param = q.includes("@") ? `email=${encodeURIComponent(q)}` : `phone=${encodeURIComponent(q)}`;
+      const res = await fetch(`/api/book/${shopSlug}/lookup?${param}`);
+      const data = await res.json();
+      if (data.found) {
+        setLookupResult(data as LookupResult);
+      } else {
+        // Rien trouvé → passer directement au formulaire
+        setStep("info");
+      }
+    } catch {
+      setStep("info");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const confirmLookup = (result: LookupResult) => {
+    setFirstName(result.firstName ?? "");
+    setLastName(result.lastName ?? "");
+    setEmail(result.email);
+    setPhone(result.phone ?? "");
+    setPetName(result.petName ?? "");
+    setStep("info");
+  };
 
   const handleBook = async () => {
     if (!email.trim() || !selectedSlot) return;
@@ -390,7 +437,7 @@ export function BookingView({
 
         {selectedSlot && (
           <button
-            onClick={() => setStep("info")}
+            onClick={() => setStep("lookup")}
             className="w-full rounded-2xl py-5 text-lg font-black text-white transition-all active:scale-95"
             style={{ background: "#5865F2" }}
           >
@@ -401,10 +448,91 @@ export function BookingView({
     );
   }
 
+  // ─── Étape 2.5 : Lookup retour client ───────────────────────────────────────
+  if (step === "lookup") {
+    return (
+      <div className="space-y-5">
+        <StepHeader stepNum={3} onBack={() => setStep("datetime")} steps={requiresPayment ? 4 : 3} />
+        <h2 className="text-2xl font-black" style={{ color: "#1C1C1E" }}>Déjà client(e) ?</h2>
+        <p className="text-sm" style={{ color: "#8E8E93" }}>
+          Retrouvez vos infos automatiquement en saisissant votre email ou téléphone.
+        </p>
+
+        {selectedSlot && <SlotSummary slot={selectedSlot} service={service} />}
+
+        {!lookupResult && (
+          <>
+            <input
+              type="text"
+              value={lookupInput}
+              onChange={e => setLookupInput(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleLookup()}
+              placeholder="Email ou téléphone"
+              autoFocus
+              className="w-full rounded-2xl px-5 py-4 text-base outline-none placeholder:text-[#AEAEB2]"
+              style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+            />
+            <button
+              onClick={handleLookup}
+              disabled={lookupLoading || !lookupInput.trim()}
+              className="w-full rounded-2xl py-5 text-lg font-black text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95"
+              style={{ background: "#5865F2" }}
+            >
+              {lookupLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : "Retrouver mes infos →"}
+            </button>
+          </>
+        )}
+
+        {lookupResult && (
+          <div className="space-y-4">
+            <div className="rounded-2xl px-5 py-5 space-y-1" style={{ background: "#F0FDF4", border: "1px solid #BBF7D0" }}>
+              <p className="text-base font-black" style={{ color: "#1C1C1E" }}>
+                Bonjour {lookupResult.firstName ?? "vous"} 👋
+              </p>
+              {lookupResult.maskedEmail && (
+                <p className="text-sm" style={{ color: "#48484A" }}>{lookupResult.maskedEmail}</p>
+              )}
+              {lookupResult.maskedPhone && (
+                <p className="text-sm" style={{ color: "#48484A" }}>{lookupResult.maskedPhone}</p>
+              )}
+              {lookupResult.petName && (
+                <p className="text-sm" style={{ color: "#48484A" }}>🐾 {lookupResult.petName}</p>
+              )}
+            </div>
+            <button
+              onClick={() => confirmLookup(lookupResult)}
+              className="w-full rounded-2xl py-5 text-lg font-black text-white transition-all active:scale-95"
+              style={{ background: "#5865F2" }}
+            >
+              Oui, c&apos;est moi →
+            </button>
+            <button
+              onClick={() => { setLookupResult(null); setLookupInput(""); setStep("info"); }}
+              className="w-full rounded-2xl py-4 text-base font-semibold transition-all active:scale-95"
+              style={{ background: "#F2F2F7", color: "#48484A" }}
+            >
+              Ce n&apos;est pas moi
+            </button>
+          </div>
+        )}
+
+        {!lookupResult && (
+          <button
+            onClick={() => setStep("info")}
+            className="w-full text-sm font-semibold py-2 transition-all active:scale-95"
+            style={{ color: "#AEAEB2" }}
+          >
+            Passer cette étape →
+          </button>
+        )}
+      </div>
+    );
+  }
+
   // ─── Étape 3 : Coordonnées ───────────────────────────────────────────────────
   return (
     <div className="space-y-5">
-      <StepHeader stepNum={3} onBack={() => setStep("datetime")} steps={requiresPayment ? 4 : 3} />
+      <StepHeader stepNum={3} onBack={() => setStep("lookup")} steps={requiresPayment ? 4 : 3} />
       <h2 className="text-2xl font-black" style={{ color: "#1C1C1E" }}>Vos coordonnées</h2>
 
       {selectedSlot && <SlotSummary slot={selectedSlot} service={service} />}

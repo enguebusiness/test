@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays, Pencil } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays, Pencil, ChevronDown, ChevronUp } from "lucide-react";
 import Link from "next/link";
-import { cn, formatCustomerName, customerInitial } from "@/lib/utils";
+import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -55,16 +55,6 @@ interface CustomerSummary {
   activeWheelPrize?: WheelPrize | null;
 }
 
-const VALUE_TIER_MAP = [
-  { min: 3.5, label: "Diamant", color: "#005DB2", bg: "#E5F0FC", border: "#A8CBF0" },
-  { min: 2.5, label: "Or",      color: "#92610A", bg: "#FFF9E6", border: "#FDE68A" },
-  { min: 1.5, label: "Argent",  color: "#6E6E73", bg: "#F2F2F7", border: "#C7C7CC" },
-  { min: 0,   label: "Bronze",  color: "#A0522D", bg: "#FEF3E8", border: "#F3C99A" },
-] as const;
-
-function getValueTier(score: number) {
-  return VALUE_TIER_MAP.find((t) => score >= t.min) ?? VALUE_TIER_MAP[VALUE_TIER_MAP.length - 1];
-}
 
 interface Pet {
   id: string;
@@ -95,6 +85,14 @@ interface TodayAppointment {
   pet: { name: string; breed: string | null } | null;
 }
 
+function useSwipeDismiss(onDismiss: () => void) {
+  const startYRef = useRef(0);
+  return {
+    onTouchStart: (e: React.TouchEvent) => { startYRef.current = e.touches[0].clientY; },
+    onTouchMove: (e: React.TouchEvent) => { if (e.touches[0].clientY - startYRef.current > 80) onDismiss(); },
+  };
+}
+
 function NewPetModal({ customerId, onClose, onCreated }: {
   customerId: string;
   onClose: () => void;
@@ -105,6 +103,7 @@ function NewPetModal({ customerId, onClose, onCreated }: {
   const [notes, setNotes] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const swipe = useSwipeDismiss(onClose);
 
   const handleSubmit = () => {
     if (!name.trim()) { setError("Le nom est requis"); return; }
@@ -123,7 +122,7 @@ function NewPetModal({ customerId, onClose, onCreated }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} onClick={(e) => e.stopPropagation()} aria-modal="true" {...swipe}>
         <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
         <div className="flex items-center justify-between pt-1">
           <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>Ajouter un animal</h2>
@@ -191,6 +190,7 @@ function PetFormModal({ customerId, pet, onClose, onSaved }: {
   const [birthDate, setBirthDate] = useState(pet?.birth_date?.slice(0, 10) ?? "");
   const [saving,    setSaving]    = useState(false);
   const [error,     setError]     = useState<string | null>(null);
+  const swipe = useSwipeDismiss(onClose);
 
   const handleSave = async () => {
     if (!name.trim()) { setError("Le nom est requis"); return; }
@@ -222,7 +222,7 @@ function PetFormModal({ customerId, pet, onClose, onSaved }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-t-[32px] overflow-hidden" style={{ background: "#FFFFFF" }} onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-lg rounded-t-[32px] overflow-hidden" style={{ background: "#FFFFFF" }} onClick={(e) => e.stopPropagation()} aria-modal="true" {...swipe}>
         <div className="px-6 pt-6 pb-4 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>{pet ? "Modifier l'animal" : "Ajouter un animal"}</h2>
@@ -348,19 +348,23 @@ function parseTagTree(tags: string[]): TagTreeNode[] {
 
 const MONTHS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 
-function NewCustomerModal({ shopId, onClose, onCreated }: {
-  shopId: string; onClose: () => void; onCreated: (id: string) => void;
+function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName }: {
+  shopId: string; onClose: () => void; onCreated: (id: string) => void; initialFirstName?: string;
 }) {
-  const [firstName, setFirstName] = useState("");
+  const [firstName, setFirstName] = useState(initialFirstName ?? "");
   const [lastName, setLastName]   = useState("");
   const [email, setEmail]         = useState("");
   const [birthDay, setBirthDay]   = useState("");
   const [birthMonth, setBirthMonth] = useState("");
+  const [marketingAccepted, setMarketingAccepted] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const swipe = useSwipeDismiss(onClose);
 
   const handleSubmit = () => {
     if (!email) { setError("L'email est requis"); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Format d'email invalide"); return; }
+    if (!marketingAccepted) { setError("Le consentement est requis pour créer un compte"); return; }
     setError(null);
     const birthMonthDay = (birthDay && birthMonth)
       ? `${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`
@@ -385,6 +389,8 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
         className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10"
         style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
         onClick={(e) => e.stopPropagation()}
+        aria-modal="true"
+        {...swipe}
       >
         <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
         <div className="flex items-center justify-between pt-1">
@@ -440,6 +446,24 @@ function NewCustomerModal({ shopId, onClose, onCreated }: {
             </div>
           </div>
         </div>
+        {/* Consentement RGPD */}
+        <button
+          type="button"
+          onClick={() => setMarketingAccepted(!marketingAccepted)}
+          className="flex items-start gap-3 text-left w-full"
+        >
+          <div
+            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-all"
+            style={marketingAccepted
+              ? { background: "#5865F2", border: "2px solid #5865F2" }
+              : { background: "transparent", border: "2px solid #EBEBED" }}
+          >
+            {marketingAccepted && <Check className="h-3 w-3 text-white" />}
+          </div>
+          <p className="text-xs leading-relaxed" style={{ color: "#8E8E93" }}>
+            J'accepte de recevoir des communications de la boutique par email. Je peux me désabonner à tout moment.
+          </p>
+        </button>
         {error && <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}><AlertCircle className="h-4 w-4 shrink-0" />{error}</p>}
         <button
           onClick={handleSubmit} disabled={isPending}
@@ -484,6 +508,12 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   const [isPending, startTransition]                = useTransition();
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
 
+  // ── Undo, recent clients, spend toggle ───────────────────────────────────
+  const [undoVisitId, setUndoVisitId]     = useState<string | null>(null);
+  const [undoSecsLeft, setUndoSecsLeft]   = useState(0);
+  const [recentCustomers, setRecentCustomers] = useState<{ id: string; name: string; visitCount: number }[]>([]);
+  const [spendRangeVisible, setSpendRangeVisible] = useState(false);
+
   // ── Grooming mode ─────────────────────────────────────────────────────────
   const [pets, setPets]                             = useState<Pet[]>([]);
   const [selectedPetId, setSelectedPetId]           = useState<string | null>(null);
@@ -505,6 +535,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   const tabletQRRenewRef                       = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabletQRClaimedRef                     = useRef(false);
   const tabletQRMountedRef                     = useRef(true);
+  const tabletQRInitRef                        = useRef<() => void>(() => {});
   // Ref to avoid stale closure in QR polling without adding selectCustomer to effect deps
   const selectCustomerRef                      = useRef<(id: string) => void>(() => {});
 
@@ -552,6 +583,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
     tabletQRMountedRef.current = true;
 
     const init = async () => {
+      tabletQRInitRef.current = init;
       if (!tabletQRMountedRef.current) return;
       setTabletQRStatus("loading");
       setTabletQRUrl(null);
@@ -630,11 +662,12 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       const data = await res.json();
       if (!res.ok) { setVisitState({ status: "error", message: data.error ?? "Erreur" }); return; }
       if (data.requiresConfirmation) { setVisitState({ status: "requiresConfirmation", minutesAgo: data.minutesAgo ?? 0 }); return; }
-      if (navigator.vibrate) navigator.vibrate(200);
       const newVisitId  = data.visitId as string;
       const newCount    = data.visitCount as number;
       const newIsReward = data.isReward as boolean;
+      if (navigator.vibrate) navigator.vibrate(newIsReward ? [100, 60, 100, 60, 250] : 50);
       setSpendRange(null);
+      setSpendRangeVisible(false);
       setSelectedTags([]);
       setExpandedTagParent(null);
       setExpandedTagChild(null);
@@ -645,6 +678,24 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
         const petName = pets.find((p) => p.id === selectedPetId)?.name ?? null;
         setSuccessPetName(petName);
       }
+
+      // Sauvegarder dans les clientes récentes
+      try {
+        const recentKey = `recurrence_recent_${shopId}`;
+        const existing: { id: string; name: string; visitCount: number }[] = JSON.parse(sessionStorage.getItem(recentKey) ?? "[]");
+        const customerName = formatCustomerName(selectedSummary.customer);
+        const filtered = existing.filter(c => c.id !== selectedSummary.customer.id);
+        const next = [{ id: selectedSummary.customer.id, name: customerName, visitCount: newCount }, ...filtered].slice(0, 4);
+        sessionStorage.setItem(recentKey, JSON.stringify(next));
+        setRecentCustomers(next);
+      } catch { /* */ }
+
+      // Undo
+      setUndoVisitId(newVisitId);
+      setUndoSecsLeft(5);
+
+      // Event pour le compteur SellerNav
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("sellerVisitAdded"));
 
       if (tagTree.length > 0) {
         setVisitState({ status: "tagging", visitId: newVisitId, visitCount: newCount, isReward: newIsReward });
@@ -774,23 +825,35 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       .finally(() => setLoadingTodayAppts(false));
   }, [shopType]);
 
-  // Init badge depuis localStorage
+  // Init badge depuis localStorage + clientes récentes depuis sessionStorage
   useEffect(() => {
     try {
       const key = `recurrence_pending_tags_${shopId}`;
       const stored: PendingTagItem[] = JSON.parse(localStorage.getItem(key) ?? "[]");
       setPendingCount(Array.isArray(stored) ? stored.length : 0);
     } catch { /* */ }
+    try {
+      const recentKey = `recurrence_recent_${shopId}`;
+      const stored: { id: string; name: string; visitCount: number }[] = JSON.parse(sessionStorage.getItem(recentKey) ?? "[]");
+      setRecentCustomers(Array.isArray(stored) ? stored.slice(0, 4) : []);
+    } catch { /* */ }
   }, [shopId]);
 
-  // Fermer le profil 2.5s après une visite réussie (non-récompense, sans catégories)
+  // Countdown undo
+  useEffect(() => {
+    if (undoSecsLeft <= 0) return;
+    const t = setTimeout(() => setUndoSecsLeft(s => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [undoSecsLeft]);
+
+  // Fermer le profil 6s après une visite réussie (non-récompense, sans catégories)
   useEffect(() => {
     if (visitState.status === "success" && !visitState.isReward) {
       const t = setTimeout(() => {
         setSelectedSummary(null);
         setQuery("");
         setVisitState({ status: "idle" });
-      }, 2500);
+      }, 6000);
       return () => clearTimeout(t);
     }
   }, [visitState]);
@@ -837,12 +900,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
         <button
           onClick={() => { setVisitState({ status: "idle" }); selectCustomer(selectedSummary!.customer.id); }}
           className="mb-4 w-full max-w-xs rounded-full py-5 text-lg font-black text-white"
-          style={{ background: "linear-gradient(90deg, #22C55E, #16A34A)" }}
+          style={{ background: "#16A34A" }}
         >
-          APPLIQUER LA REMISE
+          Voir le bon →
         </button>
-        <button onClick={() => selectCustomer(selectedSummary!.customer.id)} className="text-sm underline underline-offset-4" style={{ color: "#B45309" }}>
-          Continuer sans appliquer
+        <button
+          onClick={() => { setVisitState({ status: "idle" }); setSelectedSummary(null); setQuery(""); }}
+          className="rounded-full px-6 py-3 text-sm font-semibold transition-all active:scale-95"
+          style={{ background: "rgba(146,97,10,0.12)", color: "#92610A", border: "1px solid rgba(146,97,10,0.2)" }}
+        >
+          Fermer
         </button>
       </div>
     );
@@ -860,7 +927,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           <div className="flex flex-col gap-4 min-[900px]:h-full">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                   Catégories d'article à définir
                 </p>
                 <p className="mt-0.5 text-sm min-[900px]:text-base font-semibold" style={{ color: "#1C1C1E" }}>
@@ -893,6 +960,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                           }
                         }}
                         className="rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-95"
+                        aria-label={hasChildren ? `${hasSel ? "Désélectionner" : "Sélectionner"} la catégorie ${parent}` : `${hasSel ? "Retirer" : "Ajouter"} ${parent}`}
+                        aria-pressed={hasSel}
                         style={hasSel
                           ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
                           : isExpanded
@@ -910,7 +979,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   const node = tagTree.find((n) => n.parent === expandedTagParent);
                   if (!node || node.children.length === 0) return null;
                   return (
-                    <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: "2px solid #5865F2" }}>
+                    <div className="flex flex-col gap-2 pl-3 pr-2 py-2 rounded-2xl" style={{ borderLeft: "2px solid #5865F2", background: "#F5F6FF" }}>
                       <div className="flex flex-wrap gap-2">
                         {node.children.map(({ name: child, grandchildren }) => {
                           const hasGc       = grandchildren.length > 0;
@@ -951,7 +1020,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                               return (
                                 <button key={gc}
                                   onClick={() => setSelectedTags((prev) => prev.includes(gcTag) ? prev.filter((t) => t !== gcTag) : [...prev, gcTag])}
-                                  className="rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95"
+                                  className="rounded-full px-3 py-2 text-xs font-semibold transition-all active:scale-95"
                                   style={active
                                     ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
                                     : { background: "transparent", color: "#48484A", border: "2px solid #E5E5EA" }}
@@ -977,14 +1046,14 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                 className="flex-1 rounded-full py-3.5 min-[900px]:py-4 text-sm min-[900px]:text-base font-semibold transition-all active:scale-95"
                 style={{ background: "#F2F2F7", color: "#8E8E93" }}
               >
-                Mettre en attente
+                Passer
               </button>
               <button
                 onClick={handleSaveTags}
                 className="flex-1 rounded-full py-3.5 min-[900px]:py-4 text-sm min-[900px]:text-base font-bold transition-all active:scale-95"
                 style={{ background: "#5865F2", color: "#FFFFFF" }}
               >
-                Valider
+                Enregistrer
               </button>
             </div>
           </div>
@@ -1031,9 +1100,14 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             </div>
           )}
           {showDropdown && searchResults.length === 0 && query.length >= 2 && !loadingSearch && (
-            <div className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl px-4 py-3 text-sm" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-              Aucun résultat — créer un(e) nouveau(elle) client(e) ?
-            </div>
+            <button
+              onMouseDown={() => { setShowDropdown(false); setShowNewCustomer(true); }}
+              className="absolute top-full left-0 z-40 mt-2 w-full rounded-2xl px-4 py-3 text-left text-sm flex items-center gap-2 transition-colors hover:bg-[#F8F9FA]"
+              style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#5865F2" }}
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Créer <strong>"{query}"</strong> comme nouveau(elle) client(e)</span>
+            </button>
           )}
         </div>
 
@@ -1047,20 +1121,46 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           )}
 
           {!selectedSummary && !loadingCustomer && (
-            <div className="flex min-h-[240px] flex-col items-center justify-center gap-5 text-center">
-              <div className="flex h-24 w-24 min-[900px]:h-32 min-[900px]:w-32 items-center justify-center rounded-[32px]" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}>
-                {shopType === "grooming"
-                  ? <span className="text-5xl min-[900px]:text-6xl">🐾</span>
-                  : <Search className="h-10 w-10 min-[900px]:h-14 min-[900px]:w-14" style={{ color: "#5865F2" }} />}
-              </div>
-              <div className="space-y-2">
-                <p className="text-base font-semibold min-[900px]:text-2xl" style={{ color: "#1C1C1E" }}>
-                  {shopType === "grooming" ? "Qui est là ?" : "En attente d'une cliente"}
-                </p>
-                <p className="text-sm min-[900px]:text-lg" style={{ color: "#AEAEB2" }}>
-                  {shopType === "grooming" ? "Tapez le prénom ou l'email" : "Recherchez, scannez sa carte ou son QR"}
-                </p>
-              </div>
+            <div className="flex min-h-[220px] flex-col gap-4">
+              {recentCustomers.length > 0 ? (
+                <>
+                  <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                    Récentes
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    {recentCustomers.map((rc) => (
+                      <button
+                        key={rc.id}
+                        onMouseDown={() => selectCustomer(rc.id)}
+                        className="flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.98]"
+                        style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                          {rc.name[0].toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{rc.name}</p>
+                            {rc.visitCount >= 8 && (
+                              <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: "#FFF3E0", color: "#FF9500" }}>PRESTIGE</span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{rc.visitCount}v</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center py-8">
+                  <p className="text-base font-semibold" style={{ color: "#1C1C1E" }}>
+                    {shopType === "grooming" ? "Qui est là ?" : "En attente"}
+                  </p>
+                  <p className="text-sm" style={{ color: "#AEAEB2" }}>
+                    {shopType === "grooming" ? "Tapez le prénom ou scannez la carte" : "Recherchez, scannez sa carte ou son QR"}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1070,8 +1170,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
 
               {/* Carte cliente */}
               <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
-                <div className="mb-2 flex items-start justify-between min-[900px]:mb-3">
-                  <p className="text-[9px] font-bold uppercase tracking-wider min-[900px]:text-[11px]" style={{ color: "#AEAEB2" }}>ID CLIENT</p>
+                <div className="mb-2 flex items-start justify-end min-[900px]:mb-3">
                   <button
                     onClick={() => { setSelectedSummary(null); setQuery(""); setVisitState({ status: "idle" }); }}
                     className="flex h-5 w-5 -mr-1 -mt-1 items-center justify-center rounded-full transition-colors hover:bg-[#F2F2F7]"
@@ -1094,19 +1193,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                       {customer!.first_name ?? customer!.email.split("@")[0]}
                     </p>
                   </div>
-                  {selectedSummary.avgValueScore != null && (() => {
-                    const tier = getValueTier(selectedSummary.avgValueScore!);
-                    return (
-                      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] min-[900px]:text-xs font-bold"
-                        style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}>
-                        ◈ {tier.label}
-                      </span>
-                    );
-                  })()}
                   {customer!.unsubscribed_at && (
-                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
-                      <MailX className="h-2.5 w-2.5" /> Désinscrit(e)
-                    </span>
+                    <div className="flex items-center gap-1.5 rounded-2xl px-3 py-1.5" style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
+                      <MailX className="h-3.5 w-3.5 shrink-0" style={{ color: "#DC2626" }} />
+                      <span className="text-xs font-bold" style={{ color: "#DC2626" }}>Désinscrit(e) — pas d'email</span>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1129,7 +1220,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                         <div key={voucher.id}>
                           {i > 0 && <div style={{ height: "1px", background: "rgba(255,255,255,0.08)", marginBottom: "12px" }} />}
                           <Gift className="mb-2 h-5 w-5" style={{ color: "#FF6B00" }} />
-                          <p className="text-sm font-black leading-snug text-white mb-2">{voucherLabel} !</p>
+                          <p className="text-xl font-black leading-snug text-white mb-2">{voucherLabel} !</p>
                           {isConfirmingVoucher ? (
                             <div className="space-y-2">
                               <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
@@ -1156,11 +1247,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-1.5">
                             <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: "#C084FC" }} />
-                            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
+                            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
                           </div>
-                          <span className="text-[9px]" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
+                          <span className="text-[11px]" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
                         </div>
-                        <p className="text-sm font-black leading-snug text-white mb-2">{prize.prize_label ?? "Lot gagné"}</p>
+                        <p className="text-xl font-black leading-snug text-white mb-2">{prize.prize_label ?? "Lot gagné"}</p>
                         {confirmRedeemPrize ? (
                           <div className="space-y-2">
                             <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
@@ -1182,7 +1273,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                 );
               })() : (
                 <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
-                  <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                     {shopType === "grooming" ? "SÉANCES" : "PASSAGES"}
                   </p>
                   <div className="flex flex-1 flex-col justify-center gap-2 min-[900px]:gap-3">
@@ -1197,14 +1288,19 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                               <div key={i}
                                 className="aspect-square rounded-full transition-all"
                                 style={i < filled
-                                  ? { background: "#5865F2" }
-                                  : { background: "transparent", border: "2px solid #E5E5EA" }}
+                                  ? { background: "#5865F2", minWidth: "12px", minHeight: "12px" }
+                                  : { background: "transparent", border: "2px solid #E5E5EA", minWidth: "12px", minHeight: "12px" }}
                               />
                             ))}
                           </div>
                           <p className="text-[10px] min-[900px]:text-xs" style={{ color: "#AEAEB2" }}>
                             <span className="font-black tabular-nums" style={{ color: "#1C1C1E" }}>{progress}</span>
                             {" "}/ {rewardThreshold} {shopType === "grooming" ? `séance${rewardThreshold > 1 ? "s" : ""}` : `passage${rewardThreshold > 1 ? "s" : ""}`}
+                            {progress > 0 && rewardThreshold - progress <= 3 && (
+                              <span className="ml-1 font-semibold" style={{ color: "#B45309" }}>
+                                — encore {rewardThreshold - progress} !
+                              </span>
+                            )}
                           </p>
                         </>
                       );
@@ -1225,7 +1321,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           {shopType === "grooming" && selectedSummary && (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
                 <button
                   onClick={() => { setEditingPet(null); setShowPetForm(true); }}
                   className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all active:scale-95"
@@ -1242,7 +1338,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   <div key={pet.id} className="flex items-center gap-1">
                     <button
                       onClick={() => setSelectedPetId(selectedPetId === pet.id ? null : pet.id)}
-                      className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
+                      className="rounded-full px-3 py-2.5 text-sm font-semibold transition-all active:scale-95"
                       style={selectedPetId === pet.id
                         ? { background: "#5865F2", color: "#FFFFFF", border: "2px solid #5865F2" }
                         : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
@@ -1251,10 +1347,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                     </button>
                     <button
                       onClick={() => { setEditingPet(pet); setShowPetForm(true); }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7] transition-colors"
+                      className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F2F2F7] transition-colors"
                       style={{ color: "#8E8E93" }}
+                      aria-label={`Modifier ${pet.name}`}
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-4 w-4" />
                     </button>
                   </div>
                 ))}
@@ -1268,7 +1365,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             if (!n) return null;
             return (
               <div className="flex items-start gap-2 rounded-2xl px-3 py-2.5" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-                <span className="text-sm shrink-0">⚠️</span>
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: "#92610A" }} />
                 <p className="text-sm font-medium" style={{ color: "#92610A" }}>{n}</p>
               </div>
             );
@@ -1309,57 +1406,104 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   style={{ background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFC" }}
                 >
                   <CalendarDays className="h-4 w-4" />
-                  Reprendre un rendez-vous
+                  {(() => {
+                    const apptCheck = todayAppointments.find(a => a.customer_id === selectedSummary.customer.id);
+                    if (apptCheck && apptCheck.status === "scheduled") {
+                      const time = new Date(apptCheck.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+                      return `RDV à ${time} — voir l'agenda`;
+                    }
+                    return selectedPetId ? `Planifier un RDV pour ${pets.find(p => p.id === selectedPetId)?.name ?? ""}` : "Planifier un rendez-vous";
+                  })()}
                 </button>
               </div>
             );
           })()}
 
-          {/* Panier estimé — retail uniquement */}
+          {/* Panier estimé — retail uniquement, masqué par défaut */}
           {selectedSummary && shopType !== "grooming" && (
             <div>
-              <p className="mb-2 text-[9px] min-[900px]:text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>PANIER ESTIMÉ</p>
-              <div className="flex gap-2">
-                {SPEND_RANGES.map(({ value, label }) => (
-                  <button key={value}
-                    onClick={() => setSpendRange(spendRange === value ? null : value)}
-                    className="flex-1 rounded-full py-2.5 min-[900px]:py-3 text-sm min-[900px]:text-base font-bold transition-all active:scale-95 border-2"
-                    style={spendRange === value
-                      ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
-                      : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <button
+                onClick={() => setSpendRangeVisible(v => !v)}
+                className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider transition-all"
+                style={{ color: spendRangeVisible ? "#1C1C1E" : "#AEAEB2" }}
+              >
+                PANIER ESTIMÉ
+                {spendRangeVisible ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                {spendRange && <span className="rounded-full px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#1C1C1E", color: "#FFFFFF" }}>{SPEND_RANGES.find(r => r.value === spendRange)?.label}</span>}
+              </button>
+              {spendRangeVisible && (
+                <div className="flex gap-2 mt-2">
+                  {SPEND_RANGES.map(({ value, label }) => (
+                    <button key={value}
+                      onClick={() => setSpendRange(spendRange === value ? null : value)}
+                      className="flex-1 rounded-full py-2.5 min-[900px]:py-3 text-sm min-[900px]:text-base font-bold transition-all active:scale-95 border-2"
+                      style={spendRange === value
+                        ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
+                        : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* Messages de statut */}
+          <div role="status" aria-live="polite" aria-atomic="true">
           {visitState.status === "success" && !visitState.isReward && (
-            <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
-              <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
-              <div>
-                <p className="text-sm min-[900px]:text-base font-bold" style={{ color: "#15803D" }}>
-                  {shopType === "grooming"
-                    ? (successPetName ? `Séance de ${successPetName} enregistrée` : "Séance enregistrée")
-                    : "Passage enregistré"}
-                </p>
-                <p className="text-xs min-[900px]:text-sm" style={{ color: "#34C759" }}>{visitState.visitCount} {shopType === "grooming" ? "séances" : "visites"} au total</p>
+            <div className="rounded-2xl px-4 py-3.5" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
+              <div className="flex items-center gap-3">
+                <Check className="h-5 w-5 shrink-0" style={{ color: "#34C759" }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm min-[900px]:text-base font-bold" style={{ color: "#15803D" }}>
+                    {shopType === "grooming"
+                      ? (successPetName ? `Séance de ${successPetName} enregistrée` : "Séance enregistrée")
+                      : "Passage enregistré"}
+                  </p>
+                  <p className="text-xs min-[900px]:text-sm" style={{ color: "#34C759" }}>
+                    {visitState.visitCount} {shopType === "grooming" ? "séances" : "visites"}
+                    {(() => {
+                      const rem = rewardThreshold - (visitState.visitCount % rewardThreshold);
+                      if (visitState.visitCount % rewardThreshold !== 0 && rem <= rewardThreshold) {
+                        return ` · encore ${rem} pour la récompense`;
+                      }
+                      return "";
+                    })()}
+                  </p>
+                </div>
+                {undoSecsLeft > 0 && undoVisitId && (
+                  <button
+                    onClick={async () => {
+                      await fetch(`/api/visits/${undoVisitId}`, { method: "DELETE" });
+                      setUndoVisitId(null);
+                      setUndoSecsLeft(0);
+                      setSelectedSummary(prev => prev ? { ...prev, customer: { ...prev.customer, visit_count: visitState.visitCount - 1 } } : prev);
+                      setVisitState({ status: "idle" });
+                    }}
+                    className="shrink-0 rounded-full px-4 py-2.5 text-sm font-bold transition-all active:scale-95"
+                    style={{ background: "rgba(255,255,255,0.7)", color: "#15803D", border: "1px solid #BBF7D0" }}
+                  >
+                    Annuler ({undoSecsLeft}s)
+                  </button>
+                )}
               </div>
             </div>
           )}
 
           {visitState.status === "requiresConfirmation" && (
             <div className="rounded-2xl px-4 py-4 space-y-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-5 w-5 shrink-0" style={{ color: "#FF9500" }} />
-                <p className="text-sm min-[900px]:text-base font-semibold" style={{ color: "#92610A" }}>Déjà enregistrée il y a {visitState.minutesAgo} min</p>
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" style={{ color: "#FF9500" }} />
+                <div>
+                  <p className="text-sm font-bold" style={{ color: "#92610A" }}>Passage déjà enregistré il y a {visitState.minutesAgo} min</p>
+                  <p className="text-xs mt-0.5" style={{ color: "#B45309" }}>Double scan ? Confirmez uniquement si c'est bien une nouvelle visite.</p>
+                </div>
               </div>
               <div className="flex gap-2">
                 <button onClick={() => setVisitState({ status: "idle" })} className="flex-1 rounded-full py-2.5 text-sm font-medium" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}>Annuler</button>
                 <button onClick={() => handleAddVisit(true)} disabled={isPending} className="flex-1 rounded-full py-2.5 text-sm font-bold disabled:opacity-60" style={{ background: "#FDE68A", border: "1px solid #F59E0B", color: "#92610A" }}>
-                  {isPending ? "…" : "Confirmer"}
+                  {isPending ? "…" : "Oui, nouvelle visite"}
                 </button>
               </div>
             </div>
@@ -1371,15 +1515,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               <p className="text-sm" style={{ color: "#DC2626" }}>{visitState.message}</p>
             </div>
           )}
-
-          {/* Proposer une récompense — retail uniquement */}
-          {selectedSummary && shopType !== "grooming" && (
-            <button onClick={() => setShowProposeModal(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 min-[900px]:py-3.5 text-sm min-[900px]:text-base font-medium transition-all hover:bg-[#F2F2F7]"
-              style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#8E8E93" }}>
-              <Gift className="h-4 w-4" /> Proposer une récompense au gérant
-            </button>
-          )}
+          </div>
 
           {/* Boutons d'action principaux */}
           <div className="flex items-center gap-3">
@@ -1390,7 +1526,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               aria-label="Créer un compte de fidélité"
             >
               <Plus className="h-5 w-5 min-[900px]:h-6 min-[900px]:w-6" style={{ color: "#8E8E93" }} />
-              <span className="hidden min-[900px]:inline text-sm min-[900px]:text-base font-semibold" style={{ color: "#8E8E93" }}>Créer un compte de fidélité</span>
+              <span className="min-[900px]:hidden text-sm font-semibold" style={{ color: "#8E8E93" }}>Nouveau</span>
+              <span className="hidden min-[900px]:inline text-base font-semibold" style={{ color: "#8E8E93" }}>Créer un compte</span>
             </button>
 
             {pendingCount > 0 && shopType !== "grooming" && (
@@ -1410,8 +1547,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               disabled={!canRecord || isPending}
               className="flex h-16 min-[900px]:h-20 flex-1 items-center justify-between rounded-[20px] px-5 min-[900px]:px-6 transition-all active:scale-[0.97]"
               style={canRecord && !isPending
-                ? { background: "linear-gradient(90deg, #22C55E 0%, #16A34A 100%)", color: "#FFFFFF" }
-                : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #EBEBED" }}
+                ? { background: "#16A34A", color: "#FFFFFF" }
+                : { background: "#F2F2F7", color: "#AEAEB2", border: "1px solid #EBEBED", opacity: 0.55, cursor: "not-allowed" }}
             >
               <span className="font-black text-base min-[900px]:text-lg">
                 {isPending ? "Enregistrement…" : (
@@ -1483,6 +1620,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   key={appt.id}
                   onClick={() => appt.customer_id && selectCustomer(appt.customer_id)}
                   className="w-full text-left rounded-2xl px-4 py-3 transition-all active:scale-[0.98]"
+                  aria-label={`RDV ${time} · ${appt.pet ? appt.pet.name : clientName}${isDone ? " — terminé" : isCancelled ? " — annulé" : ""}`}
                   style={{
                     background: isDone ? "#F8F9FA" : "#FFFFFF",
                     border: "1px solid #EBEBED",
@@ -1519,9 +1657,19 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               <QrCode className="h-4 w-4" style={{ color: "#5865F2" }} />
               <span className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</span>
             </div>
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
-              renouvellement auto
-            </span>
+            {tabletQRStatus === "claimed" ? (
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#E8FAF0", color: "#15803D" }}>
+                Scanné ✓
+              </span>
+            ) : tabletQRStatus === "ready" ? (
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                En attente
+              </span>
+            ) : (
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
+                Génération…
+              </span>
+            )}
           </div>
 
           {/* QR zone — centrée verticalement */}
@@ -1555,6 +1703,13 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   <p className="text-xl font-bold" style={{ color: "#15803D" }}>Cliente connectée !</p>
                   <p className="text-sm" style={{ color: "#AEAEB2" }}>Nouveau QR dans 3s…</p>
                 </div>
+                <button
+                  onClick={() => tabletQRInitRef.current()}
+                  className="rounded-full px-4 py-2 text-xs font-semibold transition-all active:scale-95"
+                  style={{ background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFC" }}
+                >
+                  Renouveler maintenant
+                </button>
               </div>
             )}
           </div>
@@ -1607,7 +1762,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       {/* ── Modal proposer récompense ─────────────────────────────────────── */}
       {showProposeModal && selectedSummary && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => !proposePending && setShowProposeModal(false)}>
-          <div className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10" style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }} onClick={(e) => e.stopPropagation()} aria-modal="true" onTouchStart={(e) => { (e.currentTarget as any)._swipeY = e.touches[0].clientY; }} onTouchMove={(e) => { const delta = e.touches[0].clientY - ((e.currentTarget as any)._swipeY ?? 0); if (delta > 80 && !proposePending) setShowProposeModal(false); }}>
             <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
             <div className="flex items-center justify-between pt-1">
               <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>Proposer une récompense</h2>
@@ -1623,7 +1778,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               </div>
             ) : (
               <>
-                <textarea value={proposeNote} onChange={(e) => setProposeNote(e.target.value)} placeholder="Pourquoi mérite-t-elle une récompense ? (optionnel)" rows={3} className="w-full resize-none rounded-2xl px-4 py-3 text-sm outline-none placeholder:text-[#AEAEB2]" style={{ background: "#F8F9FA", border: "1px solid #EBEBED", color: "#1C1C1E" }} />
+                <textarea autoFocus value={proposeNote} onChange={(e) => setProposeNote(e.target.value)} placeholder="Pourquoi mérite-t-elle une récompense ? (optionnel)" rows={3} className="w-full resize-none rounded-2xl px-4 py-3 text-sm outline-none placeholder:text-[#AEAEB2]" style={{ background: "#F8F9FA", border: "1px solid #EBEBED", color: "#1C1C1E" }} />
                 <button onClick={handlePropose} disabled={proposePending} className="w-full rounded-full py-4 text-base font-bold transition-all disabled:opacity-60" style={{ background: "#5865F2", color: "#FFFFFF" }}>
                   {proposePending ? "Envoi…" : "Envoyer la demande"}
                 </button>
@@ -1636,6 +1791,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       {showNewCustomer && (
         <NewCustomerModal
           shopId={shopId}
+          initialFirstName={query.trim().split(/\s+/)[0] || undefined}
           onClose={() => setShowNewCustomer(false)}
           onCreated={(id) => {
             setShowNewCustomer(false);
@@ -1685,6 +1841,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10"
             style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
             onClick={(e) => e.stopPropagation()}
+            aria-modal="true"
+            onTouchStart={(e) => { (e.currentTarget as any)._swipeY = e.touches[0].clientY; }}
+            onTouchMove={(e) => { const delta = e.touches[0].clientY - ((e.currentTarget as any)._swipeY ?? 0); if (delta > 80) setShowBatchTagModal(false); }}
           >
             <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
             <div className="flex items-center justify-between pt-1">
@@ -1748,7 +1907,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                     const node = tagTree.find((n) => n.parent === batchExpandedParent);
                     if (!node || node.children.length === 0) return null;
                     return (
-                      <div className="flex flex-col gap-2 pl-3" style={{ borderLeft: "2px solid #5865F2" }}>
+                      <div className="flex flex-col gap-2 pl-3 pr-2 py-2 rounded-2xl" style={{ borderLeft: "2px solid #5865F2", background: "#F5F6FF" }}>
                         <div className="flex flex-wrap gap-2">
                           {node.children.map(({ name: child, grandchildren }) => {
                             const hasGc       = grandchildren.length > 0;

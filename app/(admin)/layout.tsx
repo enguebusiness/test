@@ -77,7 +77,7 @@ export default async function AdminLayout({
       <div className="seller-view flex h-dvh flex-col overflow-hidden min-[900px]:bg-[#F5F4F0]">
         {/* Nav visible uniquement sur mobile — la tablette n'a pas de nav */}
         <div className="min-[900px]:hidden">
-          <SellerNav shopName={shop.name} isAdminOverride={isAdminOverride} />
+          <SellerNav shopName={shop.name} shopId={shopId} isAdminOverride={isAdminOverride} />
         </div>
         <main className="flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 min-[900px]:p-0">
           <div className="mx-auto flex h-full w-full max-w-lg flex-col min-[900px]:max-w-none">

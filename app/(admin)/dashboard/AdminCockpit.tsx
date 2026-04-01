@@ -1,7 +1,7 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, ShoppingBag, Crown, Zap, ShoppingCart } from "lucide-react";
+import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Crown, Zap, Megaphone } from "lucide-react";
 import Link from "next/link";
 
 // ─── Types internes ─────────────────────────────────────────────────────────
@@ -32,7 +32,7 @@ const T = {
   text: "#1C1C1E",
   textSec: "#48484A",
   textTer: "#8E8E93",
-  textQuaternary: "#AEAEB2",
+  textQuaternary: "#6E6E73",
   accent: "#5865F2",
   accentLight: "#EEF0FF",
   radius: "24px",
@@ -58,17 +58,21 @@ function relativeTime(iso: string): string {
 // ─── KPI Card ───────────────────────────────────────────────────────────────
 
 function KpiCard({
-  label, value, sub, hint, icon,
+  label, value, sub, icon, delta,
 }: {
-  label: string; value: string | number; sub?: string; hint?: string;
+  label: string; value: string | number; sub?: string;
   icon: React.ReactNode;
+  delta?: { value: number; suffix?: string };
 }) {
+  const deltaColor = delta && delta.value > 0 ? "#34C759" : delta && delta.value < 0 ? "#FF3B30" : T.textQuaternary;
+  const deltaSign = delta && delta.value > 0 ? "+" : "";
+
   return (
     <div className="bento-card p-5">
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <p
-            className="text-[10px] font-semibold uppercase tracking-widest"
+            className="text-[11px] font-semibold uppercase tracking-widest"
             style={{ color: T.textTer }}
           >
             {label}
@@ -79,14 +83,14 @@ function KpiCard({
           >
             {value}
           </p>
-          {sub && (
-            <p className="mt-1.5 text-[11px] leading-tight" style={{ color: T.textQuaternary }}>
-              {sub}
+          {delta !== undefined && (
+            <p className="mt-1 text-[11px] font-semibold tabular-nums" style={{ color: deltaColor }}>
+              {deltaSign}{delta.value}{delta.suffix ?? ""} vs mois préc.
             </p>
           )}
-          {hint && (
-            <p className="mt-2 text-[10px] leading-snug italic" style={{ color: T.textTer }}>
-              {hint}
+          {sub && (
+            <p className="mt-1 text-[11px] leading-tight" style={{ color: T.textQuaternary }}>
+              {sub}
             </p>
           )}
         </div>
@@ -111,7 +115,7 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
   if (tags.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-6 gap-2">
-        <Tag className="h-8 w-8" style={{ color: T.border }} />
+        <Tag className="h-8 w-8" aria-hidden="true" style={{ color: T.border }} />
         <p className="text-sm" style={{ color: T.textQuaternary }}>Aucun tag ce mois-ci</p>
       </div>
     );
@@ -134,7 +138,8 @@ function TagDonut({ tags }: { tags: [string, number][] }) {
   return (
     <div className="flex items-center gap-5">
       <div className="relative shrink-0">
-        <svg viewBox="0 0 112 112" width={100} height={100}>
+        <svg viewBox="0 0 112 112" width={100} height={100} aria-labelledby="tag-donut-title" role="img">
+          <title id="tag-donut-title">Top catégories ce mois</title>
           <circle cx={cx} cy={cy} r={r} fill="none" stroke="#F2F2F7" strokeWidth={12} />
           {segments.map((seg, i) => (
             <circle
@@ -193,11 +198,19 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold"
           style={{ background: bgColor, color }}
         >
-          <TrendingUp className="h-3 w-3" />
+          <TrendingUp className="h-3 w-3" aria-hidden="true" />
           {label}
         </div>
       </div>
-      <div className="relative h-2 overflow-hidden rounded-full" style={{ background: "#F2F2F7" }}>
+      <div
+        role="progressbar"
+        aria-valuenow={rate}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Rétention : ${rate}%`}
+        className="relative h-2 overflow-hidden rounded-full"
+        style={{ background: "#F2F2F7" }}
+      >
         <div
           className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
           style={{ width: `${Math.min(rate, 100)}%`, background: color }}
@@ -205,48 +218,6 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
       </div>
       <p className="text-[11px]" style={{ color: T.textQuaternary }}>
         Client(e)s venu(e)s le mois dernier et revenu(e)s ce mois-ci
-      </p>
-    </div>
-  );
-}
-
-// ─── Répartition paniers ────────────────────────────────────────────────────
-
-function SpendBar({ dist, total }: { dist: SpendDistItem[]; total: number }) {
-  if (total === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-8 gap-2">
-        <ShoppingBag className="h-8 w-8" style={{ color: T.border }} />
-        <p className="text-sm" style={{ color: T.textQuaternary }}>Aucune donnée de panier</p>
-        <p className="text-[11px]" style={{ color: "#D1D1D6" }}>Les tranches apparaîtront au fil des passages</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {dist.map(({ range, label, count, pct }) => {
-        const meta = SPEND_META.find((m) => m.range === range)!;
-        return (
-          <div key={range}>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs" style={{ color: T.textSec }}>{label}</span>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-xs font-bold tabular-nums" style={{ color: meta.color }}>{pct}%</span>
-                <span className="text-[10px]" style={{ color: T.textQuaternary }}>({count})</span>
-              </div>
-            </div>
-            <div className="relative h-2 rounded-full overflow-hidden" style={{ background: "#F2F2F7" }}>
-              <div
-                className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
-                style={{ width: `${pct}%`, background: meta.color }}
-              />
-            </div>
-          </div>
-        );
-      })}
-      <p className="text-[10px]" style={{ color: T.textQuaternary }}>
-        {total} passage{total > 1 ? "s" : ""} avec panier renseigné
       </p>
     </div>
   );
@@ -266,7 +237,8 @@ function TopSpendersList({ spenders }: { spenders: TopSpenderItem[] }) {
           <Link
             key={s.customer.id}
             href={`/admin/customers/${s.customer.id}`}
-            className="flex items-center gap-3 rounded-2xl px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
+            aria-label={`Voir la fiche de ${formatCustomerName(s.customer)}, ${s.visits} visite${s.visits > 1 ? "s" : ""}`}
+            className="flex items-center gap-3 rounded-2xl px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA] active:scale-[0.98]"
           >
             <span className="w-5 shrink-0 text-center text-[11px] font-black tabular-nums" style={{ color: rankColor }}>
               #{i + 1}
@@ -293,7 +265,7 @@ function TopSpendersList({ spenders }: { spenders: TopSpenderItem[] }) {
                 {topRange.label}
               </span>
             )}
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textQuaternary }} />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ color: T.textQuaternary }} />
           </Link>
         );
       })}
@@ -329,11 +301,10 @@ function ProgramImpact({
             className="flex h-7 w-7 items-center justify-center rounded-lg"
             style={{ background: T.accent }}
           >
-            <Zap className="h-3.5 w-3.5 text-white" />
+            <Zap className="h-3.5 w-3.5 text-white" aria-hidden="true" />
           </div>
           <div>
             <p className="text-sm font-semibold" style={{ color: T.accent }}>Ce mois en un coup d'œil</p>
-            <p className="text-[11px]" style={{ color: "#7B87F8" }}>Ce mois-ci</p>
           </div>
         </div>
         {loyalPct > 0 && (
@@ -350,29 +321,29 @@ function ProgramImpact({
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
             {visitsThisMonth}
           </p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
             passages
           </p>
           {loyalVisitsThisMonth > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>dont {loyalVisitsThisMonth} revenu(e)s</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "#4338CA" }}>dont {loyalVisitsThisMonth} revenu(e)s</p>
           )}
         </div>
         <div>
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
             {secondVisitRate > 0 ? `${secondVisitRate}%` : "—"}
           </p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
             Reviennent 2 fois
           </p>
           {secondVisitRate > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#7B87F8" }}>Plus ce chiffre est haut, mieux c'est.</p>
+            <p className="mt-0.5 text-[11px]" style={{ color: "#4338CA" }}>Plus ce chiffre est haut, mieux c'est.</p>
           )}
         </div>
         <div>
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
             {vouchersThisMonth}
           </p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#7B87F8" }}>
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
             remises
           </p>
         </div>
@@ -380,18 +351,26 @@ function ProgramImpact({
       {visitsThisMonth > 0 && (
         <div className="mt-5 pt-4" style={{ borderTop: `1px solid #C7CCFF` }}>
           <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-[11px] font-semibold" style={{ color: "#7B87F8" }}>Nouveaux(elles) client(e)s / Habitué(e)s</p>
-            <p className="text-[11px] tabular-nums" style={{ color: "#7B87F8" }}>
+            <p className="text-[11px] font-semibold" style={{ color: "#4338CA" }}>Nouveaux(elles) client(e)s / Habitué(e)s</p>
+            <p className="text-[11px] tabular-nums" style={{ color: "#4338CA" }}>
               {newVisitsThisMonth} nouveaux(elles) · {loyalVisitsThisMonth} revenu(e)s
             </p>
           </div>
-          <div className="relative h-2 overflow-hidden rounded-full" style={{ background: "#C7CCFF" }}>
+          <div
+            role="progressbar"
+            aria-valuenow={loyalPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${loyalPct}% de passages habitués`}
+            className="relative h-2 overflow-hidden rounded-full"
+            style={{ background: "#C7CCFF" }}
+          >
             <div
               className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
               style={{ width: `${loyalPct}%`, background: T.accent }}
             />
           </div>
-          <p className="mt-1.5 text-[10px]" style={{ color: "#7B87F8" }}>
+          <p className="mt-1.5 text-[11px]" style={{ color: "#4338CA" }}>
             {loyalPct}% des passages ce mois viennent de client(e)s connu(e)s
           </p>
         </div>
@@ -413,7 +392,10 @@ async function getAdminStats(shopId: string) {
   const thirtyDaysAgo = new Date(now);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const [totalRes, returnerRes, vouchersRes, appleWalletRes, googleWalletRes, walletAnyRes, webPushRes, recentVisitsRes, allVisitsRes, spendVisitsRes, secondVisitRes] =
+  const sixtyDaysAgo = new Date(now);
+  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+
+  const [totalRes, returnerRes, vouchersRes, appleWalletRes, googleWalletRes, walletAnyRes, webPushRes, recentVisitsRes, allVisitsRes, spendVisitsRes, secondVisitRes, inactiveRes, prevVouchersRes] =
     await Promise.all([
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gt("visit_count", 3),
@@ -443,6 +425,10 @@ async function getAdminStats(shopId: string) {
         .gte("created_at", ninetyDaysAgo.toISOString())
         .limit(1000),
       admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("visit_count", 2),
+      // Clients inactifs (opted-in, pas vus depuis 30j)
+      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).not("last_visit_at", "is", null).lt("last_visit_at", thirtyDaysAgo.toISOString()),
+      // Bons du mois précédent (pour delta)
+      admin.from("vouchers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("issued_at", startOfLastMonth.toISOString()).lte("issued_at", endOfLastMonth.toISOString()),
     ]);
 
   const allVisits = (allVisitsRes.data ?? []) as any[];
@@ -509,33 +495,48 @@ async function getAdminStats(shopId: string) {
   const loyalVisitsThisMonth = visitsThisMonth.filter((v) => (v.visit_count ?? 0) > 1).length;
   const newVisitsThisMonth = visitsThisMonth.length - loyalVisitsThisMonth;
 
+  // Signal santé : 30 derniers jours vs 30 jours précédents
+  const last30Visits = allVisits.filter((v) => new Date(v.created_at) >= thirtyDaysAgo).length;
+  const prev30Visits = allVisits.filter((v) => { const d = new Date(v.created_at); return d >= sixtyDaysAgo && d < thirtyDaysAgo; }).length;
+  const visitDelta = last30Visits - prev30Visits;
+  const visitDeltaPct = prev30Visits > 0 ? Math.round((visitDelta / prev30Visits) * 100) : 0;
+
   const total = totalRes.count ?? 0;
   const returners = returnerRes.count ?? 0;
   const walletApple = appleWalletRes.count ?? 0;
   const walletGoogle = googleWalletRes.count ?? 0;
   const walletTotal = walletAnyRes.count ?? 0;
   const webPushCount = webPushRes.count ?? 0;
+  const inactiveCount = inactiveRes.count ?? 0;
 
   // Panier moyen pondéré (90j)
   const avgBasket = allWithSpend.length > 0
     ? Math.round(allWithSpend.reduce((sum, v) => sum + (SPEND_MID[v.spend_range as string] ?? 0), 0) / allWithSpend.length)
     : 0;
-  const portfolioValue = total > 0 && avgBasket > 0 ? total * avgBasket : 0;
 
   // Indice 2ème visite
   const secondVisitCount = secondVisitRes.count ?? 0;
   const secondVisitRate = total > 0 ? Math.round((secondVisitCount / total) * 100) : 0;
 
+  // Delta bons
+  const vouchersThisMonth = vouchersRes.count ?? 0;
+  const vouchersPrevMonth = prevVouchersRes.count ?? 0;
+  const voucherDelta = vouchersThisMonth - vouchersPrevMonth;
+
   return {
     total,
     retentionRate: total > 0 ? Math.round((returners / total) * 100) : 0,
-    vouchersThisMonth: vouchersRes.count ?? 0,
+    vouchersThisMonth,
+    voucherDelta,
     walletApple,
     walletGoogle,
     walletTotal,
     webPushCount,
     avgBasket,
-    portfolioValue,
+    inactiveCount,
+    last30Visits,
+    visitDelta,
+    visitDeltaPct,
     recentVisits: (recentVisitsRes.data ?? []) as any[],
     heatmapGrid,
     topTags,
@@ -548,7 +549,7 @@ async function getAdminStats(shopId: string) {
       loyalVisitsThisMonth,
       secondVisitRate,
       newVisitsThisMonth,
-      vouchersThisMonth: vouchersRes.count ?? 0,
+      vouchersThisMonth,
     },
   };
 }
@@ -565,6 +566,11 @@ export async function AdminCockpit() {
     weekday: "long", day: "numeric", month: "long",
   }).format(new Date());
 
+  const healthIsPositive = stats.visitDelta >= 0;
+  const healthColor = healthIsPositive ? "#34C759" : "#FF3B30";
+  const healthBg = healthIsPositive ? "#E8FAF0" : "#FFE5E5";
+  const healthBorder = healthIsPositive ? "#BBF7D0" : "#FECACA";
+
   return (
     <div className="space-y-5">
       {/* En-tête */}
@@ -575,39 +581,110 @@ export async function AdminCockpit() {
         </div>
         <Link
           href="/admin/customers"
-          className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-all hover:opacity-80"
-          style={{
-            background: T.accentLight,
-            color: T.accent,
-            border: `1px solid #C7CCFF`,
-          }}
+          className="flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-all hover:opacity-80"
+          style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
         >
-          Tous(tes) les client(e)s <ArrowRight className="h-3 w-3" />
+          Tous(tes) les client(e)s <ArrowRight className="h-3 w-3" aria-hidden="true" />
         </Link>
       </div>
 
+      {/* Signal santé */}
+      {stats.last30Visits > 0 && (
+        <div
+          className="flex items-center gap-3 rounded-2xl px-4 py-3"
+          style={{ background: healthBg, border: `1px solid ${healthBorder}` }}
+        >
+          <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" style={{ color: healthColor }} />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold" style={{ color: healthColor }}>
+              {stats.last30Visits} passages ces 30 derniers jours
+              {stats.visitDeltaPct !== 0 && (
+                <span className="ml-2 text-[12px] font-normal">
+                  ({stats.visitDelta > 0 ? "+" : ""}{stats.visitDeltaPct}% vs le mois précédent)
+                </span>
+              )}
+            </p>
+          </div>
+          {stats.inactiveCount > 0 && (
+            <Link
+              href="/admin/marketing"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-semibold transition-all hover:opacity-80"
+              style={{ background: "#FF9500", color: "#fff" }}
+            >
+              <Megaphone className="h-3 w-3" aria-hidden="true" />
+              Relancer {stats.inactiveCount} silencieux
+            </Link>
+          )}
+        </div>
+      )}
+
+      {/* Derniers passages — en haut pour réponse immédiate */}
+      {stats.recentVisits.length > 0 && (
+        <div className="bento-card overflow-hidden">
+          <div
+            className="flex items-center justify-between px-5 py-4"
+            style={{ borderBottom: `1px solid #F2F2F7` }}
+          >
+            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>
+              Passages récents
+            </p>
+            <Link
+              href="/admin/customers"
+              className="flex items-center gap-1 text-[11px] font-medium transition-colors"
+              style={{ color: T.accent }}
+            >
+              Voir tout <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
+          </div>
+          {stats.recentVisits.map((visit: any, idx: number) => (
+            <Link
+              key={visit.id}
+              href={`/admin/customers/${visit.customer?.id ?? ""}`}
+              className="flex items-center gap-3 px-5 py-3.5 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA] active:scale-[0.98]"
+              style={idx > 0 ? { borderTop: `1px solid #F2F2F7` } : undefined}
+            >
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                style={{ background: T.accentLight, color: T.accent }}
+              >
+                {visit.customer ? customerInitial(visit.customer) : "?"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
+                  {visit.customer ? formatCustomerName(visit.customer) : "—"}
+                </p>
+                {visit.tags?.length > 0 && (
+                  <p className="mt-0.5 truncate text-[11px]" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[12px] font-medium" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
+                <p className="mt-0.5 text-[10px] tabular-nums" style={{ color: T.textQuaternary }}>
+                  visite n°{visit.visit_count}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         <KpiCard
           label="Client(e)s enregistré(e)s"
           value={stats.total}
           icon={<Users className="h-4 w-4" />}
         />
         <KpiCard
-          label="Achat moyen"
-          value={stats.avgBasket > 0 ? `${stats.avgBasket} €` : "—"}
-          sub="sur 90 jours"
-          icon={<ShoppingCart className="h-4 w-4" />}
-        />
-        <KpiCard
-          label="Client(e)s fidèles"
-          value={`${stats.retentionRate}%`}
-          sub="revenu(e)s 3 fois ou plus"
+          label="Passages ce mois"
+          value={stats.programImpact.visitsThisMonth}
+          delta={{ value: stats.visitDelta }}
           icon={<Repeat2 className="h-4 w-4" />}
         />
         <KpiCard
           label="Bons envoyés"
           value={stats.vouchersThisMonth}
+          delta={{ value: stats.voucherDelta }}
           sub="ce mois-ci"
           icon={<Tag className="h-4 w-4" />}
         />
@@ -617,31 +694,9 @@ export async function AdminCockpit() {
           sub={stats.walletApple > 0 || stats.walletGoogle > 0
             ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
             : "aucun wallet installé"}
-          hint={stats.webPushCount > 0
-            ? `+ ${stats.webPushCount} push web`
-            : "Invitez vos client(e)s à scanner le QR en caisse"}
           icon={<Smartphone className="h-4 w-4" />}
         />
       </div>
-
-      {/* Valeur de la communauté */}
-      {stats.portfolioValue > 0 && (
-        <div className="rounded-3xl p-6" style={{ background: "#0F172A" }}>
-          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#64748B" }}>
-            Valeur estimée de vos client(e)s
-          </p>
-          <p className="mt-3 text-4xl font-black tabular-nums leading-none text-white">
-            {stats.portfolioValue.toLocaleString("fr-FR")} €
-          </p>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: "#94A3B8" }}>
-            Si chacun(e) de vos {stats.total} client(e)s passe une fois, cela représente{" "}
-            <span className="font-semibold text-white">{stats.portfolioValue.toLocaleString("fr-FR")} €</span> de chiffre d&apos;affaires potentiel.
-          </p>
-          <p className="mt-2 text-[11px]" style={{ color: "#475569" }}>
-            {stats.total} client(e)s × {stats.avgBasket} € panier moyen
-          </p>
-        </div>
-      )}
 
       {/* Impact programme */}
       <ProgramImpact {...stats.programImpact} />
@@ -665,38 +720,18 @@ export async function AdminCockpit() {
         </div>
       </div>
 
-      {/* Rétention + Répartition paniers */}
-      <div className="grid gap-3 lg:grid-cols-5">
-        <div className="bento-card p-5 lg:col-span-2">
-          <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Revenu(e)s ce mois</p>
-            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
-          </div>
-          <CohortBar
-            lastMonthTotal={stats.cohort.lastMonthTotal}
-            retained={stats.cohort.retained}
-            rate={stats.cohort.rate}
-            totalCustomers={stats.total}
-          />
+      {/* Rétention */}
+      <div className="bento-card p-5">
+        <div className="mb-5">
+          <p className="text-sm font-semibold" style={{ color: T.text }}>Revenu(e)s ce mois</p>
+          <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
         </div>
-
-        <div className="bento-card p-5 lg:col-span-3">
-          <div className="mb-5 flex items-start justify-between">
-            <div>
-              <p className="text-sm font-semibold" style={{ color: T.text }}>Montants dépensés</p>
-              <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Sur 90 jours</p>
-            </div>
-            {stats.spendTotal > 0 && (
-              <div
-                className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                style={{ background: "#E8FAF0", color: "#34C759" }}
-              >
-                {stats.spendTotal} passages
-              </div>
-            )}
-          </div>
-          <SpendBar dist={stats.spendDistribution} total={stats.spendTotal} />
-        </div>
+        <CohortBar
+          lastMonthTotal={stats.cohort.lastMonthTotal}
+          retained={stats.cohort.retained}
+          rate={stats.cohort.rate}
+          totalCustomers={stats.total}
+        />
       </div>
 
       {/* Meilleures acheteuses */}
@@ -705,11 +740,11 @@ export async function AdminCockpit() {
           <div className="mb-4 flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <Crown className="h-4 w-4" style={{ color: "#FF9500" }} />
+                <Crown className="h-4 w-4" aria-hidden="true" style={{ color: "#FF9500" }} />
                 <p className="text-sm font-semibold" style={{ color: T.text }}>Vos meilleur(e)s client(e)s</p>
               </div>
               <p className="mt-0.5 text-[11px] pl-6" style={{ color: T.textTer }}>
-                Celles qui dépensent le plus — 90 jours
+                Sur 90 jours
               </p>
             </div>
             <Link
@@ -717,60 +752,10 @@ export async function AdminCockpit() {
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-medium transition-all"
               style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >
-              Leur envoyer un message <ArrowRight className="h-3 w-3" />
+              Leur envoyer un message <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </Link>
           </div>
           <TopSpendersList spenders={stats.topSpenders} />
-        </div>
-      )}
-
-      {/* Derniers passages */}
-      {stats.recentVisits.length > 0 && (
-        <div className="bento-card overflow-hidden">
-          <div
-            className="flex items-center justify-between px-5 py-4"
-            style={{ borderBottom: `1px solid #F2F2F7` }}
-          >
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>
-              Passages récents
-            </p>
-            <Link
-              href="/admin/customers"
-              className="flex items-center gap-1 text-[11px] font-medium transition-colors"
-              style={{ color: T.accent }}
-            >
-              Voir tout <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
-          {stats.recentVisits.map((visit: any, idx: number) => (
-            <Link
-              key={visit.id}
-              href={`/admin/customers/${visit.customer?.id ?? ""}`}
-              className="flex items-center gap-3 px-5 py-3.5 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
-              style={idx > 0 ? { borderTop: `1px solid #F2F2F7` } : undefined}
-            >
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                style={{ background: T.accentLight, color: T.accent }}
-              >
-                {visit.customer ? customerInitial(visit.customer) : "?"}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
-                  {visit.customer ? formatCustomerName(visit.customer) : "—"}
-                </p>
-                {visit.tags?.length > 0 && (
-                  <p className="mt-0.5 truncate text-[11px]" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
-                )}
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-[11px]" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
-                <p className="mt-0.5 text-[10px] font-bold tabular-nums" style={{ color: T.textQuaternary }}>
-                  visite n°{visit.visit_count}
-                </p>
-              </div>
-            </Link>
-          ))}
         </div>
       )}
     </div>

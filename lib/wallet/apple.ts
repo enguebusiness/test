@@ -37,11 +37,18 @@ export async function generateApplePass(
   const signerKey = Buffer.from(process.env.APPLE_SIGNER_KEY!, "base64");
 
   const themeJson = shop.theme as Record<string, unknown> | null;
-  const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
+  const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? (s.visit_reward_discount_pct as number | undefined) ?? 20;
   const programName = (s.wallet_program_name as string | undefined) ?? shop.name;
   const threshold = shop.visit_reward_threshold ?? 10;
   const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
+  const rewardType = (s.reward_type as string | undefined) ?? "voucher_pct";
+  const rewardLabelCustom = s.reward_label as string | null | undefined;
+  const rewardText = rewardType === "gift"
+    ? (rewardLabelCustom ?? "Cadeau offert")
+    : rewardType === "voucher_fixed"
+    ? (rewardLabelCustom ?? "Bon de réduction")
+    : `-${discountPct}% sur votre prochaine visite`;
 
   const pass = new PKPass(
     {
@@ -101,7 +108,7 @@ export async function generateApplePass(
     },
     {
       key: "next",
-      label: isRewardReady ? "STATUT" : "AVANT REMISE",
+      label: isRewardReady ? "STATUT" : `ENCORE`,
       value: isRewardReady
         ? "À utiliser en boutique"
         : `${remaining} visite${remaining > 1 ? "s" : ""}`,
@@ -110,8 +117,8 @@ export async function generateApplePass(
 
   pass.auxiliaryFields.push({
     key: "program",
-    label: "PROGRAMME",
-    value: `${threshold} visites = -${discountPct}%`,
+    label: "RÉCOMPENSE À " + threshold + " VISITES",
+    value: rewardText,
   });
 
   // ─── Verso du pass ────────────────────────────────────────────────────────

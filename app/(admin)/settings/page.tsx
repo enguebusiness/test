@@ -7,6 +7,8 @@ import { SellerInviteLink } from "./SellerInviteLink";
 import { ShopTagsManager } from "./ShopTagsManager";
 import { StripeSettings } from "./StripeSettings";
 import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/WalletCardPreview";
+import { SmsOptinCard } from "./SmsOptinCard";
+import { SmsStatsCard } from "./SmsStatsCard";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
@@ -121,7 +123,19 @@ export default async function SettingsPage() {
         </>
       )}
 
-      <SectionCard number={isGrooming ? "1" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      {isGrooming && (
+        <>
+          <SectionCard number="2" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
+            <div className="space-y-3">
+              <SmsStatsCard />
+              <SmsOptinCard />
+            </div>
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
+      <SectionCard number={isGrooming ? "3" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">

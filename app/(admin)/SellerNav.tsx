@@ -2,18 +2,37 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { LogOut, LayoutDashboard } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useSeller } from "@/hooks/useSeller";
 
 interface SellerNavProps {
   shopName: string;
+  shopId?: string;
   isAdminOverride?: boolean;
 }
 
-export function SellerNav({ shopName: _, isAdminOverride }: SellerNavProps) {
+export function SellerNav({ shopName: _, shopId, isAdminOverride }: SellerNavProps) {
   const router = useRouter();
   const sellerName = useSeller();
+  const [todayCount, setTodayCount] = useState(0);
+
+  useEffect(() => {
+    const load = async () => {
+      if (!shopId) return;
+      const start = new Date(); start.setHours(0, 0, 0, 0);
+      const end   = new Date(); end.setHours(23, 59, 59, 999);
+      try {
+        const res = await fetch(`/api/visits/count?from=${encodeURIComponent(start.toISOString())}&to=${encodeURIComponent(end.toISOString())}`);
+        if (res.ok) { const d = await res.json(); setTodayCount(d.count ?? 0); }
+      } catch { /* */ }
+    };
+    load();
+    const handler = () => setTodayCount(n => n + 1);
+    window.addEventListener("sellerVisitAdded", handler);
+    return () => window.removeEventListener("sellerVisitAdded", handler);
+  }, [shopId]);
 
   const handleLogout = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -38,19 +57,27 @@ export function SellerNav({ shopName: _, isAdminOverride }: SellerNavProps) {
         <Image src="/logo-recurrence.png" alt="Récurrence" width={120} height={26} style={{ objectFit: "contain" }} priority />
       </div>
 
-      {/* Vendeur(euse) — centre */}
+      {/* Vendeur(euse) + compteur — centre */}
       {sellerName && (
-        <div className="flex flex-col items-center gap-0.5">
-          <div
-            className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-black"
-            style={{ background: "#EEF0FF", color: "#5865F2" }}
-          >
-            {sellerName[0].toUpperCase()}
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col items-center gap-0.5">
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-black"
+              style={{ background: "#EEF0FF", color: "#5865F2" }}
+            >
+              {sellerName[0].toUpperCase()}
+            </div>
+            <div className="text-center leading-none">
+              <p className="text-[11px] font-semibold" style={{ color: "#1C1C1E" }}>{sellerName}</p>
+              <p className="text-[9px]" style={{ color: "#AEAEB2" }}>Vendeur(euse)</p>
+            </div>
           </div>
-          <div className="text-center leading-none">
-            <p className="text-[11px] font-semibold" style={{ color: "#1C1C1E" }}>{sellerName}</p>
-            <p className="text-[9px]" style={{ color: "#AEAEB2" }}>Vendeur(euse)</p>
-          </div>
+          {todayCount > 0 && (
+            <div className="flex flex-col items-center">
+              <p className="text-lg font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{todayCount}</p>
+              <p className="text-[9px]" style={{ color: "#AEAEB2" }}>aujourd'hui</p>
+            </div>
+          )}
         </div>
       )}
 

@@ -81,7 +81,7 @@ export async function GroomingDashboard() {
   const lastMonthStart = parisMidnightUTC(py, pm - 1, 1).toISOString();
   const thisWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset).toISOString();
   const nextWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset + 7).toISOString();
-  const churnThreshold = new Date(nowUTC.getTime() - 63 * 86_400_000).toISOString();
+  const churnThreshold = new Date(nowUTC.getTime() - 49 * 86_400_000).toISOString();
   const now            = parisNoon; // pour l'affichage de la date du jour
 
   const [
@@ -186,7 +186,49 @@ export async function GroomingDashboard() {
         </p>
       </div>
 
-      {/* KPIs */}
+      {/* Planning du jour — hero */}
+      <div className="bento-card p-5">
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textTer }}>
+            Planning aujourd'hui
+          </p>
+          <span className="text-xs font-bold tabular-nums" style={{ color: T.accent }}>
+            {todayAppts.length} RDV
+          </span>
+        </div>
+        {todayAppts.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 gap-2">
+            <CalendarDays className="h-8 w-8" style={{ color: T.border }} />
+            <p className="text-sm" style={{ color: T.textQ }}>Aucun rendez-vous aujourd'hui</p>
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {todayAppts.map((appt) => {
+              const statusStyle = STATUS_STYLE[appt.status] ?? STATUS_STYLE.scheduled;
+              const time = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+              const name = [appt.customer?.first_name, appt.customer?.last_name].filter(Boolean).join(" ") || "Client";
+              return (
+                <div key={appt.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5" style={{ background: T.bg }}>
+                  <span className="text-sm font-black tabular-nums w-12 shrink-0" style={{ color: T.accent }}>{time}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{name}</p>
+                    {appt.pet?.name && (
+                      <p className="text-xs truncate" style={{ color: T.textTer }}>
+                        🐾 {appt.pet.name}{appt.service ? ` · ${SERVICES[appt.service] ?? appt.service}` : ""}
+                      </p>
+                    )}
+                  </div>
+                  <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: statusStyle.bg, color: statusStyle.color }}>
+                    {statusStyle.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* KPIs — secondaires */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <KpiCard
           label="CA ce mois" value={caThisMonth > 0 ? caFormatted : "—"}
@@ -215,74 +257,35 @@ export async function GroomingDashboard() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        {/* Planning du jour */}
-        <div className="bento-card p-5 lg:col-span-3">
-          <p className="text-[10px] font-semibold uppercase tracking-widest mb-4" style={{ color: T.textTer }}>
-            Planning aujourd'hui
-          </p>
-          {todayAppts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 gap-2">
-              <CalendarDays className="h-8 w-8" style={{ color: T.border }} />
-              <p className="text-sm" style={{ color: T.textQ }}>Aucun rendez-vous aujourd'hui</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {todayAppts.map((appt) => {
-                const statusStyle = STATUS_STYLE[appt.status] ?? STATUS_STYLE.scheduled;
-                const time = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-                const name = [appt.customer?.first_name, appt.customer?.last_name].filter(Boolean).join(" ") || "Client";
-                return (
-                  <div key={appt.id} className="flex items-center gap-3 rounded-2xl px-3 py-2.5" style={{ background: T.bg }}>
-                    <span className="text-sm font-black tabular-nums w-12 shrink-0" style={{ color: T.accent }}>{time}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{name}</p>
-                      {appt.pet?.name && (
-                        <p className="text-xs truncate" style={{ color: T.textTer }}>
-                          🐾 {appt.pet.name}{appt.service ? ` · ${SERVICES[appt.service] ?? appt.service}` : ""}
-                        </p>
-                      )}
-                    </div>
-                    <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: statusStyle.bg, color: statusStyle.color }}>
-                      {statusStyle.label}
-                    </span>
+      {/* Clients à relancer */}
+      <div className="bento-card p-5">
+        <p className="text-[10px] font-semibold uppercase tracking-widest mb-4" style={{ color: T.textTer }}>
+          Clients à relancer
+        </p>
+        {churnCustomers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 gap-2">
+            <TrendingUp className="h-8 w-8" style={{ color: "#34C759" }} />
+            <p className="text-sm" style={{ color: T.textQ }}>Tout le monde est à jour !</p>
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {churnCustomers.map((c: any) => {
+              const daysAgo = Math.floor((Date.now() - new Date(c.last_visit_at).getTime()) / 86_400_000);
+              return (
+                <div key={c.id} className="flex items-center justify-between rounded-xl px-3 py-2" style={{ background: T.bg }}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>
+                      {[c.first_name, c.last_name].filter(Boolean).join(" ") || "Client"}
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Clients à relancer */}
-        <div className="bento-card p-5 lg:col-span-2">
-          <p className="text-[10px] font-semibold uppercase tracking-widest mb-4" style={{ color: T.textTer }}>
-            Clients à relancer
-          </p>
-          {churnCustomers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 gap-2">
-              <TrendingUp className="h-8 w-8" style={{ color: "#34C759" }} />
-              <p className="text-sm" style={{ color: T.textQ }}>Tout le monde est à jour !</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {churnCustomers.map((c: any) => {
-                const daysAgo = Math.floor((Date.now() - new Date(c.last_visit_at).getTime()) / 86_400_000);
-                return (
-                  <div key={c.id} className="flex items-center justify-between rounded-xl px-3 py-2" style={{ background: T.bg }}>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold truncate" style={{ color: T.text }}>
-                        {[c.first_name, c.last_name].filter(Boolean).join(" ") || "Client"}
-                      </p>
-                    </div>
-                    <span className="shrink-0 ml-2 text-xs font-bold rounded-full px-2 py-0.5" style={{ background: "#FFE5E5", color: "#FF3B30" }}>
-                      {daysAgo}j
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  <span className="shrink-0 ml-2 text-xs font-bold rounded-full px-2 py-0.5" style={{ background: "#FFE5E5", color: "#FF3B30" }}>
+                    {daysAgo}j
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

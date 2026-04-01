@@ -1,4 +1,4 @@
-import { Body, Container, Head, Html, Img, Preview, Section, Text } from "@react-email/components";
+import { Body, Container, Head, Html, Img, Link, Preview, Section, Text } from "@react-email/components";
 
 interface PostSessionEmailProps {
   firstName: string;
@@ -8,6 +8,8 @@ interface PostSessionEmailProps {
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
+  referralUrl?: string | null;
+  referralRewardDescription?: string | null;
 }
 
 export function PostSessionEmail({
@@ -17,6 +19,8 @@ export function PostSessionEmail({
   sessionPhotoUrl,
   recommendedProducts = [],
   customMessage,
+  referralUrl,
+  referralRewardDescription,
 }: PostSessionEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const petLabel = petName ?? "votre compagnon";
@@ -113,6 +117,29 @@ export function PostSessionEmail({
               <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: "12px 0 0" }}>
                 Ces produits sont disponibles en boutique chez {shopName}.
               </Text>
+            </Section>
+          )}
+
+          {/* Parrainage */}
+          {referralUrl && (
+            <Section style={{ padding: "0 40px 32px" }}>
+              <div style={{ background: "#FFF7ED", borderRadius: "16px", padding: "20px 24px", border: "1px solid #FED7AA" }}>
+                <Text style={{ fontSize: "13px", fontWeight: "700", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 8px" }}>
+                  🐾 Parrainez une amie
+                </Text>
+                <Text style={{ fontSize: "15px", color: "#1C1C1E", lineHeight: "24px", margin: "0 0 16px" }}>
+                  {referralRewardDescription ?? "Partagez votre lien et profitez tous les deux d'une récompense !"}
+                </Text>
+                <Link
+                  href={referralUrl}
+                  style={{ background: "#F97316", color: "#FFFFFF", borderRadius: "12px", padding: "12px 24px", fontSize: "14px", fontWeight: "700", textDecoration: "none", display: "inline-block" }}
+                >
+                  Partager mon lien →
+                </Link>
+                <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: "12px 0 0", wordBreak: "break-all" }}>
+                  {referralUrl}
+                </Text>
+              </div>
             </Section>
           )}
 

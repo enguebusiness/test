@@ -11,7 +11,6 @@ import {
   Settings,
   LogOut,
   Trash2,
-  Shield,
   Store,
   ChevronDown,
   Gift,
@@ -22,9 +21,7 @@ import {
   CalendarDays,
   ShoppingBag,
   Eye,
-  Package,
   UserPlus,
-  Repeat,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -77,7 +74,6 @@ const navGroups: NavGroup[] = [
     section: "Gérer",
     items: [
       { href: "/admin/settings", label: "Réglages", icon: Settings },
-      { href: "/admin/audit",    label: "Audit",     icon: Shield   },
     ],
   },
 ];
@@ -115,12 +111,12 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       <Link
         href={href}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
+          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all",
           active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
         )}
         style={active ? { background: "#EEF0FF" } : undefined}
       >
-        <Icon className="h-4 w-4 shrink-0" />
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         {label}
       </Link>
     );
@@ -134,12 +130,12 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       <Link
         href={href}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
+          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all",
           active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
         )}
         style={active ? { background: "#EEF0FF" } : undefined}
       >
-        <Icon className="h-4 w-4 shrink-0" />
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="flex-1">{label}</span>
         {count > 0 && (
           <span
@@ -176,12 +172,22 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
             {shopName}
           </span>
         </div>
-        <span
-          className="ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-bold tracking-wide"
-          style={{ background: "#EEF0FF", color: "#5865F2" }}
-        >
-          Admin
-        </span>
+        <div className="ml-2 flex shrink-0 items-center gap-1.5">
+          <span
+            className="rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wide"
+            style={{ background: "#EEF0FF", color: "#5865F2" }}
+          >
+            Admin
+          </span>
+          {(pendingDeletions + pendingPromos) > 0 && (
+            <span
+              className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
+              style={{ background: "#FF3B30", color: "#fff" }}
+            >
+              {pendingDeletions + pendingPromos}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Sélecteur multi-boutiques */}
@@ -191,16 +197,16 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
           className="flex items-center gap-2 px-5 py-2.5 text-xs text-[#8E8E93] hover:text-[#5865F2] transition-colors w-full text-left"
           style={{ borderBottom: "1px solid #F2F2F7" }}
         >
-          <Store className="h-3.5 w-3.5 shrink-0" />
+          <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">Changer de boutique</span>
-          <ChevronDown className="h-3 w-3 ml-auto shrink-0" />
+          <ChevronDown className="h-3 w-3 ml-auto shrink-0" aria-hidden="true" />
         </button>
       )}
 
       {/* Navigation groupée */}
       <nav className="flex flex-1 flex-col px-3 py-3 gap-0">
         {shopType === "grooming" ? (
-          /* ── Nav toilettage : 5 liens essentiels uniquement ── */
+          /* ── Nav toilettage ── */
           <div className="flex flex-col gap-0.5">
             <NavLink href="/admin/dashboard"              label="Accueil"    icon={Home}        />
             <NavLink href="/admin/agenda"                 label="Agenda"     icon={CalendarDays} />
@@ -217,7 +223,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
               <div key={gi}>
                 {group.section && (
                   <div className="mt-3 mb-1 px-3">
-                    <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "#C7C7CC" }}>
+                    <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
                       {group.section}
                     </p>
                   </div>
@@ -239,16 +245,18 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
                 badgeColor="#FF9500"
               />
             </div>
-            <div className="mt-0.5">
-              <BadgeLink
-                href="/admin/deletion-requests"
-                label="Suppressions"
-                icon={Trash2}
-                count={pendingDeletions}
-                badgeBg="#FFE5E5"
-                badgeColor="#FF3B30"
-              />
-            </div>
+            {pendingDeletions > 0 && (
+              <div className="mt-0.5">
+                <BadgeLink
+                  href="/admin/deletion-requests"
+                  label="Suppressions"
+                  icon={Trash2}
+                  count={pendingDeletions}
+                  badgeBg="#FFE5E5"
+                  badgeColor="#FF3B30"
+                />
+              </div>
+            )}
           </>
         )}
       </nav>
@@ -260,15 +268,15 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
             onClick={handleSwitchToSeller}
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
           >
-            <Eye className="h-4 w-4 shrink-0" />
-            Vue vendeuse
+            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Passer en mode caisse
           </button>
         )}
         <button
           onClick={handleLogout}
           className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#AEAEB2] hover:text-[#FF3B30] hover:bg-[#FFF5F5] transition-all"
         >
-          <LogOut className="h-4 w-4 shrink-0" />
+          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
           Déconnexion
         </button>
       </div>

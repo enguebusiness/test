@@ -75,6 +75,22 @@ export async function GET() {
     .eq("shop_id", ctx.shopId)
     .gte("reward_email_sent_at", startOfMonth.toISOString());
 
+  // Retours clients via relance : envoi dans les 44 derniers jours → retour dans les 14j suivants
+  const reengagementWindowStart = new Date(startOfMonth.getTime() - 14 * 864e5).toISOString();
+  const { data: reengagedCustomers } = await admin
+    .from("customers")
+    .select("reengagement_sent_at, last_visit_at")
+    .eq("shop_id", ctx.shopId)
+    .gte("reengagement_sent_at", reengagementWindowStart)
+    .not("last_visit_at", "is", null);
+
+  const reengagementReturnedMonth = (reengagedCustomers ?? []).filter((c: any) => {
+    if (!c.reengagement_sent_at || !c.last_visit_at) return false;
+    const sentAt = new Date(c.reengagement_sent_at).getTime();
+    const visitAt = new Date(c.last_visit_at).getTime();
+    return visitAt >= sentAt && visitAt <= sentAt + 14 * 864e5;
+  }).length;
+
   const walletPushCount = pushSubsRes.count ?? 0;
 
   const shopData = shopRes.data as any;
@@ -95,6 +111,7 @@ export async function GET() {
       reengagementSentMonth: reengagementRes.count ?? 0,
       birthdaySentYear: birthdayYearRes.count ?? 0,
       rewardUnlockedSentMonth: rewardSentCount ?? 0,
+      reengagementReturnedMonth,
     },
   });
 }

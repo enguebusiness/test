@@ -53,6 +53,7 @@ interface Stats {
   reengagementSentMonth: number;
   birthdaySentYear: number;
   rewardUnlockedSentMonth: number;
+  reengagementReturnedMonth: number;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -96,9 +97,9 @@ const T = {
 type EmailVariant = { label: string; subject: string; message: string };
 
 const REENGAGEMENT_VARIANTS: EmailVariant[] = [
-  { label: "Chaleureux", subject: "Vous nous manquez ! 💛", message: "Cela fait un moment que vous n'êtes pas passé(e) nous voir. On a hâte de vous retrouver chez {shopName} !" },
-  { label: "Bref & direct", subject: "Un signe de vie ? 👋", message: "On ne vous a pas vu depuis un moment — votre place vous attend chez {shopName} !" },
-  { label: "Offre spéciale", subject: "Un cadeau vous attend ✨", message: "Pour marquer votre retour chez {shopName}, nous avons une petite surprise pour vous. À très bientôt !" },
+  { label: "Chaleureux", subject: "Vous nous manquez ! 💛", message: "Cela fait un moment que vous n'êtes pas passé(e) nous voir, et {petName} nous manque ! On a hâte de vous retrouver chez {shopName} !" },
+  { label: "Bref & direct", subject: "Un signe de vie ? 👋", message: "On ne vous a pas vu depuis un moment — {petName} a sa place réservée chez {shopName} !" },
+  { label: "Offre spéciale", subject: "Un cadeau vous attend ✨", message: "Pour marquer le retour de {petName} chez {shopName}, nous avons une petite surprise pour vous. À très bientôt !" },
 ];
 const BIRTHDAY_VARIANTS: EmailVariant[] = [
   { label: "Classique", subject: "Joyeux anniversaire {firstName} ! 🎂", message: "Toute l'équipe {shopName} vous souhaite un très joyeux anniversaire. Un cadeau vous attend en boutique !" },
@@ -536,6 +537,7 @@ type AutomationCardProps = {
   iconBg: string;
   iconColor: string;
   title: string;
+  triggerHint?: string;
   enabled: boolean;
   onToggle: (v: boolean) => void;
   infoTitle: string;
@@ -549,16 +551,19 @@ type AutomationCardProps = {
   audienceDays?: number;
   testType: string;
   shopName: string;
+  sentCount?: number;
+  sentLabel?: string;
   children: ReactNode;
 };
 
 function AutomationCard({
-  icon, iconBg, iconColor, title, enabled, onToggle,
+  icon, iconBg, iconColor, title, triggerHint, enabled, onToggle,
   infoTitle, infoContent, onSave,
   previewSubject, previewMessage, previewType, previewVisits,
-  audienceType, audienceDays, testType, shopName, children,
+  audienceType, audienceDays, testType, shopName, sentCount, sentLabel = "ce mois", children,
 }: AutomationCardProps) {
   const [infoOpen, setInfoOpen] = useState(false);
+  const [confirmEnable, setConfirmEnable] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [previewCustomer, setPreviewCustomer] = useState<PersonalizationCustomer | null>(null);
 
@@ -571,8 +576,44 @@ function AutomationCard({
     } catch { setSaveState("idle"); }
   };
 
+  const handleToggle = (v: boolean) => {
+    if (v && !enabled) {
+      setConfirmEnable(true);
+    } else {
+      onToggle(v);
+    }
+  };
+
+  const confirmAndEnable = async () => {
+    setConfirmEnable(false);
+    onToggle(true);
+    // auto-save when enabling
+    setSaveState("saving");
+    try { await onSave(); setSaveState("saved"); setTimeout(() => setSaveState("idle"), 2500); }
+    catch { setSaveState("idle"); }
+  };
+
   return (
     <>
+      {confirmEnable && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }} onClick={() => setConfirmEnable(false)}>
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.32)", backdropFilter: "blur(2px)" }} />
+          <div style={{ position: "relative", background: "#fff", borderRadius: 22, padding: 28, maxWidth: 380, width: "100%", zIndex: 1, boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
+            <p style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 8 }}>Activer : {title}</p>
+            <p style={{ fontSize: 13, color: T.textSec, lineHeight: 1.7, marginBottom: 20 }}>
+              Une fois activée, cette automatisation enverra des messages à vos client(e)s selon les règles configurées. Vérifiez le message avant de confirmer.
+            </p>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button onClick={() => setConfirmEnable(false)} style={{ flex: 1, padding: "10px 16px", borderRadius: 12, background: "#F2F2F7", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.textTer }}>
+                Annuler
+              </button>
+              <button onClick={confirmAndEnable} style={{ flex: 1, padding: "10px 16px", borderRadius: 12, background: "#22C55E", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#fff" }}>
+                Confirmer et activer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div style={{ background: "#fff", border: enabled ? `1.5px solid ${T.accent}` : `1px solid ${T.border}`, borderRadius: 24, overflow: "hidden", boxShadow: enabled ? "0 0 0 4px #EEF0FF" : "0 1px 4px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" }}>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: `1px solid #F2F2F7` }}>
@@ -583,12 +624,20 @@ function AutomationCard({
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{title}</span>
               {enabled && <span style={{ fontSize: 9, fontWeight: 700, background: "#E8FAF0", color: "#15803D", borderRadius: 50, padding: "2px 7px" }}>Actif</span>}
+              {enabled && sentCount !== undefined && sentCount > 0 && (
+                <span style={{ fontSize: 9, fontWeight: 700, background: "#EEF0FF", color: "#5865F2", borderRadius: 50, padding: "2px 7px", display: "flex", alignItems: "center", gap: 3 }}>
+                  <Send size={8} /> {sentCount} envoyé{sentCount > 1 ? "s" : ""} {sentLabel}
+                </span>
+              )}
             </div>
+            {triggerHint && (
+              <p style={{ fontSize: 10, color: T.textQ, margin: "2px 0 0" }}>{triggerHint}</p>
+            )}
           </div>
           <button onClick={() => setInfoOpen(true)} title="Comment ça fonctionne ?" style={{ width: 28, height: 28, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <Info size={13} color={T.textTer} />
           </button>
-          <button onClick={() => onToggle(!enabled)} style={{ background: "none", border: "none", cursor: "pointer", flexShrink: 0, padding: 0 }}>
+          <button onClick={() => handleToggle(!enabled)} style={{ background: "none", border: "none", cursor: "pointer", flexShrink: 0, padding: 0 }}>
             {enabled ? <ToggleRight size={28} color="#22C55E" /> : <ToggleLeft size={28} color="#C7C7CC" />}
           </button>
         </div>
@@ -633,7 +682,7 @@ function AutomationCard({
 
 export default function AutomationsPage() {
   const [config, setConfig] = useState<AutomationConfig>(DEFAULT_CONFIG);
-  const [stats, setStats] = useState<Stats>({ inactiveCount: 0, withBirthdateCount: 0, pushSegmentCount: 0, reengagementSentMonth: 0, birthdaySentYear: 0, rewardUnlockedSentMonth: 0 });
+  const [stats, setStats] = useState<Stats>({ inactiveCount: 0, withBirthdateCount: 0, pushSegmentCount: 0, reengagementSentMonth: 0, birthdaySentYear: 0, rewardUnlockedSentMonth: 0, reengagementReturnedMonth: 0 });
   const [shopType, setShopType] = useState<string>("retail");
   const [shopName, setShopName] = useState<string>("Votre boutique");
   const [referral, setReferral] = useState<ReferralConfig>({ referral_enabled: false, referral_referrer_reward: "", referral_referee_reward: "" });
@@ -749,6 +798,23 @@ export default function AutomationsPage() {
         ))}
       </div>
 
+      {/* Performance du mois */}
+      {stats.reengagementReturnedMonth > 0 && (
+        <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 14, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 32, height: 32, background: "#DCFCE7", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 16 }}>
+            🏆
+          </div>
+          <div>
+            <p style={{ fontSize: 13, fontWeight: 700, color: "#15803D", margin: 0 }}>
+              {stats.reengagementReturnedMonth} retour{stats.reengagementReturnedMonth > 1 ? "s" : ""} client{stats.reengagementReturnedMonth > 1 ? "s" : ""} ce mois
+            </p>
+            <p style={{ fontSize: 11, color: "#4ADE80", margin: 0 }}>
+              Clients revenus dans les 14 jours suivant votre relance automatique
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Active count banner */}
       {activeCount === 0 && shopType === "grooming" ? (
         <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 14, padding: "14px 16px" }}>
@@ -802,6 +868,7 @@ export default function AutomationsPage() {
         <AutomationCard
           icon={<RefreshCw size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
           title="Rappeler les client(e)s perdu(e)s"
+          triggerHint={`Déclenché après ${config.reengagement_days}j sans visite`}
           enabled={config.reengagement_enabled} onToggle={(v) => update("reengagement_enabled", v)}
           infoTitle="Rappel des client(e)s inactifs"
           infoContent={`Déclencheur : Votre client(e) n'a pas visité depuis ${config.reengagement_days} jours.\n\nQui reçoit : Toutes vos client(e)s opt-in qui n'ont pas eu de visite récente, non désinscrits.\n\nCe qui est envoyé : Un ${config.reengagement_channel === "email" ? "email personnalisé" : "message push"} avec votre message.\n\nFréquence : Une seule fois par période d'inactivité.`}
@@ -809,6 +876,7 @@ export default function AutomationsPage() {
           previewSubject={config.reengagement_subject} previewMessage={config.reengagement_message} previewType="reengagement"
           audienceType="reengagement" audienceDays={config.reengagement_days}
           testType="reengagement" shopName={shopName}
+          sentCount={stats.reengagementSentMonth}
         >
           <ChannelPicker value={config.reengagement_channel} onChange={(v) => update("reengagement_channel", v)}
             emailCount={stats.inactiveCount} pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
@@ -841,6 +909,7 @@ export default function AutomationsPage() {
         <AutomationCard
           icon={<Cake size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
           title="Souhaiter les anniversaires"
+          triggerHint="Envoyé le jour J à 10h — une fois par an"
           enabled={config.birthday_enabled} onToggle={(v) => update("birthday_enabled", v)}
           infoTitle="Message d'anniversaire client(e)"
           infoContent={`Déclencheur : Le jour de l'anniversaire du/de la client(e), à 10h du matin.\n\nQui reçoit : Les client(e)s dont vous avez renseigné la date de naissance.\n\nCe qui est envoyé : Un ${config.birthday_channel === "email" ? "email de vœux" : "message push"} avec votre message.\n\nFréquence : Une fois par an.`}
@@ -848,6 +917,7 @@ export default function AutomationsPage() {
           previewSubject={config.birthday_subject} previewMessage={config.birthday_message} previewType="birthday"
           audienceType="birthday"
           testType="birthday" shopName={shopName}
+          sentCount={stats.birthdaySentYear} sentLabel="cette année"
         >
           <ChannelPicker value={config.birthday_channel} onChange={(v) => update("birthday_channel", v)}
             emailCount={stats.withBirthdateCount} pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
@@ -877,6 +947,7 @@ export default function AutomationsPage() {
             <AutomationCard
               icon={<Scissors size={20} />} iconBg="#E8F8EE" iconColor="#1A7F3C"
               title="Compte-rendu après séance"
+              triggerHint={`Envoyé ${config.post_session_delay_hours}h après la fin de la séance`}
               enabled={config.post_session_enabled} onToggle={(v) => update("post_session_enabled", v)}
               infoTitle="Compte-rendu post-séance"
               infoContent={`Déclencheur : Séance marquée "terminée" dans le planning, envoi ${config.post_session_delay_hours}h après.\n\nQui reçoit : Le/la propriétaire de l'animal, par email.\n\nCe qui est envoyé automatiquement : les produits recommandés cochés à la fin de la séance + les soins que vous avez notés (shampoing utilisé, soin particulier…). Plus vous remplissez les détails après chaque séance, plus l'email est complet et utile pour le client.\n\nVariables disponibles : {firstName}, {petName}, {shopName}, {recommendations}`}
@@ -907,6 +978,7 @@ export default function AutomationsPage() {
             <AutomationCard
               icon={<ShoppingBag size={20} />} iconBg="#FFF3E0" iconColor="#FF9500"
               title="Rappel consommable produit"
+              triggerHint={`Envoyé ${config.consumable_delay_days}j après une recommandation produit`}
               enabled={config.consumable_enabled} onToggle={(v) => update("consumable_enabled", v)}
               infoTitle="Rappel produit consommable"
               infoContent={`Déclencheur : Vous recommandez un produit dans le compte-rendu de séance.\n\nQui reçoit : Le/la propriétaire concerné(e), par email, ${config.consumable_delay_days} jours après la recommandation.\n\nCe qui est envoyé : Un rappel pour renouveler le produit recommandé.\n\nVariables disponibles : {firstName}, {petName}, {shopName}`}
@@ -937,6 +1009,7 @@ export default function AutomationsPage() {
             <AutomationCard
               icon={<PawPrint size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
               title="Anniversaire de l'animal"
+              triggerHint="Envoyé le jour J à 10h — une fois par an par animal"
               enabled={config.pet_birthday_enabled} onToggle={(v) => update("pet_birthday_enabled", v)}
               infoTitle="Anniversaire de l'animal"
               infoContent={`Déclencheur : Le jour de l'anniversaire de l'animal (renseigné dans sa fiche), à 10h.\n\nQui reçoit : Le/la propriétaire, si l'animal a moins de 11 ans et une date de naissance renseignée.\n\nCe qui est envoyé : Un email de vœux au nom de votre salon.\n\nFréquence : Une fois par an par animal.\n\nVariables disponibles : {firstName}, {petName}, {petAge}, {shopName}`}
@@ -1022,6 +1095,7 @@ export default function AutomationsPage() {
         <AutomationCard
           icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
           title="Féliciter les paliers de fidélité"
+          triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
           enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
           infoTitle="Paliers intermédiaires de fidélité"
           infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
@@ -1052,6 +1126,7 @@ export default function AutomationsPage() {
         <AutomationCard
           icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
           title="Récompense débloquée"
+          triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
           enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
           infoTitle="Récompense débloquée (carte complète)"
           infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
@@ -1059,6 +1134,7 @@ export default function AutomationsPage() {
           previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
           audienceType="reward_unlocked"
           testType="reward_unlocked" shopName={shopName}
+          sentCount={stats.rewardUnlockedSentMonth}
         >
           <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
           <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />

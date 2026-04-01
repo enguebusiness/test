@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2 } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
+import { normalizePhoneFR } from "@/lib/sms/normalize-phone";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -605,6 +606,7 @@ function AppointmentModal({
   const [newClientLastName,   setNewClientLastName]   = useState("");
   const [newClientEmail,      setNewClientEmail]      = useState("");
   const [newClientPhone,      setNewClientPhone]      = useState("");
+  const [newClientSmsOptIn,   setNewClientSmsOptIn]   = useState(false);
   const [creatingClient,      setCreatingClient]      = useState(false);
 
   // Pet
@@ -683,7 +685,15 @@ function AppointmentModal({
       const res = await fetch("/api/customers/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName: newClientFirstName.trim(), lastName: newClientLastName.trim(), email: newClientEmail.trim(), phone: newClientPhone.trim() || null, marketingAccepted: true }),
+        body: JSON.stringify({
+          firstName:       newClientFirstName.trim(),
+          lastName:        newClientLastName.trim(),
+          email:           newClientEmail.trim(),
+          phone:           newClientPhone.trim() || null,
+          phoneNormalized: normalizePhoneFR(newClientPhone.trim()),
+          smsOptedIn:      newClientSmsOptIn && !!normalizePhoneFR(newClientPhone.trim()),
+          marketingAccepted: true,
+        }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur création client"); return; }
@@ -696,6 +706,7 @@ function AppointmentModal({
         else setSelectedCust({ id: data.customerId, first_name: newClientFirstName.trim() || null, last_name: newClientLastName.trim() || null, email: newClientEmail.trim() });
       }
       setCustomerQ(`${newClientFirstName} ${newClientLastName}`.trim() || newClientEmail);
+      setNewClientSmsOptIn(false);
       setShowNewClient(false);
     } finally {
       setCreatingClient(false);
@@ -936,6 +947,23 @@ function AppointmentModal({
                   className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
                   style={{ background: "#FFFFFF", color: "#1C1C1E", border: "1px solid #E5E5EA" }}
                 />
+                {newClientPhone.trim() && normalizePhoneFR(newClientPhone.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => setNewClientSmsOptIn(v => !v)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-left"
+                    style={{
+                      background: newClientSmsOptIn ? "#E8F8EE" : "#FFFFFF",
+                      border: `1px solid ${newClientSmsOptIn ? "#A8E6BC" : "#E5E5EA"}`,
+                      color: newClientSmsOptIn ? "#1A7F3C" : "#8E8E93",
+                    }}
+                  >
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full" style={{ background: newClientSmsOptIn ? "#34C759" : "#C7C7CC" }}>
+                      {newClientSmsOptIn && <Check className="h-2.5 w-2.5 text-white" />}
+                    </span>
+                    Rappels SMS activés
+                  </button>
+                )}
                 <div className="flex gap-2">
                   <button
                     onClick={() => setShowNewClient(false)}

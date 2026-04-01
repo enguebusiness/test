@@ -159,8 +159,15 @@ export async function POST(request: NextRequest) {
       (async () => {
         const s = shop as any;
         const themeJson = shop.theme as Record<string, unknown> | null;
-        const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? 20;
+        const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? (s.visit_reward_discount_pct as number | undefined) ?? 20;
         const bgColor = (s.wallet_bg_color as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? null;
+        const rewardType = (s.reward_type as string | undefined) ?? "voucher_pct";
+        const rewardLabelCustom = s.reward_label as string | null | undefined;
+        const shopRewardText = rewardType === "gift"
+          ? (rewardLabelCustom ?? "Cadeau offert")
+          : rewardType === "voucher_fixed"
+          ? (rewardLabelCustom ?? "Bon de réduction")
+          : `-${discountPct}% sur votre prochaine visite`;
         const { data: v } = await admin
           .from("vouchers")
           .select("discount_pct, reward_label")
@@ -173,7 +180,7 @@ export async function POST(request: NextRequest) {
         const voucherLabel = v
           ? (v.discount_pct > 0 ? `-${v.discount_pct}% de réduction` : v.reward_label ?? "Cadeau offert")
           : null;
-        await updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor);
+        await updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor, shopRewardText);
       })().catch(console.error);
     }
 

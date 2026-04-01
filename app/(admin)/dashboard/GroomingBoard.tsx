@@ -71,6 +71,15 @@ const SERVICES: Record<string, string> = {
   autre: "Prestation",
 };
 
+const TRAIT_CHIPS = [
+  { label: "Nœuds",           tag: "#nœuds" },
+  { label: "Pelage gras",     tag: "#pelage_gras" },
+  { label: "Anxieux",         tag: "#anxieux" },
+  { label: "Allergie",        tag: "#allergie" },
+  { label: "Oreilles",        tag: "#oreilles" },
+  { label: "Coussinets secs", tag: "#coussinets" },
+];
+
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; dot: string }> = {
   scheduled:   { label: "Attendu",    color: "#8E8E93", bg: "#F2F2F7", dot: "#C7C7CC" },
   arrived:     { label: "Arrivé",     color: "#FF9500", bg: "#FFF3E0", dot: "#FF9500" },
@@ -163,17 +172,21 @@ function SessionRecapDrawer({
 
   // Fetch historique séances du chien pour enrichir le scoring
   const [pastNotes, setPastNotes] = useState<string[]>([]);
+  const [lastSession, setLastSession] = useState<{ notes: string; date: string } | null>(null);
+  const [autoPreTickDone, setAutoPreTickDone] = useState(false);
+
   useEffect(() => {
     if (!appointment.pet?.id) return;
     fetch(`/api/appointments?petId=${appointment.pet.id}&limit=10`)
       .then(r => r.json())
       .then((data: any[]) => {
         if (!Array.isArray(data)) return;
-        setPastNotes(
-          data
-            .filter((a: any) => a.id !== appointment.id && a.session_notes)
-            .map((a: any) => a.session_notes as string)
-        );
+        const past = data.filter((a: any) => a.id !== appointment.id);
+        const withNotes = past.filter((a: any) => a.session_notes);
+        if (withNotes.length > 0) {
+          setLastSession({ notes: withNotes[0].session_notes, date: withNotes[0].starts_at });
+        }
+        setPastNotes(withNotes.map((a: any) => a.session_notes as string));
       })
       .catch(() => {});
   }, [appointment.pet?.id, appointment.id]);
@@ -184,6 +197,16 @@ function SessionRecapDrawer({
 
   const suggested = allScored.filter(p => p.score > 1);
   const other = allScored.filter(p => p.score <= 1);
+
+  // Auto-pre-tick des produits les mieux scorés à l'ouverture (si pas encore de sélection)
+  useEffect(() => {
+    if (autoPreTickDone || recommended.length > 0) return;
+    const top = allScored.filter(p => p.score > 2).map(p => p.id);
+    if (top.length > 0) {
+      setRecommended(top);
+      setAutoPreTickDone(true);
+    }
+  }, [allScored.length, pastNotes.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (id: string) =>
     setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -263,6 +286,30 @@ function SessionRecapDrawer({
             <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
               Soins utilisés
             </p>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {TRAIT_CHIPS.map(chip => {
+                const active = sessionNotes.includes(chip.tag);
+                return (
+                  <button
+                    key={chip.tag}
+                    type="button"
+                    onClick={() => {
+                      if (active) {
+                        setSessionNotes(prev => prev.replace(chip.tag, "").replace(/\s{2,}/g, " ").trim());
+                      } else {
+                        setSessionNotes(prev => prev ? `${prev} ${chip.tag}` : chip.tag);
+                      }
+                    }}
+                    className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all active:scale-95"
+                    style={active
+                      ? { background: "#5865F2", color: "#FFFFFF" }
+                      : { background: "#F2F2F7", color: "#48484A", border: "1px solid #E5E5EA" }}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
             <textarea
               value={sessionNotes}
               onChange={e => setSessionNotes(e.target.value)}
@@ -293,6 +340,18 @@ function SessionRecapDrawer({
               <Camera className="h-4 w-4" />
               <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Ajouter une photo"}</span>
             </label>
+          )}
+
+          {/* Contexte dernière séance */}
+          {lastSession && (
+            <div className="rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>
+                Dernière séance · {new Date(lastSession.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+              </p>
+              <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>
+                {lastSession.notes}
+              </p>
+            </div>
           )}
 
           {allScored.length > 0 && suggested.length > 0 && (

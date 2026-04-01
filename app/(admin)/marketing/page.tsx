@@ -62,7 +62,13 @@ async function computePredictions(shopId: string): Promise<TagInsight[]> {
   return insights.sort((a, b) => b.customerCount - a.customerCount).slice(0, 4);
 }
 
-export default async function MarketingPage() {
+export default async function MarketingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ segment?: string }>;
+}) {
+  const { segment: preSelectedSegment } = await searchParams;
+
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
@@ -158,17 +164,27 @@ export default async function MarketingPage() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {segments.map((seg) => (
-            <div key={seg.id} className="rounded-2xl p-4" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+            <a
+              key={seg.id}
+              href={`/admin/marketing?segment=${seg.id}#campaign-form`}
+              className="block rounded-2xl p-4 transition-all hover:opacity-80 active:scale-[0.98]"
+              style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
+            >
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm font-semibold" style={{ color: "#92610A" }}>{seg.label}</p>
                   <p className="mt-0.5 text-xs" style={{ color: "#B07A20" }}>{seg.description}</p>
                 </div>
-                <span className="text-2xl font-black tabular-nums" style={{ color: "#FF9500" }}>
-                  {seg.count}
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-2xl font-black tabular-nums" style={{ color: "#FF9500" }}>
+                    {seg.count}
+                  </span>
+                  <span className="text-[10px] font-semibold" style={{ color: "#FF9500" }}>
+                    Écrire →
+                  </span>
+                </div>
               </div>
-            </div>
+            </a>
           ))}
         </div>
       </div>
@@ -218,7 +234,7 @@ export default async function MarketingPage() {
       )}
 
       {/* Nouvelle campagne */}
-      <div>
+      <div id="campaign-form">
         <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Composer votre message
         </p>
@@ -230,6 +246,7 @@ export default async function MarketingPage() {
           totalAudience={totalAudience}
           segments={segments}
           customers={allCustomers}
+          defaultSegmentId={preSelectedSegment}
         />
       </div>
 

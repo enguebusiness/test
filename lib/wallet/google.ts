@@ -29,12 +29,21 @@ function getGoogleAuth() {
 function shopWalletFields(shop: Shop) {
   const s = shop as any;
   const themeJson = shop.theme as Record<string, unknown> | null;
+  const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? (s.visit_reward_discount_pct as number | undefined) ?? 20;
+  const rewardType = (s.reward_type as string | undefined) ?? "voucher_pct";
+  const rewardLabelCustom = s.reward_label as string | null | undefined;
+  const rewardText = rewardType === "gift"
+    ? (rewardLabelCustom ?? "Cadeau offert")
+    : rewardType === "voucher_fixed"
+    ? (rewardLabelCustom ?? "Bon de réduction")
+    : `-${discountPct}% sur votre prochaine visite`;
   return {
-    bgColor:       (s.wallet_bg_color    as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e",
-    logoUrl:       (s.wallet_logo_url    as string | undefined) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
-    stripUrl:      (s.wallet_strip_url   as string | undefined) ?? null,
-    programName:   (s.wallet_program_name as string | undefined) ?? shop.name,
-    discountPct:   (themeJson?.rewardDiscountPct as number | undefined) ?? 20,
+    bgColor:      (s.wallet_bg_color    as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e",
+    logoUrl:      (s.wallet_logo_url    as string | undefined) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
+    stripUrl:     (s.wallet_strip_url   as string | undefined) ?? null,
+    programName:  (s.wallet_program_name as string | undefined) ?? shop.name,
+    discountPct,
+    rewardText,
   };
 }
 
@@ -127,7 +136,7 @@ export async function generateGoogleWalletUrl(
   const classId = `${ISSUER_ID}.${shop.id}`;
   const objectId = `${ISSUER_ID}.${customer.id}`;
   const threshold = shop.visit_reward_threshold ?? 10;
-  const { bgColor: primaryColor, logoUrl, stripUrl, discountPct } = shopWalletFields(shop);
+  const { bgColor: primaryColor, logoUrl, stripUrl, discountPct, rewardText } = shopWalletFields(shop);
   const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
 
@@ -148,6 +157,14 @@ export async function generateGoogleWalletUrl(
       : progressBar(visitCount, threshold),
     id: "reward_info",
   });
+
+  if (!isRewardReady) {
+    textModulesData.push({
+      header: `Votre récompense à ${threshold} visites`,
+      body: rewardText,
+      id: "reward_desc",
+    });
+  }
 
   const loyaltyObject: Record<string, unknown> = {
     id: objectId,
@@ -242,7 +259,8 @@ export async function updateGoogleWalletPoints(
   threshold = 10,
   discountPct = 20,
   activeVoucherLabel?: string | null,
-  bgColor?: string | null
+  bgColor?: string | null,
+  rewardText?: string | null
 ) {
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
@@ -266,6 +284,14 @@ export async function updateGoogleWalletPoints(
       : progressBar(visitCount, threshold),
     id: "reward_info",
   });
+
+  if (!isRewardReady && rewardText) {
+    textModulesData.push({
+      header: `Votre récompense à ${threshold} visites`,
+      body: rewardText,
+      id: "reward_desc",
+    });
+  }
 
   const patchData: Record<string, unknown> = {
     loyaltyPoints: {

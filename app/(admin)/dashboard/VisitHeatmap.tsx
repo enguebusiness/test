@@ -9,16 +9,16 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
   const maxVal = Math.max(...grid.flat(), 1);
 
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-8 gap-1">
-        <div />
+    <div className="space-y-2" role="grid" aria-label="Fréquentation par jour et horaire">
+      <div className="grid grid-cols-8 gap-1" role="row">
+        <div role="rowheader" />
         {days.map((d) => (
-          <div key={d} className="text-center text-[10px] font-semibold" style={{ color: "#AEAEB2" }}>{d}</div>
+          <div key={d} className="text-center text-[10px] font-semibold" style={{ color: "#AEAEB2" }} role="columnheader">{d}</div>
         ))}
       </div>
       {slots.map((slot, s) => (
-        <div key={slot} className="grid grid-cols-8 gap-1">
-          <div className="flex items-center text-[10px] pr-1" style={{ color: "#AEAEB2" }}>{slot}</div>
+        <div key={slot} className="grid grid-cols-8 gap-1" role="row">
+          <div className="flex items-center text-[10px] pr-1" style={{ color: "#AEAEB2" }} role="rowheader">{slot}</div>
           {grid.map((dayData, d) => {
             const count = dayData[s];
             const intensity = count / maxVal;
@@ -37,12 +37,22 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
             return (
               <div
                 key={d}
+                role="gridcell"
+                tabIndex={0}
+                aria-label={`${count} passage${count !== 1 ? "s" : ""}, ${days[d]}, ${slot}`}
                 onClick={() => setSelected(isSelected ? null : { d, s })}
-                className="relative h-8 rounded-lg transition-all cursor-pointer"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelected(isSelected ? null : { d, s });
+                  }
+                }}
+                className="relative h-10 rounded-lg transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5865F2] focus-visible:ring-offset-1"
                 style={{
                   background: bg,
                   outline: isSelected ? `2px solid #5865F2` : "none",
                   outlineOffset: "1px",
+                  border: count === 0 ? "1px solid rgba(88,101,242,0.1)" : "1px solid transparent",
                 }}
               >
                 {isSelected && (
@@ -64,7 +74,7 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
         </div>
       ))}
       <div className="flex items-center gap-1.5 pt-2">
-        <span className="text-[9px]" style={{ color: "#AEAEB2" }}>Faible</span>
+        <span className="text-[11px]" style={{ color: "#AEAEB2" }}>Faible</span>
         {[
           "#F2F2F7",
           "rgba(88,101,242,0.08)",
@@ -78,7 +88,7 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
             style={{ background: bg, border: "1px solid rgba(88,101,242,0.1)" }}
           />
         ))}
-        <span className="text-[9px]" style={{ color: "#AEAEB2" }}>Fort</span>
+        <span className="text-[11px]" style={{ color: "#AEAEB2" }}>Fort</span>
       </div>
     </div>
   );

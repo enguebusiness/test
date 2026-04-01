@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendAppointmentReminderEmail } from "@/lib/email/resend";
+import { sendSms } from "@/lib/sms/send";
 
 /**
  * GET /api/cron/appointment-reminders
@@ -27,9 +28,9 @@ export async function GET(request: NextRequest) {
     .from("appointments")
     .select(`
       id, starts_at, ends_at, service,
-      customer:customers(first_name, email, unsubscribed_at),
+      customer:customers(id, first_name, email, unsubscribed_at, sms_opted_in, phone_normalized),
       pet:pets(name),
-      shop:shops(name, address, shop_type)
+      shop:shops(id, name, address, shop_type)
     `)
     .in("status", ["scheduled", "confirmed"])
     .gte("starts_at", tomorrow.toISOString())
@@ -47,7 +48,9 @@ export async function GET(request: NextRequest) {
     if (shop?.shop_type !== "grooming") continue;
 
     const customer = (appt as any).customer;
-    if (!customer?.email || customer?.unsubscribed_at) continue;
+    const hasEmail = customer?.email && !customer?.unsubscribed_at;
+    const hasSms   = customer?.sms_opted_in && customer?.phone_normalized;
+    if (!hasEmail && !hasSms) continue;
 
     const pet = (appt as any).pet;
     const dateLabel = new Date(appt.starts_at).toLocaleDateString("fr-FR", {
@@ -58,17 +61,33 @@ export async function GET(request: NextRequest) {
     });
 
     try {
-      await sendAppointmentReminderEmail({
-        to:          customer.email,
-        firstName:   customer.first_name ?? "",
-        shopName:    shop.name ?? "",
-        petName:     pet?.name ?? null,
-        service:     appt.service ?? null,
-        dateLabel,
-        timeLabel,
-        shopAddress: shop.address ?? null,
-      });
-      sent++;
+      // Email reminder (si non désabonné)
+      if (customer?.email && !customer?.unsubscribed_at) {
+        await sendAppointmentReminderEmail({
+          to:          customer.email,
+          firstName:   customer.first_name ?? "",
+          shopName:    shop.name ?? "",
+          petName:     pet?.name ?? null,
+          service:     appt.service ?? null,
+          dateLabel,
+          timeLabel,
+          shopAddress: shop.address ?? null,
+        });
+        sent++;
+      }
+
+      // SMS reminder (si opt-in et numéro normalisé)
+      if (customer?.sms_opted_in && customer?.phone_normalized) {
+        const petPart = pet?.name ? ` pour ${pet.name}` : "";
+        await sendSms({
+          shopId:      (shop as any).id,
+          customerId:  (customer as any).id ?? null,
+          to:          customer.phone_normalized,
+          messageType: "appointment_reminder",
+          message:     `Bonjour ${customer.first_name ?? ""}, rappel : RDV demain à ${timeLabel}${petPart} chez ${shop.name ?? "votre toiletteuse"}. À demain !`,
+          senderName:  (shop.name ?? "Recurrence").replace(/[^a-zA-Z0-9]/g, "").slice(0, 11) || "Recurrence",
+        });
+      }
     } catch (e) {
       errors.push(`${appt.id}: ${e}`);
     }

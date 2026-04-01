@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useTransition, useRef, useMemo } from "react";
-import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon, Send } from "lucide-react";
+import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon, Send, Download } from "lucide-react";
 import { BREED_DB, PET_TO_PRODUCT_COAT } from "@/lib/grooming/suggestion";
 
 interface Product {
@@ -303,6 +303,24 @@ export default function ProductsPage() {
   const [promoResult, setPromoResult]          = useState<{ sent: number; errors: number } | null>(null);
   const [promoError, setPromoError]            = useState<string | null>(null);
   const [showPromo, setShowPromo]              = useState(false);
+  const [importState, setImportState]          = useState<"idle" | "importing" | "done" | "error">("idle");
+
+  const handleImportCatalog = async () => {
+    setImportState("importing");
+    try {
+      const res = await fetch("/api/admin/products/import-catalog", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) { setImportState("error"); return; }
+      const refetch = await fetch("/api/products");
+      if (refetch.ok) {
+        const list = await refetch.json();
+        setProducts(Array.isArray(list) ? list : []);
+      }
+      setImportState("done");
+    } catch {
+      setImportState("error");
+    }
+  };
 
   useEffect(() => {
     fetch("/api/products")
@@ -381,8 +399,27 @@ export default function ProductsPage() {
       )}
 
       {!loading && products.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-3xl py-16" style={{ border: "2px dashed #E5E5EA" }}>
-          <p className="text-sm font-medium" style={{ color: "#AEAEB2" }}>Aucun produit — ajoutez-en un pour commencer</p>
+        <div className="flex flex-col items-center justify-center gap-4 rounded-3xl py-14 px-6 text-center" style={{ border: "2px dashed #E5E5EA" }}>
+          <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Votre catalogue est vide</p>
+          <p className="text-sm max-w-xs" style={{ color: "#8E8E93" }}>
+            Importez le catalogue standard pour démarrer avec 15 produits pré-configurés, ou ajoutez le vôtre manuellement.
+          </p>
+          <button
+            onClick={handleImportCatalog}
+            disabled={importState === "importing"}
+            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all active:scale-95 disabled:opacity-60"
+            style={{ background: "#5865F2", color: "#FFFFFF" }}
+          >
+            {importState === "importing"
+              ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> Importation…</>
+              : importState === "done"
+              ? <><Check className="h-4 w-4" /> Catalogue importé !</>
+              : <><Download className="h-4 w-4" /> Importer le catalogue standard (15 produits)</>
+            }
+          </button>
+          {importState === "error" && (
+            <p className="text-xs" style={{ color: "#FF3B30" }}>Erreur lors de l'import. Réessayez.</p>
+          )}
         </div>
       )}
 
