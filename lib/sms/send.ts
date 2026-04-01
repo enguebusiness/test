@@ -37,7 +37,7 @@ export async function sendSms(params: SendSmsParams): Promise<void> {
 
   // Log dans sms_logs (non-bloquant en cas d'échec du log)
   const admin = getSupabaseAdminClient();
-  await admin.from("sms_logs").insert({
+  await (admin as any).from("sms_logs").insert({
     shop_id:      params.shopId,
     customer_id:  params.customerId ?? null,
     message_type: params.messageType,
