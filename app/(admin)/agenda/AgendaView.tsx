@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2 } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2, AlertTriangle, ExternalLink } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 import { normalizePhoneFR } from "@/lib/sms/normalize-phone";
 
@@ -44,7 +45,7 @@ const STATUS_STYLE: Record<string, { border: string; bg: string; text: string; l
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Pet      { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null }
+interface Pet      { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null; last_session_at?: string | null; last_session_notes?: string | null; last_session_service?: string | null }
 interface Customer { id: string; first_name: string | null; last_name: string | null; email: string }
 
 interface Appointment {
@@ -819,10 +820,23 @@ function AppointmentModal({
       >
         {/* Modal header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <h2 className="text-base font-black" style={{ color: "#1C1C1E" }}>
-            {mode === "new" ? "Nouveau rendez-vous" : "Modifier le rendez-vous"}
-          </h2>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-[#F2F2F7]">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="text-base font-black" style={{ color: "#1C1C1E" }}>
+              {mode === "new" ? "Nouveau rendez-vous" : "Modifier le rendez-vous"}
+            </h2>
+            {mode === "edit" && selectedCust && (
+              <Link
+                href={`/admin/customers/${selectedCust.id}`}
+                className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors hover:bg-[#F2F2F7] shrink-0"
+                style={{ color: "#5865F2" }}
+                onClick={onClose}
+              >
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                Fiche cliente
+              </Link>
+            )}
+          </div>
+          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-[#F2F2F7] shrink-0">
             <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
           </button>
         </div>
@@ -1139,9 +1153,27 @@ function AppointmentModal({
                       fil_de_fer: ["Nœuds", "Pelage dur"],
                     };
                     const needs = pet.coat_type ? (COAT_NEEDS[pet.coat_type] ?? []) : [];
-                    if (!pet.notes && !pet.coat_type && needs.length === 0) return null;
+                    const ALERT_KEYWORDS = ["allergie", "allergique", "sensible", "nerveux", "nerveuse", "agressif", "agressive", "attention", "prudence", "morsure"];
+                    const hasAlert = pet.notes ? ALERT_KEYWORDS.some(kw => pet.notes!.toLowerCase().includes(kw)) : false;
+                    const lastSessionDays = pet.last_session_at
+                      ? Math.floor((Date.now() - new Date(pet.last_session_at).getTime()) / (24 * 60 * 60 * 1000))
+                      : null;
+                    const SERVICES_MAP: Record<string, string> = {
+                      toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
+                      bain_seul: "Bain seul", coupe_seule: "Coupe seule", griffes: "Griffes", autre: "Autre",
+                    };
+                    const hasContent = pet.notes || pet.coat_type || needs.length > 0 || pet.last_session_at;
+                    if (!hasContent) return null;
                     return (
                       <div className="rounded-xl px-3 py-2.5 space-y-1.5" style={{ background: "#F2F2F7" }}>
+                        {/* Alert badge */}
+                        {hasAlert && (
+                          <div className="flex items-center gap-1.5 rounded-lg px-2 py-1" style={{ background: "#FFF3E0" }}>
+                            <AlertTriangle className="h-3 w-3 shrink-0" style={{ color: "#FF9500" }} />
+                            <span className="text-[11px] font-semibold" style={{ color: "#92610A" }}>Consignes importantes</span>
+                          </div>
+                        )}
+                        {/* Coat + needs */}
                         {(pet.coat_type || needs.length > 0) && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             {pet.coat_type && (
@@ -1156,8 +1188,22 @@ function AppointmentModal({
                             ))}
                           </div>
                         )}
+                        {/* Notes */}
                         {pet.notes && (
                           <p className="text-xs" style={{ color: "#48484A" }}>📝 {pet.notes}</p>
+                        )}
+                        {/* Last session brief */}
+                        {pet.last_session_at && (
+                          <p className="text-[11px]" style={{ color: "#8E8E93" }}>
+                            Dernière séance :{" "}
+                            <span style={{ color: "#48484A" }}>
+                              {lastSessionDays === 0 ? "aujourd'hui" : `il y a ${lastSessionDays}j`}
+                              {pet.last_session_service ? ` — ${SERVICES_MAP[pet.last_session_service] ?? pet.last_session_service}` : ""}
+                            </span>
+                            {pet.last_session_notes && (
+                              <span style={{ color: "#8E8E93" }}> · {pet.last_session_notes}</span>
+                            )}
+                          </p>
                         )}
                       </div>
                     );

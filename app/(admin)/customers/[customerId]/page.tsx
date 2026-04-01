@@ -6,10 +6,11 @@ import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton"
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices } from "lucide-react";
+import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash } from "lucide-react";
 import Link from "next/link";
 import { VisitTimelineClient } from "./VisitTimelineClient";
 import { PetsSection } from "./PetsSection";
+import { CustomerNotesClient } from "./CustomerNotesClient";
 
 interface PageProps {
   params: Promise<{ customerId: string }>;
@@ -45,6 +46,22 @@ function formatExpiry(iso: string): string {
   return `Expire dans ${months} mois`;
 }
 
+function daysSince(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  return Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));
+}
+
+function computeVisitFrequency(visits: { created_at: string }[]): number | null {
+  const sorted = [...visits].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  if (sorted.length < 2) return null;
+  const deltas: number[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const diff = new Date(sorted[i].created_at).getTime() - new Date(sorted[i - 1].created_at).getTime();
+    deltas.push(diff / (24 * 60 * 60 * 1000));
+  }
+  return Math.round(deltas.reduce((a, b) => a + b, 0) / deltas.length);
+}
+
 // ─── Indice de Valeur ────────────────────────────────────────────────────────
 
 const SPEND_WEIGHTS: Record<string, number> = {
@@ -76,7 +93,6 @@ function detectDecline(visits: { spend_range: string | null; created_at: string 
   return allAvg >= 3 && recentAvg <= 1.5;
 }
 
-// Barre Découverte → Ambassadrice
 function ValueScoreBar({ score }: { score: number }) {
   const pct = Math.round(((score - 1) / (6 - 1)) * 100);
   const tier = valueTier(score);
@@ -108,7 +124,6 @@ function ValueScoreBar({ score }: { score: number }) {
   );
 }
 
-// Mini graphique en barres (10 dernières visites)
 function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }) {
   const last10 = visits.slice(0, 10).reverse();
   if (last10.length === 0) return null;
@@ -126,57 +141,40 @@ function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }
             <div
               key={i}
               className="flex-1 rounded-sm transition-all"
-              style={{
-                height: `${heightPct}%`,
-                background: `rgba(88,101,242,${opacity})`,
-                minHeight: "2px",
-              }}
+              style={{ height: `${heightPct}%`, background: `rgba(88,101,242,${opacity})`, minHeight: "2px" }}
             />
           );
         })}
         {Array.from({ length: Math.max(0, 10 - last10.length) }).map((_, i) => (
-          <div
-            key={`empty-${i}`}
-            className="flex-1 rounded-sm"
-            style={{ height: "10%", background: "#F2F2F7", minHeight: "2px" }}
-          />
+          <div key={`empty-${i}`} className="flex-1 rounded-sm" style={{ height: "10%", background: "#F2F2F7", minHeight: "2px" }} />
         ))}
       </div>
       <div className="mt-1 flex justify-between">
-        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>
-          {last10.length < 10 ? "1ère visite" : "-10 visites"}
-        </span>
+        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>{last10.length < 10 ? "1ère visite" : "-10 visites"}</span>
         <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Dernière</span>
       </div>
     </div>
   );
 }
 
-// ─── Radar chart (tag preferences) ─────────────────────────────────────────
-
 function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
   if (tagCounts.length < 3) return null;
-
   const n = Math.min(tagCounts.length, 6);
   const top = tagCounts.slice(0, n);
   const maxCount = Math.max(...top.map(([, c]) => c), 1);
-
   const cx = 80, cy = 80, r = 52, labelR = r + 18;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
   const pt = (radius: number, i: number) => ({
     x: cx + radius * Math.cos(angle(i)),
     y: cy + radius * Math.sin(angle(i)),
   });
-
   const webLevels = [0.33, 0.66, 1].map((scale) =>
     top.map((_, i) => pt(r * scale, i)).map((p) => `${p.x},${p.y}`).join(" ")
   );
-
   const dataPolygon = top
     .map(([, count], i) => pt((count / maxCount) * r, i))
     .map((p) => `${p.x},${p.y}`)
     .join(" ");
-
   return (
     <svg viewBox="0 0 160 160" width={140} height={140} className="shrink-0">
       {webLevels.map((pts, l) => (
@@ -186,12 +184,7 @@ function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
         const p = pt(r, i);
         return <line key={i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="#E5E5EA" strokeWidth="0.5" />;
       })}
-      <polygon
-        points={dataPolygon}
-        fill="rgba(88,101,242,0.1)"
-        stroke="rgba(88,101,242,0.5)"
-        strokeWidth="1"
-      />
+      <polygon points={dataPolygon} fill="rgba(88,101,242,0.1)" stroke="rgba(88,101,242,0.5)" strokeWidth="1" />
       {top.map(([label], i) => {
         const p = pt(labelR, i);
         const short = label.length > 9 ? label.slice(0, 9) + "…" : label;
@@ -205,56 +198,9 @@ function TagRadar({ tagCounts }: { tagCounts: [string, number][] }) {
   );
 }
 
-// ─── Visit timeline ─────────────────────────────────────────────────────────
-
 const SPEND_LABEL: Record<string, string> = {
-  "<50": "< 50€",
-  "50-100": "50–100€",
-  "100-200": "100–200€",
-  "200+": "200€+",
+  "<50": "< 50€", "50-100": "50–100€", "100-200": "100–200€", "200+": "200€+",
 };
-
-function VisitTimeline({ visits }: { visits: any[] }) {
-  return (
-    <div className="space-y-0">
-      {visits.map((visit, idx) => (
-        <div key={visit.id} className="flex gap-3 relative">
-          {idx < visits.length - 1 && (
-            <div
-              className="absolute left-[13px] top-7 w-px"
-              style={{ height: "calc(100% - 4px)", background: "#E5E5EA" }}
-            />
-          )}
-          <div
-            className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-medium"
-            style={{ background: "#F2F2F7", color: T.textQ, border: "1px solid #E5E5EA" }}
-          >
-            {visit.visit_count}
-          </div>
-          <div className="pb-4 pt-1 min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-sm" style={{ color: T.textSec }}>Visite n°{visit.visit_count}</p>
-              <p className="text-xs shrink-0" style={{ color: T.textQ }}>{relativeTime(visit.created_at)}</p>
-            </div>
-            <div className="mt-0.5 flex items-center gap-2 flex-wrap">
-              {visit.tags?.length > 0 && (
-                <p className="text-xs truncate" style={{ color: T.textTer }}>{visit.tags.join(", ")}</p>
-              )}
-              {visit.spend_range && (
-                <span
-                  className="rounded-full px-1.5 py-0.5 text-[9px] font-medium"
-                  style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
-                >
-                  {SPEND_LABEL[visit.spend_range] ?? visit.spend_range}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 // ─── Page ───────────────────────────────────────────────────────────────────
 
@@ -268,18 +214,26 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes] = await Promise.all([
-    admin.from("customers").select("id, first_name, last_name, email, phone, visit_count, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id").eq("id", customerId).eq("shop_id", shopId).single(),
+  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes] = await Promise.all([
+    (admin as any).from("customers").select("id, first_name, last_name, email, phone, visit_count, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes").eq("id", customerId).eq("shop_id", shopId).single(),
     admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
     admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
     admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type").eq("id", shopId).single(),
+    (admin as any).from("appointments").select("id, starts_at, ends_at, service, pet:pets(name)").eq("customer_id", customerId).eq("shop_id", shopId).gte("starts_at", new Date().toISOString()).not("status", "in", '("cancelled","no_show")').order("starts_at").limit(1).maybeSingle(),
+    (admin as any).from("referral_codes").select("code").eq("customer_id", customerId).eq("shop_id", shopId).maybeSingle(),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
 
-  const customer = customerRes.data;
+  const customer = customerRes.data as {
+    id: string; first_name: string | null; last_name: string | null; email: string;
+    phone: string | null; visit_count: number | null; opted_in: boolean | null;
+    created_at: string; last_visit_at: string | null; unsubscribed_at: string | null;
+    birth_month_day: string | null; apple_push_token: string | null;
+    google_wallet_object_id: string | null; notes: string | null;
+  };
   const shopData = shopRes.data as {
     visit_tags?: string[];
     visit_reward_threshold?: number;
@@ -290,17 +244,25 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const isGrooming = shopData?.shop_type === "grooming";
   const rewardType = shopData?.reward_type ?? "voucher_pct";
   const rewardLabel = shopData?.reward_label ?? null;
+  const rewardThreshold = shopData?.visit_reward_threshold ?? 10;
   const visits = visitsRes.data ?? [];
   const vouchers = vouchersRes.data ?? [];
   const wheelSpins = wheelSpinsRes.data ?? [];
+  const nextAppt = nextApptRes.data as { id: string; starts_at: string; ends_at: string; service: string | null; pet: { name: string } | null } | null;
+  const referralCode = (referralRes.data as any)?.code as string | null ?? null;
+
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : 0;
+  const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : (customer.visit_count ?? 0);
   const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
   const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const activeWheelPrizes = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
   const usedWheelPrizes = wheelSpins.filter((s) => s.redeemed_at);
   const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
   const isPrestige = (customer.visit_count ?? 0) >= 8;
+
+  const absentDays = daysSince(customer.last_visit_at);
+  const visitsToReward = rewardThreshold - (currentVisitCount % rewardThreshold);
+  const visitFreqDays = computeVisitFrequency(visits);
 
   const tagCount: Record<string, number> = {};
   for (const visit of visits) {
@@ -322,6 +284,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   }
   const dominantCity = Object.entries(locationCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
+  const SERVICES: Record<string, string> = {
+    toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
+    bain_seul: "Bain seul", coupe_seule: "Coupe seule", griffes: "Griffes", autre: "Autre",
+  };
+
   return (
     <div className="space-y-6">
       {/* Retour */}
@@ -330,7 +297,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         className="inline-flex items-center gap-1.5 text-sm transition-colors hover:opacity-70"
         style={{ color: T.textTer }}
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Clients
       </Link>
 
@@ -338,40 +305,31 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       <div className="flex items-start gap-4">
         <div
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-semibold"
-          style={
-            isPrestige
-              ? { background: "#FFF9E6", color: "#92610A" }
-              : { background: T.accentLight, color: T.accent }
-          }
+          style={isPrestige ? { background: "#FFF9E6", color: "#92610A" } : { background: T.accentLight, color: T.accent }}
         >
           {customerInitial(customer)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold" style={{ color: T.text }}>
-              {formatCustomerName(customer)}
-            </h1>
+            <h1 className="text-xl font-bold" style={{ color: T.text }}>{formatCustomerName(customer)}</h1>
             {isPrestige && (
-              <span
-                className="rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide"
-                style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
-              >
+              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 PRESTIGE
               </span>
             )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
-              <Mail className="h-3 w-3" />
+              <Mail className="h-3 w-3" aria-hidden="true" />
               {customer.email}
             </span>
             <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
-              <Calendar className="h-3 w-3" />
+              <Calendar className="h-3 w-3" aria-hidden="true" />
               Inscrit(e) {relativeTime(customer.created_at)}
             </span>
             {dominantCity && (
               <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
-                <MapPin className="h-3 w-3" />
+                <MapPin className="h-3 w-3" aria-hidden="true" />
                 {dominantCity}
               </span>
             )}
@@ -394,6 +352,127 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       </div>
 
+      {/* ── Signaux clés + CTAs ─────────────────────────────────── */}
+      <div className="bento-card p-5 space-y-4">
+        {/* Signaux */}
+        <div className="flex flex-wrap gap-2">
+          {absentDays !== null && absentDays > 0 && (
+            <div
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+              style={absentDays > 60
+                ? { background: "#FFF5F5", border: "1px solid #FECACA" }
+                : absentDays > 30
+                ? { background: "#FFF9E6", border: "1px solid #FDE68A" }
+                : { background: "#F2F2F7", border: "1px solid #E5E5EA" }}
+            >
+              <Clock
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+                style={{ color: absentDays > 60 ? "#DC2626" : absentDays > 30 ? "#92610A" : T.textTer }}
+              />
+              <span
+                className="text-xs font-semibold"
+                style={{ color: absentDays > 60 ? "#DC2626" : absentDays > 30 ? "#92610A" : T.textSec }}
+              >
+                Absente depuis {absentDays}j
+              </span>
+            </div>
+          )}
+
+          {currentVisitCount > 0 && visitsToReward < rewardThreshold && (
+            <div
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+              style={{ background: T.accentLight, border: `1px solid #C7CCFF` }}
+            >
+              <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ color: T.accent }} />
+              <span className="text-xs font-semibold" style={{ color: T.accent }}>
+                {visitsToReward === 1
+                  ? "Plus qu'1 visite pour la récompense !"
+                  : `${visitsToReward} visites avant la récompense`}
+              </span>
+            </div>
+          )}
+
+          {visitFreqDays !== null && (
+            <div
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+              style={{ background: "#F2F2F7", border: "1px solid #E5E5EA" }}
+            >
+              <CalendarCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ color: T.textTer }} />
+              <span className="text-xs font-semibold" style={{ color: T.textSec }}>
+                Revient tous les ~{visitFreqDays}j
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Prochain RDV */}
+        {nextAppt && (
+          <div
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5"
+            style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
+          >
+            <CalendarCheck className="h-4 w-4 shrink-0" aria-hidden="true" style={{ color: "#15803D" }} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold" style={{ color: "#15803D" }}>
+                Prochain RDV —{" "}
+                {new Date(nextAppt.starts_at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+                {" "}à{" "}
+                {new Date(nextAppt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+              </p>
+              {(nextAppt.service || nextAppt.pet) && (
+                <p className="text-[11px] mt-0.5" style={{ color: "#16A34A" }}>
+                  {[nextAppt.pet?.name, nextAppt.service ? SERVICES[nextAppt.service] ?? nextAppt.service : null].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+            <Link
+              href="/admin/agenda"
+              className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors"
+              style={{ background: "#15803D", color: "#fff" }}
+            >
+              Agenda
+            </Link>
+          </div>
+        )}
+
+        {/* CTAs */}
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/admin/marketing?customerId=${customerId}`}
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
+            style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
+          >
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            Envoyer un message
+          </Link>
+          <Link
+            href={`/admin/custom-promos?customerId=${customerId}`}
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
+            style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
+          >
+            <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+            Créer un bon sur-mesure
+          </Link>
+          {referralCode && (
+            <div
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+              style={{ background: "#FAF0FF", border: "1px solid #E9D5FF" }}
+            >
+              <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ color: "#9333EA" }} />
+              <span className="text-xs font-semibold" style={{ color: "#6B21A8" }}>Code parrainage :</span>
+              <span className="text-xs font-mono font-bold" style={{ color: "#9333EA" }}>{referralCode}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Notes libres */}
+      <CustomerNotesClient
+        customerId={customerId}
+        initialNotes={customer.notes ?? null}
+      />
+
       {/* Animaux — toilettage uniquement */}
       {isGrooming && (
         <div className="bento-card p-5">
@@ -402,7 +481,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       )}
 
       {/* Compteur visites + Radar */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={`grid gap-4 ${topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
         <div className="bento-card p-5">
           <VisitCountBadge count={currentVisitCount} />
         </div>
@@ -425,8 +504,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         )}
       </div>
 
-      {/* Indice de Valeur */}
-      {avgValueScore !== null && (
+      {/* Indice de Valeur — retail uniquement */}
+      {!isGrooming && avgValueScore !== null && (
         <div className="bento-card p-5 space-y-5">
           <ValueScoreBar score={avgValueScore} />
           <div style={{ borderTop: "1px solid #F2F2F7" }} className="pt-5">
@@ -441,7 +520,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           className="flex items-start gap-3 rounded-2xl p-4"
           style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
         >
-          <TrendingDown className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "#FF9500" }} />
+          <TrendingDown className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" style={{ color: "#FF9500" }} />
           <div>
             <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Baisse de régime détectée</p>
             <p className="mt-0.5 text-xs" style={{ color: "#B45309" }}>
@@ -454,21 +533,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Bons actifs */}
       {activeVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Bons actifs
-          </p>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons actifs</p>
           <div className="space-y-2">
             {activeVouchers.map((voucher) => (
-              <div
-                key={voucher.id}
-                className="flex items-center justify-between rounded-2xl px-4 py-3"
-                style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
-              >
+              <div key={voucher.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
                 <div>
                   <p className="text-sm font-semibold" style={{ color: "#92610A" }}>
-                    {rewardType === "gift"
-                      ? `${rewardLabel ?? "Cadeau"} — ${voucher.code}`
-                      : `-${voucher.discount_pct}% — ${voucher.code}`}
+                    {rewardType === "gift" ? `${rewardLabel ?? "Cadeau"} — ${voucher.code}` : `-${voucher.discount_pct}% — ${voucher.code}`}
                   </p>
                   <p className="text-xs" style={{ color: "#B45309" }}>{formatExpiry(voucher.expires_at)}</p>
                 </div>
@@ -482,27 +553,17 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Lots roue de la fortune — actifs */}
       {activeWheelPrizes.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Lots roue — actifs
-          </p>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Lots roue — actifs</p>
           <div className="space-y-2">
             {activeWheelPrizes.map((spin) => {
               const expiresAt = new Date(new Date(spin.spun_at!).getTime() + 7 * 86_400_000);
               return (
-                <div
-                  key={spin.id}
-                  className="flex items-center justify-between rounded-2xl px-4 py-3"
-                  style={{ background: "#FAF0FF", border: "1px solid #E9D5FF" }}
-                >
+                <div key={spin.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#FAF0FF", border: "1px solid #E9D5FF" }}>
                   <div className="flex items-center gap-3 min-w-0">
-                    <Dices className="h-4 w-4 shrink-0" style={{ color: "#9333EA" }} />
+                    <Dices className="h-4 w-4 shrink-0" aria-hidden="true" style={{ color: "#9333EA" }} />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold truncate" style={{ color: "#6B21A8" }}>
-                        {spin.prize_label ?? "Lot gagné"}
-                      </p>
-                      {spin.prize_description && (
-                        <p className="text-xs truncate" style={{ color: "#A855F7" }}>{spin.prize_description}</p>
-                      )}
+                      <p className="text-sm font-semibold truncate" style={{ color: "#6B21A8" }}>{spin.prize_label ?? "Lot gagné"}</p>
+                      {spin.prize_description && <p className="text-xs truncate" style={{ color: "#A855F7" }}>{spin.prize_description}</p>}
                       <p className="text-xs" style={{ color: "#C084FC" }}>
                         Expire le {expiresAt.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
                       </p>
@@ -518,32 +579,19 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Bons utilisés */}
       {redeemedVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Bons utilisés
-          </p>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons utilisés</p>
           <div className="bento-card overflow-hidden">
             {redeemedVouchers.map((voucher, idx) => (
-              <div
-                key={voucher.id}
-                className="flex items-center justify-between px-4 py-3"
-                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
-              >
+              <div key={voucher.id} className="flex items-center justify-between px-4 py-3" style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
                 <div>
                   <p className="text-sm line-through" style={{ color: T.textQ }}>
-                    {voucher.reward_label
-                      ? voucher.reward_label
-                      : voucher.discount_pct > 0
-                      ? `-${voucher.discount_pct}%`
-                      : "Récompense"}
+                    {voucher.reward_label ? voucher.reward_label : voucher.discount_pct > 0 ? `-${voucher.discount_pct}%` : "Récompense"}
                   </p>
                   <p className="text-xs" style={{ color: T.textQ }}>
-                    Utilisé le{" "}
-                    {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(voucher.redeemed_at!))}
+                    Utilisé le {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(voucher.redeemed_at!))}
                   </p>
                 </div>
-                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>
-                  Utilisé
-                </span>
+                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
               </div>
             ))}
           </div>
@@ -553,31 +601,20 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Lots roue — utilisés */}
       {usedWheelPrizes.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Lots roue — utilisés
-          </p>
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Lots roue — utilisés</p>
           <div className="bento-card overflow-hidden">
             {usedWheelPrizes.map((spin, idx) => (
-              <div
-                key={spin.id}
-                className="flex items-center justify-between px-4 py-3"
-                style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
-              >
+              <div key={spin.id} className="flex items-center justify-between px-4 py-3" style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
                 <div className="flex items-center gap-3 min-w-0">
-                  <Dices className="h-4 w-4 shrink-0" style={{ color: T.textQ }} />
+                  <Dices className="h-4 w-4 shrink-0" aria-hidden="true" style={{ color: T.textQ }} />
                   <div>
-                    <p className="text-sm line-through" style={{ color: T.textQ }}>
-                      {spin.prize_label ?? "Lot"}
-                    </p>
+                    <p className="text-sm line-through" style={{ color: T.textQ }}>{spin.prize_label ?? "Lot"}</p>
                     <p className="text-xs" style={{ color: T.textQ }}>
-                      Utilisé le{" "}
-                      {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(spin.redeemed_at!))}
+                      Utilisé le {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(spin.redeemed_at!))}
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>
-                  Utilisé
-                </span>
+                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
               </div>
             ))}
           </div>

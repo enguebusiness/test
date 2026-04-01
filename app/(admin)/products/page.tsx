@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useTransition, useRef, useMemo } from "react";
-import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon, Send, Download } from "lucide-react";
+import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, FolderOpen, ImageIcon, Send, Download } from "lucide-react";
 import { BREED_DB, PET_TO_PRODUCT_COAT } from "@/lib/grooming/suggestion";
 
 interface Product {
@@ -88,7 +88,8 @@ function ProductModal({
   const [photoUrl, setPhotoUrl]     = useState<string | null>(initial?.photo_url ?? null);
   const [uploading, setUploading]   = useState(false);
   const [error, setError]           = useState<string | null>(null);
-  const fileInputRef                = useRef<HTMLInputElement>(null);
+  const cameraInputRef              = useRef<HTMLInputElement>(null);
+  const galleryInputRef             = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
 
   const toggleNeed = (v: string) =>
@@ -96,9 +97,7 @@ function ProductModal({
   const toggleCoat = (v: string) =>
     setCoatTypes((prev) => prev.includes(v) ? prev.filter((n) => n !== v) : [...prev, v]);
 
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handlePhotoUpload = async (file: File) => {
     setUploading(true);
     setError(null);
     const form = new FormData();
@@ -147,12 +146,22 @@ function ProductModal({
 
         {/* Photo upload */}
         <div>
+          {/* Camera input — forces camera on mobile */}
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={e => { const f = e.target.files?.[0]; if (f) handlePhotoUpload(f); e.target.value = ""; }}
+          />
+          {/* Gallery input — file picker */}
+          <input
+            ref={galleryInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             className="hidden"
-            onChange={handlePhotoChange}
+            onChange={e => { const f = e.target.files?.[0]; if (f) handlePhotoUpload(f); e.target.value = ""; }}
           />
           {photoUrl ? (
             <div className="relative">
@@ -165,13 +174,23 @@ function ProductModal({
               <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-2xl opacity-0 hover:opacity-100 transition-opacity" style={{ background: "rgba(0,0,0,0.35)" }}>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => cameraInputRef.current?.click()}
                   disabled={uploading}
                   className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
                   style={{ background: "rgba(255,255,255,0.15)" }}
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  Changer
+                  Caméra
+                </button>
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
+                  style={{ background: "rgba(255,255,255,0.15)" }}
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Galerie
                 </button>
                 <button
                   type="button"
@@ -185,23 +204,32 @@ function ProductModal({
               </div>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl py-6 transition-colors hover:bg-[#F2F2F7] disabled:opacity-50"
-              style={{ border: "2px dashed #EBEBED" }}
-            >
-              {uploading ? (
-                <span className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
-              ) : (
-                <ImageIcon className="h-6 w-6" style={{ color: "#C7C7CC" }} />
-              )}
-              <span className="text-sm" style={{ color: "#AEAEB2" }}>
-                {uploading ? "Upload en cours…" : "Ajouter une photo"}
-              </span>
-              <span className="text-xs" style={{ color: "#C7C7CC" }}>JPEG, PNG, WebP — max 5 Mo</span>
-            </button>
+            <div className="flex w-full gap-2">
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={uploading}
+                className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl py-5 transition-colors hover:bg-[#F2F2F7] disabled:opacity-50"
+                style={{ border: "2px dashed #EBEBED" }}
+              >
+                {uploading ? (
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#EBEBED", borderTopColor: "#5865F2" }} />
+                ) : (
+                  <Camera className="h-5 w-5" style={{ color: "#C7C7CC" }} />
+                )}
+                <span className="text-xs" style={{ color: "#AEAEB2" }}>Caméra</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                disabled={uploading}
+                className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl py-5 transition-colors hover:bg-[#F2F2F7] disabled:opacity-50"
+                style={{ border: "2px dashed #EBEBED" }}
+              >
+                <ImageIcon className="h-5 w-5" style={{ color: "#C7C7CC" }} />
+                <span className="text-xs" style={{ color: "#AEAEB2" }}>Galerie</span>
+              </button>
+            </div>
           )}
         </div>
 

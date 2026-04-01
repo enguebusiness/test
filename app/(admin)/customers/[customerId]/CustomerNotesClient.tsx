@@ -1,0 +1,105 @@
+"use client";
+
+import { useState } from "react";
+import { Pencil, Check, X, NotebookPen } from "lucide-react";
+
+const T = {
+  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF", bg: "#F2F2F7", border: "#E5E5EA",
+};
+
+export function CustomerNotesClient({
+  customerId,
+  initialNotes,
+}: {
+  customerId: string;
+  initialNotes: string | null;
+}) {
+  const [notes, setNotes]       = useState(initialNotes);
+  const [editing, setEditing]   = useState(false);
+  const [draft, setDraft]       = useState(initialNotes ?? "");
+  const [saving, setSaving]     = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/customers/${customerId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes: draft.trim() || null }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotes(data.notes ?? null);
+        setEditing(false);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="bento-card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+          Notes professionnelles
+        </p>
+        {!editing && (
+          <button
+            onClick={() => { setDraft(notes ?? ""); setEditing(true); }}
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors hover:bg-[#F2F2F7]"
+            style={{ color: T.accent }}
+          >
+            <Pencil className="h-3 w-3" aria-hidden="true" />
+            {notes ? "Modifier" : "Ajouter"}
+          </button>
+        )}
+      </div>
+
+      {editing ? (
+        <div className="space-y-2">
+          <textarea
+            autoFocus
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            rows={3}
+            placeholder="Habitudes, préférences, informations importantes…"
+            className="w-full rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none"
+            style={{ background: T.bg, color: T.text, border: "none" }}
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => setEditing(false)}
+              className="flex-1 rounded-xl py-2 text-xs font-semibold"
+              style={{ background: T.bg, color: T.textSec }}
+            >
+              Annuler
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="flex-1 rounded-xl py-2 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+              style={{ background: saving ? T.textQ : T.accent }}
+            >
+              {saving
+                ? <div className="h-3.5 w-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                : <><Check className="h-3.5 w-3.5" aria-hidden="true" />Enregistrer</>}
+            </button>
+          </div>
+        </div>
+      ) : notes ? (
+        <p className="text-sm whitespace-pre-wrap" style={{ color: T.textSec }}>{notes}</p>
+      ) : (
+        <button
+          onClick={() => { setDraft(""); setEditing(true); }}
+          className="flex items-center gap-2 w-full text-left"
+        >
+          <NotebookPen className="h-4 w-4 shrink-0" aria-hidden="true" style={{ color: T.textQ }} />
+          <p className="text-sm" style={{ color: T.textQ }}>
+            Ajouter une note visible uniquement par vous…
+          </p>
+        </button>
+      )}
+    </div>
+  );
+}

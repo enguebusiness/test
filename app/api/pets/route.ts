@@ -23,7 +23,33 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data ?? []);
+
+  const pets = data ?? [];
+  if (pets.length === 0) return NextResponse.json([]);
+
+  // Enrich with last completed session per pet
+  const petIds = pets.map((p: any) => p.id);
+  const { data: lastAppts } = await admin
+    .from("appointments")
+    .select("pet_id, starts_at, session_notes, service")
+    .in("pet_id", petIds)
+    .lt("starts_at", new Date().toISOString())
+    .in("status", ["done", "completed"])
+    .order("starts_at", { ascending: false });
+
+  const lastByPet: Record<string, { starts_at: string; session_notes: string | null; service: string | null }> = {};
+  for (const appt of (lastAppts ?? []) as any[]) {
+    if (!lastByPet[appt.pet_id]) lastByPet[appt.pet_id] = appt;
+  }
+
+  const enriched = pets.map((p: any) => ({
+    ...p,
+    last_session_at:      lastByPet[p.id]?.starts_at      ?? null,
+    last_session_notes:   lastByPet[p.id]?.session_notes  ?? null,
+    last_session_service: lastByPet[p.id]?.service        ?? null,
+  }));
+
+  return NextResponse.json(enriched);
 }
 
 export async function POST(request: NextRequest) {
@@ -35,7 +61,7 @@ export async function POST(request: NextRequest) {
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
   const body = await request.json();
-  const { customerId, name, breed, coat_type, notes, birth_date } = body;
+  const { customerId, name, breed, coat_type, notes, birth_date, photo_url } = body;
 
   if (!customerId || !name?.trim()) {
     return NextResponse.json({ error: "customerId et name requis" }, { status: 400 });
@@ -52,6 +78,7 @@ export async function POST(request: NextRequest) {
       coat_type: coat_type || null,
       notes: notes?.trim() || null,
       birth_date: birth_date || null,
+      photo_url: photo_url || null,
     })
     .select()
     .single();
