@@ -610,7 +610,7 @@ function AppointmentModal({
   // Pet
   const [pets,            setPets]           = useState<Pet[]>([]);
   const [selectedPets,    setSelectedPets]   = useState<Pet[]>(
-    appt?.pet ? [appt.pet] : (prefillPetId ? [{ id: prefillPetId, name: prefillPetName ?? "", breed: null, coat_type: null }] : [])
+    appt?.pet ? [appt.pet] : (prefillPetId ? [{ id: prefillPetId, name: prefillPetName ?? "", breed: null, coat_type: null, notes: null }] : [])
   );
   const [showNewPetInput, setShowNewPetInput] = useState(false);
   const [newPetName,      setNewPetName]     = useState("");
