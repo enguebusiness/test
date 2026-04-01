@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { Gift, Users, Send, RefreshCw, Check, AlertCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem, pageEnter } from "@/lib/motion";
 
 const T = {
   text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
@@ -73,7 +75,7 @@ export default function CampagneParrainagePage() {
   };
 
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto" }} className="space-y-8">
+    <motion.div {...pageEnter} style={{ maxWidth: 720, margin: "0 auto" }} className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Parrainage client</h1>
         <p className="mt-1 text-sm" style={{ color: T.textTer }}>
@@ -102,13 +104,13 @@ export default function CampagneParrainagePage() {
       </div>
 
       {/* ── Stats ── */}
-      <div className="grid gap-4" style={{ gridTemplateColumns: "1fr 1fr 1fr" }}>
+      <motion.div className="grid gap-4" style={{ gridTemplateColumns: "1fr 1fr 1fr" }} variants={listContainer} initial="hidden" animate="show">
         {[
           { icon: Users, label: "Clientes éligibles", value: loading ? "…" : String(stats?.eligible ?? 0), color: "#5865F2", bg: "#EEF0FF" },
           { icon: Send, label: "Codes envoyés", value: loading ? "…" : String(stats?.totalSent ?? 0), color: "#0EA5E9", bg: "#E0F2FE" },
           { icon: Gift, label: "Conversions", value: loading ? "…" : String(stats?.totalConversions ?? 0), color: "#22C55E", bg: "#E8FAF0" },
         ].map(({ icon: Icon, label, value, color, bg }) => (
-          <div key={label} className="rounded-2xl p-5" style={{ background: "#fff", border: `1px solid ${T.border}` }}>
+          <motion.div key={label} variants={listItem} className="rounded-2xl p-5" style={{ background: "#fff", border: `1px solid ${T.border}` }}>
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl shrink-0" style={{ background: bg }}>
                 <Icon className="h-5 w-5" style={{ color }} />
@@ -118,9 +120,9 @@ export default function CampagneParrainagePage() {
                 <p className="text-xs" style={{ color: T.textTer }}>{label}</p>
               </div>
             </div>
-          </div>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* ── Configuration ── */}
       <div className="rounded-2xl p-6 space-y-5" style={{ background: "#fff", border: `1px solid ${T.border}` }}>
@@ -249,10 +251,11 @@ export default function CampagneParrainagePage() {
           </button>
 
           {showCodes && (
-            <div style={{ borderTop: `1px solid ${T.border}` }}>
+            <motion.div style={{ borderTop: `1px solid ${T.border}` }} variants={listContainer} initial="hidden" animate="show">
               {stats!.codes.map((c) => (
-                <div
+                <motion.div
                   key={c.id}
+                  variants={listItem}
                   className="flex items-center justify-between px-5 py-3"
                   style={{ borderBottom: `1px solid ${T.bg}` }}
                 >
@@ -276,12 +279,12 @@ export default function CampagneParrainagePage() {
                       </span>
                     )}
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           )}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

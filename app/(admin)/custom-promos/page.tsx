@@ -2,6 +2,7 @@ import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CustomPromoManager } from "./CustomPromoManager";
 import type { Metadata } from "next";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Récompenses personnalisées" };
 
@@ -20,7 +21,7 @@ export default async function CustomPromosPage() {
     .order("created_at", { ascending: true });
 
   return (
-    <div className="space-y-6">
+    <PageWrapper className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Récompenses personnalisées</h1>
         <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
@@ -28,6 +29,6 @@ export default async function CustomPromosPage() {
         </p>
       </div>
       <CustomPromoManager shopId={shopId} initialPending={pending ?? []} />
-    </div>
+    </PageWrapper>
   );
 }

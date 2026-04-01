@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2, AlertTriangle, ExternalLink } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 import { normalizePhoneFR } from "@/lib/sms/normalize-phone";
@@ -258,7 +259,10 @@ export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?
     const endStr   = new Date(appt.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
     return (
-      <div
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         style={{
           position: "absolute", top, left: 3, right: 3, height,
           background: style.bg,
@@ -294,7 +298,7 @@ export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?
             </span>
           )}
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -522,30 +526,33 @@ export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?
       )}
 
       {/* ── Modal ── */}
-      {modal && (
-        <AppointmentModal
-          mode={modal.mode}
-          appt={modal.appt}
-          prefillDate={modal.prefillDate}
-          prefillStartMin={modal.prefillStartMin}
-          prefillCustomer={modal.prefillCustomer}
-          prefillPetId={modal.prefillPetId}
-          prefillPetName={modal.prefillPetName}
-          onClose={() => setModal(null)}
-          onSaved={(updated) => {
-            setAppointments(prev => {
-              const idx = prev.findIndex(a => a.id === updated.id);
-              if (idx >= 0) { const next = [...prev]; next[idx] = updated; return next; }
-              return [...prev, updated];
-            });
-            setModal(null);
-          }}
-          onDeleted={(id) => {
-            setAppointments(prev => prev.filter(a => a.id !== id));
-            setModal(null);
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {modal && (
+          <AppointmentModal
+            key="appt-modal"
+            mode={modal.mode}
+            appt={modal.appt}
+            prefillDate={modal.prefillDate}
+            prefillStartMin={modal.prefillStartMin}
+            prefillCustomer={modal.prefillCustomer}
+            prefillPetId={modal.prefillPetId}
+            prefillPetName={modal.prefillPetName}
+            onClose={() => setModal(null)}
+            onSaved={(updated) => {
+              setAppointments(prev => {
+                const idx = prev.findIndex(a => a.id === updated.id);
+                if (idx >= 0) { const next = [...prev]; next[idx] = updated; return next; }
+                return [...prev, updated];
+              });
+              setModal(null);
+            }}
+            onDeleted={(id) => {
+              setAppointments(prev => prev.filter(a => a.id !== id));
+              setModal(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -809,14 +816,22 @@ function AppointmentModal({
   const statusKeys = Object.keys(STATUS_STYLE) as (keyof typeof STATUS_STYLE)[];
 
   return (
-    <div
+    <motion.div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
       style={{ background: "rgba(0,0,0,0.4)" }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div
+      <motion.div
         className="w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col"
         style={{ background: "#FFFFFF", maxHeight: "92dvh" }}
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 40 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
       >
         {/* Modal header */}
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
@@ -1331,7 +1346,7 @@ function AppointmentModal({
             )}
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

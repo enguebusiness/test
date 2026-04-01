@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { MessageSquare, Check, Loader2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { pageEnter } from "@/lib/motion";
 
 export function SmsOptinCard() {
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
@@ -21,7 +23,7 @@ export function SmsOptinCard() {
   };
 
   return (
-    <div className="bento-card p-4 space-y-3">
+    <motion.div {...pageEnter} className="bento-card p-4 space-y-3">
       <div className="flex items-center gap-2">
         <MessageSquare className="h-4 w-4" style={{ color: "#5865F2" }} />
         <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>
@@ -61,6 +63,6 @@ export function SmsOptinCard() {
           Activer les SMS pour tous les clients
         </button>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Plus, X, ChevronRight, ClipboardList } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 interface Props {
   initialTags: string[];
@@ -239,8 +241,17 @@ export function ShopTagsManager({ initialTags }: Props) {
       </div>
 
       {/* ── Import par collage ── */}
+      <AnimatePresence>
       {showImport && (
-        <div className="rounded-xl p-4 space-y-3" style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}>
+        <motion.div
+          key="import-panel"
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="rounded-xl p-4 space-y-3"
+          style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}
+        >
           <p className="text-[10px] leading-relaxed" style={{ color: T.textTer }}>
             Collez une liste, une entrée par ligne. Utilisez{" "}
             <code className="rounded px-1" style={{ background: "#F2F2F7", color: T.textSec }}>{">"}</code>{" "}
@@ -277,14 +288,16 @@ Maroquinerie > Sacs à main`}</pre>
               Importer et fusionner
             </button>
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* ── Arbre ── */}
-      <div className="space-y-2">
+      <motion.div className="space-y-2" variants={listContainer} initial="hidden" animate="show">
         {tree.map((node) => (
-          <div
+          <motion.div
             key={node.parent}
+            variants={listItem}
             className="rounded-xl overflow-hidden"
             style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}
           >
@@ -314,8 +327,17 @@ Maroquinerie > Sacs à main`}</pre>
             </div>
 
             {/* Input ajout sous-catégorie */}
+            <AnimatePresence>
             {addingChildFor === node.parent && (
-              <div className="flex items-center gap-2 px-3 pb-2.5 pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
+              <motion.div
+                key="add-child"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                style={{ overflow: "hidden", borderTop: "1px solid #F2F2F7" }}
+              >
+              <div className="flex items-center gap-2 px-3 pb-2.5 pt-2">
                 <input
                   type="text" value={newChild} autoFocus
                   onChange={(e) => { setNewChild(e.target.value); setError(null); }}
@@ -330,7 +352,9 @@ Maroquinerie > Sacs à main`}</pre>
                 <button onClick={() => addChild(node.parent)} className="rounded-lg px-2.5 py-1.5 text-xs transition-colors" style={btnStyle}>OK</button>
                 <button onClick={() => { setAddingChildFor(null); setNewChild(""); }} style={{ color: T.textQ }} className="hover:text-[#1C1C1E]"><X className="h-4 w-4" /></button>
               </div>
+              </motion.div>
             )}
+            </AnimatePresence>
 
             {/* Niveau 2 : Enfants */}
             {node.children.length > 0 && (
@@ -364,8 +388,17 @@ Maroquinerie > Sacs à main`}</pre>
                     </div>
 
                     {/* Input ajout petit-enfant */}
+                    <AnimatePresence>
                     {addingGcFor?.parent === node.parent && addingGcFor?.child === child.name && (
-                      <div className="flex items-center gap-2 pl-9 pr-3 pb-2 pt-1.5" style={{ borderTop: "1px solid #F2F2F7" }}>
+                      <motion.div
+                        key="add-gc"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        style={{ overflow: "hidden", borderTop: "1px solid #F2F2F7" }}
+                      >
+                      <div className="flex items-center gap-2 pl-9 pr-3 pb-2 pt-1.5">
                         <input
                           type="text" value={newGc} autoFocus
                           onChange={(e) => { setNewGc(e.target.value); setError(null); }}
@@ -380,7 +413,9 @@ Maroquinerie > Sacs à main`}</pre>
                         <button onClick={() => addGc(node.parent, child.name)} className="rounded-lg px-2.5 py-1.5 text-xs transition-colors" style={btnStyle}>OK</button>
                         <button onClick={() => { setAddingGcFor(null); setNewGc(""); }} style={{ color: T.textQ }} className="hover:text-[#1C1C1E]"><X className="h-4 w-4" /></button>
                       </div>
+                      </motion.div>
                     )}
+                    </AnimatePresence>
 
                     {/* Niveau 3 : Petits-enfants */}
                     {child.grandchildren.length > 0 && (
@@ -403,9 +438,9 @@ Maroquinerie > Sacs à main`}</pre>
                 ))}
               </div>
             )}
-          </div>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Ajouter catégorie principale */}
       <div className="flex items-center gap-2">

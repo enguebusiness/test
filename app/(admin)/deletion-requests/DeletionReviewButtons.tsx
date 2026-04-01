@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Trash2, X, Mail } from "lucide-react";
 
@@ -69,7 +70,17 @@ export function DeletionReviewButtons({ requestId, customerEmail }: DeletionRevi
           {loading === "approve" ? "…" : "Confirmer suppression"}
         </button>
       </div>
-      {error && <p className="text-xs" style={{ color: "#DC2626" }}>{error}</p>}
+      <AnimatePresence>
+        {error && (
+          <motion.p
+            key="err"
+            className="text-xs"
+            style={{ color: "#DC2626" }}
+            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+          >{error}</motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Gift, Phone, Store, User } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { pageEnter } from "@/lib/motion";
 
 const T = {
   text: "#1C1C1E", textTer: "#8E8E93", textQ: "#AEAEB2",
@@ -39,7 +41,7 @@ export default function ReferralPage() {
   };
 
   return (
-    <div className="max-w-lg space-y-10">
+    <motion.div {...pageEnter} className="max-w-lg space-y-10">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Parrainage</h1>
         <p className="mt-1 text-sm" style={{ color: T.textTer }}>
@@ -65,8 +67,17 @@ export default function ReferralPage() {
         </div>
       </div>
 
+      <AnimatePresence mode="wait">
       {sent ? (
-        <div className="rounded-2xl p-6 text-center space-y-2" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
+        <motion.div
+          key="success"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="rounded-2xl p-6 text-center space-y-2"
+          style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
+        >
           <p className="text-lg font-bold" style={{ color: "#15803D" }}>Demande envoyée ✓</p>
           <p className="text-sm" style={{ color: "#34C759" }}>On contacte la boutique très prochainement.</p>
           <button
@@ -76,9 +87,16 @@ export default function ReferralPage() {
           >
             Faire un autre parrainage
           </button>
-        </div>
+        </motion.div>
       ) : (
-        <div className="space-y-4">
+        <motion.div
+          key="form"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-4"
+        >
           <div className="space-y-1">
             <label className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
               <User className="h-3 w-3" /> Prénom et nom du contact
@@ -131,8 +149,9 @@ export default function ReferralPage() {
           >
             {isPending ? "Envoi…" : "Envoyer le parrainage"}
           </button>
-        </div>
+        </motion.div>
       )}
-    </div>
+      </AnimatePresence>
+    </motion.div>
   );
 }

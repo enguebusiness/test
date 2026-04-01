@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 const T = { textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2" };
 
@@ -64,9 +66,14 @@ export function VisitTimelineClient({ customerId, initialVisits, initialTotal, i
       <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
         Historique — {total} visite{total > 1 ? "s" : ""}
       </p>
-      <div className="space-y-0">
+      <motion.div
+        variants={listContainer}
+        initial="hidden"
+        animate="show"
+        className="space-y-0"
+      >
         {visits.map((visit, idx) => (
-          <div key={visit.id} className="flex gap-3 relative">
+          <motion.div key={visit.id} variants={listItem} className="flex gap-3 relative">
             {(idx < visits.length - 1 || hasMore) && (
               <div
                 className="absolute left-[13px] top-7 w-px"
@@ -98,9 +105,9 @@ export function VisitTimelineClient({ customerId, initialVisits, initialTotal, i
                 )}
               </div>
             </div>
-          </div>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {hasMore && (
         <button

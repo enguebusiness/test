@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { motion } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 import {
   Phone, Check, X, ChevronRight, Clock, Scissors,
   PawPrint, User, CalendarDays, ShoppingBag, Star,
@@ -939,7 +941,10 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
   const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="h-full flex flex-col -mx-6 -my-8 min-[900px]:mx-0 min-[900px]:my-0">
+    <motion.div
+      className="h-full flex flex-col -mx-6 -my-8 min-[900px]:mx-0 min-[900px]:my-0"
+      initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       {/* Header */}
       <div className="shrink-0 px-5 pt-5 pb-4" style={{ borderBottom: "1px solid #E5E5EA", background: "#FFFFFF" }}>
         <div className="flex items-center justify-between gap-4 mb-3">
@@ -1038,7 +1043,12 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
           "min-[900px]:w-[380px] min-[900px]:shrink-0 overflow-y-auto",
           selected ? "hidden min-[900px]:block" : "flex-1"
         )} style={{ background: "#F2F2F7", borderRight: "1px solid #E5E5EA" }}>
-          <div className="p-3 space-y-1.5">
+          <motion.div
+            variants={listContainer}
+            initial="hidden"
+            animate="show"
+            className="p-3 space-y-1.5"
+          >
             {loading && (
               <div className="py-12 text-center">
                 <div className="h-5 w-5 mx-auto animate-spin rounded-full border-2 border-[#5865F2] border-t-transparent" />
@@ -1056,10 +1066,12 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
               </div>
             )}
             {!loading && sorted.map(a => (
-              <ApptCard key={a.id} appt={a} selected={a.id === selectedId}
-                onClick={() => { setSelectedCustomer(null); setSelectedId(a.id === selectedId ? null : a.id); }} />
+              <motion.div key={a.id} variants={listItem}>
+                <ApptCard appt={a} selected={a.id === selectedId}
+                  onClick={() => { setSelectedCustomer(null); setSelectedId(a.id === selectedId ? null : a.id); }} />
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </div>
 
         {/* Right — detail panel */}
@@ -1119,6 +1131,6 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
           onClose={() => setShowRecap(false)}
         />
       )}
-    </div>
+    </motion.div>
   );
 }

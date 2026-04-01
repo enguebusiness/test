@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, Plus, Check, AlertCircle, ToggleLeft, ToggleRight, CreditCard } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 interface Plan {
   id: string;
@@ -90,7 +92,12 @@ export function AbonnementsView() {
   }
 
   return (
-    <div className="max-w-2xl space-y-8">
+    <motion.div
+      className="max-w-2xl space-y-8"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Abonnements</h1>
@@ -116,8 +123,17 @@ export function AbonnementsView() {
       )}
 
       {/* New plan form */}
+      <AnimatePresence>
       {showForm && (
-        <div className="rounded-2xl p-6 space-y-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+        <motion.div
+          key="new-plan-form"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ type: "spring", damping: 30, stiffness: 200 }}
+          className="rounded-2xl p-6 space-y-4"
+          style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+        >
           <p className="text-base font-bold" style={{ color: "#1C1C1E" }}>Nouveau plan d&apos;abonnement</p>
           <div className="space-y-3">
             <input
@@ -194,8 +210,9 @@ export function AbonnementsView() {
             Un produit et un prix Stripe seront créés automatiquement dans votre compte.
             Assurez-vous que vos clés Stripe sont configurées dans les Réglages.
           </p>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Plans list */}
       {plans.length === 0 && !showForm ? (
@@ -205,10 +222,16 @@ export function AbonnementsView() {
           <p className="mt-1 text-sm" style={{ color: "#8E8E93" }}>Créez votre premier plan pour commencer à proposer des abonnements.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <motion.div
+          className="space-y-3"
+          variants={listContainer}
+          initial="hidden"
+          animate="show"
+        >
           {plans.map(plan => (
-            <div
+            <motion.div
               key={plan.id}
+              variants={listItem}
               className="rounded-2xl px-5 py-5"
               style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", opacity: plan.active ? 1 : 0.6 }}
             >
@@ -245,10 +268,10 @@ export function AbonnementsView() {
                     : <ToggleLeft  className="h-7 w-7" style={{ color: "#AEAEB2" }} />}
                 </button>
               </div>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }

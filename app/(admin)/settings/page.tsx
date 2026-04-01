@@ -9,6 +9,7 @@ import { StripeSettings } from "./StripeSettings";
 import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/WalletCardPreview";
 import { SmsOptinCard } from "./SmsOptinCard";
 import { SmsStatsCard } from "./SmsStatsCard";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
@@ -77,7 +78,7 @@ export default async function SettingsPage() {
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
 
   return (
-    <div className="max-w-2xl space-y-12">
+    <PageWrapper className="max-w-2xl space-y-12">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Paramètres</h1>
         <p className="mt-1 text-sm" style={{ color: T.textTer }}>
@@ -146,6 +147,6 @@ export default async function SettingsPage() {
           </div>
         </div>
       </SectionCard>
-    </div>
+    </PageWrapper>
   );
 }

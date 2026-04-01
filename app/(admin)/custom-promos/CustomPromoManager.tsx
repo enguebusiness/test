@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 import {
   Search, Gift, Percent, Clock, Check, X, Plus,
   AlertCircle, Sparkles, ChevronDown, ChevronUp, MailX,
@@ -534,7 +536,12 @@ export function CustomPromoManager({
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       {/* Tabs */}
       <div
         className="flex gap-1 rounded-2xl p-1"
@@ -568,30 +575,54 @@ export function CustomPromoManager({
       </div>
 
       {/* Content */}
-      {tab === "requests" && (
-        <div className="space-y-3">
-          {requests.length === 0 ? (
-            <div className="bento-card px-4 py-10 text-center text-sm" style={{ color: T.textQ }}>
-              Aucune demande en attente
-            </div>
-          ) : (
-            requests.map((req) => (
-              <RequestCard
-                key={req.id}
-                req={req}
-                onApprove={handleApprove}
-                onReject={handleReject}
-              />
-            ))
-          )}
-        </div>
-      )}
+      <AnimatePresence mode="wait">
+        {tab === "requests" && (
+          <motion.div
+            key="requests"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="space-y-3"
+          >
+            {requests.length === 0 ? (
+              <div className="bento-card px-4 py-10 text-center text-sm" style={{ color: T.textQ }}>
+                Aucune demande en attente
+              </div>
+            ) : (
+              <motion.div
+                variants={listContainer}
+                initial="hidden"
+                animate="show"
+                className="space-y-3"
+              >
+                {requests.map((req) => (
+                  <motion.div key={req.id} variants={listItem}>
+                    <RequestCard
+                      req={req}
+                      onApprove={handleApprove}
+                      onReject={handleReject}
+                    />
+                  </motion.div>
+                ))}
+              </motion.div>
+            )}
+          </motion.div>
+        )}
 
-      {tab === "create" && (
-        <div className="bento-card p-5">
-          <CreateForm shopId={shopId} />
-        </div>
-      )}
-    </div>
+        {tab === "create" && (
+          <motion.div
+            key="create"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="bento-card p-5"
+          >
+            <CreateForm shopId={shopId} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

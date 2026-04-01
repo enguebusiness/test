@@ -3,6 +3,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CustomerSearchBar } from "@/components/admin/CustomerSearchBar";
 import { CustomerRegisterForm } from "./CustomerRegisterForm";
 import { CustomersListWithFilter } from "./CustomersListWithFilter";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -76,7 +77,7 @@ export default async function CustomersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <PageWrapper className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Mes client(e)s</h1>
         <CustomerRegisterForm shopId={shopId} />
@@ -129,6 +130,6 @@ export default async function CustomersPage() {
       )}
 
       <CustomersListWithFilter customers={customers ?? []} />
-    </div>
+    </PageWrapper>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Link2, Copy, Check, RefreshCw } from "lucide-react";
 
 const T = {
@@ -51,10 +52,14 @@ export function SellerInviteLink() {
         </button>
       </div>
 
+      <AnimatePresence>
       {url && (
-        <div
+        <motion.div
+          key="url-box"
           className="flex items-center gap-2 rounded-xl px-3 py-2"
           style={{ background: "#FAFAFA", border: "1px solid #E5E5EA" }}
+          initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.2 }}
         >
           <Link2 className="h-3.5 w-3.5 shrink-0" style={{ color: T.textQ }} />
           <span className="flex-1 truncate font-mono text-xs" style={{ color: T.textTer }}>{url}</span>
@@ -70,10 +75,21 @@ export function SellerInviteLink() {
               <Copy className="h-3.5 w-3.5" />
             )}
           </button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
-      {error && <p className="text-xs" style={{ color: "#DC2626" }}>{error}</p>}
+      <AnimatePresence>
+      {error && (
+        <motion.p
+          key="error"
+          className="text-xs"
+          style={{ color: "#DC2626" }}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+        >{error}</motion.p>
+      )}
+      </AnimatePresence>
     </div>
   );
 }

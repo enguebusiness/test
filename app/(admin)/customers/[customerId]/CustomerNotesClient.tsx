@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Pencil, Check, X, NotebookPen } from "lucide-react";
 
 const T = {
@@ -56,8 +57,14 @@ export function CustomerNotesClient({
         )}
       </div>
 
+      <AnimatePresence mode="wait" initial={false}>
       {editing ? (
-        <div className="space-y-2">
+        <motion.div
+          key="editing"
+          className="space-y-2"
+          initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.15 }}
+        >
           <textarea
             autoFocus
             value={draft}
@@ -86,20 +93,30 @@ export function CustomerNotesClient({
                 : <><Check className="h-3.5 w-3.5" aria-hidden="true" />Enregistrer</>}
             </button>
           </div>
-        </div>
+        </motion.div>
       ) : notes ? (
-        <p className="text-sm whitespace-pre-wrap" style={{ color: T.textSec }}>{notes}</p>
+        <motion.p
+          key="notes"
+          className="text-sm whitespace-pre-wrap"
+          style={{ color: T.textSec }}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+        >{notes}</motion.p>
       ) : (
-        <button
+        <motion.button
+          key="empty"
           onClick={() => { setDraft(""); setEditing(true); }}
           className="flex items-center gap-2 w-full text-left"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
         >
           <NotebookPen className="h-4 w-4 shrink-0" aria-hidden="true" style={{ color: T.textQ }} />
           <p className="text-sm" style={{ color: T.textQ }}>
             Ajouter une note visible uniquement par vous…
           </p>
-        </button>
+        </motion.button>
       )}
+      </AnimatePresence>
     </div>
   );
 }

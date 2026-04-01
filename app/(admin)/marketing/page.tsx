@@ -5,6 +5,7 @@ import { CampaignForm } from "./CampaignForm";
 import { CampaignHistory } from "./CampaignHistory";
 import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Campagnes" };
@@ -135,7 +136,7 @@ export default async function MarketingPage({
   ];
 
   return (
-    <div className="space-y-10">
+    <PageWrapper className="space-y-10">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Envoyer un message</h1>
         <p className="mt-0.5 text-sm" style={{ color: T.textTer }}>
@@ -259,6 +260,6 @@ export default async function MarketingPage({
           <CampaignHistory campaigns={campaigns} />
         </div>
       )}
-    </div>
+    </PageWrapper>
   );
 }

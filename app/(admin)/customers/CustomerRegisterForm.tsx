@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
@@ -52,8 +53,8 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
     router.refresh();
   };
 
-  if (!open) {
-    return (
+  return (
+    <>
       <button
         onClick={() => setOpen(true)}
         className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
@@ -62,14 +63,19 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
         <UserPlus className="h-3.5 w-3.5" />
         Nouveau client
       </button>
-    );
-  }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div
+      <AnimatePresence>
+      {open && (
+      <motion.div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+      <motion.div
         className="w-full max-w-sm rounded-2xl"
         style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+        initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
       >
         <div
           className="flex items-center justify-between px-5 py-4"
@@ -152,7 +158,10 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+      </AnimatePresence>
+    </>
   );
 }

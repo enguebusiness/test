@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Send, Users, Tag, AlertCircle, Smartphone, Search, CheckSquare, Square,
   MapPin, Zap, Package, Star, Coffee, Sparkles, Mail, ChevronDown, ChevronUp,
@@ -625,8 +626,17 @@ export function CampaignForm({
 
   return (
     <div className="bento-card p-5 space-y-5">
+      <AnimatePresence mode="wait">
       {success ? (
-        <div className="rounded-2xl p-4 text-center" style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}>
+        <motion.div
+          key="success"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ type: "spring", damping: 30, stiffness: 200 }}
+          className="rounded-2xl p-4 text-center"
+          style={{ background: "#E8FAF0", border: "1px solid #BBF7D0" }}
+        >
           <p className="text-sm font-semibold" style={{ color: "#15803D" }}>{success}</p>
           <button
             onClick={() => setSuccess(null)}
@@ -635,9 +645,16 @@ export function CampaignForm({
           >
             Nouveau message
           </button>
-        </div>
+        </motion.div>
       ) : (
-        <div style={{ display: "flex", gap: 32, alignItems: "flex-start" }}>
+        <motion.div
+          key="form"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ type: "spring", damping: 30, stiffness: 200 }}
+          style={{ display: "flex", gap: 32, alignItems: "flex-start" }}
+        >
           {/* ── Left: form fields ── */}
           <div className="space-y-5" style={{ flex: 1, minWidth: 0 }}>
             {/* Modèles flash */}
@@ -1106,8 +1123,9 @@ export function CampaignForm({
               </div>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

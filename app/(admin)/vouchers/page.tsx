@@ -2,6 +2,7 @@ import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { VouchersClient } from "./VouchersClient";
 import type { Metadata } from "next";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Bons de réduction" };
 
@@ -25,7 +26,7 @@ export default async function VouchersPage() {
   const wheelsExpired = wheelSpins?.filter((s) => !s.redeemed_at && new Date(s.spun_at!) <= sevenDaysAgo) ?? [];
 
   return (
-    <div className="space-y-8">
+    <PageWrapper className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Remises</h1>
         <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>
@@ -36,6 +37,6 @@ export default async function VouchersPage() {
         active={active} used={used} expired={expired}
         wheelsActive={wheelsActive} wheelsUsed={wheelsUsed} wheelsExpired={wheelsExpired}
       />
-    </div>
+    </PageWrapper>
   );
 }

@@ -3,6 +3,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Crown, Zap, Megaphone } from "lucide-react";
 import Link from "next/link";
+import { PageWrapper } from "@/components/ui/PageWrapper";
+import { KpiCardAnimated } from "./KpiCardAnimated";
 
 // ─── Types internes ─────────────────────────────────────────────────────────
 
@@ -55,55 +57,6 @@ function relativeTime(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(iso));
 }
 
-// ─── KPI Card ───────────────────────────────────────────────────────────────
-
-function KpiCard({
-  label, value, sub, icon, delta,
-}: {
-  label: string; value: string | number; sub?: string;
-  icon: React.ReactNode;
-  delta?: { value: number; suffix?: string };
-}) {
-  const deltaColor = delta && delta.value > 0 ? "#34C759" : delta && delta.value < 0 ? "#FF3B30" : T.textQuaternary;
-  const deltaSign = delta && delta.value > 0 ? "+" : "";
-
-  return (
-    <div className="bento-card p-5">
-      <div className="flex items-start justify-between">
-        <div className="min-w-0">
-          <p
-            className="text-[11px] font-semibold uppercase tracking-widest"
-            style={{ color: T.textTer }}
-          >
-            {label}
-          </p>
-          <p
-            className="mt-2.5 text-3xl font-black tabular-nums leading-none"
-            style={{ color: T.text }}
-          >
-            {value}
-          </p>
-          {delta !== undefined && (
-            <p className="mt-1 text-[11px] font-semibold tabular-nums" style={{ color: deltaColor }}>
-              {deltaSign}{delta.value}{delta.suffix ?? ""} vs mois préc.
-            </p>
-          )}
-          {sub && (
-            <p className="mt-1 text-[11px] leading-tight" style={{ color: T.textQuaternary }}>
-              {sub}
-            </p>
-          )}
-        </div>
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center"
-          style={{ background: T.accentLight, borderRadius: T.radiusSm }}
-        >
-          <span style={{ color: T.accent }}>{icon}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── Heatmap ────────────────────────────────────────────────────────────────
 
@@ -572,7 +525,7 @@ export async function AdminCockpit() {
   const healthBorder = healthIsPositive ? "#BBF7D0" : "#FECACA";
 
   return (
-    <div className="space-y-5">
+    <PageWrapper className="space-y-5">
       {/* En-tête */}
       <div className="flex items-end justify-between">
         <div>
@@ -670,25 +623,25 @@ export async function AdminCockpit() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-        <KpiCard
+        <KpiCardAnimated
           label="Client(e)s enregistré(e)s"
           value={stats.total}
           icon={<Users className="h-4 w-4" />}
         />
-        <KpiCard
+        <KpiCardAnimated
           label="Passages ce mois"
           value={stats.programImpact.visitsThisMonth}
           delta={{ value: stats.visitDelta }}
           icon={<Repeat2 className="h-4 w-4" />}
         />
-        <KpiCard
+        <KpiCardAnimated
           label="Bons envoyés"
           value={stats.vouchersThisMonth}
           delta={{ value: stats.voucherDelta }}
           sub="ce mois-ci"
           icon={<Tag className="h-4 w-4" />}
         />
-        <KpiCard
+        <KpiCardAnimated
           label="Carte sur téléphone"
           value={stats.walletTotal}
           sub={stats.walletApple > 0 || stats.walletGoogle > 0
@@ -758,6 +711,6 @@ export async function AdminCockpit() {
           <TopSpendersList spenders={stats.topSpenders} />
         </div>
       )}
-    </div>
+    </PageWrapper>
   );
 }

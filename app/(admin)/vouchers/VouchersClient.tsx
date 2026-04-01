@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Dices, X, Copy, Check, ExternalLink, Tag, Calendar, CircleCheck, Clock } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 const T = {
   text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
@@ -69,15 +71,18 @@ function DetailPanel({ detail, onClose }: { detail: DetailItem; onClose: () => v
   return (
     <>
       {/* Overlay */}
-      <div
+      <motion.div
         className="fixed inset-0 z-40 bg-black/20"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         onClick={onClose}
       />
 
       {/* Panel */}
-      <div
+      <motion.div
         className="fixed right-0 top-0 z-50 h-full w-full max-w-sm overflow-y-auto"
         style={{ background: "#FFFFFF", boxShadow: "-8px 0 32px rgba(0,0,0,0.08)", borderLeft: "1px solid #E5E5EA" }}
+        initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4" style={{ background: "#FFFFFF", borderBottom: "1px solid #F2F2F7" }}>
@@ -204,7 +209,7 @@ function DetailPanel({ detail, onClose }: { detail: DetailItem; onClose: () => v
           </div>
 
         </div>
-      </div>
+      </motion.div>
     </>
   );
 }
@@ -322,8 +327,17 @@ function Section({ title, count, children }: { title: string; count: number; chi
   return (
     <div>
       <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>{title}</p>
-      <div className="bento-card overflow-hidden">
-        {visible}
+      <motion.div
+        className="bento-card overflow-hidden"
+        variants={listContainer}
+        initial="hidden"
+        animate="show"
+      >
+        {visible.map((child, i) => (
+          <motion.div key={i} variants={listItem}>
+            {child}
+          </motion.div>
+        ))}
         {!expanded && hidden > 0 && (
           <button
             onClick={() => setExpanded(true)}
@@ -333,7 +347,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
             Voir {hidden} de plus
           </button>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -355,7 +369,12 @@ export function VouchersClient({ active, used, expired, wheelsActive, wheelsUsed
 
   return (
     <>
-      <div className="space-y-8">
+      <motion.div
+        className="space-y-8"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      >
         {active.length > 0 && (
           <Section title={`Bons de fidélité — actifs (${active.length})`} count={active.length}>
             {active.map((v, i) => <VoucherRow key={v.id} voucher={v} dimmed={false} onSelect={() => openVoucher(v)} isFirst={i === 0} />)}
@@ -391,9 +410,11 @@ export function VouchersClient({ active, used, expired, wheelsActive, wheelsUsed
             Aucun bon ou lot généré pour l&apos;instant
           </div>
         )}
-      </div>
+      </motion.div>
 
-      {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} />}
+      <AnimatePresence>
+        {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} />}
+      </AnimatePresence>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Metadata } from "next";
 import type { RewardRule } from "@/lib/loyalty/evaluate-rules";
 import { LoyaltyRulesClient } from "./LoyaltyRulesClient";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Programmes de fidélité" };
 
@@ -25,7 +26,7 @@ export default async function LoyaltyPage() {
     .order("priority", { ascending: false });
 
   return (
-    <div className="space-y-8 max-w-2xl">
+    <PageWrapper className="space-y-8 max-w-2xl">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Programmes de fidélité</h1>
         <p className="mt-1 text-sm" style={{ color: "#8E8E93" }}>
@@ -33,6 +34,6 @@ export default async function LoyaltyPage() {
         </p>
       </div>
       <LoyaltyRulesClient initialRules={(rules ?? []) as unknown as RewardRule[]} />
-    </div>
+    </PageWrapper>
   );
 }

@@ -8,6 +8,7 @@ import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash } from "lucide-react";
 import Link from "next/link";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 import { VisitTimelineClient } from "./VisitTimelineClient";
 import { PetsSection } from "./PetsSection";
 import { CustomerNotesClient } from "./CustomerNotesClient";
@@ -290,7 +291,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <PageWrapper className="space-y-6">
       {/* Retour */}
       <Link
         href="/admin/customers"
@@ -651,6 +652,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           initialHasMore={visits.length === 50 && (customer.visit_count ?? 0) > 50}
         />
       )}
-    </div>
+    </PageWrapper>
   );
 }

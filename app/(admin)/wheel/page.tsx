@@ -4,6 +4,8 @@ import { useState, useEffect, useTransition } from "react";
 import { Plus, Dices, Send, FileText, Trash2, ChevronRight, Target, X, Users, Trophy, ExternalLink } from "lucide-react";
 import { WheelForm } from "./WheelForm";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 const T = {
   text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
@@ -88,10 +90,16 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
-      <div
+      <motion.div
+        className="fixed inset-0 z-40 bg-black/20"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      <motion.div
         className="fixed right-0 top-0 z-50 h-full w-full max-w-sm overflow-y-auto"
         style={{ background: "#FFFFFF", boxShadow: "-8px 0 32px rgba(0,0,0,0.08)", borderLeft: "1px solid #E5E5EA" }}
+        initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4" style={{ background: "#FFFFFF", borderBottom: "1px solid #F2F2F7" }}>
@@ -246,7 +254,7 @@ function DetailPanel({ detail, onClose }: { detail: CampaignDetail; onClose: () 
           )}
 
         </div>
-      </div>
+      </motion.div>
     </>
   );
 }
@@ -304,18 +312,28 @@ export default function WheelPage() {
 
   if (view === "form") {
     return (
-      <div className="space-y-6">
+      <motion.div
+        className="space-y-6"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      >
         <WheelForm
           campaignId={editingId ?? undefined}
           onSaved={() => { fetchCampaigns(); }}
           onCancel={() => { setView("list"); setEditingId(null); }}
         />
-      </div>
+      </motion.div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -366,7 +384,12 @@ export default function WheelPage() {
 
       {/* Campaign list */}
       {!loading && campaigns.length > 0 && (
-        <div className="space-y-3">
+        <motion.div
+          className="space-y-3"
+          variants={listContainer}
+          initial="hidden"
+          animate="show"
+        >
           {campaigns.map((c) => {
             const status = STATUS_LABELS[c.status] ?? STATUS_LABELS.draft;
             const date = new Date(c.created_at).toLocaleDateString("fr-FR", {
@@ -374,8 +397,9 @@ export default function WheelPage() {
             });
             const isSentOrClosed = c.status === "sent" || c.status === "closed";
             return (
-              <div
+              <motion.div
                 key={c.id}
+                variants={listItem}
                 className={`rounded-2xl p-4${isSentOrClosed ? " cursor-pointer transition-all hover:shadow-sm" : ""}`}
                 style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
                 onClick={isSentOrClosed ? () => openDetail(c.id) : undefined}
@@ -455,10 +479,10 @@ export default function WheelPage() {
                     )}
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
 
       {/* Loading spinner for detail */}
@@ -480,7 +504,9 @@ export default function WheelPage() {
         </div>
       )}
 
-      {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} />}
-    </div>
+      <AnimatePresence>
+        {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} />}
+      </AnimatePresence>
+    </motion.div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useTransition, useRef } from "react";
 import { Package, Plus, X, Trash2, Check, AlertCircle, ChevronDown, CreditCard, RefreshCw } from "lucide-react";
+import { motion } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 const T = {
   text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
@@ -336,7 +338,13 @@ export default function PacksPage() {
   const expiredPacks = packs.filter((p) => p.sessions_used >= p.sessions_total);
 
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto" }} className="space-y-8">
+    <motion.div
+      style={{ maxWidth: 720, margin: "0 auto" }}
+      className="space-y-8"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: T.text }}>Packs séances</h1>
@@ -416,12 +424,19 @@ export default function PacksPage() {
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <motion.div
+          className="space-y-3"
+          variants={listContainer}
+          initial="hidden"
+          animate="show"
+        >
           {packs.map((p) => (
-            <PackCard key={p.id} pack={p} onDelete={fetchPacks} />
+            <motion.div key={p.id} variants={listItem}>
+              <PackCard pack={p} onDelete={fetchPacks} />
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }

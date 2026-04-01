@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 
 export function VisitHeatmap({ grid }: { grid: number[][] }) {
   const [selected, setSelected] = useState<{ d: number; s: number } | null>(null);
@@ -9,7 +10,13 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
   const maxVal = Math.max(...grid.flat(), 1);
 
   return (
-    <div className="space-y-2" role="grid" aria-label="Fréquentation par jour et horaire">
+    <motion.div
+      className="space-y-2"
+      role="grid"
+      aria-label="Fréquentation par jour et horaire"
+      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+    >
       <div className="grid grid-cols-8 gap-1" role="row">
         <div role="rowheader" />
         {days.map((d) => (
@@ -90,6 +97,6 @@ export function VisitHeatmap({ grid }: { grid: number[][] }) {
         ))}
         <span className="text-[11px]" style={{ color: "#AEAEB2" }}>Fort</span>
       </div>
-    </div>
+    </motion.div>
   );
 }

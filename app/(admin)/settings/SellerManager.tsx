@@ -3,7 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserCheck, UserX } from "lucide-react";
+import { motion } from "framer-motion";
 import type { Seller } from "@/types/database";
+
+const listContainer = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
+const listItem = { hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: { type: "spring" as const, damping: 30, stiffness: 200 } } };
 
 const T = {
   text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
@@ -50,10 +54,11 @@ export function SellerManager({ shopId, sellers: initial }: { shopId: string; se
   return (
     <div className="bento-card overflow-hidden">
       {sellers.length > 0 ? (
-        <div>
+        <motion.div variants={listContainer} initial="hidden" animate="show">
           {sellers.map((seller, idx) => (
-            <div
+            <motion.div
               key={seller.id}
+              variants={listItem}
               className="flex items-center justify-between px-4 py-3"
               style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
             >
@@ -99,9 +104,9 @@ export function SellerManager({ shopId, sellers: initial }: { shopId: string; se
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       ) : (
         <div className="px-4 py-8 text-center text-sm" style={{ color: T.textQ }}>
           Aucun(e) vendeur(euse) configuré(e)

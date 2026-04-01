@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Plus, Trash2, Send, Save, ChevronLeft } from "lucide-react";
+import { motion } from "framer-motion";
 
 const PALETTE = [
   "#5865F2", "#22C55E", "#FF9500", "#FF375F",
@@ -145,7 +146,12 @@ export function WheelForm({ campaignId, initialTitle = "", initialPrizes = [], o
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       {/* Header */}
       <div className="flex items-center gap-3">
         {onCancel && (
@@ -300,6 +306,6 @@ export function WheelForm({ campaignId, initialTitle = "", initialPrizes = [], o
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

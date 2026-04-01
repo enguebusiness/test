@@ -4,6 +4,8 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ArrowUpDown } from "lucide-react";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 interface Customer {
   id: string;
@@ -113,27 +115,34 @@ export function CustomersListWithFilter({ customers }: { customers: Customer[] }
   ];
 
   return (
-    <div className="space-y-3">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+      className="space-y-3"
+    >
       {/* Filter chips + sort */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((f) => {
-            const active = filter === f.id;
-            return (
-              <button
-                key={f.id}
-                onClick={() => setFilter(f.id)}
-                className="rounded-full px-3 py-1 text-[11px] font-semibold transition-all"
-                style={{
-                  background: active ? T.accent : "#F2F2F7",
-                  color: active ? "#fff" : T.textTer,
-                }}
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+        <AnimatePresence mode="wait">
+          <div className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => {
+              const active = filter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  onClick={() => setFilter(f.id)}
+                  className="rounded-full px-3 py-1 text-[11px] font-semibold transition-all"
+                  style={{
+                    background: active ? T.accent : "#F2F2F7",
+                    color: active ? "#fff" : T.textTer,
+                  }}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+        </AnimatePresence>
         {/* Sort selector */}
         <div className="flex items-center gap-1">
           <ArrowUpDown className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
@@ -153,7 +162,12 @@ export function CustomersListWithFilter({ customers }: { customers: Customer[] }
         </div>
       </div>
 
-      <div className="bento-card overflow-hidden">
+      <motion.ul
+        variants={listContainer}
+        initial="hidden"
+        animate="show"
+        className="bento-card overflow-hidden list-none m-0 p-0"
+      >
         {filtered.map((customer, idx) => {
           const isPrestige = (customer.visit_count ?? 0) >= 8;
           const dateLabel = customer.last_visit_at
@@ -161,70 +175,76 @@ export function CustomersListWithFilter({ customers }: { customers: Customer[] }
             : relativeTime(customer.created_at);
 
           return (
-            <Link
+            <motion.li
               key={customer.id}
-              href={`/admin/customers/${customer.id}`}
-              className="flex items-center justify-between px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
+              variants={listItem}
               style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                  style={{ background: T.accentLight, color: T.accent }}
-                >
-                  {customerInitial(customer)}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
-                      {formatCustomerName(customer)}
-                    </p>
-                    {isPrestige && (
-                      <span
-                        className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide"
-                        style={{ background: "#FFF3E0", color: "#FF9500" }}
-                      >
-                        PRESTIGE
-                      </span>
-                    )}
+              <Link
+                href={`/admin/customers/${customer.id}`}
+                className="flex items-center justify-between px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA]"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                    style={{ background: T.accentLight, color: T.accent }}
+                  >
+                    {customerInitial(customer)}
                   </div>
-                  <p className="text-xs truncate" style={{ color: T.textTer }}>{customer.email}</p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
+                        {formatCustomerName(customer)}
+                      </p>
+                      {isPrestige && (
+                        <span
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide"
+                          style={{ background: "#FFF3E0", color: "#FF9500" }}
+                        >
+                          PRESTIGE
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs truncate" style={{ color: T.textTer }}>{customer.email}</p>
+                  </div>
                 </div>
-              </div>
-              <div className="ml-4 shrink-0 flex items-center gap-3">
-                {customer.unsubscribed_at && (
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                    style={{ background: "#FFE5E5", color: "#FF3B30", border: "1px solid #FECACA" }}
-                  >
-                    Désinscrit(e)
-                  </span>
-                )}
-                {!customer.opted_in && !customer.unsubscribed_at && (
-                  <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                    style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
-                  >
-                    En attente
-                  </span>
-                )}
-                {(customer.visit_count ?? 0) > 0 && (
-                  <span className="text-xs font-semibold tabular-nums" style={{ color: T.textQ }}>
-                    {customer.visit_count}×
-                  </span>
-                )}
-                <p className="text-xs w-20 text-right" style={{ color: T.textQ }}>{dateLabel}</p>
-              </div>
-            </Link>
+                <div className="ml-4 shrink-0 flex items-center gap-3">
+                  {customer.unsubscribed_at && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                      style={{ background: "#FFE5E5", color: "#FF3B30", border: "1px solid #FECACA" }}
+                    >
+                      Désinscrit(e)
+                    </span>
+                  )}
+                  {!customer.opted_in && !customer.unsubscribed_at && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                      style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
+                    >
+                      En attente
+                    </span>
+                  )}
+                  {(customer.visit_count ?? 0) > 0 && (
+                    <span className="text-xs font-semibold tabular-nums" style={{ color: T.textQ }}>
+                      {customer.visit_count}×
+                    </span>
+                  )}
+                  <p className="text-xs w-20 text-right" style={{ color: T.textQ }}>{dateLabel}</p>
+                </div>
+              </Link>
+            </motion.li>
           );
         })}
 
         {filtered.length === 0 && (
-          <div className="px-4 py-10 text-center text-sm" style={{ color: T.textQ }}>
-            Aucun(e) client(e) dans cette catégorie
-          </div>
+          <motion.li initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <div className="px-4 py-10 text-center text-sm" style={{ color: T.textQ }}>
+              Aucun(e) client(e) dans cette catégorie
+            </div>
+          </motion.li>
         )}
-      </div>
-    </div>
+      </motion.ul>
+    </motion.div>
   );
 }

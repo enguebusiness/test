@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { Loader2, Check, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { pageEnter } from "@/lib/motion";
 
 const SERVICES = [
   { value: "toilettage_complet", label: "Toilettage complet" },
@@ -87,7 +89,7 @@ export function StripeSettings() {
   }
 
   return (
-    <div className="space-y-6">
+    <motion.div {...pageEnter} className="space-y-6">
       {/* Clés API Stripe */}
       <div className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#AEAEB2" }}>Clés API Stripe</p>
@@ -190,12 +192,22 @@ export function StripeSettings() {
       </div>
 
       {/* Error */}
+      <AnimatePresence>
       {error && (
-        <div className="flex items-center gap-3 rounded-xl px-4 py-3" style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}>
+        <motion.div
+          key="stripe-error"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="flex items-center gap-3 rounded-xl px-4 py-3"
+          style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}
+        >
           <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "#FF3B30" }} />
           <span className="text-sm" style={{ color: "#FF3B30" }}>{error}</span>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Save button */}
       <button
@@ -206,6 +218,6 @@ export function StripeSettings() {
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <><Check className="h-4 w-4" /> Enregistré</> : "Enregistrer"}
       </button>
-    </div>
+    </motion.div>
   );
 }

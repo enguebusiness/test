@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Plus, Pencil, X, Trash2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 import type { RewardRule } from "@/lib/loyalty/evaluate-rules";
 
 const SEGMENT_META: Record<string, { emoji: string; label: string; thresholdLabel: string; thresholdUnit: string }> = {
@@ -137,10 +139,10 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
   const otherRules = rules.filter(r => r.segment_type !== "all");
 
   return (
-    <div className="space-y-4">
+    <motion.div className="space-y-4" variants={listContainer} initial="hidden" animate="show">
       {/* Règle par défaut */}
       {defaultRule ? (
-        <div className="bento-card p-5">
+        <motion.div variants={listItem} className="bento-card p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <span className="text-2xl leading-none mt-0.5">{SEGMENT_META["all"].emoji}</span>
@@ -158,9 +160,9 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
               <Pencil className="h-3 w-3" /> Modifier
             </button>
           </div>
-        </div>
+        </motion.div>
       ) : (
-        <div
+        <motion.div variants={listItem}
           className="rounded-2xl p-5 flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
           style={{ background: "#FFF9E6", border: "1px dashed #FDE68A" }}
           onClick={() => setDraft({ ...EMPTY_RULE, segment_type: "all", name: "Programme standard" })}
@@ -170,14 +172,14 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
             <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Ajouter une règle par défaut</p>
             <p className="text-xs" style={{ color: "#B07A20" }}>S'applique à toutes les clientes sans autre règle</p>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Autres règles */}
       {otherRules.map(rule => {
         const meta = SEGMENT_META[rule.segment_type];
         return (
-          <div key={rule.id} className="bento-card p-5">
+          <motion.div key={rule.id} variants={listItem} className="bento-card p-5">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <span className="text-2xl leading-none mt-0.5">{meta?.emoji}</span>
@@ -212,7 +214,7 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
                 )}
               </div>
             </div>
-          </div>
+          </motion.div>
         );
       })}
 
@@ -233,13 +235,20 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
       </div>
 
       {/* Panneau d'édition */}
-      {draft && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/20" onClick={closePanel} />
-          <div
-            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col overflow-y-auto"
-            style={{ background: "#fff", boxShadow: "-4px 0 24px rgba(0,0,0,0.10)" }}
-          >
+      <AnimatePresence>
+        {draft && (
+          <>
+            <motion.div
+              className="fixed inset-0 z-40 bg-black/20"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={closePanel}
+            />
+            <motion.div
+              className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col overflow-y-auto"
+              style={{ background: "#fff", boxShadow: "-4px 0 24px rgba(0,0,0,0.10)" }}
+              initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+            >
             {/* Header panneau */}
             <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
               <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>
@@ -416,9 +425,10 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
                 {isPending ? "Enregistrement…" : draft.id ? "Enregistrer les modifications" : "Créer le programme"}
               </button>
             </div>
-          </div>
+          </motion.div>
         </>
-      )}
-    </div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

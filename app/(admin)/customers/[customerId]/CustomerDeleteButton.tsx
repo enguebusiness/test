@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Trash2, TriangleAlert } from "lucide-react";
 
@@ -40,11 +41,18 @@ export function CustomerDeleteButton({ customerId, customerName }: Props) {
         Supprimer ce compte
       </button>
 
+      <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30">
-          <div
+        <motion.div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <motion.div
             className="w-full max-w-sm rounded-2xl p-6 space-y-4"
             style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", boxShadow: "0 8px 32px rgba(0,0,0,0.12)" }}
+            initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ type: "spring", damping: 28, stiffness: 320 }}
           >
             {/* Icône + titre */}
             <div className="flex items-start gap-3">
@@ -91,9 +99,10 @@ export function CustomerDeleteButton({ customerId, customerName }: Props) {
                 {isPending ? "Suppression…" : "Supprimer"}
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </>
   );
 }

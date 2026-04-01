@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { listContainer, listItem, pageEnter } from "@/lib/motion";
 import {
   Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
   Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
@@ -770,7 +772,7 @@ export default function AutomationsPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <motion.div {...pageEnter} className="space-y-6">
 
       {/* Header */}
       <div>
@@ -862,10 +864,10 @@ export default function AutomationsPage() {
       )}
 
       {/* Grid */}
-      <div style={gridStyle}>
+      <motion.div style={gridStyle} variants={listContainer} initial="hidden" animate="show">
 
         {/* Re-engagement */}
-        <AutomationCard
+        <motion.div variants={listItem}><AutomationCard
           icon={<RefreshCw size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
           title="Rappeler les client(e)s perdu(e)s"
           triggerHint={`Déclenché après ${config.reengagement_days}j sans visite`}
@@ -903,10 +905,10 @@ export default function AutomationsPage() {
           {config.reengagement_channel === "push" && (
             <InputField label="Texte de la notification" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} placeholder="Votre message push (court, 80 car. max)" />
           )}
-        </AutomationCard>
+        </AutomationCard></motion.div>
 
         {/* Birthday */}
-        <AutomationCard
+        <motion.div variants={listItem}><AutomationCard
           icon={<Cake size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
           title="Souhaiter les anniversaires"
           triggerHint="Envoyé le jour J à 10h — une fois par an"
@@ -936,7 +938,7 @@ export default function AutomationsPage() {
               Aucune date d'anniversaire renseignée. Collectez-les dans les fiches clients.
             </div>
           )}
-        </AutomationCard>
+        </AutomationCard></motion.div>
 
         {/* Grooming-specific section */}
         {shopType === "grooming" && (
@@ -944,7 +946,7 @@ export default function AutomationsPage() {
             {sectionDivider("Toilettage — automatisations spécifiques")}
 
             {/* Post-session */}
-            <AutomationCard
+            <motion.div variants={listItem}><AutomationCard
               icon={<Scissors size={20} />} iconBg="#E8F8EE" iconColor="#1A7F3C"
               title="Compte-rendu après séance"
               triggerHint={`Envoyé ${config.post_session_delay_hours}h après la fin de la séance`}
@@ -972,10 +974,10 @@ export default function AutomationsPage() {
               <VariantChips variants={POST_SESSION_VARIANTS} onSelect={(v) => { update("post_session_subject", v.subject); update("post_session_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.post_session_subject} onChange={(v) => update("post_session_subject", v)} />
               <TextareaField label="Message" value={config.post_session_message} onChange={(v) => update("post_session_message", v)} />
-            </AutomationCard>
+            </AutomationCard></motion.div>
 
             {/* Consumable */}
-            <AutomationCard
+            <motion.div variants={listItem}><AutomationCard
               icon={<ShoppingBag size={20} />} iconBg="#FFF3E0" iconColor="#FF9500"
               title="Rappel consommable produit"
               triggerHint={`Envoyé ${config.consumable_delay_days}j après une recommandation produit`}
@@ -1003,10 +1005,10 @@ export default function AutomationsPage() {
               <VariantChips variants={CONSUMABLE_VARIANTS} onSelect={(v) => { update("consumable_subject", v.subject); update("consumable_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.consumable_subject} onChange={(v) => update("consumable_subject", v)} />
               <TextareaField label="Message" value={config.consumable_message} onChange={(v) => update("consumable_message", v)} />
-            </AutomationCard>
+            </AutomationCard></motion.div>
 
             {/* Pet birthday */}
-            <AutomationCard
+            <motion.div variants={listItem}><AutomationCard
               icon={<PawPrint size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
               title="Anniversaire de l'animal"
               triggerHint="Envoyé le jour J à 10h — une fois par an par animal"
@@ -1021,10 +1023,10 @@ export default function AutomationsPage() {
               <VariantChips variants={PET_BIRTHDAY_VARIANTS} onSelect={(v) => { update("pet_birthday_subject", v.subject); update("pet_birthday_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.pet_birthday_subject} onChange={(v) => update("pet_birthday_subject", v)} />
               <TextareaField label="Message" value={config.pet_birthday_message} onChange={(v) => update("pet_birthday_message", v)} />
-            </AutomationCard>
+            </AutomationCard></motion.div>
 
             {/* Referral */}
-            <div style={{ background: "#fff", border: referral.referral_enabled ? `1.5px solid ${T.accent}` : `1px solid ${T.border}`, borderRadius: 24, overflow: "hidden", boxShadow: referral.referral_enabled ? "0 0 0 4px #EEF0FF" : "0 1px 4px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" }}>
+            <motion.div variants={listItem}><div style={{ background: "#fff", border: referral.referral_enabled ? `1.5px solid ${T.accent}` : `1px solid ${T.border}`, borderRadius: 24, overflow: "hidden", boxShadow: referral.referral_enabled ? "0 0 0 4px #EEF0FF" : "0 1px 4px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" }}>
               {/* Header */}
               <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: `1px solid #F2F2F7` }}>
                 <div style={{ width: 38, height: 38, background: referral.referral_enabled ? "#FFF0F6" : "#F2F2F7", color: referral.referral_enabled ? "#EC4899" : "#AEAEB2", borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -1084,7 +1086,7 @@ export default function AutomationsPage() {
                   </div>
                 </div>
               </div>
-            </div>
+            </div></motion.div>
           </>
         )}
 
@@ -1092,7 +1094,7 @@ export default function AutomationsPage() {
         {sectionDivider("Programme fidélité — automatisations universelles")}
 
         {/* Loyalty milestone */}
-        <AutomationCard
+        <motion.div variants={listItem}><AutomationCard
           icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
           title="Féliciter les paliers de fidélité"
           triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
@@ -1120,10 +1122,10 @@ export default function AutomationsPage() {
           <VariantChips variants={MILESTONE_VARIANTS} onSelect={(v) => { update("loyalty_milestone_subject", v.subject); update("loyalty_milestone_message", v.message); }} />
           <InputField label="Objet de l'email" value={config.loyalty_milestone_subject} onChange={(v) => update("loyalty_milestone_subject", v)} />
           <TextareaField label="Message" value={config.loyalty_milestone_message} onChange={(v) => update("loyalty_milestone_message", v)} />
-        </AutomationCard>
+        </AutomationCard></motion.div>
 
         {/* Reward unlocked */}
-        <AutomationCard
+        <motion.div variants={listItem}><AutomationCard
           icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
           title="Récompense débloquée"
           triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
@@ -1139,9 +1141,9 @@ export default function AutomationsPage() {
           <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
           <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />
           <TextareaField label="Message" value={config.reward_unlocked_message} onChange={(v) => update("reward_unlocked_message", v)} />
-        </AutomationCard>
+        </AutomationCard></motion.div>
 
-      </div>
+      </motion.div>
 
       {/* Footer info */}
       <div style={{ background: T.accentLight, border: "1px solid #C7CCFF", borderRadius: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 10 }}>
@@ -1163,6 +1165,6 @@ export default function AutomationsPage() {
         </div>
       )}
 
-    </div>
+    </motion.div>
   );
 }

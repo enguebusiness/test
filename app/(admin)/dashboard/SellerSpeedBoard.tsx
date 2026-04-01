@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
+import { motion } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays, Pencil, ChevronDown, ChevronUp } from "lucide-react";
 import Link from "next/link";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
@@ -916,7 +918,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   }
 
   return (
-    <div className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-5 min-[900px]:p-5" style={{ background: "inherit" }}>
+    <motion.div
+      className="flex h-full flex-col gap-3 min-[900px]:flex-row min-[900px]:gap-5 min-[900px]:p-5"
+      style={{ background: "inherit" }}
+      initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
 
       {/* ══════════════════════ LEFT PANEL ══════════════════════════════════ */}
       <div ref={leftPanelRef} className="flex flex-col gap-3 overflow-y-auto min-[900px]:flex-1 min-[900px]:overflow-hidden">
@@ -1127,10 +1133,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                     Récentes
                   </p>
-                  <div className="flex flex-col gap-2">
+                  <motion.div
+                    variants={listContainer}
+                    initial="hidden"
+                    animate="show"
+                    className="flex flex-col gap-2"
+                  >
                     {recentCustomers.map((rc) => (
-                      <button
+                      <motion.button
                         key={rc.id}
+                        variants={listItem}
                         onMouseDown={() => selectCustomer(rc.id)}
                         className="flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all active:scale-[0.98]"
                         style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
@@ -1147,9 +1159,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                           </div>
                         </div>
                         <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{rc.visitCount}v</span>
-                      </button>
+                      </motion.button>
                     ))}
-                  </div>
+                  </motion.div>
                 </>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center py-8">
@@ -1991,6 +2003,6 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

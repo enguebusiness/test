@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Send, Check, AlertCircle, Loader2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 const BROADCAST_TEMPLATES = [
   {
@@ -99,21 +100,39 @@ export function BroadcastEmail() {
         </p>
       </div>
 
-      {state === "sent" && result && (
-        <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "#E8F8EE", border: "1px solid #A8E6BC" }}>
-          <Check className="h-4 w-4 shrink-0" style={{ color: "#34C759" }} />
-          <p className="text-sm font-semibold" style={{ color: "#1A7F3C" }}>
-            Envoyé à {result.sent} client{result.sent > 1 ? "s" : ""} sur {result.total}
-          </p>
-        </div>
-      )}
+      <AnimatePresence>
+        {state === "sent" && result && (
+          <motion.div
+            key="success"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ type: "spring", damping: 30, stiffness: 200 }}
+            className="flex items-center gap-3 rounded-2xl px-4 py-3"
+            style={{ background: "#E8F8EE", border: "1px solid #A8E6BC" }}
+          >
+            <Check className="h-4 w-4 shrink-0" style={{ color: "#34C759" }} />
+            <p className="text-sm font-semibold" style={{ color: "#1A7F3C" }}>
+              Envoyé à {result.sent} client{result.sent > 1 ? "s" : ""} sur {result.total}
+            </p>
+          </motion.div>
+        )}
 
-      {(state === "error" || error) && (
-        <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}>
-          <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "#FF3B30" }} />
-          <p className="text-sm" style={{ color: "#FF3B30" }}>{error}</p>
-        </div>
-      )}
+        {(state === "error" || error) && (
+          <motion.div
+            key="error"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ type: "spring", damping: 30, stiffness: 200 }}
+            className="flex items-center gap-3 rounded-2xl px-4 py-3"
+            style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "#FF3B30" }} />
+            <p className="text-sm" style={{ color: "#FF3B30" }}>{error}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <button
         onClick={handleSend}

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { MessageSquare, CheckCircle2, XCircle, Users } from "lucide-react";
+import { motion } from "framer-motion";
+import { pageEnter } from "@/lib/motion";
 
 interface SmsStats {
   sentThisMonth: number;
@@ -25,7 +27,7 @@ export function SmsStatsCard() {
   if (stats.sentThisMonth === 0 && stats.optinCount === 0) return null;
 
   return (
-    <div className="bento-card p-4 space-y-3">
+    <motion.div {...pageEnter} className="bento-card p-4 space-y-3">
       <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
         SMS ce mois-ci
       </p>
@@ -46,6 +48,6 @@ export function SmsStatsCard() {
           <p className="text-[10px]" style={{ color: "#8E8E93" }}>Abonnés</p>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

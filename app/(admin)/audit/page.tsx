@@ -2,6 +2,7 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getAuditLogs } from "@/lib/audit";
 import { AuditFilters } from "./AuditFilters";
 import { redirect } from "next/navigation";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata = { title: "Journal d'audit" };
 
@@ -21,13 +22,13 @@ export default async function AuditPage() {
   const logs = await getAuditLogs(shopId, 200);
 
   return (
-    <div className="space-y-8">
+    <PageWrapper className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Journal d'audit</h1>
         <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>Historique des dernières actions dans votre boutique</p>
       </div>
 
       <AuditFilters logs={logs as any[]} />
-    </div>
+    </PageWrapper>
   );
 }

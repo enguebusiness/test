@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listContainer, listItem } from "@/lib/motion";
 
 interface Campaign {
   id: string;
@@ -63,7 +65,13 @@ export function CampaignHistory({ campaigns }: { campaigns: Campaign[] }) {
   };
 
   return (
-    <div className="rounded-3xl overflow-hidden" style={{ border: "1px solid #E5E5EA", background: "#FFFFFF" }}>
+    <motion.div
+      className="rounded-3xl overflow-hidden"
+      style={{ border: "1px solid #E5E5EA", background: "#FFFFFF" }}
+      variants={listContainer}
+      initial="hidden"
+      animate="show"
+    >
       {campaigns.map((c, idx) => {
         const channelLabel =
           c.channel === "push" ? "Notification" :
@@ -84,7 +92,7 @@ export function CampaignHistory({ campaigns }: { campaigns: Campaign[] }) {
         const rec = recipients[c.id];
 
         return (
-          <div key={c.id} style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
+          <motion.div key={c.id} variants={listItem} style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
             {/* Campaign row */}
             <div className="flex items-start gap-3 px-4 py-3.5">
               <div className="min-w-0 flex-1">
@@ -137,8 +145,16 @@ export function CampaignHistory({ campaigns }: { campaigns: Campaign[] }) {
             </div>
 
             {/* Recipients panel */}
+            <AnimatePresence>
             {isOpen && (
-              <div style={{ borderTop: "1px solid #F2F2F7", background: "#FAFAFA" }}>
+              <motion.div
+                key="recipients"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ type: "spring", damping: 30, stiffness: 200 }}
+                style={{ borderTop: "1px solid #F2F2F7", background: "#FAFAFA", overflow: "hidden" }}
+              >
                 {loading[c.id] && (
                   <div className="flex items-center justify-center py-5">
                     <div className="h-5 w-5 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: "#E5E5EA", borderTopColor: T.accent }} />
@@ -182,11 +198,12 @@ export function CampaignHistory({ campaigns }: { campaigns: Campaign[] }) {
                     </div>
                   </div>
                 )}
-              </div>
+              </motion.div>
             )}
-          </div>
+            </AnimatePresence>
+          </motion.div>
         );
       })}
-    </div>
+    </motion.div>
   );
 }

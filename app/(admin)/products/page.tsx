@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect, useTransition, useRef, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, FolderOpen, ImageIcon, Send, Download } from "lucide-react";
 import { BREED_DB, PET_TO_PRODUCT_COAT } from "@/lib/grooming/suggestion";
+import { listContainer, listItem } from "@/lib/motion";
 
 interface Product {
   id: string;
@@ -128,10 +130,17 @@ function ProductModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
-      <div
+    <motion.div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      onClick={onClose}
+    >
+      <motion.div
         className="w-full max-w-lg rounded-t-[32px] p-6 pb-10 space-y-4"
         style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+        initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
@@ -308,8 +317,8 @@ function ProductModal({
         >
           {isPending ? "Enregistrement…" : (initial ? "Enregistrer" : "Ajouter")}
         </button>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -405,7 +414,12 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="p-6 max-w-2xl mx-auto space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+      className="p-6 max-w-2xl mx-auto space-y-6"
+    >
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-black" style={{ color: "#1C1C1E" }}>Catalogue produits</h1>
@@ -452,9 +466,14 @@ export default function ProductsPage() {
       )}
 
       {!loading && products.length > 0 && (
-        <div className="flex flex-col gap-3">
+        <motion.div
+          variants={listContainer}
+          initial="hidden"
+          animate="show"
+          className="flex flex-col gap-3"
+        >
           {products.map((product) => (
-            <div key={product.id} className="flex items-start gap-4 rounded-2xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", opacity: product.active ? 1 : 0.5 }}>
+            <motion.div key={product.id} variants={listItem} className="flex items-start gap-4 rounded-2xl p-4" style={{ background: "#FFFFFF", border: "1px solid #EBEBED", opacity: product.active ? 1 : 0.5 }}>
               {/* Photo thumbnail */}
               {product.photo_url ? (
                 <img
@@ -539,9 +558,9 @@ export default function ProductsPage() {
                   </button>
                 )}
               </div>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
 
       {/* ── Promotion produit ── */}
@@ -645,13 +664,16 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {showModal && (
-        <ProductModal
-          initial={editing}
-          onClose={() => { setShowModal(false); setEditing(undefined); }}
-          onSaved={handleSaved}
-        />
-      )}
-    </div>
+      <AnimatePresence>
+        {showModal && (
+          <ProductModal
+            key="product-modal"
+            initial={editing}
+            onClose={() => { setShowModal(false); setEditing(undefined); }}
+            onSaved={handleSaved}
+          />
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

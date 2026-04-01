@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Camera, FolderOpen, CalendarPlus, AlertTriangle, ZoomIn } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
+import { listContainer, listItem } from "@/lib/motion";
 
 interface Pet {
   id: string;
@@ -83,9 +85,11 @@ function PhotoLightbox({ src, alt, onClose }: { src: string; alt: string; onClos
   }, [onClose]);
 
   return (
-    <div
+    <motion.div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.85)" }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
       onClick={onClose}
     >
       <button
@@ -96,13 +100,15 @@ function PhotoLightbox({ src, alt, onClose }: { src: string; alt: string; onClos
       >
         <X className="h-5 w-5 text-white" />
       </button>
-      <img
+      <motion.img
         src={src}
         alt={alt}
         className="max-w-full max-h-[85dvh] rounded-2xl object-contain"
+        initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
         onClick={e => e.stopPropagation()}
       />
-    </div>
+    </motion.div>
   );
 }
 
@@ -175,9 +181,11 @@ export function PetsSection({ customerId }: { customerId: string }) {
 
   return (
     <div>
-      {lightboxSrc && (
-        <PhotoLightbox src={lightboxSrc.src} alt={lightboxSrc.alt} onClose={() => setLightboxSrc(null)} />
-      )}
+      <AnimatePresence>
+        {lightboxSrc && (
+          <PhotoLightbox key="lightbox" src={lightboxSrc.src} alt={lightboxSrc.alt} onClose={() => setLightboxSrc(null)} />
+        )}
+      </AnimatePresence>
 
       <div className="flex items-center justify-between mb-3">
         <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
@@ -197,7 +205,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
         <p className="text-sm" style={{ color: T.textTer }}>Aucun animal enregistré.</p>
       )}
 
-      <div className="space-y-2">
+      <motion.div variants={listContainer} initial="hidden" animate="show" className="space-y-2">
         {pets.map(pet => {
           const isExpanded = expandedPetId === pet.id;
           const history = petHistory[pet.id] ?? [];
@@ -207,7 +215,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
           const freq = isExpanded && history.length >= 2 ? computeFrequency(history) : null;
 
           return (
-            <div key={pet.id} className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${T.border}` }}>
+            <motion.div key={pet.id} variants={listItem} className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${T.border}` }}>
               <div className="flex items-center justify-between px-4 py-3" style={{ background: "#FFFFFF" }}>
                 <button className="flex-1 min-w-0 text-left" onClick={() => togglePetHistory(pet.id)}>
                   <div className="flex items-center gap-2">
@@ -409,13 +417,15 @@ export function PetsSection({ customerId }: { customerId: string }) {
                   ))}
                 </div>
               )}
-            </div>
+            </motion.div>
           );
         })}
-      </div>
+      </motion.div>
 
+      <AnimatePresence>
       {editing !== null && (
         <PetModal
+          key="pet-modal"
           pet={editing === "new" ? null : editing}
           customerId={customerId}
           onClose={() => setEditing(null)}
@@ -423,6 +433,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
           onDeleted={handleDeleted}
         />
       )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -501,12 +512,19 @@ function PetModal({
   };
 
   return (
-    <div
+    <motion.div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
       style={{ background: "rgba(0,0,0,0.4)" }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="w-full max-w-sm rounded-t-3xl sm:rounded-3xl overflow-hidden" style={{ background: "#FFFFFF" }}>
+      <motion.div
+        className="w-full max-w-sm rounded-t-3xl sm:rounded-3xl overflow-hidden"
+        style={{ background: "#FFFFFF" }}
+        initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
+      >
         <div className="flex items-center justify-between px-5 pt-5 pb-4">
           <h2 className="text-base font-black" style={{ color: T.text }}>
             {pet ? "Modifier l'animal" : "Ajouter un animal"}
@@ -675,7 +693,7 @@ function PetModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

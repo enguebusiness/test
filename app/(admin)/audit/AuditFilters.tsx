@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { motion } from "framer-motion";
 import { Search, Download, ShieldAlert } from "lucide-react";
 
 const T = {
@@ -79,7 +80,12 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
   }, [logs, search, filterAction, filterRole]);
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      className="space-y-6"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
       {alerts.length > 0 && (
         <div className="flex items-start gap-3 rounded-2xl p-4" style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}>
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
@@ -198,6 +204,6 @@ export function AuditFilters({ logs }: { logs: Log[] }) {
           );
         })}
       </div>
-    </div>
+    </motion.div>
   );
 }
