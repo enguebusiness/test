@@ -10,6 +10,11 @@ import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  scoreProductsRich,
+  NEED_LABELS,
+  type ScoredProduct,
+} from "@/lib/grooming/suggestion";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,67 +42,7 @@ interface Product {
   description: string | null;
 }
 
-// ─── Product suggestion algorithm ─────────────────────────────────────────────
-
-// Pet coat_type values (from pet-data.ts) → product coat_types array values
-const PET_TO_PRODUCT_COAT: Record<string, string> = {
-  court:      "court",
-  long:       "long",
-  frisé:      "boucle",
-  fil_de_fer: "fil",
-};
-
-// Coat type → likely grooming problems (trigger_needs values)
-const COAT_TO_NEEDS: Record<string, string[]> = {
-  court:      ["odeur"],
-  long:       ["noeuds", "oreilles"],
-  frisé:      ["noeuds", "oreilles"],
-  fil_de_fer: ["noeuds", "oreilles"],
-  autre:      [],
-};
-
-const NEED_LABELS: Record<string, string> = {
-  noeuds:          "Nœuds / matages",
-  coussinets_secs: "Coussinets secs",
-  odeur:           "Mauvaise odeur",
-  oreilles:        "Oreilles encrassées",
-  tartre:          "Tartre / dents",
-  puces_tiques:    "Puces / tiques",
-};
-
-interface ScoredProduct extends Product {
-  score: number;
-  reason: string | null;
-}
-
-function scoreProducts(products: Product[], petCoat: string | null): ScoredProduct[] {
-  const productCoat = petCoat ? (PET_TO_PRODUCT_COAT[petCoat] ?? null) : null;
-  const likelyNeeds = petCoat ? (COAT_TO_NEEDS[petCoat] ?? []) : [];
-
-  return products.map(p => {
-    let score = 0;
-    const matchedNeeds: string[] = [];
-
-    if (productCoat && p.coat_types.includes(productCoat)) score += 3;
-
-    const needs = p.trigger_needs ?? [];
-    for (const need of likelyNeeds) {
-      if (needs.includes(need)) {
-        score += 2;
-        matchedNeeds.push(need);
-      }
-    }
-
-    let reason: string | null = null;
-    if (matchedNeeds.length > 0) {
-      reason = matchedNeeds.map(n => NEED_LABELS[n]).join(" · ");
-    } else if (score > 0) {
-      reason = petCoat ? `Adapté pelage ${petCoat}` : null;
-    }
-
-    return { ...p, score, reason };
-  });
-}
+// scoreProductsRich + ScoredProduct imported from @/lib/grooming/suggestion
 
 interface CustomerSearchResult {
   id: string;
@@ -206,18 +151,6 @@ function SessionRecapDrawer({
   onSave: (recommendedIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const petCoat = appointment.pet?.coat_type ?? null;
-  const productCoat = petCoat ? (PET_TO_PRODUCT_COAT[petCoat] ?? null) : null;
-
-  // Score all products; include universal (empty coat_types) and coat-matched ones
-  const allScored = scoreProducts(
-    products.filter(p => p.coat_types.length === 0 || (productCoat && p.coat_types.includes(productCoat)) || (p.trigger_needs ?? []).some(n => (COAT_TO_NEEDS[petCoat ?? ""] ?? []).includes(n))),
-    petCoat
-  ).sort((a, b) => b.score - a.score);
-
-  const suggested = allScored.filter(p => p.score > 0);
-  const other = allScored.filter(p => p.score === 0);
-
   const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
   const [priceInput, setPriceInput] = useState<string>(
@@ -227,6 +160,30 @@ function SessionRecapDrawer({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Fetch historique séances du chien pour enrichir le scoring
+  const [pastNotes, setPastNotes] = useState<string[]>([]);
+  useEffect(() => {
+    if (!appointment.pet?.id) return;
+    fetch(`/api/appointments?petId=${appointment.pet.id}&limit=10`)
+      .then(r => r.json())
+      .then((data: any[]) => {
+        if (!Array.isArray(data)) return;
+        setPastNotes(
+          data
+            .filter((a: any) => a.id !== appointment.id && a.session_notes)
+            .map((a: any) => a.session_notes as string)
+        );
+      })
+      .catch(() => {});
+  }, [appointment.pet?.id, appointment.id]);
+
+  // Scoring enrichi : race + historique + notes propriétaire
+  const allScored = scoreProductsRich(products, appointment.pet ?? {}, pastNotes)
+    .sort((a, b) => b.score - a.score);
+
+  const suggested = allScored.filter(p => p.score > 1);
+  const other = allScored.filter(p => p.score <= 1);
 
   const toggle = (id: string) =>
     setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);

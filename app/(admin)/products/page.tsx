@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useTransition, useRef } from "react";
+import { useState, useEffect, useTransition, useRef, useMemo } from "react";
 import { Plus, X, Check, AlertCircle, Pencil, Trash2, ToggleLeft, ToggleRight, Camera, ImageIcon, Send } from "lucide-react";
+import { BREED_DB, PET_TO_PRODUCT_COAT } from "@/lib/grooming/suggestion";
 
 interface Product {
   id: string;
@@ -34,6 +35,40 @@ const COAT_OPTIONS = [
 function formatPrice(cents: number | null): string {
   if (cents == null) return "—";
   return (cents / 100).toFixed(2).replace(".", ",") + " €";
+}
+
+
+function BreedPreview({ coatTypes, needs }: { coatTypes: string[]; needs: string[] }) {
+  const breeds = useMemo(() => {
+    const result: string[] = [];
+    for (const [name, b] of Object.entries(BREED_DB)) {
+      const productCoat = PET_TO_PRODUCT_COAT[b.coatType] ?? b.coatType;
+      const coatMatch = coatTypes.length === 0 || coatTypes.includes(productCoat);
+      const needMatch = needs.length === 0 || needs.some(n => b.needs.includes(n));
+      if (coatMatch && needMatch) {
+        const pretty = name.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+        if (!result.includes(pretty)) result.push(pretty);
+      }
+    }
+    return result;
+  }, [coatTypes, needs]);
+
+  if (coatTypes.length === 0 && needs.length === 0) return null;
+  if (breeds.length === 0) return null;
+
+  const shown = breeds.slice(0, 8);
+  const more = breeds.length - shown.length;
+
+  return (
+    <div className="rounded-xl px-3 py-2.5 space-y-1" style={{ background: "#F2F2F7" }}>
+      <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+        Sera suggéré automatiquement pour
+      </p>
+      <p className="text-xs leading-relaxed" style={{ color: "#48484A" }}>
+        {shown.join(", ")}{more > 0 ? ` et ${more} autres races` : ""}
+      </p>
+    </div>
+  );
 }
 
 function ProductModal({
@@ -209,6 +244,29 @@ function ProductModal({
           </p>
         </div>
 
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+            Problèmes ciblés
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {NEED_OPTIONS.map(({ value, label }) => (
+              <button key={value} onClick={() => toggleNeed(value)}
+                className="rounded-full px-3 py-2 text-sm font-semibold transition-all active:scale-95"
+                style={needs.includes(value)
+                  ? { background: "#FF9500", color: "#FFFFFF", border: "2px solid #FF9500" }
+                  : { background: "transparent", color: "#1C1C1E", border: "2px solid #E5E5EA" }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs" style={{ color: "#AEAEB2" }}>
+            Aucun sélectionné = suggéré pour tous les besoins
+          </p>
+        </div>
+
+        <BreedPreview coatTypes={coatTypes} needs={needs} />
+
         {error && (
           <p className="flex items-center gap-2 text-sm" style={{ color: "#DC2626" }}>
             <AlertCircle className="h-4 w-4 shrink-0" />{error}
@@ -364,6 +422,18 @@ export default function ProductsPage() {
                       return (
                         <span key={c} className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "#EEF0FF", color: "#5865F2" }}>
                           {found?.label ?? c}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                {(product.trigger_needs?.length ?? 0) > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {product.trigger_needs!.map((n) => {
+                      const found = NEED_OPTIONS.find((o) => o.value === n);
+                      return (
+                        <span key={n} className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+                          {found?.label ?? n}
                         </span>
                       );
                     })}

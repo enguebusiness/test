@@ -119,6 +119,7 @@ const POST_SESSION_VARIANTS: EmailVariant[] = [
   { label: "Classique", subject: "Le compte-rendu de {petName} ✨", message: "Bonjour {firstName}, voici le compte-rendu de la séance de {petName} chez {shopName}. {recommendations}" },
   { label: "Chaleureux", subject: "{petName} a été parfait(e) aujourd'hui 🐾", message: "Bonjour {firstName}, {petName} s'est très bien comporté(e) aujourd'hui. Voici notre bilan et nos recommandations. À très bientôt chez {shopName} !" },
   { label: "Professionnel", subject: "Compte-rendu séance — {petName} chez {shopName}", message: "Bonjour {firstName}, merci de votre confiance. Retrouvez ci-dessous le bilan de la séance de {petName}. {recommendations}" },
+  { label: "Avec soins 📋", subject: "Compte-rendu séance — {petName} 📋", message: "Bonjour {firstName}, voici le bilan complet de la séance de {petName} chez {shopName} : soins effectués et produits que nous vous recommandons. {recommendations}\n\nÀ bientôt !" },
 ];
 const CONSUMABLE_VARIANTS: EmailVariant[] = [
   { label: "Rappel doux", subject: "Il est peut-être temps de racheter votre produit", message: "Bonjour {firstName}, le produit recommandé pour {petName} est peut-être bientôt épuisé. N'hésitez pas à passer nous voir !" },
@@ -749,7 +750,35 @@ export default function AutomationsPage() {
       </div>
 
       {/* Active count banner */}
-      {activeCount === 0 ? (
+      {activeCount === 0 && shopType === "grooming" ? (
+        <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 14, padding: "14px 16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <Sparkles size={16} color="#F59E0B" />
+            <p style={{ fontSize: 12, fontWeight: 700, color: "#92610A", margin: 0 }}>Par où commencer ?</p>
+          </div>
+          <p style={{ fontSize: 12, color: "#B07A20", marginBottom: 10, lineHeight: 1.6, margin: "0 0 10px" }}>
+            Pour une toiletteuse, les deux automatisations les plus utiles sont le{" "}
+            <strong>compte-rendu après séance</strong> (fidélise, génère des ventes) et la{" "}
+            <strong>relance silencieuse</strong> (récupère les clients perdus). Ça prend 30 secondes à activer.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              onClick={() => { update("post_session_enabled", true); handleSave(); }}
+              type="button"
+              style={{ padding: "6px 14px", borderRadius: 50, fontSize: 11, fontWeight: 700, background: "#5865F2", color: "#fff", border: "none", cursor: "pointer" }}
+            >
+              ✅ Activer compte-rendu séance
+            </button>
+            <button
+              onClick={() => { update("reengagement_enabled", true); handleSave(); }}
+              type="button"
+              style={{ padding: "6px 14px", borderRadius: 50, fontSize: 11, fontWeight: 700, background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFF", cursor: "pointer" }}
+            >
+              ✅ Activer relance silencieuse
+            </button>
+          </div>
+        </div>
+      ) : activeCount === 0 ? (
         <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 14, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
           <Sparkles size={16} color="#F59E0B" />
           <p style={{ fontSize: 12, color: "#92610A", margin: 0 }}>
@@ -850,7 +879,7 @@ export default function AutomationsPage() {
               title="Compte-rendu après séance"
               enabled={config.post_session_enabled} onToggle={(v) => update("post_session_enabled", v)}
               infoTitle="Compte-rendu post-séance"
-              infoContent={`Déclencheur : Séance marquée "terminée" dans le planning, envoi ${config.post_session_delay_hours}h après.\n\nQui reçoit : Le/la propriétaire de l'animal, par email.\n\nCe qui est envoyé : Un compte-rendu complet avec les recommandations produits.\n\nVariables disponibles : {firstName}, {petName}, {shopName}, {recommendations}`}
+              infoContent={`Déclencheur : Séance marquée "terminée" dans le planning, envoi ${config.post_session_delay_hours}h après.\n\nQui reçoit : Le/la propriétaire de l'animal, par email.\n\nCe qui est envoyé automatiquement : les produits recommandés cochés à la fin de la séance + les soins que vous avez notés (shampoing utilisé, soin particulier…). Plus vous remplissez les détails après chaque séance, plus l'email est complet et utile pour le client.\n\nVariables disponibles : {firstName}, {petName}, {shopName}, {recommendations}`}
               onSave={handleSave}
               previewSubject={config.post_session_subject} previewMessage={config.post_session_message}
               audienceType="post_session"
