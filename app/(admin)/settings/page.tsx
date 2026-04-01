@@ -18,11 +18,11 @@ const T = {
   accent: "#5865F2", accentLight: "#EEF0FF",
 };
 
-function SectionCard({ number, title, description, children }: {
-  number: string; title: string; description: string; children: React.ReactNode;
+function SectionCard({ number, title, description, children, id }: {
+  number: string; title: string; description: string; children: React.ReactNode; id?: string;
 }) {
   return (
-    <div className="space-y-4">
+    <div id={id} className="space-y-4">
       <div className="flex items-start gap-4">
         <div
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
@@ -49,12 +49,14 @@ export default async function SettingsPage() {
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-  const [sellersRes, shopRes] = await Promise.all([
+  const [sellersRes, shopRes, deletionRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
     admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
+    admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending"),
   ]);
 
   const isGrooming = (shopRes.data as any)?.shop_type === "grooming";
+  const pendingDeletionsCount = deletionRes.count ?? 0;
 
   const shopData = shopRes.data as {
     name?: string; shop_type?: string; visit_tags?: string[]; visit_reward_threshold?: number;
@@ -147,6 +149,44 @@ export default async function SettingsPage() {
           </div>
         </div>
       </SectionCard>
+
+      {isGrooming && (
+        <>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+          <SectionCard id="rgpd" number="4" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+            <div className="space-y-3">
+              <a
+                href="/admin/deletion-requests"
+                className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"
+                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+              >
+                <div>
+                  <p className="text-sm font-medium" style={{ color: "#1C1C1E" }}>Suppressions de compte</p>
+                  <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>
+                    {pendingDeletionsCount > 0 ? `${pendingDeletionsCount} demande${pendingDeletionsCount > 1 ? "s" : ""} en attente` : "Aucune demande en attente"}
+                  </p>
+                </div>
+                {pendingDeletionsCount > 0 && (
+                  <span
+                    className="flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold"
+                    style={{ background: "#FFE5E5", color: "#DC2626" }}
+                  >
+                    {pendingDeletionsCount}
+                  </span>
+                )}
+              </a>
+              <a
+                href="/admin/audit"
+                className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"
+                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+              >
+                <p className="text-sm font-medium" style={{ color: "#1C1C1E" }}>Journal d'audit</p>
+                <span className="text-xs" style={{ color: "#8E8E93" }}>→</span>
+              </a>
+            </div>
+          </SectionCard>
+        </>
+      )}
     </PageWrapper>
   );
 }

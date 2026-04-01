@@ -4,9 +4,9 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerSpeedBoard } from "./SellerSpeedBoard";
 import { AdminCockpit } from "./AdminCockpit";
-import { GroomingDashboard } from "./GroomingDashboard";
 import { GroomingBoard } from "./GroomingBoard";
 import type { UserRole } from "@/types/database";
+import type { GroomingKpis } from "./GroomingBoard";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tableau de bord" };
@@ -32,6 +32,102 @@ function AdminCockpitSkeleton() {
   );
 }
 
+// ─── KPI fetching for grooming ─────────────────────────────────────────────
+
+function parisMidnightUTC(year: number, month: number, day: number): Date {
+  const utcMidnight = new Date(Date.UTC(year, month - 1, day));
+  const parisHour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Paris", hour: "numeric", hour12: false,
+    }).format(utcMidnight)
+  );
+  return new Date(utcMidnight.getTime() - parisHour * 3_600_000);
+}
+
+async function fetchGroomingKpis(shopId: string): Promise<GroomingKpis> {
+  const admin = getSupabaseAdminClient();
+  const nowUTC = new Date();
+  const parisYMD = new Intl.DateTimeFormat("sv", { timeZone: "Europe/Paris" }).format(nowUTC);
+  const [py, pm, pd] = parisYMD.split("-").map(Number);
+  const parisNoon = new Date(parisMidnightUTC(py, pm, pd).getTime() + 12 * 3_600_000);
+  const parisWeekday = parisNoon.getUTCDay();
+  const mondayOffset = parisWeekday === 0 ? -6 : 1 - parisWeekday;
+
+  const thisMonthStart = parisMidnightUTC(py, pm, 1).toISOString();
+  const nextMonthStart = parisMidnightUTC(py, pm + 1, 1).toISOString();
+  const lastMonthStart = parisMidnightUTC(py, pm - 1, 1).toISOString();
+  const thisWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset).toISOString();
+  const nextWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset + 7).toISOString();
+  const churnThreshold = new Date(nowUTC.getTime() - 56 * 86_400_000).toISOString();
+
+  const [
+    rdvThisMonthRes,
+    rdvLastMonthRes,
+    rdvThisWeekRes,
+    churnPetsRes,
+    newCustomersRes,
+    revenueThisMonthRes,
+    revenueLastMonthRes,
+  ] = await Promise.all([
+    admin.from("appointments").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
+      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
+    admin.from("appointments").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
+      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
+    admin.from("appointments").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
+      .gte("starts_at", thisWeekStart).lt("starts_at", nextWeekStart),
+    admin.from("customers")
+      .select("id, first_name, last_name, last_visit_at")
+      .eq("shop_id", shopId)
+      .not("last_visit_at", "is", null)
+      .lt("last_visit_at", churnThreshold)
+      .order("last_visit_at", { ascending: true })
+      .limit(10),
+    admin.from("customers").select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId).gte("created_at", thisMonthStart),
+    admin.from("appointments").select("price_cents")
+      .eq("shop_id", shopId).in("status", ["completed", "done", "ready"])
+      .not("price_cents", "is", null)
+      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
+    admin.from("appointments").select("price_cents")
+      .eq("shop_id", shopId).in("status", ["completed", "done", "ready"])
+      .not("price_cents", "is", null)
+      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
+  ]);
+
+  const rdvThisMonth   = rdvThisMonthRes.count ?? 0;
+  const rdvLastMonth   = rdvLastMonthRes.count ?? 0;
+  const rdvThisWeek    = rdvThisWeekRes.count ?? 0;
+  const newCustomers   = newCustomersRes.count ?? 0;
+  const churnCustomers = (churnPetsRes.data ?? []) as { id: string; first_name: string; last_name: string; days_absent: number }[];
+
+  const caThisMonth = ((revenueThisMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
+  const caLastMonth = ((revenueLastMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
+
+  const caFormatted = (caThisMonth / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const caTrend: "up" | "down" | "neutral" = caLastMonth === 0 ? "neutral" : caThisMonth > caLastMonth ? "up" : caThisMonth < caLastMonth ? "down" : "neutral";
+  const caDiff = caLastMonth > 0
+    ? `${caThisMonth > caLastMonth ? "+" : ""}${Math.round((caThisMonth - caLastMonth) / 100)} € vs mois dernier`
+    : caThisMonth > 0 ? "Premier mois de données" : "Ajoutez le prix à chaque séance";
+
+  const rdvTrend: "up" | "down" | "neutral" = rdvLastMonth === 0 ? "neutral" : rdvThisMonth > rdvLastMonth ? "up" : rdvThisMonth < rdvLastMonth ? "down" : "neutral";
+  const rdvDiff = rdvLastMonth > 0
+    ? `${rdvThisMonth > rdvLastMonth ? "+" : ""}${rdvThisMonth - rdvLastMonth} vs mois dernier`
+    : "vs mois dernier";
+
+  return {
+    caFormatted, caDiff, caTrend,
+    rdvThisMonth, rdvDiff, rdvTrend,
+    rdvThisWeek, newCustomers,
+    churnCount: churnCustomers.length,
+    churnCustomers,
+  };
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
 export default async function DashboardPage() {
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -39,37 +135,38 @@ export default async function DashboardPage() {
   const cookieStore = await cookies();
   const viewOverride = cookieStore.get("view_override")?.value;
   const effectiveRole: UserRole = role === "admin" && viewOverride === "seller" ? "seller" : role;
-  const isAdminOverride = role === "admin" && effectiveRole === "seller";
 
   const shopId = await getShopId();
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
+  const { data: shop } = await admin
+    .from("shops")
+    .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
+    .eq("id", shopId)
+    .single();
 
+  const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number } | null;
+  const shopType: string = shopData?.shop_type ?? "retail";
+  const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
+  const endowedBonus: number = shopData?.endowed_progress_bonus ?? 0;
+
+  // Grooming: always GroomingBoard for both admin and seller
+  if (shopType === "grooming") {
+    const kpis = role === "admin" ? await fetchGroomingKpis(shopId) : undefined;
+    return (
+      <GroomingBoard
+        shopId={shopId}
+        rewardThreshold={rewardThreshold}
+        endowedBonus={endowedBonus}
+        kpis={kpis}
+      />
+    );
+  }
+
+  // Retail seller view
   if (effectiveRole === "seller") {
-    const { data: shop } = await admin
-      .from("shops")
-      .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
-      .eq("id", shopId)
-      .single();
-
-    const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number } | null;
     const visitTags: string[] = shopData?.visit_tags ?? [];
-    const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
-    const shopType: string = shopData?.shop_type ?? "retail";
-    const endowedBonus: number = shopData?.endowed_progress_bonus ?? 0;
-
-    if (shopType === "grooming") {
-      return (
-        <GroomingBoard
-          shopId={shopId}
-          rewardThreshold={rewardThreshold}
-          endowedBonus={endowedBonus}
-          isAdminOverride={isAdminOverride}
-        />
-      );
-    }
-
     return (
       <SellerSpeedBoard
         shopId={shopId}
@@ -80,16 +177,7 @@ export default async function DashboardPage() {
     );
   }
 
-  // Grooming shops get a dedicated dashboard
-  const adminShop = await admin.from("shops").select("shop_type").eq("id", shopId).single();
-  if ((adminShop.data as any)?.shop_type === "grooming") {
-    return (
-      <Suspense fallback={<AdminCockpitSkeleton />}>
-        <GroomingDashboard />
-      </Suspense>
-    );
-  }
-
+  // Retail admin view
   return (
     <Suspense fallback={<AdminCockpitSkeleton />}>
       <AdminCockpit />

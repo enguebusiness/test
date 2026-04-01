@@ -5,6 +5,7 @@ import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { CustomerDeleteButton } from "./CustomerDeleteButton";
+import { GroomingCustomerActions } from "./GroomingCustomerActions";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash } from "lucide-react";
 import Link from "next/link";
@@ -215,7 +216,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes] = await Promise.all([
+  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes, firstPetRes] = await Promise.all([
     (admin as any).from("customers").select("id, first_name, last_name, email, phone, visit_count, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes").eq("id", customerId).eq("shop_id", shopId).single(),
     admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
@@ -224,6 +225,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type").eq("id", shopId).single(),
     (admin as any).from("appointments").select("id, starts_at, ends_at, service, pet:pets(name)").eq("customer_id", customerId).eq("shop_id", shopId).gte("starts_at", new Date().toISOString()).not("status", "in", '("cancelled","no_show")').order("starts_at").limit(1).maybeSingle(),
     (admin as any).from("referral_codes").select("code").eq("customer_id", customerId).eq("shop_id", shopId).maybeSingle(),
+    (admin as any).from("pets").select("name").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at").limit(1).maybeSingle(),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
@@ -251,6 +253,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const wheelSpins = wheelSpinsRes.data ?? [];
   const nextAppt = nextApptRes.data as { id: string; starts_at: string; ends_at: string; service: string | null; pet: { name: string } | null } | null;
   const referralCode = (referralRes.data as any)?.code as string | null ?? null;
+  const firstPetName = (firstPetRes.data as any)?.name as string | null ?? null;
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : (customer.visit_count ?? 0);
@@ -438,34 +441,44 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         )}
 
         {/* CTAs */}
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/admin/marketing?customerId=${customerId}`}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
-            style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
-          >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            Envoyer un message
-          </Link>
-          <Link
-            href={`/admin/custom-promos?customerId=${customerId}`}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
-            style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
-          >
-            <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-            Créer un bon sur-mesure
-          </Link>
-          {referralCode && (
-            <div
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2"
-              style={{ background: "#FAF0FF", border: "1px solid #E9D5FF" }}
+        {isGrooming ? (
+          <GroomingCustomerActions
+            customerId={customerId}
+            customerName={formatCustomerName(customer)}
+            petName={firstPetName ?? undefined}
+            referralCode={referralCode}
+            isAdmin={role === "admin"}
+          />
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/admin/marketing?customerId=${customerId}`}
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
+              style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >
-              <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ color: "#9333EA" }} />
-              <span className="text-xs font-semibold" style={{ color: "#6B21A8" }}>Code parrainage :</span>
-              <span className="text-xs font-mono font-bold" style={{ color: "#9333EA" }}>{referralCode}</span>
-            </div>
-          )}
-        </div>
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              Envoyer un message
+            </Link>
+            <Link
+              href={`/admin/custom-promos?customerId=${customerId}`}
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
+              style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
+            >
+              <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+              Créer un bon sur-mesure
+            </Link>
+            {referralCode && (
+              <div
+                className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+                style={{ background: "#FAF0FF", border: "1px solid #E9D5FF" }}
+              >
+                <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" style={{ color: "#9333EA" }} />
+                <span className="text-xs font-semibold" style={{ color: "#6B21A8" }}>Code parrainage :</span>
+                <span className="text-xs font-mono font-bold" style={{ color: "#9333EA" }}>{referralCode}</span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Notes libres */}
@@ -481,13 +494,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Compteur visites + Radar */}
-      <div className={`grid gap-4 ${topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
+      {/* Compteur visites + Radar (retail uniquement pour le radar) */}
+      <div className={`grid gap-4 ${!isGrooming && topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
         <div className="bento-card p-5">
           <VisitCountBadge count={currentVisitCount} />
         </div>
 
-        {topTags.length >= 3 && (
+        {!isGrooming && topTags.length >= 3 && (
           <div className="bento-card p-5">
             <p className="text-sm font-semibold mb-4" style={{ color: T.text }}>Préférences style</p>
             <div className="flex items-center gap-4">
@@ -633,8 +646,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Suppression directe (admin uniquement) */}
-      {role === "admin" && (
+      {/* Suppression directe (admin, retail uniquement — grooming utilise le menu ···) */}
+      {role === "admin" && !isGrooming && (
         <div className="pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
           <CustomerDeleteButton
             customerId={customer.id}

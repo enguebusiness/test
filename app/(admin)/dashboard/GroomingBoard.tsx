@@ -6,7 +6,7 @@ import { listContainer, listItem } from "@/lib/motion";
 import {
   Phone, Check, X, ChevronRight, Clock, Scissors,
   PawPrint, User, CalendarDays, ShoppingBag, Star,
-  AlertCircle, Camera, PackageCheck, Search, UserPlus, LogOut, LayoutDashboard,
+  AlertCircle, Camera, PackageCheck, Search, UserPlus, LogOut,
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -455,7 +455,7 @@ function ApptCard({ appt, selected, onClick }: { appt: Appointment; selected: bo
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
 function DetailPanel({
-  appt, products, rewardThreshold, endowedBonus, onStatusChange, onClose, onShowRecap,
+  appt, products, rewardThreshold, endowedBonus, onStatusChange, onClose,
 }: {
   appt: Appointment;
   products: Product[];
@@ -463,7 +463,6 @@ function DetailPanel({
   endowedBonus: number;
   onStatusChange: (status: string) => Promise<void>;
   onClose: () => void;
-  onShowRecap: () => void;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -620,7 +619,7 @@ function DetailPanel({
             </button>
           )}
           {appt.status === "in_progress" && (
-            <button onClick={onShowRecap} disabled={loading}
+            <button onClick={() => router.push(`/admin/session/${appt.id}`)}
               className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
               style={{ background: "#34C759" }}>
               <Camera className="inline h-4 w-4 mr-2" />
@@ -803,18 +802,30 @@ function CustomerPanel({
 
 // ─── Main GroomingBoard ───────────────────────────────────────────────────────
 
+export interface GroomingKpis {
+  caFormatted: string;
+  caDiff: string;
+  caTrend: "up" | "down" | "neutral";
+  rdvThisMonth: number;
+  rdvDiff: string;
+  rdvTrend: "up" | "down" | "neutral";
+  rdvThisWeek: number;
+  newCustomers: number;
+  churnCount: number;
+  churnCustomers: { id: string; first_name: string; last_name: string; days_absent: number }[];
+}
+
 interface GroomingBoardProps {
   shopId: string;
   rewardThreshold: number;
   endowedBonus?: number;
-  isAdminOverride?: boolean;
+  kpis?: GroomingKpis;
 }
 
-export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdminOverride }: GroomingBoardProps) {
+export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis }: GroomingBoardProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showRecap, setShowRecap] = useState(false);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -833,11 +844,6 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
     await supabase.auth.signOut();
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/login");
-  };
-
-  const handleSwitchToAdmin = async () => {
-    await fetch("/api/admin/view-mode", { method: "DELETE" });
-    router.refresh();
   };
 
   // Load today's appointments + products
@@ -901,27 +907,10 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
     if (res.ok) {
       const updated: Appointment = await res.json();
       setAppointments(prev => prev.map(a => a.id === selectedId ? { ...a, ...updated } : a));
-      // Auto-open recap when marking in_progress → ready
-      if (status === "ready") setShowRecap(true);
     } else {
       const body = await res.json().catch(() => ({}));
       setActionError(body.error ?? `Erreur ${res.status}`);
     }
-  };
-
-  // Save session recap (recommended products + optional photo)
-  const handleSaveRecap = async (recommendedIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => {
-    if (!selectedId) return;
-    const res = await fetch(`/api/appointments/${selectedId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "ready", recommendedProductIds: recommendedIds, sessionPhotoUrl: photoUrl, priceCents, sessionNotes }),
-    });
-    if (res.ok) {
-      const updated: Appointment = await res.json();
-      setAppointments(prev => prev.map(a => a.id === selectedId ? { ...a, ...updated } : a));
-    }
-    setShowRecap(false);
   };
 
   // Stats
@@ -957,17 +946,6 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {isAdminOverride && (
-              <button
-                onClick={handleSwitchToAdmin}
-                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-bold"
-                style={{ background: "#EEF0FF", color: "#5865F2" }}
-                title="Revenir à la vue gérant"
-              >
-                <LayoutDashboard className="h-4 w-4" />
-                Vue gérant
-              </button>
-            )}
             <button
               onClick={() => router.push("/admin/agenda")}
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold"
@@ -1033,6 +1011,21 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
             </div>
           )}
         </div>
+
+        {/* Churn signal banner */}
+        {kpis && kpis.churnCount > 0 && (
+          <Link
+            href="/admin/customers"
+            className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-medium transition-all hover:opacity-80"
+            style={{ background: "#FFF3E0", color: "#C05621" }}
+          >
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {kpis.churnCount} cliente{kpis.churnCount > 1 ? "s" : ""} sans RDV depuis 8+ semaines
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 ml-auto shrink-0" />
+          </Link>
+        )}
       </div>
 
       {/* Body */}
@@ -1072,6 +1065,42 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
               </motion.div>
             ))}
           </motion.div>
+
+          {/* KPIs accordéon (admin only) */}
+          {kpis && (
+            <details className="border-t" style={{ borderColor: "#E5E5EA" }}>
+              <summary
+                className="flex cursor-pointer select-none items-center justify-between px-4 py-3 text-[12px] font-semibold"
+                style={{ color: "#8E8E93", listStyle: "none" }}
+              >
+                <span>Statistiques du mois</span>
+                <ChevronRight className="h-3.5 w-3.5 transition-transform [[open]_&]:rotate-90" />
+              </summary>
+              <div className="grid grid-cols-2 gap-2 px-3 pb-3">
+                {[
+                  { label: "CA ce mois", value: kpis.caFormatted, sub: kpis.caDiff, trend: kpis.caTrend },
+                  { label: "RDV ce mois", value: String(kpis.rdvThisMonth), sub: kpis.rdvDiff, trend: kpis.rdvTrend },
+                  { label: "Cette semaine", value: String(kpis.rdvThisWeek), sub: "rendez-vous", trend: "neutral" as const },
+                  { label: "Nouvelles clientes", value: String(kpis.newCustomers), sub: "ce mois", trend: "neutral" as const },
+                ].map(({ label, value, sub, trend }) => (
+                  <div
+                    key={label}
+                    className="rounded-xl p-3"
+                    style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+                  >
+                    <p className="text-[11px]" style={{ color: "#8E8E93" }}>{label}</p>
+                    <p className="mt-0.5 text-[16px] font-black" style={{ color: "#1C1C1E" }}>{value}</p>
+                    <p
+                      className="mt-0.5 text-[10px] font-medium truncate"
+                      style={{ color: trend === "up" ? "#15803D" : trend === "down" ? "#DC2626" : "#8E8E93" }}
+                    >
+                      {trend === "up" ? "↑ " : trend === "down" ? "↓ " : ""}{sub}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
 
         {/* Right — detail panel */}
@@ -1086,7 +1115,6 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
               rewardThreshold={rewardThreshold}
               onStatusChange={handleStatusChange}
               onClose={() => setSelectedId(null)}
-              onShowRecap={() => setShowRecap(true)}
               endowedBonus={endowedBonus}
             />
           ) : selectedCustomer ? (
@@ -1122,15 +1150,6 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, isAdm
         </div>
       )}
 
-      {/* Session recap drawer */}
-      {showRecap && selected && (
-        <SessionRecapDrawer
-          appointment={selected}
-          products={products}
-          onSave={handleSaveRecap}
-          onClose={() => setShowRecap(false)}
-        />
-      )}
     </motion.div>
   );
 }

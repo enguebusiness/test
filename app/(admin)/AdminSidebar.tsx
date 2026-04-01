@@ -20,9 +20,6 @@ import {
   Bot,
   Award,
   CalendarDays,
-  ShoppingBag,
-  Eye,
-  UserPlus,
   PanelLeftClose,
   PanelLeftOpen,
   Handshake,
@@ -111,11 +108,6 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
   const handleSwitchShop = async () => {
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/shop-select");
-  };
-
-  const handleSwitchToSeller = async () => {
-    await fetch("/api/admin/view-mode", { method: "POST" });
-    window.location.href = "/admin/dashboard";
   };
 
   function isActive(href: string) {
@@ -283,13 +275,10 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
         {shopType === "grooming" ? (
           /* ── Nav toilettage ── */
           <div className="flex flex-col gap-0.5">
-            <NavLink href="/admin/dashboard"           label="Accueil"    icon={Home}        />
-            <NavLink href="/admin/agenda"              label="Agenda"     icon={CalendarDays} />
-            <NavLink href="/admin/customers"           label="Clients"    icon={Users}       />
-            <NavLink href="/admin/products"            label="Produits"   icon={ShoppingBag} />
-            <NavLink href="/admin/automations"         label="Marketing"  icon={Bot}         />
-            <NavLink href="/admin/campagne-parrainage" label="Parrainage" icon={UserPlus}    />
-            <NavLink href="/admin/settings"            label="Réglages"   icon={Settings}    />
+            <NavLink href="/admin/dashboard"  label="Aujourd'hui" icon={Home}        />
+            <NavLink href="/admin/customers"  label="Clients"     icon={Users}       />
+            <NavLink href="/admin/agenda"     label="Agenda"      icon={CalendarDays} />
+            <NavLink href="/admin/boutique"   label="Boutique"    icon={Store}       />
           </div>
         ) : (
           /* ── Nav retail : tous les liens ── */
@@ -336,27 +325,8 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
         )}
       </nav>
 
-      {/* Vue vendeuse + Déconnexion */}
+      {/* Déconnexion */}
       <div className={cn("py-3 space-y-1", collapsed ? "px-1.5" : "px-3")} style={{ borderTop: "1px solid #F2F2F7" }}>
-        {shopType === "grooming" && (
-          collapsed ? (
-            <button
-              onClick={handleSwitchToSeller}
-              title="Passer en mode caisse"
-              className="flex w-full items-center justify-center rounded-xl p-2.5 text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
-            >
-              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              onClick={handleSwitchToSeller}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
-            >
-              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Passer en mode caisse
-            </button>
-          )
-        )}
         {collapsed ? (
           <button
             onClick={handleLogout}

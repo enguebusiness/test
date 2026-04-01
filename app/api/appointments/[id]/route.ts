@@ -14,7 +14,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
   const body = await request.json();
-  const { customerId, petId, service, startsAt, endsAt, notes, status, sessionPhotoUrl, recommendedProductIds, priceCents, sessionNotes } = body;
+  const { customerId, petId, service, startsAt, endsAt, notes, status, sessionPhotoUrl, recommendedProductIds, soldProductIds, priceCents, sessionNotes } = body;
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (customerId             !== undefined) patch.customer_id              = customerId || null;
@@ -27,6 +27,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (status === "completed" || status === "done") patch.completed_at = new Date().toISOString();
   if (sessionPhotoUrl        !== undefined) patch.session_photo_url        = sessionPhotoUrl || null;
   if (recommendedProductIds  !== undefined) patch.recommended_product_ids  = recommendedProductIds ?? [];
+  if (soldProductIds         !== undefined) (patch as any).sold_product_ids = soldProductIds ?? [];
   if (priceCents             !== undefined) patch.price_cents              = priceCents ?? null;
   if (sessionNotes           !== undefined) patch.session_notes            = sessionNotes?.trim() || null;
 

@@ -3,20 +3,12 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { CustomerSearchBar } from "@/components/admin/CustomerSearchBar";
 import { CustomerRegisterForm } from "./CustomerRegisterForm";
 import { CustomersListWithFilter } from "./CustomersListWithFilter";
+import { GroomingCustomersList } from "./GroomingCustomersList";
 import { PageWrapper } from "@/components/ui/PageWrapper";
-import Link from "next/link";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = { title: "Clients" };
-
-const T = {
-  text: "#1C1C1E", textSec: "#48484A", textTer: "#8E8E93", textQ: "#AEAEB2",
-  border: "1px solid #E5E5EA", borderSubtle: "1px solid #F2F2F7",
-  accent: "#5865F2", accentLight: "#EEF0FF",
-};
-
 
 export default async function CustomersPage() {
   const shopId = await getShopId();
@@ -38,98 +30,119 @@ export default async function CustomersPage() {
     .order("last_visit_at", { ascending: false, nullsFirst: false })
     .limit(200);
 
-  let silencieux: Array<{ customerId: string; firstName: string | null; lastName: string | null; phone: string | null; lastAppt: string }> = [];
+  if (!isGrooming) {
+    return (
+      <PageWrapper className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Mes client(e)s</h1>
+          <CustomerRegisterForm shopId={shopId} />
+        </div>
+        <CustomerSearchBar shopId={shopId} />
+        <CustomersListWithFilter customers={customers ?? []} />
+      </PageWrapper>
+    );
+  }
 
-  if (isGrooming) {
-    const eightWeeksAgo = new Date();
-    eightWeeksAgo.setDate(eightWeeksAgo.getDate() - 56);
+  // ─── Grooming: fetch extra data ───────────────────────────────────────────
 
-    const { data: appts } = await admin
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+  const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59).toISOString();
+  const eightWeeksAgo = new Date(now.getTime() - 56 * 86_400_000).toISOString();
+
+  // Upcoming 7 days for birthdays (month-day format "MM-DD")
+  const next7Days: string[] = [];
+  for (let i = 0; i <= 7; i++) {
+    const d = new Date(now.getTime() + i * 86_400_000);
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    next7Days.push(`${mm}-${dd}`);
+  }
+
+  const [todayApptsRes, recallApptsRes, birthdayPetsRes] = await Promise.all([
+    // RDV aujourd'hui
+    admin
       .from("appointments")
-      .select("customer_id, starts_at, customer:customers(id, first_name, last_name, phone)")
+      .select("id, starts_at, status, customer_id, customer:customers(first_name, last_name), pet:pets(name)")
+      .eq("shop_id", shopId)
+      .not("status", "in", '("cancelled","no_show")')
+      .gte("starts_at", todayStart)
+      .lte("starts_at", todayEnd)
+      .order("starts_at"),
+    // Clients à rappeler (sans RDV depuis 8+ semaines)
+    admin
+      .from("appointments")
+      .select("customer_id, starts_at, customer:customers(first_name, last_name), pet:pets(name)")
       .eq("shop_id", shopId)
       .not("status", "in", '("cancelled","no_show","pending_payment")')
       .order("starts_at", { ascending: false })
-      .limit(3000);
+      .limit(3000),
+    // Animaux avec anniversaire dans les 7 prochains jours
+    admin
+      .from("pets")
+      .select("id, name, birth_month_day, customer_id, customer:customers(first_name, last_name)")
+      .eq("shop_id", shopId)
+      .not("birth_month_day", "is", null)
+      .in("birth_month_day", next7Days),
+  ]);
 
-    const latestByCustomer = new Map<string, { firstName: string | null; lastName: string | null; phone: string | null; lastAppt: string }>();
-    for (const appt of appts ?? []) {
-      if (!appt.customer_id) continue;
-      const cust = (appt as any).customer;
-      if (!latestByCustomer.has(appt.customer_id)) {
-        latestByCustomer.set(appt.customer_id, {
-          firstName: cust?.first_name ?? null,
-          lastName: cust?.last_name ?? null,
-          phone: cust?.phone ?? null,
-          lastAppt: appt.starts_at,
-        });
-      }
+  // Build today's appointments
+  const todayAppts = ((todayApptsRes.data ?? []) as any[]).map((a) => ({
+    customerId: a.customer_id,
+    customerName: [a.customer?.first_name, a.customer?.last_name].filter(Boolean).join(" ") || "Client",
+    petName: a.pet?.name ?? null,
+    time: new Date(a.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+    status: a.status,
+    appointmentId: a.id,
+  }));
+
+  // Build recall customers (latest appt per customer, filter < 8 weeks)
+  const latestByCustomer = new Map<string, { name: string; petName: string | null; lastAppt: string }>();
+  for (const appt of (recallApptsRes.data ?? []) as any[]) {
+    if (!appt.customer_id) continue;
+    if (!latestByCustomer.has(appt.customer_id)) {
+      const name = [appt.customer?.first_name, appt.customer?.last_name].filter(Boolean).join(" ") || "Cliente";
+      latestByCustomer.set(appt.customer_id, { name, petName: appt.pet?.name ?? null, lastAppt: appt.starts_at });
     }
-
-    for (const [customerId, data] of latestByCustomer.entries()) {
-      if (new Date(data.lastAppt) < eightWeeksAgo) {
-        silencieux.push({ customerId, ...data });
-      }
-    }
-
-    silencieux.sort((a, b) => new Date(a.lastAppt).getTime() - new Date(b.lastAppt).getTime());
-    silencieux = silencieux.slice(0, 30);
   }
+  const recallCustomers: { customerId: string; customerName: string; petName: string | null; lastAppt: string; weeksAgo: number }[] = [];
+  for (const [customerId, data] of latestByCustomer.entries()) {
+    if (new Date(data.lastAppt) < new Date(eightWeeksAgo)) {
+      const weeksAgo = Math.floor((now.getTime() - new Date(data.lastAppt).getTime()) / (7 * 86_400_000));
+      recallCustomers.push({ customerId, customerName: data.name, petName: data.petName, lastAppt: data.lastAppt, weeksAgo });
+    }
+  }
+  recallCustomers.sort((a, b) => new Date(a.lastAppt).getTime() - new Date(b.lastAppt).getTime());
+
+  // Build birthday pets
+  const birthdayPets = ((birthdayPetsRes.data ?? []) as any[]).map((p) => {
+    const [bMm, bDd] = (p.birth_month_day as string).split("-").map(Number);
+    const thisYear = new Date(now.getFullYear(), bMm - 1, bDd);
+    const daysUntil = Math.round((thisYear.getTime() - now.getTime()) / 86_400_000);
+    return {
+      customerId: p.customer_id,
+      customerName: [p.customer?.first_name, p.customer?.last_name].filter(Boolean).join(" ") || "Cliente",
+      petName: p.name as string,
+      birthDate: p.birth_month_day as string,
+      daysUntil: Math.max(0, daysUntil),
+    };
+  }).sort((a, b) => a.daysUntil - b.daysUntil);
 
   return (
     <PageWrapper className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Mes client(e)s</h1>
+        <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Clients</h1>
         <CustomerRegisterForm shopId={shopId} />
       </div>
 
       <CustomerSearchBar shopId={shopId} />
 
-      {isGrooming && silencieux.length > 0 && (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#FF9500" }}>
-              {silencieux.length} silencieux
-            </p>
-            <span className="text-[10px]" style={{ color: "#AEAEB2" }}>— sans RDV depuis + de 8 semaines</span>
-          </div>
-          <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #FDE68A" }}>
-            {silencieux.map((c, idx) => {
-              const weeksAgo = Math.floor((Date.now() - new Date(c.lastAppt).getTime()) / (7 * 24 * 60 * 60 * 1000));
-              return (
-                <Link
-                  key={c.customerId}
-                  href={`/admin/customers/${c.customerId}`}
-                  className="flex items-center justify-between px-4 py-3 transition-all hover:bg-[#FFFBEB] active:bg-[#FEF3C7]"
-                  style={idx > 0 ? { borderTop: "1px solid #FDE68A" } : undefined}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                      style={{ background: "#FFF3E0", color: "#FF9500" }}>
-                      {(c.firstName?.[0] ?? c.lastName?.[0] ?? "?").toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>
-                        {[c.firstName, c.lastName].filter(Boolean).join(" ") || "Client"}
-                      </p>
-                      {c.phone && (
-                        <p className="text-xs truncate" style={{ color: "#8E8E93" }}>{c.phone}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="ml-4 shrink-0">
-                    <span className="text-[11px] font-semibold" style={{ color: "#FF9500" }}>
-                      {weeksAgo} sem.
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <CustomersListWithFilter customers={customers ?? []} />
+      <GroomingCustomersList
+        todayAppts={todayAppts}
+        recallCustomers={recallCustomers}
+        birthdayPets={birthdayPets}
+        allCustomers={customers ?? []}
+      />
     </PageWrapper>
   );
 }
