@@ -101,7 +101,12 @@ async function fetchGroomingKpis(shopId: string): Promise<GroomingKpis> {
   const rdvLastMonth   = rdvLastMonthRes.count ?? 0;
   const rdvThisWeek    = rdvThisWeekRes.count ?? 0;
   const newCustomers   = newCustomersRes.count ?? 0;
-  const churnCustomers = (churnPetsRes.data ?? []) as { id: string; first_name: string; last_name: string; days_absent: number }[];
+  const churnCustomers = ((churnPetsRes.data ?? []) as { id: string; first_name: string | null; last_name: string | null; last_visit_at: string | null }[]).map(c => ({
+    id: c.id,
+    first_name: c.first_name ?? "",
+    last_name: c.last_name ?? "",
+    days_absent: c.last_visit_at ? Math.floor((Date.now() - new Date(c.last_visit_at).getTime()) / 86_400_000) : 0,
+  }));
 
   const caThisMonth = ((revenueThisMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
   const caLastMonth = ((revenueLastMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
