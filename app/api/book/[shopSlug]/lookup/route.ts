@@ -59,7 +59,7 @@ export async function GET(
       .ilike("email", emailRaw)
       .limit(1)
       .maybeSingle();
-    customer = data as typeof customer;
+    customer = data as any;
   } else {
     // Normalise : retire tout ce qui n'est pas chiffre, garde les 9 derniers
     const digits = phoneRaw.replace(/\D/g, "");
@@ -72,7 +72,7 @@ export async function GET(
       .ilike("phone", `%${suffix}`)
       .limit(1)
       .maybeSingle();
-    customer = data as typeof customer;
+    customer = data as any;
   }
 
   if (!customer) return NextResponse.json({ found: false });
