@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { ArrowUpDown } from "lucide-react";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 
 interface Customer {
@@ -22,6 +23,7 @@ const T = {
 };
 
 type Filter = "toutes" | "actives" | "dormantes" | "desinscrites";
+type SortKey = "last_visit" | "name" | "visits";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -40,26 +42,7 @@ function relativeTime(iso: string): string {
 
 export function CustomersListWithFilter({ customers }: { customers: Customer[] }) {
   const [filter, setFilter] = useState<Filter>("toutes");
-
-  const filtered = useMemo(() => {
-    const now = Date.now();
-    switch (filter) {
-      case "actives":
-        return customers.filter((c) =>
-          c.opted_in && !c.unsubscribed_at &&
-          c.last_visit_at && (now - new Date(c.last_visit_at).getTime()) <= THIRTY_DAYS_MS
-        );
-      case "dormantes":
-        return customers.filter((c) =>
-          c.opted_in && !c.unsubscribed_at &&
-          (!c.last_visit_at || (now - new Date(c.last_visit_at).getTime()) > THIRTY_DAYS_MS)
-        );
-      case "desinscrites":
-        return customers.filter((c) => !!c.unsubscribed_at);
-      default:
-        return customers;
-    }
-  }, [customers, filter]);
+  const [sort, setSort] = useState<SortKey>("last_visit");
 
   const counts = useMemo(() => {
     const now = Date.now();
@@ -77,39 +60,98 @@ export function CustomersListWithFilter({ customers }: { customers: Customer[] }
     };
   }, [customers]);
 
+  const filtered = useMemo(() => {
+    const now = Date.now();
+    let list: Customer[];
+    switch (filter) {
+      case "actives":
+        list = customers.filter((c) =>
+          c.opted_in && !c.unsubscribed_at &&
+          c.last_visit_at && (now - new Date(c.last_visit_at).getTime()) <= THIRTY_DAYS_MS
+        );
+        break;
+      case "dormantes":
+        list = customers.filter((c) =>
+          c.opted_in && !c.unsubscribed_at &&
+          (!c.last_visit_at || (now - new Date(c.last_visit_at).getTime()) > THIRTY_DAYS_MS)
+        );
+        break;
+      case "desinscrites":
+        list = customers.filter((c) => !!c.unsubscribed_at);
+        break;
+      default:
+        list = [...customers];
+    }
+
+    switch (sort) {
+      case "name":
+        return list.sort((a, b) =>
+          formatCustomerName(a).localeCompare(formatCustomerName(b), "fr")
+        );
+      case "visits":
+        return list.sort((a, b) => (b.visit_count ?? 0) - (a.visit_count ?? 0));
+      default: // last_visit
+        return list.sort((a, b) => {
+          const ta = a.last_visit_at ? new Date(a.last_visit_at).getTime() : new Date(a.created_at).getTime();
+          const tb = b.last_visit_at ? new Date(b.last_visit_at).getTime() : new Date(b.created_at).getTime();
+          return tb - ta;
+        });
+    }
+  }, [customers, filter, sort]);
+
   const FILTERS: { id: Filter; label: string }[] = [
-    { id: "toutes",      label: `Toutes (${counts.toutes})` },
-    { id: "actives",     label: `Actives (${counts.actives})` },
-    { id: "dormantes",   label: `Dormantes (${counts.dormantes})` },
+    { id: "toutes",       label: `Toutes (${counts.toutes})` },
+    { id: "actives",      label: `Actives (${counts.actives})` },
+    { id: "dormantes",    label: `Dormantes (${counts.dormantes})` },
     { id: "desinscrites", label: `Désinscrites (${counts.desinscrites})` },
+  ];
+
+  const SORTS: { id: SortKey; label: string }[] = [
+    { id: "last_visit", label: "Dernière visite" },
+    { id: "visits",     label: "Passages" },
+    { id: "name",       label: "Nom A→Z" },
   ];
 
   return (
     <div className="space-y-3">
-      {/* Filter chips */}
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => {
-          const active = filter === f.id;
-          return (
+      {/* Filter chips + sort */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => {
+            const active = filter === f.id;
+            return (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                className="rounded-full px-3 py-1 text-[11px] font-semibold transition-all"
+                style={{
+                  background: active ? T.accent : "#F2F2F7",
+                  color: active ? "#fff" : T.textTer,
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+        {/* Sort selector */}
+        <div className="flex items-center gap-1">
+          <ArrowUpDown className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
+          {SORTS.map((s) => (
             <button
-              key={f.id}
-              onClick={() => setFilter(f.id)}
-              className="rounded-full px-3 py-1 text-[11px] font-semibold transition-all"
+              key={s.id}
+              onClick={() => setSort(s.id)}
+              className="rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all"
               style={{
-                background: active ? T.accent : "#F2F2F7",
-                color: active ? "#fff" : T.textTer,
+                background: sort === s.id ? "#F2F2F7" : "transparent",
+                color: sort === s.id ? T.text : T.textQ,
               }}
             >
-              {f.label}
+              {s.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
-
-      {/* Prestige legend */}
-      <p className="text-[10px]" style={{ color: T.textQ }}>
-        <span className="font-bold" style={{ color: "#FF9500" }}>PRESTIGE</span> — 8 passages ou plus
-      </p>
 
       <div className="bento-card overflow-hidden">
         {filtered.map((customer, idx) => {
@@ -166,7 +208,12 @@ export function CustomersListWithFilter({ customers }: { customers: Customer[] }
                     En attente
                   </span>
                 )}
-                <p className="text-xs" style={{ color: T.textQ }}>{dateLabel}</p>
+                {(customer.visit_count ?? 0) > 0 && (
+                  <span className="text-xs font-semibold tabular-nums" style={{ color: T.textQ }}>
+                    {customer.visit_count}×
+                  </span>
+                )}
+                <p className="text-xs w-20 text-right" style={{ color: T.textQ }}>{dateLabel}</p>
               </div>
             </Link>
           );

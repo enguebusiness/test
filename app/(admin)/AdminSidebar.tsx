@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
 import {
   Home,
   Users,
@@ -22,6 +23,9 @@ import {
   ShoppingBag,
   Eye,
   UserPlus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Handshake,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -50,7 +54,7 @@ type NavGroup = {
 const navGroups: NavGroup[] = [
   {
     items: [
-      { href: "/admin/dashboard",   label: "Accueil",       icon: Home  },
+      { href: "/admin/dashboard",   label: "Accueil",         icon: Home  },
       { href: "/admin/customers",   label: "Mes client(e)s",  icon: Users },
     ],
   },
@@ -83,6 +87,19 @@ const navGroups: NavGroup[] = [
 export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions = 0, pendingPromos = 0, isMultiShop = false }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Persist collapse state
+  useEffect(() => {
+    const saved = localStorage.getItem("sidebar-collapsed");
+    if (saved === "true") setCollapsed(true);
+  }, []);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("sidebar-collapsed", String(next));
+  };
 
   const handleLogout = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -107,6 +124,21 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
 
   function NavLink({ href, label, icon: Icon }: NavItem) {
     const active = isActive(href);
+    if (collapsed) {
+      return (
+        <Link
+          href={href}
+          title={label}
+          className={cn(
+            "flex items-center justify-center rounded-xl p-2.5 transition-all",
+            active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
+          )}
+          style={active ? { background: "#EEF0FF" } : undefined}
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </Link>
+      );
+    }
     return (
       <Link
         href={href}
@@ -126,6 +158,29 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
     href, label, icon: Icon, count, badgeBg, badgeColor,
   }: NavItem & { count: number; badgeBg: string; badgeColor: string }) {
     const active = isActive(href);
+    if (collapsed) {
+      return (
+        <Link
+          href={href}
+          title={label}
+          className={cn(
+            "relative flex items-center justify-center rounded-xl p-2.5 transition-all",
+            active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
+          )}
+          style={active ? { background: "#EEF0FF" } : undefined}
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {count > 0 && (
+            <span
+              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
+              style={{ background: badgeBg, color: badgeColor }}
+            >
+              {count}
+            </span>
+          )}
+        </Link>
+      );
+    }
     return (
       <Link
         href={href}
@@ -149,49 +204,69 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
     );
   }
 
+  const w = collapsed ? "w-[54px]" : "w-56";
+
   return (
     <aside
-      className="flex w-56 shrink-0 flex-col sticky top-0 h-screen overflow-y-auto"
+      className={cn("flex shrink-0 flex-col sticky top-0 h-screen overflow-y-auto transition-all duration-200", w)}
       style={{ background: "#FFFFFF", borderRight: "1px solid #E5E5EA" }}
     >
-      {/* Logo Récurrence */}
-      <div className="flex h-12 items-center px-5" style={{ borderBottom: "1px solid #F2F2F7" }}>
-        <Image src="/logo-recurrence.png" alt="Récurrence" width={110} height={24} style={{ objectFit: "contain" }} priority />
+      {/* Logo / Toggle */}
+      <div className="flex h-12 items-center justify-between px-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
+        {!collapsed && (
+          <Image src="/logo-recurrence.png" alt="Récurrence" width={100} height={24} style={{ objectFit: "contain" }} priority />
+        )}
+        <button
+          onClick={toggleCollapsed}
+          title={collapsed ? "Ouvrir le menu" : "Réduire le menu"}
+          className={cn(
+            "flex items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-[#F2F2F7]",
+            collapsed && "mx-auto"
+          )}
+          style={{ color: "#8E8E93" }}
+        >
+          {collapsed
+            ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+          }
+        </button>
       </div>
 
       {/* En-tête boutique */}
-      <div
-        className="flex h-14 items-center px-5"
-        style={{ borderBottom: "1px solid #F2F2F7" }}
-      >
-        <div className="min-w-0 flex-1">
-          <span
-            className="block truncate text-sm font-bold text-[#1C1C1E]"
-            style={{ letterSpacing: "-0.01em" }}
-          >
-            {shopName}
-          </span>
-        </div>
-        <div className="ml-2 flex shrink-0 items-center gap-1.5">
-          <span
-            className="rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wide"
-            style={{ background: "#EEF0FF", color: "#5865F2" }}
-          >
-            Admin
-          </span>
-          {(pendingDeletions + pendingPromos) > 0 && (
+      {!collapsed && (
+        <div
+          className="flex h-14 items-center px-5"
+          style={{ borderBottom: "1px solid #F2F2F7" }}
+        >
+          <div className="min-w-0 flex-1">
             <span
-              className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
-              style={{ background: "#FF3B30", color: "#fff" }}
+              className="block truncate text-sm font-bold text-[#1C1C1E]"
+              style={{ letterSpacing: "-0.01em" }}
             >
-              {pendingDeletions + pendingPromos}
+              {shopName}
             </span>
-          )}
+          </div>
+          <div className="ml-2 flex shrink-0 items-center gap-1.5">
+            <span
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wide"
+              style={{ background: "#EEF0FF", color: "#5865F2" }}
+            >
+              Admin
+            </span>
+            {(pendingDeletions + pendingPromos) > 0 && (
+              <span
+                className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
+                style={{ background: "#FF3B30", color: "#fff" }}
+              >
+                {pendingDeletions + pendingPromos}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Sélecteur multi-boutiques */}
-      {isMultiShop && (
+      {isMultiShop && !collapsed && (
         <button
           onClick={handleSwitchShop}
           className="flex items-center gap-2 px-5 py-2.5 text-xs text-[#8E8E93] hover:text-[#5865F2] transition-colors w-full text-left"
@@ -204,30 +279,31 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       )}
 
       {/* Navigation groupée */}
-      <nav className="flex flex-1 flex-col px-3 py-3 gap-0">
+      <nav className={cn("flex flex-1 flex-col py-3 gap-0", collapsed ? "px-1.5" : "px-3")}>
         {shopType === "grooming" ? (
           /* ── Nav toilettage ── */
           <div className="flex flex-col gap-0.5">
-            <NavLink href="/admin/dashboard"              label="Accueil"    icon={Home}        />
-            <NavLink href="/admin/agenda"                 label="Agenda"     icon={CalendarDays} />
-            <NavLink href="/admin/customers"              label="Clients"    icon={Users}       />
-            <NavLink href="/admin/products"               label="Produits"   icon={ShoppingBag} />
-            <NavLink href="/admin/automations"            label="Marketing"  icon={Bot}         />
-            <NavLink href="/admin/campagne-parrainage"    label="Parrainage" icon={UserPlus}    />
-            <NavLink href="/admin/settings"               label="Réglages"   icon={Settings}    />
+            <NavLink href="/admin/dashboard"           label="Accueil"    icon={Home}        />
+            <NavLink href="/admin/agenda"              label="Agenda"     icon={CalendarDays} />
+            <NavLink href="/admin/customers"           label="Clients"    icon={Users}       />
+            <NavLink href="/admin/products"            label="Produits"   icon={ShoppingBag} />
+            <NavLink href="/admin/automations"         label="Marketing"  icon={Bot}         />
+            <NavLink href="/admin/campagne-parrainage" label="Parrainage" icon={UserPlus}    />
+            <NavLink href="/admin/settings"            label="Réglages"   icon={Settings}    />
           </div>
         ) : (
           /* ── Nav retail : tous les liens ── */
           <>
             {navGroups.map((group, gi) => (
               <div key={gi}>
-                {group.section && (
+                {group.section && !collapsed && (
                   <div className="mt-3 mb-1 px-3">
                     <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
                       {group.section}
                     </p>
                   </div>
                 )}
+                {group.section && collapsed && <div className="my-1 mx-1.5 h-px" style={{ background: "#F2F2F7" }} />}
                 <div className="flex flex-col gap-0.5">
                   {group.items.map((item) => (
                     <NavLink key={item.href} {...item} />
@@ -235,7 +311,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
                 </div>
               </div>
             ))}
-            <div className="mt-0.5">
+            <div className="mt-0.5 flex flex-col gap-0.5">
               <BadgeLink
                 href="/admin/custom-promos"
                 label="Cadeaux sur-mesure"
@@ -244,9 +320,8 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
                 badgeBg="#FFF3E0"
                 badgeColor="#FF9500"
               />
-            </div>
-            {pendingDeletions > 0 && (
-              <div className="mt-0.5">
+              <NavLink href="/admin/referral" label="Recommander" icon={Handshake} />
+              {pendingDeletions > 0 && (
                 <BadgeLink
                   href="/admin/deletion-requests"
                   label="Suppressions"
@@ -255,30 +330,50 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
                   badgeBg="#FFE5E5"
                   badgeColor="#FF3B30"
                 />
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </nav>
 
       {/* Vue vendeuse + Déconnexion */}
-      <div className="px-3 py-3 space-y-1" style={{ borderTop: "1px solid #F2F2F7" }}>
+      <div className={cn("py-3 space-y-1", collapsed ? "px-1.5" : "px-3")} style={{ borderTop: "1px solid #F2F2F7" }}>
         {shopType === "grooming" && (
+          collapsed ? (
+            <button
+              onClick={handleSwitchToSeller}
+              title="Passer en mode caisse"
+              className="flex w-full items-center justify-center rounded-xl p-2.5 text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
+            >
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              onClick={handleSwitchToSeller}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
+            >
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Passer en mode caisse
+            </button>
+          )
+        )}
+        {collapsed ? (
           <button
-            onClick={handleSwitchToSeller}
-            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#8E8E93] hover:text-[#5865F2] hover:bg-[#EEF0FF] transition-all"
+            onClick={handleLogout}
+            title="Déconnexion"
+            className="flex w-full items-center justify-center rounded-xl p-2.5 text-[#AEAEB2] hover:text-[#FF3B30] hover:bg-[#FFF5F5] transition-all"
           >
-            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Passer en mode caisse
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#AEAEB2] hover:text-[#FF3B30] hover:bg-[#FFF5F5] transition-all"
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Déconnexion
           </button>
         )}
-        <button
-          onClick={handleLogout}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-[#AEAEB2] hover:text-[#FF3B30] hover:bg-[#FFF5F5] transition-all"
-        >
-          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Déconnexion
-        </button>
       </div>
     </aside>
   );

@@ -514,8 +514,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Alerte baisse de régime */}
-      {hasDecline && (
+      {/* Alerte baisse de régime — retail uniquement */}
+      {!isGrooming && hasDecline && (
         <div
           className="flex items-start gap-3 rounded-2xl p-4"
           style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
