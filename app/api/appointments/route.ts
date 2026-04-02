@@ -116,6 +116,7 @@ export async function POST(request: NextRequest) {
 
   // Send confirmation email (non-blocking)
   const customerEmail = (data as any)?.customer?.email;
+  console.log("[appointments POST] confirm email check — customerId:", (data as any)?.customer_id, "email:", customerEmail ?? "(none)");
   if (customerEmail) {
     const { data: shop } = await admin.from("shops").select("name, address, slug, shop_type").eq("id", shopId).single();
     const isGrooming = (shop as any)?.shop_type === "grooming";
