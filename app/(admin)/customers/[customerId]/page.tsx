@@ -8,7 +8,7 @@ import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { GroomingCustomerActions } from "./GroomingCustomerActions";
 import { CustomerNameEdit } from "./CustomerNameEdit";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash } from "lucide-react";
+import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash, Star } from "lucide-react";
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { VisitTimelineClient } from "./VisitTimelineClient";
@@ -217,8 +217,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes, firstPetRes] = await Promise.all([
-    (admin as any).from("customers").select("id, first_name, last_name, email, phone, visit_count, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes").eq("id", customerId).eq("shop_id", shopId).single(),
+  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes, firstPetRes, loyaltyRewardsRes] = await Promise.all([
+    (admin as any).from("customers").select("id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes").eq("id", customerId).eq("shop_id", shopId).single(),
     admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
     admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
@@ -227,13 +227,14 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     (admin as any).from("appointments").select("id, starts_at, ends_at, service, pet:pets(name)").eq("customer_id", customerId).eq("shop_id", shopId).gte("starts_at", new Date().toISOString()).not("status", "in", '("cancelled","no_show")').order("starts_at").limit(1).maybeSingle(),
     (admin as any).from("referral_codes").select("code").eq("customer_id", customerId).eq("shop_id", shopId).maybeSingle(),
     (admin as any).from("pets").select("name").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at").limit(1).maybeSingle(),
+    (admin as any).from("loyalty_rewards").select("id, name, points_cost").eq("shop_id", shopId).eq("active", true).order("points_cost", { ascending: true }),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
 
   const customer = customerRes.data as {
     id: string; first_name: string | null; last_name: string | null; email: string;
-    phone: string | null; visit_count: number | null; opted_in: boolean | null;
+    phone: string | null; visit_count: number | null; points_balance: number | null; opted_in: boolean | null;
     created_at: string; last_visit_at: string | null; unsubscribed_at: string | null;
     birth_month_day: string | null; apple_push_token: string | null;
     google_wallet_object_id: string | null; notes: string | null;
@@ -255,6 +256,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const nextAppt = nextApptRes.data as { id: string; starts_at: string; ends_at: string; service: string | null; pet: { name: string } | null } | null;
   const referralCode = (referralRes.data as any)?.code as string | null ?? null;
   const firstPetName = (firstPetRes.data as any)?.name as string | null ?? null;
+  const loyaltyRewards = ((loyaltyRewardsRes as any).data ?? []) as Array<{ id: string; name: string; points_cost: number }>;
+  const pointsBalance = (customer.points_balance ?? 0);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : (customer.visit_count ?? 0);
@@ -384,7 +387,28 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             </div>
           )}
 
-          {currentVisitCount > 0 && visitsToReward < rewardThreshold && (
+          {isGrooming && pointsBalance > 0 && (
+            <div
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+              style={{ background: "#0B1120", border: "1px solid #1E3A5F" }}
+            >
+              <Star className="h-3.5 w-3.5 shrink-0" style={{ color: "#FBBF24" }} />
+              <span className="text-xs font-semibold" style={{ color: "#FBBF24" }}>
+                {pointsBalance} pts fidélité
+              </span>
+              {loyaltyRewards.length > 0 && (() => {
+                const next = loyaltyRewards.find(r => r.points_cost > pointsBalance);
+                return next ? (
+                  <span className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+                    · encore {next.points_cost - pointsBalance} pour {next.name.replace(/^\p{Emoji_Presentation}\s*/u, "")}
+                  </span>
+                ) : (
+                  <span className="text-xs" style={{ color: "#4ADE80" }}>· récompense disponible !</span>
+                );
+              })()}
+            </div>
+          )}
+          {!isGrooming && currentVisitCount > 0 && visitsToReward < rewardThreshold && (
             <div
               className="flex items-center gap-1.5 rounded-xl px-3 py-2"
               style={{ background: T.accentLight, border: `1px solid #C7CCFF` }}
@@ -495,10 +519,66 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Compteur visites + Radar (retail uniquement pour le radar) */}
+      {/* Compteur visites / Points fidélité */}
       <div className={`grid gap-4 ${!isGrooming && topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
-        <div className="bento-card p-5">
-          <VisitCountBadge count={currentVisitCount} />
+        <div className={isGrooming && loyaltyRewards.length > 0 ? "rounded-3xl overflow-hidden" : "bento-card p-5"}
+          style={isGrooming && loyaltyRewards.length > 0 ? { background: "linear-gradient(145deg, #0B1120, #0F1B2E)" } : undefined}
+        >
+          {isGrooming && loyaltyRewards.length > 0 ? (
+            <div className="p-5 space-y-4">
+              {/* Solde */}
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
+                  <span className="text-5xl font-black tabular-nums" style={{ color: "#FBBF24", letterSpacing: "-0.04em" }}>{pointsBalance}</span>
+                  <span className="ml-1.5 text-sm font-semibold" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>1€ = 1 point</p>
+                  <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>{currentVisitCount} passage{currentVisitCount > 1 ? "s" : ""}</p>
+                </div>
+              </div>
+              {/* Rewards list */}
+              <div className="space-y-2">
+                {loyaltyRewards.map((r, i) => {
+                  const unlocked = pointsBalance >= r.points_cost;
+                  const remaining = r.points_cost - pointsBalance;
+                  const pct = Math.min(100, Math.round((pointsBalance / r.points_cost) * 100));
+                  const emojiMatch = r.name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u);
+                  const emoji = emojiMatch ? emojiMatch[1] : "🎁";
+                  const label = emojiMatch ? r.name.slice(emojiMatch[0].length).trim() : r.name;
+                  const colors = ["#22C55E", "#6366F1", "#F59E0B", "#EC4899", "#0EA5E9"];
+                  const color = colors[i % colors.length];
+                  return (
+                    <div key={r.id} className="flex items-center gap-3 rounded-xl p-3"
+                      style={{ background: unlocked ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.04)", border: `1px solid ${unlocked ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.06)"}` }}>
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
+                        style={{ background: unlocked ? `${color}22` : "rgba(255,255,255,0.06)" }}>
+                        {emoji}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold truncate" style={{ color: unlocked ? "#4ADE80" : "#E2E8F0" }}>{label}</p>
+                        {!unlocked && (
+                          <div className="mt-1 h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+                            <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {unlocked ? (
+                          <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#22C55E", color: "#fff" }}>Dispo !</span>
+                        ) : (
+                          <p className="text-xs font-bold tabular-nums" style={{ color: "#A5B4FC" }}>-{remaining}</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <VisitCountBadge count={currentVisitCount} />
+          )}
         </div>
 
         {!isGrooming && topTags.length >= 3 && (
