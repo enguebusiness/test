@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
 import {
   Phone, Check, X, ChevronRight, Clock, Scissors,
-  PawPrint, User, CalendarDays, ShoppingBag, Star,
+  PawPrint, User, CalendarDays, ShoppingBag,
   AlertCircle, Camera, PackageCheck, Search, UserPlus, LogOut,
 } from "lucide-react";
 import { cn, formatCustomerName } from "@/lib/utils";
@@ -31,7 +31,7 @@ interface Appointment {
   recommended_product_ids: string[];
   price_cents: number | null;
   session_notes: string | null;
-  customer: { id: string; first_name: string | null; last_name: string | null; email: string; phone: string | null; visit_count: number } | null;
+  customer: { id: string; first_name: string | null; last_name: string | null; email: string; phone: string | null; visit_count: number; points_balance: number | null } | null;
   pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null; photo_url: string | null } | null;
 }
 
@@ -52,6 +52,13 @@ interface CustomerSearchResult {
   last_name: string | null;
   email: string;
   visit_count: number;
+  points_balance: number | null;
+}
+
+interface LoyaltyReward {
+  id: string;
+  name: string;
+  points_cost: number;
 }
 
 interface Pet {
@@ -106,6 +113,13 @@ function fmtDuration(a: string, b: string) {
 function isToday(iso: string) {
   const d = new Date(iso); const n = new Date();
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+}
+
+const LOYALTY_COLORS = ["#22C55E", "#6366F1", "#F59E0B", "#EC4899", "#0EA5E9"];
+
+function extractEmoji(name: string): { emoji: string; label: string } {
+  const m = name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\s*/u);
+  return m ? { emoji: m[1], label: name.slice(m[0].length).trim() } : { emoji: "🎁", label: name };
 }
 
 // ─── Product row (reused in SessionRecapDrawer) ───────────────────────────────
@@ -456,12 +470,11 @@ function ApptCard({ appt, selected, onClick }: { appt: Appointment; selected: bo
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
 function DetailPanel({
-  appt, products, rewardThreshold, endowedBonus, onStatusChange, onClose, onOpenRecap,
+  appt, products, loyaltyRewards, onStatusChange, onClose, onOpenRecap,
 }: {
   appt: Appointment;
   products: Product[];
-  rewardThreshold: number;
-  endowedBonus: number;
+  loyaltyRewards: LoyaltyReward[];
   onStatusChange: (status: string) => Promise<void>;
   onClose: () => void;
   onOpenRecap: () => void;
@@ -477,13 +490,6 @@ function DetailPanel({
 
   const cfg = STATUS_CONFIG[appt.status] ?? STATUS_CONFIG.scheduled;
   const recommended = products.filter(p => appt.recommended_product_ids?.includes(p.id));
-  const effectiveCount = appt.customer ? appt.customer.visit_count + endowedBonus : 0;
-  const loyaltyPct = appt.customer
-    ? Math.min(100, Math.round(((effectiveCount % rewardThreshold) / rewardThreshold) * 100))
-    : 0;
-  const passagesLeft = appt.customer
-    ? rewardThreshold - (effectiveCount % rewardThreshold)
-    : null;
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
@@ -559,24 +565,42 @@ function DetailPanel({
           </div>
         )}
 
-        {/* Loyalty */}
-        {appt.customer && (
-          <div className="rounded-2xl p-4" style={{ background: "#F2F2F7" }}>
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>Fidélité</p>
-              <p className="text-[12px] font-semibold" style={{ color: "#5865F2" }}>
-                {effectiveCount % rewardThreshold}/{rewardThreshold}
-              </p>
+        {/* Points fidélité */}
+        {appt.customer && loyaltyRewards.length > 0 && (
+          <div className="rounded-2xl overflow-hidden" style={{ background: "linear-gradient(145deg, #0B1120, #0F1B2E)" }}>
+            <div className="px-4 py-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
+                <span className="font-black tabular-nums" style={{ color: "#FBBF24", fontSize: 20, letterSpacing: "-0.04em" }}>
+                  {appt.customer.points_balance ?? 0}
+                  <span className="text-[10px] font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+                </span>
+              </div>
+              {loyaltyRewards.map((r, i) => {
+                const bal = appt.customer?.points_balance ?? 0;
+                const unlocked = bal >= r.points_cost;
+                const pct = Math.min(100, Math.round((bal / r.points_cost) * 100));
+                const { emoji, label } = extractEmoji(r.name);
+                const color = LOYALTY_COLORS[i % LOYALTY_COLORS.length];
+                return (
+                  <div key={r.id} className="flex items-center gap-2.5">
+                    <span className="text-sm shrink-0">{emoji}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] font-semibold truncate" style={{ color: unlocked ? "#4ADE80" : "#CBD5E1" }}>{label}</p>
+                      {!unlocked && (
+                        <div className="mt-0.5 h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+                        </div>
+                      )}
+                    </div>
+                    {unlocked
+                      ? <span className="text-[11px] font-bold shrink-0" style={{ color: "#4ADE80" }}>✓</span>
+                      : <span className="text-[10px] font-bold tabular-nums shrink-0" style={{ color: "#818CF8" }}>-{r.points_cost - bal}</span>
+                    }
+                  </div>
+                );
+              })}
             </div>
-            <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#E5E5EA" }}>
-              <div className="h-full rounded-full transition-all" style={{ width: `${loyaltyPct}%`, background: "#5865F2" }} />
-            </div>
-            {passagesLeft !== null && passagesLeft <= 3 && (
-              <p className="mt-1.5 text-[11px]" style={{ color: "#5865F2" }}>
-                <Star className="inline h-3 w-3 mr-1" />
-                Plus que {passagesLeft} passage{passagesLeft > 1 ? "s" : ""} avant la récompense !
-              </p>
-            )}
           </div>
         )}
 
@@ -708,18 +732,14 @@ function DetailPanel({
 // ─── Customer panel (from search) ─────────────────────────────────────────────
 
 function CustomerPanel({
-  customer, pets, rewardThreshold, endowedBonus, onClose,
+  customer, pets, loyaltyRewards, onClose,
 }: {
   customer: CustomerSearchResult;
   pets: Pet[];
-  rewardThreshold: number;
-  endowedBonus: number;
+  loyaltyRewards: LoyaltyReward[];
   onClose: () => void;
 }) {
   const router = useRouter();
-  const effectiveCount = customer.visit_count + endowedBonus;
-  const loyaltyPct = Math.min(100, Math.round(((effectiveCount % rewardThreshold) / rewardThreshold) * 100));
-  const passagesLeft = rewardThreshold - (effectiveCount % rewardThreshold);
   const fullName = formatCustomerName(customer);
 
   const goNewAppt = (pet?: Pet) => {
@@ -749,24 +769,44 @@ function CustomerPanel({
       </div>
 
       <div className="flex-1 p-5 space-y-4">
-        {/* Fidélité */}
-        <div className="rounded-2xl p-4" style={{ background: "#F2F2F7" }}>
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>Fidélité</p>
-            <p className="text-[12px] font-semibold" style={{ color: "#5865F2" }}>
-              {effectiveCount % rewardThreshold}/{rewardThreshold}
-            </p>
+        {/* Points fidélité */}
+        {loyaltyRewards.length > 0 && (
+          <div className="rounded-2xl overflow-hidden" style={{ background: "linear-gradient(145deg, #0B1120, #0F1B2E)" }}>
+            <div className="px-4 py-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
+                <span className="font-black tabular-nums" style={{ color: "#FBBF24", fontSize: 20, letterSpacing: "-0.04em" }}>
+                  {customer.points_balance ?? 0}
+                  <span className="text-[10px] font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+                </span>
+              </div>
+              {loyaltyRewards.map((r, i) => {
+                const bal = customer.points_balance ?? 0;
+                const unlocked = bal >= r.points_cost;
+                const pct = Math.min(100, Math.round((bal / r.points_cost) * 100));
+                const { emoji, label } = extractEmoji(r.name);
+                const color = LOYALTY_COLORS[i % LOYALTY_COLORS.length];
+                return (
+                  <div key={r.id} className="flex items-center gap-2.5">
+                    <span className="text-sm shrink-0">{emoji}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] font-semibold truncate" style={{ color: unlocked ? "#4ADE80" : "#CBD5E1" }}>{label}</p>
+                      {!unlocked && (
+                        <div className="mt-0.5 h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+                        </div>
+                      )}
+                    </div>
+                    {unlocked
+                      ? <span className="text-[11px] font-bold shrink-0" style={{ color: "#4ADE80" }}>✓</span>
+                      : <span className="text-[10px] font-bold tabular-nums shrink-0" style={{ color: "#818CF8" }}>-{r.points_cost - bal}</span>
+                    }
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#E5E5EA" }}>
-            <div className="h-full rounded-full transition-all" style={{ width: `${loyaltyPct}%`, background: "#5865F2" }} />
-          </div>
-          {passagesLeft <= 3 && passagesLeft > 0 && (
-            <p className="mt-1.5 text-[11px]" style={{ color: "#5865F2" }}>
-              <Star className="inline h-3 w-3 mr-1" />
-              Plus que {passagesLeft} passage{passagesLeft > 1 ? "s" : ""} avant la récompense !
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Animaux */}
         {pets.length > 0 && (
@@ -843,6 +883,7 @@ interface GroomingBoardProps {
 export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis }: GroomingBoardProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -871,13 +912,15 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
     const from = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
     const to   = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59).toISOString();
 
-    const [apptRes, prodRes] = await Promise.all([
+    const [apptRes, prodRes, rewardsRes] = await Promise.all([
       fetch(`/api/appointments?from=${from}&to=${to}`),
       fetch("/api/products"),
+      fetch("/api/admin/loyalty/rewards"),
     ]);
 
     if (apptRes.ok) setAppointments(await apptRes.json());
     if (prodRes.ok) setProducts(await prodRes.json());
+    if (rewardsRes.ok) setLoyaltyRewards(await rewardsRes.json());
     setLoading(false);
   }, []);
 
@@ -1156,18 +1199,16 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
             <DetailPanel
               appt={selected}
               products={products}
-              rewardThreshold={rewardThreshold}
+              loyaltyRewards={loyaltyRewards}
               onStatusChange={handleStatusChange}
               onClose={() => setSelectedId(null)}
-              endowedBonus={endowedBonus}
               onOpenRecap={() => setRecapApptId(selected.id)}
             />
           ) : selectedCustomer ? (
             <CustomerPanel
               customer={selectedCustomer}
               pets={customerPets}
-              rewardThreshold={rewardThreshold}
-              endowedBonus={endowedBonus}
+              loyaltyRewards={loyaltyRewards}
               onClose={() => setSelectedCustomer(null)}
             />
           ) : (

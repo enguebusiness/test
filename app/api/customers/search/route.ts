@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin
     .from("customers")
-    .select("id, first_name, last_name, email, visit_count, opted_in")
+    .select("id, first_name, last_name, email, visit_count, points_balance, opted_in")
     .eq("shop_id", shopId)
     .or(`email.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`)
     .order("last_name", { ascending: true })

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     .from("appointments")
     .select(`
       *,
-      customer:customers(id, first_name, last_name, email, phone, visit_count),
+      customer:customers(id, first_name, last_name, email, phone, visit_count, points_balance),
       pet:pets(id, name, breed, coat_type, notes, photo_url)
     `)
     .eq("shop_id", shopId)
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     })
     .select(`
       *,
-      customer:customers(id, first_name, last_name, email, phone, visit_count),
+      customer:customers(id, first_name, last_name, email, phone, visit_count, points_balance),
       pet:pets(id, name, breed, coat_type, notes)
     `)
     .single();
