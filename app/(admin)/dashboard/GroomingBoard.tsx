@@ -337,26 +337,36 @@ function SessionRecapDrawer({
             />
           </div>
 
-          {/* Photo — position fixed hors écran, dimensions réelles pour que capture= fonctionne sur iOS */}
-          <input ref={fileRef} id="session-photo-input" type="file" accept="image/*" capture="environment"
+          {/* Photo */}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
             onChange={handleFile}
-            style={{ position: "fixed", top: "-200px", left: "-200px", opacity: 0, width: "1px", height: "1px" }} />
+            className="sr-only"
+          />
           {photoUrl ? (
             <div className="relative rounded-2xl overflow-hidden">
               <img src={photoUrl} alt="Photo séance" className="w-full object-cover" style={{ maxHeight: 200 }} />
-              <button onClick={() => setPhotoUrl(null)}
+              <button
+                type="button"
+                onClick={() => setPhotoUrl(null)}
                 className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full"
                 style={{ background: "rgba(0,0,0,0.5)" }}>
                 <X className="h-3.5 w-3.5 text-white" />
               </button>
             </div>
           ) : (
-            <label htmlFor="session-photo-input"
-              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3 cursor-pointer"
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploading}
+              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3"
               style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
               <Camera className="h-4 w-4" />
               <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Ajouter une photo"}</span>
-            </label>
+            </button>
           )}
 
           {/* Contexte dernière séance */}
