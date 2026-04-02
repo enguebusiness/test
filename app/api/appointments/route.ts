@@ -138,7 +138,9 @@ export async function POST(request: NextRequest) {
       modificationToken: String((data as any)?.modification_token ?? ""),
       shopSlug:          (shop as any)?.slug ?? "",
       unsubscribeUrl,
-    }).catch(e => console.error("[appointments POST] confirm email error:", e));
+    })
+      .then(r => console.log("[appointments POST] confirm email sent — id:", (r as any)?.data?.id, "to:", customerEmail))
+      .catch(e => console.error("[appointments POST] confirm email error:", e));
   }
 
   return NextResponse.json(data, { status: 201 });
