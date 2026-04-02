@@ -456,7 +456,7 @@ function ApptCard({ appt, selected, onClick }: { appt: Appointment; selected: bo
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
 function DetailPanel({
-  appt, products, rewardThreshold, endowedBonus, onStatusChange, onClose,
+  appt, products, rewardThreshold, endowedBonus, onStatusChange, onClose, onOpenRecap,
 }: {
   appt: Appointment;
   products: Product[];
@@ -464,6 +464,7 @@ function DetailPanel({
   endowedBonus: number;
   onStatusChange: (status: string) => Promise<void>;
   onClose: () => void;
+  onOpenRecap: () => void;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -619,23 +620,16 @@ function DetailPanel({
       {/* Actions */}
       {appt.status !== "completed" && appt.status !== "cancelled" && appt.status !== "no_show" && (
         <div className="p-5 space-y-2.5" style={{ borderTop: "1px solid #F2F2F7" }}>
-          {appt.status === "scheduled" && (
-            <button onClick={() => act("arrived")} disabled={loading}
-              className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
-              style={{ background: "#FF9500" }}>
-              Marquer arrivé
-            </button>
-          )}
-          {appt.status === "arrived" && (
+          {(appt.status === "scheduled" || appt.status === "arrived") && (
             <button onClick={() => act("in_progress")} disabled={loading}
               className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
               style={{ background: "#5865F2" }}>
-              Commencer le toilettage
+              {loading ? "…" : "Démarrer la séance"}
             </button>
           )}
           {appt.status === "in_progress" && (
-            <button onClick={() => router.push(`/admin/session/${appt.id}`)}
-              className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
+            <button onClick={onOpenRecap}
+              className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white"
               style={{ background: "#34C759" }}>
               <Camera className="inline h-4 w-4 mr-2" />
               Chien prêt — compte-rendu
@@ -646,7 +640,14 @@ function DetailPanel({
               <button onClick={() => act("completed")} disabled={loading}
                 className="w-full rounded-2xl py-3.5 font-bold text-[14px] text-white disabled:opacity-60"
                 style={{ background: "#5865F2" }}>
-                Valider le passage
+                {loading ? "…" : "Terminer — client récupère"}
+              </button>
+              <button
+                onClick={onOpenRecap}
+                className="w-full rounded-2xl py-3 font-semibold text-[13px]"
+                style={{ background: "#F2F2F7", color: "#1C1C1E" }}>
+                <Camera className="inline h-4 w-4 mr-1.5" style={{ color: "#8E8E93" }} />
+                Modifier le compte-rendu / photo
               </button>
               <button
                 onClick={() => {
@@ -665,13 +666,15 @@ function DetailPanel({
               </button>
             </>
           )}
-          <button
-            onClick={() => act("cancelled")}
-            disabled={loading}
-            className="w-full rounded-xl py-2.5 text-[12px] font-medium disabled:opacity-60"
-            style={{ color: "#FF3B30" }}>
-            Annuler ce rendez-vous
-          </button>
+          {(appt.status === "scheduled" || appt.status === "arrived") && (
+            <button
+              onClick={() => act("cancelled")}
+              disabled={loading}
+              className="w-full rounded-xl py-2.5 text-[12px] font-medium disabled:opacity-60"
+              style={{ color: "#FF3B30" }}>
+              Annuler ce rendez-vous
+            </button>
+          )}
         </div>
       )}
 
@@ -843,6 +846,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [recapApptId, setRecapApptId] = useState<string | null>(null);
 
   // Recherche client
   const [searchQuery, setSearchQuery] = useState("");
@@ -926,6 +930,31 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
       const body = await res.json().catch(() => ({}));
       setActionError(body.error ?? `Erreur ${res.status}`);
     }
+  };
+
+  const handleRecapSave = async (
+    recommendedIds: string[],
+    photoUrl: string | null,
+    priceCents: number | null,
+    sessionNotes: string,
+  ) => {
+    if (!recapApptId) return;
+    const res = await fetch(`/api/appointments/${recapApptId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "ready",
+        recommended_product_ids: recommendedIds,
+        session_photo_url: photoUrl,
+        price_cents: priceCents,
+        session_notes: sessionNotes,
+      }),
+    });
+    if (res.ok) {
+      const updated: Appointment = await res.json();
+      setAppointments(prev => prev.map(a => a.id === recapApptId ? { ...a, ...updated } : a));
+    }
+    setRecapApptId(null);
   };
 
   // Stats
@@ -1131,6 +1160,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
               onStatusChange={handleStatusChange}
               onClose={() => setSelectedId(null)}
               endowedBonus={endowedBonus}
+              onOpenRecap={() => setRecapApptId(selected.id)}
             />
           ) : selectedCustomer ? (
             <CustomerPanel
@@ -1150,6 +1180,19 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
           )}
         </div>
       </div>
+
+      {/* Session recap drawer */}
+      {recapApptId && (() => {
+        const recapAppt = appointments.find(a => a.id === recapApptId);
+        return recapAppt ? (
+          <SessionRecapDrawer
+            appointment={recapAppt}
+            products={products}
+            onSave={handleRecapSave}
+            onClose={() => setRecapApptId(null)}
+          />
+        ) : null;
+      })()}
 
       {/* Action error toast */}
       {actionError && (
