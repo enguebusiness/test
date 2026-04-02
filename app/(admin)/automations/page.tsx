@@ -793,24 +793,34 @@ export default function AutomationsPage() {
       </div>
 
       {/* Stats bar */}
-      <div style={{ background: "#fff", border: `1px solid ${T.border}`, borderRadius: 16, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", overflow: "hidden" }}>
-        {[
-          { icon: <RefreshCw size={16} />, bg: "#FFF9E6", color: "#F59E0B", value: stats.inactiveCount, label: "à relancer", hint: "+30j sans visite" },
-          { icon: <Cake size={16} />, bg: "#FFF0F6", color: "#EC4899", value: stats.withBirthdateCount, label: "anniversaires", hint: "dans la base" },
-          { icon: <Bell size={16} />, bg: T.accentLight, color: T.accent, value: stats.pushSegmentCount, label: "notifs actives", hint: "wallet ou app" },
-        ].map((s, i) => (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderLeft: i > 0 ? `1px solid #F2F2F7` : undefined }}>
-            <div style={{ width: 32, height: 32, background: s.bg, color: s.color, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              {s.icon}
-            </div>
-            <div>
-              <p style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1, margin: 0 }}>{s.value}</p>
-              <p style={{ fontSize: 10, color: T.textQ, margin: 0 }}>{s.label}</p>
-              <p style={{ fontSize: 9, color: s.value > 0 ? "#34C759" : T.textQ, margin: 0 }}>{s.hint}</p>
-            </div>
+      {(() => {
+        const items = shopType === "grooming"
+          ? [
+              { icon: <RefreshCw size={16} />, bg: "#FFF9E6", color: "#F59E0B", value: stats.inactiveCount, label: "à relancer", hint: `+${stats.inactiveCount > 0 ? "30" : "X"}j sans visite` },
+              { icon: <Cake size={16} />, bg: "#FFF0F6", color: "#EC4899", value: stats.withBirthdateCount, label: "anniversaires", hint: "dans la base" },
+            ]
+          : [
+              { icon: <RefreshCw size={16} />, bg: "#FFF9E6", color: "#F59E0B", value: stats.inactiveCount, label: "à relancer", hint: "+30j sans visite" },
+              { icon: <Cake size={16} />, bg: "#FFF0F6", color: "#EC4899", value: stats.withBirthdateCount, label: "anniversaires", hint: "dans la base" },
+              { icon: <Bell size={16} />, bg: T.accentLight, color: T.accent, value: stats.pushSegmentCount, label: "notifs actives", hint: "wallet ou app" },
+            ];
+        return (
+          <div style={{ background: "#fff", border: `1px solid ${T.border}`, borderRadius: 16, display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, overflow: "hidden" }}>
+            {items.map((s, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderLeft: i > 0 ? `1px solid #F2F2F7` : undefined }}>
+                <div style={{ width: 32, height: 32, background: s.bg, color: s.color, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  {s.icon}
+                </div>
+                <div>
+                  <p style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1, margin: 0 }}>{s.value}</p>
+                  <p style={{ fontSize: 10, color: T.textQ, margin: 0 }}>{s.label}</p>
+                  <p style={{ fontSize: 9, color: s.value > 0 ? "#34C759" : T.textQ, margin: 0 }}>{s.hint}</p>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        );
+      })()}
 
       {/* Performance du mois */}
       {stats.reengagementReturnedMonth > 0 && (
@@ -870,20 +880,8 @@ export default function AutomationsPage() {
           <TrendingUp size={16} color="#15803D" />
           <p style={{ fontSize: 12, color: "#15803D", margin: 0 }}>
             <strong>{activeCount} automatisation{activeCount > 1 ? "s" : ""} active{activeCount > 1 ? "s" : ""}.</strong>{" "}
-            Récurrence envoie les messages à votre place, 7j/7.
+            Tout tourne tout seul, 7j/7.
           </p>
-        </div>
-      )}
-
-      {shopType === "grooming" && (
-        <div style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", borderRadius: 24, padding: 24 }}>
-          <div style={{ marginBottom: 16 }}>
-            <p style={{ fontSize: 15, fontWeight: 800, color: "#1C1C1E", margin: 0 }}>Message à toutes mes clientes</p>
-            <p style={{ fontSize: 12, color: "#8E8E93", marginTop: 4, marginBottom: 0 }}>
-              Événement, promo, nouveauté — envoyez un message directement à toutes vos clientes.
-            </p>
-          </div>
-          <BroadcastEmail />
         </div>
       )}
 
