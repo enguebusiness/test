@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
         pet_id,
         price_cents,
         session_photo_url,
+        session_photo_before_url,
         recommended_product_ids,
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
         pet:pets(id, name, breed, coat_type)
@@ -195,14 +196,17 @@ export async function GET(request: NextRequest) {
           ? (c.post_session_message as string).replace(/\{recommendations\}/g, recommendationsText)
           : null;
 
+        const rebookingUrl = `${appUrl}/book/${shop.slug}`;
+
         await sendPostSessionEmail({
-          to:                       customer.email,
-          firstName:                customer.first_name ?? "",
-          shopName:                 shop.name,
-          petName:                  pet?.name ?? null,
-          sessionPhotoUrl:          (appt as any).session_photo_url ?? null,
+          to:                        customer.email,
+          firstName:                 customer.first_name ?? "",
+          shopName:                  shop.name,
+          petName:                   pet?.name ?? null,
+          sessionPhotoUrl:           (appt as any).session_photo_url ?? null,
+          sessionPhotoBeforeUrl:     (appt as any).session_photo_before_url ?? null,
           recommendedProducts,
-          customSubject:            c.post_session_subject ?? null,
+          customSubject:             c.post_session_subject ?? null,
           customMessage,
           referralUrl,
           referralRewardDescription: shop.referral_referrer_reward ?? null,
@@ -210,6 +214,7 @@ export async function GET(request: NextRequest) {
           pointsEarned,
           pointsBalance,
           loyaltyRewards,
+          rebookingUrl,
         });
 
         // Marquer comme envoyé

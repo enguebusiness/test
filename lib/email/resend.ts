@@ -244,6 +244,7 @@ export async function sendPostSessionEmail(params: {
   shopName: string;
   petName?: string | null;
   sessionPhotoUrl?: string | null;
+  sessionPhotoBeforeUrl?: string | null;
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
@@ -253,6 +254,7 @@ export async function sendPostSessionEmail(params: {
   pointsEarned?: number | null;
   pointsBalance?: number | null;
   loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
+  rebookingUrl?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject

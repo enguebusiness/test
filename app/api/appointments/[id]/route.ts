@@ -15,22 +15,23 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
   const body = await request.json();
-  const { customerId, petId, service, startsAt, endsAt, notes, status, sessionPhotoUrl, recommendedProductIds, soldProductIds, priceCents, sessionNotes } = body;
+  const { customerId, petId, service, startsAt, endsAt, notes, status, sessionPhotoUrl, sessionPhotoBeforeUrl, recommendedProductIds, soldProductIds, priceCents, sessionNotes } = body;
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (customerId             !== undefined) patch.customer_id              = customerId || null;
-  if (petId                  !== undefined) patch.pet_id                   = petId || null;
-  if (service                !== undefined) patch.service                  = service || null;
-  if (startsAt               !== undefined) patch.starts_at                = startsAt;
-  if (endsAt                 !== undefined) patch.ends_at                  = endsAt;
-  if (notes                  !== undefined) patch.notes                    = notes?.trim() || null;
-  if (status                 !== undefined) patch.status                   = status;
+  if (customerId               !== undefined) patch.customer_id                = customerId || null;
+  if (petId                    !== undefined) patch.pet_id                     = petId || null;
+  if (service                  !== undefined) patch.service                    = service || null;
+  if (startsAt                 !== undefined) patch.starts_at                  = startsAt;
+  if (endsAt                   !== undefined) patch.ends_at                    = endsAt;
+  if (notes                    !== undefined) patch.notes                      = notes?.trim() || null;
+  if (status                   !== undefined) patch.status                     = status;
   if (status === "completed" || status === "done") patch.completed_at = new Date().toISOString();
-  if (sessionPhotoUrl        !== undefined) patch.session_photo_url        = sessionPhotoUrl || null;
-  if (recommendedProductIds  !== undefined) patch.recommended_product_ids  = recommendedProductIds ?? [];
-  if (soldProductIds         !== undefined) (patch as any).sold_product_ids = soldProductIds ?? [];
-  if (priceCents             !== undefined) patch.price_cents              = priceCents ?? null;
-  if (sessionNotes           !== undefined) patch.session_notes            = sessionNotes?.trim() || null;
+  if (sessionPhotoUrl          !== undefined) patch.session_photo_url          = sessionPhotoUrl || null;
+  if (sessionPhotoBeforeUrl    !== undefined) patch.session_photo_before_url   = sessionPhotoBeforeUrl || null;
+  if (recommendedProductIds    !== undefined) patch.recommended_product_ids    = recommendedProductIds ?? [];
+  if (soldProductIds           !== undefined) (patch as any).sold_product_ids  = soldProductIds ?? [];
+  if (priceCents               !== undefined) patch.price_cents                = priceCents ?? null;
+  if (sessionNotes             !== undefined) patch.session_notes              = sessionNotes?.trim() || null;
 
   if (patch.starts_at && patch.ends_at && new Date(patch.ends_at as string) <= new Date(patch.starts_at as string)) {
     return NextResponse.json({ error: "endsAt doit être après startsAt" }, { status: 400 });

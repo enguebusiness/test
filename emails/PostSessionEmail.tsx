@@ -7,6 +7,7 @@ interface PostSessionEmailProps {
   shopName: string;
   petName?: string | null;
   sessionPhotoUrl?: string | null;
+  sessionPhotoBeforeUrl?: string | null;
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
@@ -16,6 +17,7 @@ interface PostSessionEmailProps {
   pointsEarned?: number | null;
   pointsBalance?: number | null;
   loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
+  rebookingUrl?: string | null;
 }
 
 export function PostSessionEmail({
@@ -23,6 +25,7 @@ export function PostSessionEmail({
   shopName,
   petName,
   sessionPhotoUrl,
+  sessionPhotoBeforeUrl,
   recommendedProducts = [],
   customMessage,
   referralUrl,
@@ -31,6 +34,7 @@ export function PostSessionEmail({
   pointsEarned,
   pointsBalance,
   loyaltyRewards,
+  rebookingUrl,
 }: PostSessionEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName} !` : "Bonjour !";
   const petLabel = petName ?? "votre compagnon";
@@ -45,6 +49,10 @@ export function PostSessionEmail({
 
   const balance = typeof pointsBalance === "number" ? pointsBalance : 0;
   const rewards = loyaltyRewards ?? [];
+
+  const hasBefore = !!sessionPhotoBeforeUrl;
+  const hasAfter  = !!sessionPhotoUrl;
+  const hasBoth   = hasBefore && hasAfter;
 
   return (
     <Html lang="fr">
@@ -74,7 +82,6 @@ export function PostSessionEmail({
               <tbody>
                 <tr>
                   <td style={{ padding: "36px 36px 32px 40px", verticalAlign: "top" }}>
-                    {/* Frosted pill label */}
                     <div style={{ display: "inline-block", background: "rgba(255,255,255,0.08)", borderRadius: "100px", padding: "4px 14px", marginBottom: "18px" }}>
                       <span style={{ color: "rgba(255,255,255,0.55)", fontSize: "10px", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>
                         Compte-rendu · {shopName}
@@ -87,7 +94,6 @@ export function PostSessionEmail({
                       {petLabel} est prêt(e) — compte-rendu ci-dessous
                     </p>
                   </td>
-                  {/* Decorative circles */}
                   <td style={{ width: "90px", paddingRight: "28px", verticalAlign: "middle", textAlign: "right" }}>
                     <div style={{ display: "inline-block", width: "54px", height: "54px", borderRadius: "50%", background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.18)" }}></div>
                     <div style={{ display: "block", width: "28px", height: "28px", borderRadius: "50%", background: "rgba(255,255,255,0.05)", marginTop: "10px", marginLeft: "auto" }}></div>
@@ -108,15 +114,81 @@ export function PostSessionEmail({
             </Text>
           </Section>
 
-          {/* ─── SESSION PHOTO ─── */}
-          {sessionPhotoUrl && (
+          {/* ─── PHOTOS AVANT / APRÈS ─── */}
+          {(hasBefore || hasAfter) && (
             <Section style={{ padding: "0 40px 28px" }}>
-              <Img
-                src={sessionPhotoUrl}
-                alt={`Photo de ${petLabel}`}
-                width="500"
-                style={{ width: "100%", borderRadius: "18px", objectFit: "cover", maxHeight: "300px", display: "block" }}
-              />
+              {hasBoth ? (
+                /* Side by side */
+                <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
+                  <tbody>
+                    <tr>
+                      <td width="50%" style={{ paddingRight: "6px", verticalAlign: "top" }}>
+                        <Img
+                          src={sessionPhotoBeforeUrl!}
+                          alt={`${petLabel} avant`}
+                          width="240"
+                          style={{ width: "100%", borderRadius: "14px", objectFit: "cover", maxHeight: "220px", display: "block" }}
+                        />
+                        <p style={{ fontSize: "11px", fontWeight: 700, color: "#8E8E93", textAlign: "center", margin: "6px 0 0", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                          Avant
+                        </p>
+                      </td>
+                      <td width="50%" style={{ paddingLeft: "6px", verticalAlign: "top" }}>
+                        <Img
+                          src={sessionPhotoUrl!}
+                          alt={`${petLabel} après`}
+                          width="240"
+                          style={{ width: "100%", borderRadius: "14px", objectFit: "cover", maxHeight: "220px", display: "block" }}
+                        />
+                        <p style={{ fontSize: "11px", fontWeight: 700, color: "#22C55E", textAlign: "center", margin: "6px 0 0", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                          Après ✨
+                        </p>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              ) : hasAfter ? (
+                /* Only after */
+                <Img
+                  src={sessionPhotoUrl!}
+                  alt={`Photo de ${petLabel}`}
+                  width="500"
+                  style={{ width: "100%", borderRadius: "18px", objectFit: "cover", maxHeight: "300px", display: "block" }}
+                />
+              ) : (
+                /* Only before */
+                <>
+                  <Img
+                    src={sessionPhotoBeforeUrl!}
+                    alt={`Photo de ${petLabel}`}
+                    width="500"
+                    style={{ width: "100%", borderRadius: "18px", objectFit: "cover", maxHeight: "300px", display: "block" }}
+                  />
+                  <p style={{ fontSize: "11px", fontWeight: 700, color: "#8E8E93", textAlign: "center", margin: "6px 0 0", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                    Avant
+                  </p>
+                </>
+              )}
+            </Section>
+          )}
+
+          {/* ─── RE-BOOKING CTA ─── */}
+          {rebookingUrl && (
+            <Section style={{ padding: "0 40px 28px" }}>
+              <div style={{ background: "linear-gradient(150deg, #082010 0%, #0E3320 100%)", borderRadius: "22px", padding: "28px 28px", textAlign: "center" }}>
+                <p style={{ fontSize: "18px", fontWeight: 800, color: "#FFFFFF", margin: "0 0 6px", letterSpacing: "-0.02em" }}>
+                  Reprendre un rendez-vous
+                </p>
+                <p style={{ fontSize: "13px", color: "rgba(255,255,255,0.5)", margin: "0 0 20px", lineHeight: "20px" }}>
+                  La prochaine séance de {petLabel} se réserve en 1 clic
+                </p>
+                <Link
+                  href={rebookingUrl}
+                  style={{ display: "inline-block", background: "#22C55E", color: "#FFFFFF", borderRadius: "14px", padding: "14px 32px", fontSize: "15px", fontWeight: 800, textDecoration: "none", letterSpacing: "-0.01em" }}
+                >
+                  Réserver →
+                </Link>
+              </div>
             </Section>
           )}
 
@@ -139,23 +211,31 @@ export function PostSessionEmail({
                 </span>
               </div>
               {recommendedProducts.map((product, i) => (
-                <table key={i} width="100%" style={{ borderCollapse: "collapse", marginBottom: "8px" }} cellPadding="0" cellSpacing="0">
+                <table key={i} width="100%" style={{ borderCollapse: "collapse", marginBottom: "10px" }} cellPadding="0" cellSpacing="0">
                   <tbody>
                     <tr>
-                      <td style={{ width: "4px", background: "linear-gradient(180deg, #22C55E 0%, #16A34A 100%)", borderRadius: "4px 0 0 4px" }}></td>
-                      <td style={{ background: "#F7FAF7", border: "1px solid #E2EBE4", borderLeft: "none", borderRadius: "0 14px 14px 0", padding: "14px 16px" }}>
+                      <td style={{ background: "#F7FAF7", border: "1px solid #E2EBE4", borderRadius: "16px", padding: "16px" }}>
                         <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
                           <tbody>
                             <tr>
                               {product.photoUrl && (
-                                <td style={{ width: "44px", paddingRight: "12px", verticalAlign: "middle" }}>
-                                  <Img src={product.photoUrl} alt={product.name} width="44" height="44" style={{ borderRadius: "50%", objectFit: "cover", display: "block" }} />
+                                <td style={{ width: "80px", paddingRight: "16px", verticalAlign: "top" }}>
+                                  <Img
+                                    src={product.photoUrl}
+                                    alt={product.name}
+                                    width="80"
+                                    height="80"
+                                    style={{ borderRadius: "12px", objectFit: "cover", display: "block" }}
+                                  />
                                 </td>
                               )}
-                              <td style={{ verticalAlign: "middle" }}>
-                                <p style={{ fontSize: "13px", fontWeight: 700, color: "#0A1F0E", margin: "0 0 3px" }}>{product.name}</p>
+                              <td style={{ verticalAlign: "top" }}>
+                                <div style={{ display: "inline-block", background: "#E8F5EC", color: "#166534", borderRadius: "100px", padding: "2px 8px", fontSize: "9px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: "6px" }}>
+                                  Recommandé
+                                </div>
+                                <p style={{ fontSize: "15px", fontWeight: 800, color: "#0A1F0E", margin: "0 0 6px", letterSpacing: "-0.01em" }}>{product.name}</p>
                                 {product.description && (
-                                  <p style={{ fontSize: "12px", color: "#7A9480", margin: 0, lineHeight: "18px" }}>{product.description}</p>
+                                  <p style={{ fontSize: "13px", color: "#5A7A62", margin: 0, lineHeight: "20px" }}>{product.description}</p>
                                 )}
                               </td>
                             </tr>
@@ -166,7 +246,7 @@ export function PostSessionEmail({
                   </tbody>
                 </table>
               ))}
-              <Text style={{ fontSize: "12px", color: "#A8BAA8", lineHeight: "18px", margin: "10px 0 0" }}>
+              <Text style={{ fontSize: "12px", color: "#A8BAA8", lineHeight: "18px", margin: "8px 0 0" }}>
                 Ces produits sont disponibles en boutique chez {shopName}.
               </Text>
             </Section>
@@ -177,7 +257,6 @@ export function PostSessionEmail({
             <Section style={{ padding: "0 40px 28px" }}>
               <div style={{ background: "linear-gradient(145deg, #0B1120 0%, #0F1B2E 100%)", borderRadius: "22px", padding: "28px 28px 24px" }}>
 
-                {/* Label badge */}
                 <div style={{ marginBottom: "22px" }}>
                   <span style={{
                     display: "inline-block",
@@ -195,7 +274,6 @@ export function PostSessionEmail({
                   </span>
                 </div>
 
-                {/* Big number + solde box */}
                 <table width="100%" style={{ borderCollapse: "collapse", marginBottom: "24px" }} cellPadding="0" cellSpacing="0">
                   <tbody>
                     <tr>
@@ -222,17 +300,14 @@ export function PostSessionEmail({
                   </tbody>
                 </table>
 
-                {/* Separator */}
                 <div style={{ height: "1px", background: "rgba(255,255,255,0.06)", marginBottom: "18px" }}></div>
 
-                {/* Rewards catalog — card style */}
                 {rewards.length > 0 && (
                   <div>
                     {rewards.map((r, i) => {
                       const unlocked = balance >= r.pointsCost;
                       const remaining = r.pointsCost - balance;
                       const progressPct = Math.min(100, Math.round((balance / r.pointsCost) * 100));
-                      // Extract emoji from name (e.g. "🎁 Friandise") or fallback
                       const emojiMatch = r.name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u);
                       const emoji = emojiMatch ? emojiMatch[1] : "🎁";
                       const label = emojiMatch ? r.name.slice(emojiMatch[0].length).trim() : r.name;
@@ -255,7 +330,6 @@ export function PostSessionEmail({
                                 <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
                                   <tbody>
                                     <tr>
-                                      {/* Emoji circle */}
                                       <td style={{ width: "40px", paddingRight: "12px", verticalAlign: "middle" }}>
                                         <div style={{
                                           width: "40px", height: "40px", borderRadius: "12px",
@@ -265,7 +339,6 @@ export function PostSessionEmail({
                                           {emoji}
                                         </div>
                                       </td>
-                                      {/* Name + points */}
                                       <td style={{ verticalAlign: "middle" }}>
                                         <p style={{ fontSize: "13px", fontWeight: 700, color: unlocked ? "#4ADE80" : "#E2E8F0", margin: "0 0 2px" }}>
                                           {label}
@@ -284,7 +357,6 @@ export function PostSessionEmail({
                                           </table>
                                         )}
                                       </td>
-                                      {/* Status */}
                                       <td style={{ textAlign: "right", paddingLeft: "12px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                                         {unlocked ? (
                                           <div style={{

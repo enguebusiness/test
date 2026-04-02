@@ -28,6 +28,7 @@ interface Appointment {
   status: string;
   notes: string | null;
   session_photo_url: string | null;
+  session_photo_before_url: string | null;
   recommended_product_ids: string[];
   price_cents: number | null;
   session_notes: string | null;
@@ -174,11 +175,12 @@ function SessionRecapDrawer({
 }: {
   appointment: Appointment;
   products: Product[];
-  onSave: (recommendedIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => Promise<void>;
+  onSave: (recommendedIds: string[], photoUrl: string | null, photoBeforeUrl: string | null, priceCents: number | null, sessionNotes: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
+  const [photoBeforeUrl, setPhotoBeforeUrl] = useState<string | null>(appointment.session_photo_before_url ?? null);
   const [priceInput, setPriceInput] = useState<string>(
     appointment.price_cents ? (appointment.price_cents / 100).toFixed(2) : ""
   );
@@ -186,7 +188,8 @@ function SessionRecapDrawer({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [showCamera, setShowCamera] = useState(false);
+  const fileBeforeRef = useRef<HTMLInputElement>(null);
+  const [cameraTarget, setCameraTarget] = useState<"before" | "after" | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -231,11 +234,11 @@ function SessionRecapDrawer({
 
   // Assign stream to video element once camera modal is rendered
   useEffect(() => {
-    if (showCamera && videoRef.current && streamRef.current) {
+    if (cameraTarget && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
       videoRef.current.play().catch(() => {});
     }
-  }, [showCamera]);
+  }, [cameraTarget]);
 
   // Stop stream on unmount
   useEffect(() => {
@@ -245,7 +248,7 @@ function SessionRecapDrawer({
   const toggle = (id: string) =>
     setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>, target: "before" | "after") => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
@@ -255,7 +258,8 @@ function SessionRecapDrawer({
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       if (res.ok) {
         const { url } = await res.json();
-        setPhotoUrl(url);
+        if (target === "before") setPhotoBeforeUrl(url);
+        else setPhotoUrl(url);
       }
     } finally {
       setUploading(false);
@@ -263,24 +267,24 @@ function SessionRecapDrawer({
     }
   };
 
-  const startCamera = async () => {
+  const startCamera = async (target: "before" | "after") => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
       streamRef.current = stream;
-      setShowCamera(true);
+      setCameraTarget(target);
     } catch {
-      // Permission refusée ou pas de caméra → fallback file input
-      fileRef.current?.click();
+      if (target === "before") fileBeforeRef.current?.click();
+      else fileRef.current?.click();
     }
   };
 
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach(t => t.stop());
     streamRef.current = null;
-    setShowCamera(false);
+    setCameraTarget(null);
   };
 
   const capturePhoto = () => {
@@ -290,6 +294,7 @@ function SessionRecapDrawer({
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const target = cameraTarget;
     stopCamera();
     setUploading(true);
     canvas.toBlob(async (blob) => {
@@ -299,18 +304,20 @@ function SessionRecapDrawer({
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       if (res.ok) {
         const { url } = await res.json();
-        setPhotoUrl(url);
+        if (target === "before") setPhotoBeforeUrl(url);
+        else setPhotoUrl(url);
       }
       setUploading(false);
     }, "image/jpeg", 0.92);
   };
 
-  const handlePhotoClick = () => {
+  const handlePhotoClick = (target: "before" | "after") => {
     const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     if (isMobile) {
-      fileRef.current?.click();
+      if (target === "before") fileBeforeRef.current?.click();
+      else fileRef.current?.click();
     } else {
-      startCamera();
+      startCamera(target);
     }
   };
 
@@ -318,14 +325,14 @@ function SessionRecapDrawer({
     setSaving(true);
     const parsed = parseFloat(priceInput.replace(",", "."));
     const priceCents = !isNaN(parsed) && parsed > 0 ? Math.round(parsed * 100) : null;
-    await onSave(recommended, photoUrl, priceCents, sessionNotes);
+    await onSave(recommended, photoUrl, photoBeforeUrl, priceCents, sessionNotes);
     setSaving(false);
   };
 
   return (
     <>
     {/* Camera modal (desktop) */}
-    {showCamera && (
+    {cameraTarget && (
       <div className="fixed inset-0 z-[60] bg-black flex flex-col">
         <div className="flex items-center justify-between p-4 shrink-0">
           <p className="text-white font-semibold text-[15px]">Prendre une photo</p>
@@ -436,36 +443,53 @@ function SessionRecapDrawer({
             />
           </div>
 
-          {/* Photo */}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            onChange={handleFile}
-            className="sr-only"
-          />
-          {photoUrl ? (
-            <div className="relative rounded-2xl overflow-hidden">
-              <img src={photoUrl} alt="Photo séance" className="w-full object-cover" style={{ maxHeight: 200 }} />
-              <button
-                type="button"
-                onClick={() => setPhotoUrl(null)}
-                className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full"
-                style={{ background: "rgba(0,0,0,0.5)" }}>
-                <X className="h-3.5 w-3.5 text-white" />
-              </button>
+          {/* Photos avant / après */}
+          <input ref={fileBeforeRef} type="file" accept="image/*" onChange={e => handleFile(e, "before")} className="sr-only" />
+          <input ref={fileRef} type="file" accept="image/*" onChange={e => handleFile(e, "after")} className="sr-only" />
+          <div className="grid grid-cols-2 gap-2">
+            {/* Photo avant */}
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>Avant</p>
+              {photoBeforeUrl ? (
+                <div className="relative rounded-2xl overflow-hidden">
+                  <img src={photoBeforeUrl} alt="Avant" className="w-full object-cover" style={{ maxHeight: 140 }} />
+                  <button type="button" onClick={() => setPhotoBeforeUrl(null)}
+                    className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full"
+                    style={{ background: "rgba(0,0,0,0.5)" }}>
+                    <X className="h-3 w-3 text-white" />
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => handlePhotoClick("before")} disabled={uploading}
+                  className="w-full flex flex-col items-center justify-center gap-1 rounded-2xl py-4"
+                  style={{ background: "#F2F2F7", border: "1.5px dashed #C7C7CC", color: uploading ? "#C7C7CC" : "#8E8E93" }}>
+                  <Camera className="h-4 w-4" />
+                  <span className="font-semibold text-[11px]">{uploading ? "…" : "Ajouter"}</span>
+                </button>
+              )}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handlePhotoClick}
-              disabled={uploading}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3"
-              style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
-              <Camera className="h-4 w-4" />
-              <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Ajouter une photo"}</span>
-            </button>
-          )}
+            {/* Photo après */}
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>Après</p>
+              {photoUrl ? (
+                <div className="relative rounded-2xl overflow-hidden">
+                  <img src={photoUrl} alt="Après" className="w-full object-cover" style={{ maxHeight: 140 }} />
+                  <button type="button" onClick={() => setPhotoUrl(null)}
+                    className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full"
+                    style={{ background: "rgba(0,0,0,0.5)" }}>
+                    <X className="h-3 w-3 text-white" />
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => handlePhotoClick("after")} disabled={uploading}
+                  className="w-full flex flex-col items-center justify-center gap-1 rounded-2xl py-4"
+                  style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
+                  <Camera className="h-4 w-4" />
+                  <span className="font-semibold text-[11px]">{uploading ? "…" : "Ajouter"}</span>
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Contexte dernière séance */}
           {lastSession && (
@@ -1087,6 +1111,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
   const handleRecapSave = async (
     recommendedIds: string[],
     photoUrl: string | null,
+    photoBeforeUrl: string | null,
     priceCents: number | null,
     sessionNotes: string,
   ) => {
@@ -1096,10 +1121,11 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         status: "ready",
-        recommended_product_ids: recommendedIds,
-        session_photo_url: photoUrl,
-        price_cents: priceCents,
-        session_notes: sessionNotes,
+        recommendedProductIds: recommendedIds,
+        sessionPhotoUrl: photoUrl,
+        sessionPhotoBeforeUrl: photoBeforeUrl,
+        priceCents,
+        sessionNotes,
       }),
     });
     if (res.ok) {
