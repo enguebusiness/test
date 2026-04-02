@@ -139,7 +139,10 @@ export async function POST(request: NextRequest) {
       shopSlug:          (shop as any)?.slug ?? "",
       unsubscribeUrl,
     })
-      .then(r => console.log("[appointments POST] confirm email sent — id:", (r as any)?.data?.id, "to:", customerEmail))
+      .then(r => {
+        if ((r as any)?.error) console.error("[appointments POST] confirm email resend error:", JSON.stringify((r as any).error));
+        else console.log("[appointments POST] confirm email sent — id:", (r as any)?.data?.id ?? (r as any)?.id);
+      })
       .catch(e => console.error("[appointments POST] confirm email error:", e));
   }
 
