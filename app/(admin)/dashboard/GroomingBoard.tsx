@@ -186,6 +186,10 @@ function SessionRecapDrawer({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   // Fetch historique séances du chien pour enrichir le scoring
   const [pastNotes, setPastNotes] = useState<string[]>([]);
@@ -225,6 +229,19 @@ function SessionRecapDrawer({
     }
   }, [allScored.length, pastNotes.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Assign stream to video element once camera modal is rendered
+  useEffect(() => {
+    if (showCamera && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [showCamera]);
+
+  // Stop stream on unmount
+  useEffect(() => {
+    return () => { streamRef.current?.getTracks().forEach(t => t.stop()); };
+  }, []);
+
   const toggle = (id: string) =>
     setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
@@ -246,6 +263,57 @@ function SessionRecapDrawer({
     }
   };
 
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setShowCamera(true);
+    } catch {
+      // Permission refusée ou pas de caméra → fallback file input
+      fileRef.current?.click();
+    }
+  };
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null;
+    setShowCamera(false);
+  };
+
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    stopCamera();
+    setUploading(true);
+    canvas.toBlob(async (blob) => {
+      if (!blob) { setUploading(false); return; }
+      const fd = new FormData();
+      fd.append("file", blob, "photo.jpg");
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      if (res.ok) {
+        const { url } = await res.json();
+        setPhotoUrl(url);
+      }
+      setUploading(false);
+    }, "image/jpeg", 0.92);
+  };
+
+  const handlePhotoClick = () => {
+    const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (isMobile) {
+      fileRef.current?.click();
+    } else {
+      startCamera();
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     const parsed = parseFloat(priceInput.replace(",", "."));
@@ -255,6 +323,37 @@ function SessionRecapDrawer({
   };
 
   return (
+    <>
+    {/* Camera modal (desktop) */}
+    {showCamera && (
+      <div className="fixed inset-0 z-[60] bg-black flex flex-col">
+        <div className="flex items-center justify-between p-4 shrink-0">
+          <p className="text-white font-semibold text-[15px]">Prendre une photo</p>
+          <button type="button" onClick={stopCamera}
+            className="flex h-9 w-9 items-center justify-center rounded-full"
+            style={{ background: "rgba(255,255,255,0.15)" }}>
+            <X className="h-5 w-5 text-white" />
+          </button>
+        </div>
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="flex-1 w-full object-cover"
+        />
+        <div className="shrink-0 flex justify-center items-center py-8" style={{ background: "rgba(0,0,0,0.4)" }}>
+          <button
+            type="button"
+            onClick={capturePhoto}
+            className="h-16 w-16 rounded-full border-4 border-white"
+            style={{ background: "rgba(255,255,255,0.25)" }}
+          />
+        </div>
+      </div>
+    )}
+    <canvas ref={canvasRef} className="hidden" />
+
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden"
@@ -359,7 +458,7 @@ function SessionRecapDrawer({
           ) : (
             <button
               type="button"
-              onClick={() => fileRef.current?.click()}
+              onClick={handlePhotoClick}
               disabled={uploading}
               className="w-full flex items-center justify-center gap-2 rounded-2xl py-3"
               style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
@@ -430,6 +529,7 @@ function SessionRecapDrawer({
         </div>
       </div>
     </div>
+    </>
   );
 }
 
