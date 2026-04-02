@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle, Smartphone, AlertCircle, Cake, Check } from "lucide-react";
+import { CheckCircle, Smartphone, AlertCircle, Cake, Check, Star } from "lucide-react";
 
 const errorMessages: Record<string, string> = {
   "token-manquant":    "Lien invalide.",
@@ -15,10 +15,23 @@ const MONTHS_FR = [
   "Juillet","Août","Septembre","Octobre","Novembre","Décembre",
 ];
 
+const TIER_COLORS = [
+  "#22C55E", "#6366F1", "#F59E0B", "#EC4899", "#0EA5E9", "#14B8A6",
+];
+
+interface LoyaltyReward {
+  id: string;
+  name: string;
+  pointsCost: number;
+}
+
 interface ShopInfo {
   shopName: string;
   brandColor: string;
   logoUrl: string | null;
+  pointsBalance: number;
+  loyaltyRewards: LoyaltyReward[];
+  // legacy visit-based (kept for backwards compat)
   visitThreshold: number;
   discountPct: number;
   rewardType: "voucher_pct" | "gift" | "voucher_fixed";
@@ -27,17 +40,73 @@ interface ShopInfo {
   rewardMinPurchaseEuros: number | null;
 }
 
-function buildRewardDesc(info: ShopInfo): string {
-  if (info.rewardType === "voucher_fixed") {
-    const base = `un bon de ${info.rewardAmountEuros ?? "?"}€`;
-    return info.rewardMinPurchaseEuros
-      ? `${base} dès ${info.rewardMinPurchaseEuros}\u00a0€ d'achat`
-      : `${base} offert`;
-  }
-  if (info.rewardType === "gift") {
-    return info.rewardLabel || "une récompense exclusive";
-  }
-  return info.rewardLabel || `une remise de -${info.discountPct}%`;
+function extractEmoji(name: string): { emoji: string; label: string } {
+  const match = name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\s*/u);
+  if (match) return { emoji: match[1], label: name.slice(match[0].length) };
+  return { emoji: "🎁", label: name };
+}
+
+function PointsTierCard({
+  reward,
+  balance,
+  index,
+}: {
+  reward: LoyaltyReward;
+  balance: number;
+  index: number;
+}) {
+  const { emoji, label } = extractEmoji(reward.name);
+  const unlocked = balance >= reward.pointsCost;
+  const progress = Math.min(100, Math.round((balance / reward.pointsCost) * 100));
+  const remaining = reward.pointsCost - balance;
+  const color = TIER_COLORS[index % TIER_COLORS.length];
+
+  return (
+    <div
+      className="flex items-center gap-3 rounded-2xl p-3.5"
+      style={{ background: "#FFFFFF", border: `1px solid ${unlocked ? "#BBF7D0" : "#F2F2F7"}` }}
+    >
+      {/* Emoji circle */}
+      <div
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl"
+        style={{ background: unlocked ? `${color}18` : "#F7F7F7" }}
+      >
+        {emoji}
+      </div>
+
+      {/* Name + points */}
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold truncate" style={{ color: "#1C1C1E" }}>{label}</p>
+        <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{reward.pointsCost} points</p>
+        {!unlocked && (
+          <div className="mt-1.5">
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "#F2F2F7" }}>
+              <div
+                className="h-1.5 rounded-full transition-all"
+                style={{ width: `${progress}%`, background: color }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Status */}
+      {unlocked ? (
+        <div
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+          style={{ background: color }}
+        >
+          ✓
+        </div>
+      ) : (
+        <div className="shrink-0 text-right">
+          <p className="text-xs font-semibold" style={{ color: "#8E8E93" }}>encore</p>
+          <p className="text-sm font-black tabular-nums" style={{ color: "#1C1C1E" }}>{remaining}</p>
+          <p className="text-[10px]" style={{ color: "#AEAEB2" }}>pts</p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function WelcomeContent() {
@@ -59,7 +128,6 @@ export function WelcomeContent() {
 
   useEffect(() => {
     if (!token) return;
-    // Stocker le token dans localStorage pour les scans QR tablette futurs
     try { localStorage.setItem("rcc_token", token); } catch {}
     fetch(`/api/customers/shop-info?token=${token}`)
       .then((r) => r.json())
@@ -78,19 +146,16 @@ export function WelcomeContent() {
       body:    JSON.stringify({ token, birthMonthDay }),
     });
     setBdSaving(false);
-    if (res.ok) {
-      setBdSaved(true);
-    } else {
+    if (res.ok) setBdSaved(true);
+    else {
       const d = await res.json().catch(() => ({}));
       setBdError(d.error ?? "Erreur");
     }
   };
 
-  // Couleurs dynamiques (avec fallback)
   const brandColor = shop?.brandColor ?? "#1a1a2e";
   const shopName   = shop?.shopName   ?? "notre programme";
 
-  // ─── Écran d'erreur ──────────────────────────────────────────────────────
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
@@ -106,37 +171,30 @@ export function WelcomeContent() {
   }
 
   const showBirthdaySection = optin === "ok" && token && !bdSkipped;
+  const hasPointsTiers = (shop?.loyaltyRewards?.length ?? 0) > 0;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12" style={{ backgroundColor: "#fafaf8" }}>
-      <div className="w-full max-w-sm">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12" style={{ backgroundColor: "#F7F8F7" }}>
+      <div className="w-full max-w-sm space-y-6">
 
-        {/* En-tête avec logo ou icône */}
-        <div className="mb-8 text-center">
+        {/* ─── Header ─── */}
+        <div className="text-center">
           {shop?.logoUrl ? (
             <div
               className="mx-auto mb-5 flex items-center justify-center rounded-2xl overflow-hidden"
               style={{ backgroundColor: brandColor, width: 80, height: 80 }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={shop.logoUrl}
-                alt={shopName}
-                style={{ maxWidth: 64, maxHeight: 64, objectFit: "contain" }}
-              />
+              <img src={shop.logoUrl} alt={shopName} style={{ maxWidth: 64, maxHeight: 64, objectFit: "contain" }} />
             </div>
           ) : (
-            <div
-              className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full"
-              style={{ backgroundColor: brandColor }}
-            >
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: brandColor }}>
               {optin === "ok"
                 ? <CheckCircle className="h-8 w-8 text-white" />
                 : <Smartphone className="h-8 w-8 text-white" />
               }
             </div>
           )}
-
           <h1 className="text-2xl font-bold" style={{ color: brandColor }}>
             {optin === "ok" ? "Inscription confirmée !" : "Votre carte de fidélité"}
           </h1>
@@ -147,37 +205,46 @@ export function WelcomeContent() {
           </p>
         </div>
 
-        {/* Programme */}
-        {shop && (
-          <div
-            className="mb-8 rounded-lg px-4 py-3"
-            style={{
-              borderLeft: `3px solid ${brandColor}`,
-              border: `1px solid ${brandColor}22`,
-              borderLeftWidth: "3px",
-              borderLeftColor: brandColor,
-              backgroundColor: "#f8f7f4",
-            }}
-          >
-            <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: "#aaa9a5" }}>
-              Comment ça marche
-            </p>
-            <p className="text-sm text-gray-700">
-              <strong>{shop.visitThreshold} visite{shop.visitThreshold > 1 ? "s" : ""}</strong> en boutique
-              {" = "}
-              <strong>{buildRewardDesc(shop)}</strong>
-            </p>
+        {/* ─── Programme de points ─── */}
+        {shop && hasPointsTiers && (
+          <div className="space-y-3">
+            {/* Solde */}
+            <div
+              className="rounded-2xl p-4"
+              style={{ background: "linear-gradient(135deg, #0B1120, #0F1B2E)" }}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "rgba(251,191,36,0.12)" }}>
+                    <Star className="h-4 w-4" style={{ color: "#FBBF24" }} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.5)" }}>Programme de points</p>
+                    <p className="text-sm font-bold" style={{ color: "#FFFFFF" }}>1€ dépensé = 1 point</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-2xl font-black tabular-nums" style={{ color: "#FBBF24" }}>{shop.pointsBalance}</p>
+                  <p className="text-[10px] font-semibold" style={{ color: "rgba(255,255,255,0.4)" }}>points</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Reward cards */}
+            <div className="space-y-2">
+              {shop.loyaltyRewards.map((r, i) => (
+                <PointsTierCard key={r.id} reward={r} balance={shop.pointsBalance} index={i} />
+              ))}
+            </div>
           </div>
         )}
 
-        {/* Boutons Wallet */}
+        {/* ─── Bouton Wallet ─── */}
         {token && (
-          <div className="space-y-3 mb-8">
+          <div className="space-y-3">
             <p className="text-center text-xs font-semibold uppercase tracking-wider" style={{ color: "#aaa9a5" }}>
               Ajouter à mon téléphone
             </p>
-
-            {/* Google Wallet */}
             <a
               href={googleWalletUrl!}
               className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
@@ -193,7 +260,7 @@ export function WelcomeContent() {
           </div>
         )}
 
-        {/* Section anniversaire */}
+        {/* ─── Section anniversaire ─── */}
         {showBirthdaySection && (
           <div
             className="rounded-2xl border border-dashed px-4 py-5"
@@ -208,9 +275,7 @@ export function WelcomeContent() {
               <>
                 <div className="flex items-center gap-2 mb-2">
                   <Cake className="h-4 w-4 shrink-0" style={{ color: brandColor }} />
-                  <p className="text-sm font-semibold text-gray-800">
-                    Un cadeau pour votre anniversaire ?
-                  </p>
+                  <p className="text-sm font-semibold text-gray-800">Un cadeau pour votre anniversaire ?</p>
                 </div>
                 <p className="mb-4 text-xs text-gray-500 leading-relaxed">
                   Renseignez votre jour et mois de naissance pour recevoir une surprise.
@@ -238,9 +303,7 @@ export function WelcomeContent() {
                     ))}
                   </select>
                 </div>
-                {bdError && (
-                  <p className="mb-2 text-xs text-red-500">{bdError}</p>
-                )}
+                {bdError && <p className="mb-2 text-xs text-red-500">{bdError}</p>}
                 <div className="flex gap-2">
                   <button
                     onClick={handleSaveBirthday}
@@ -262,7 +325,7 @@ export function WelcomeContent() {
           </div>
         )}
 
-        <p className="mt-8 text-center text-xs text-gray-400">
+        <p className="text-center text-xs text-gray-400">
           Votre carte se mettra à jour automatiquement à chaque visite.
         </p>
       </div>

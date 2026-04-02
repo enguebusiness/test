@@ -225,13 +225,17 @@ export function PostSessionEmail({
                 {/* Separator */}
                 <div style={{ height: "1px", background: "rgba(255,255,255,0.06)", marginBottom: "18px" }}></div>
 
-                {/* Rewards catalog */}
+                {/* Rewards catalog — card style */}
                 {rewards.length > 0 && (
                   <div>
                     {rewards.map((r, i) => {
                       const unlocked = balance >= r.pointsCost;
                       const remaining = r.pointsCost - balance;
                       const progressPct = Math.min(100, Math.round((balance / r.pointsCost) * 100));
+                      // Extract emoji from name (e.g. "🎁 Friandise") or fallback
+                      const emojiMatch = r.name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u);
+                      const emoji = emojiMatch ? emojiMatch[1] : "🎁";
+                      const label = emojiMatch ? r.name.slice(emojiMatch[0].length).trim() : r.name;
                       return (
                         <table
                           key={i}
@@ -243,39 +247,58 @@ export function PostSessionEmail({
                           <tbody>
                             <tr>
                               <td style={{
-                                background: unlocked ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.04)",
-                                border: `1px solid ${unlocked ? "rgba(34,197,94,0.20)" : "rgba(255,255,255,0.06)"}`,
-                                borderRadius: "12px",
-                                padding: "12px 16px",
+                                background: unlocked ? "rgba(34,197,94,0.07)" : "rgba(255,255,255,0.055)",
+                                border: `1px solid ${unlocked ? "rgba(34,197,94,0.18)" : "rgba(255,255,255,0.07)"}`,
+                                borderRadius: "14px",
+                                padding: "12px 14px",
                               }}>
                                 <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
                                   <tbody>
                                     <tr>
+                                      {/* Emoji circle */}
+                                      <td style={{ width: "40px", paddingRight: "12px", verticalAlign: "middle" }}>
+                                        <div style={{
+                                          width: "40px", height: "40px", borderRadius: "12px",
+                                          background: unlocked ? "rgba(34,197,94,0.15)" : "rgba(255,255,255,0.08)",
+                                          textAlign: "center", lineHeight: "40px", fontSize: "20px",
+                                        }}>
+                                          {emoji}
+                                        </div>
+                                      </td>
+                                      {/* Name + points */}
                                       <td style={{ verticalAlign: "middle" }}>
-                                        <p style={{ fontSize: "13px", fontWeight: 700, color: unlocked ? "#4ADE80" : "#E2E8F0", margin: 0 }}>
-                                          {unlocked ? "🎁 " : "◯ "}{r.name}
+                                        <p style={{ fontSize: "13px", fontWeight: 700, color: unlocked ? "#4ADE80" : "#E2E8F0", margin: "0 0 2px" }}>
+                                          {label}
+                                        </p>
+                                        <p style={{ fontSize: "11px", color: "rgba(255,255,255,0.35)", margin: 0 }}>
+                                          {r.pointsCost} points
                                         </p>
                                         {!unlocked && (
-                                          /* Progress bar */
-                                          <table width="100%" style={{ borderCollapse: "collapse", marginTop: "8px", height: "3px" }} cellPadding="0" cellSpacing="0">
+                                          <table width="100%" style={{ borderCollapse: "collapse", marginTop: "6px", height: "3px" }} cellPadding="0" cellSpacing="0">
                                             <tbody>
                                               <tr>
-                                                <td width={`${progressPct}%`} style={{ background: "linear-gradient(90deg, #6366F1, #8B5CF6)", height: "3px", borderRadius: "3px" }}></td>
+                                                <td width={`${progressPct}%`} style={{ background: "linear-gradient(90deg, #6366F1, #8B5CF6)", height: "3px" }}></td>
                                                 <td style={{ background: "rgba(255,255,255,0.08)", height: "3px" }}></td>
                                               </tr>
                                             </tbody>
                                           </table>
                                         )}
                                       </td>
-                                      <td style={{ textAlign: "right", paddingLeft: "14px", verticalAlign: "top", whiteSpace: "nowrap" }}>
+                                      {/* Status */}
+                                      <td style={{ textAlign: "right", paddingLeft: "12px", verticalAlign: "middle", whiteSpace: "nowrap" }}>
                                         {unlocked ? (
-                                          <span style={{ display: "inline-block", background: "#22C55E", color: "#FFFFFF", borderRadius: "100px", padding: "4px 12px", fontSize: "11px", fontWeight: 700 }}>
-                                            Dispo !
-                                          </span>
+                                          <div style={{
+                                            width: "38px", height: "38px", borderRadius: "50%",
+                                            background: "#22C55E", textAlign: "center",
+                                            lineHeight: "38px", fontSize: "18px",
+                                          }}>
+                                            ✓
+                                          </div>
                                         ) : (
                                           <div>
-                                            <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.28)", margin: "0 0 2px", textAlign: "right" }}>{r.pointsCost} pts</p>
-                                            <p style={{ fontSize: "11px", color: "#818CF8", fontWeight: 700, margin: 0, textAlign: "right" }}>encore {remaining}</p>
+                                            <p style={{ fontSize: "10px", color: "rgba(255,255,255,0.3)", margin: "0 0 1px", textAlign: "right" }}>encore</p>
+                                            <p style={{ fontSize: "14px", fontWeight: 900, color: "#A5B4FC", margin: 0, textAlign: "right", letterSpacing: "-0.02em" }}>{remaining}</p>
+                                            <p style={{ fontSize: "10px", color: "rgba(255,255,255,0.25)", margin: 0, textAlign: "right" }}>pts</p>
                                           </div>
                                         )}
                                       </td>

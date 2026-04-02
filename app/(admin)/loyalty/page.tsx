@@ -2,11 +2,10 @@ import { redirect } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Metadata } from "next";
-import type { RewardRule } from "@/lib/loyalty/evaluate-rules";
-import { LoyaltyRulesClient } from "./LoyaltyRulesClient";
+import { LoyaltyRewardsClient } from "./LoyaltyRewardsClient";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
-export const metadata: Metadata = { title: "Programmes de fidélité" };
+export const metadata: Metadata = { title: "Fidélité" };
 
 export default async function LoyaltyPage() {
   const supabase = await getSupabaseServerClient();
@@ -17,23 +16,45 @@ export default async function LoyaltyPage() {
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-  const { data: rules } = await admin
-    .from("reward_rules")
-    .select("*")
+  const { data: rewards } = await (admin as any)
+    .from("loyalty_rewards")
+    .select("id, name, points_cost, sort_order")
     .eq("shop_id", shopId)
     .eq("active", true)
-    .order("is_default", { ascending: false })
-    .order("priority", { ascending: false });
+    .order("sort_order", { ascending: true })
+    .order("points_cost", { ascending: true });
 
   return (
-    <PageWrapper className="space-y-8 max-w-2xl">
+    <PageWrapper className="space-y-8 max-w-xl">
       <div>
-        <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Programmes de fidélité</h1>
+        <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Fidélité</h1>
         <p className="mt-1 text-sm" style={{ color: "#8E8E93" }}>
-          Définissez ce que vos clientes reçoivent selon leur profil. La meilleure offre est choisie automatiquement.
+          Paliers de récompense basés sur les points
         </p>
       </div>
-      <LoyaltyRulesClient initialRules={(rules ?? []) as unknown as RewardRule[]} />
+
+      {/* Programme explainer */}
+      <div className="rounded-2xl p-4" style={{ background: "linear-gradient(135deg, #0B1120, #0F1B2E)" }}>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl" style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.2)" }}>
+            ⭐
+          </div>
+          <div>
+            <p className="text-sm font-bold" style={{ color: "#FFFFFF" }}>1€ dépensé = 1 point</p>
+            <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>
+              Crédité automatiquement après chaque séance · pour toutes vos clientes
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Rewards list */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest mb-4" style={{ color: "#AEAEB2" }}>
+          Paliers de récompense
+        </p>
+        <LoyaltyRewardsClient initialRewards={rewards ?? []} />
+      </div>
     </PageWrapper>
   );
 }
