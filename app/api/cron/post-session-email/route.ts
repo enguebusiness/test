@@ -50,12 +50,13 @@ export async function GET(request: NextRequest) {
     const minCompletedAt = new Date(now - delayMs - 3_600_000).toISOString();
     const maxCompletedAt = new Date(now - delayMs + 3_600_000).toISOString();
 
-    const { data: appointments } = await admin
+    const { data: appointments } = await (admin as any)
       .from("appointments")
       .select(`
         id,
         customer_id,
         pet_id,
+        price_cents,
         session_photo_url,
         recommended_product_ids,
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
@@ -138,6 +139,36 @@ export async function GET(request: NextRequest) {
         }
       }
 
+      // ── Points fidélité ─────────────────────────────────────────────────
+      let pointsEarned: number | null = null;
+      let pointsBalance: number | null = null;
+      let loyaltyRewards: Array<{ name: string; pointsCost: number }> | null = null;
+
+      const apptPriceCents = (appt as any).price_cents as number | null;
+      if (apptPriceCents && apptPriceCents > 0) {
+        pointsEarned = Math.floor(apptPriceCents / 100);
+
+        const [custRes, rewardsRes] = await Promise.all([
+          (admin as any)
+            .from("customers")
+            .select("points_balance")
+            .eq("id", (appt as any).customer_id)
+            .single(),
+          (admin as any)
+            .from("loyalty_rewards")
+            .select("name, points_cost")
+            .eq("shop_id", c.shop_id)
+            .eq("active", true)
+            .order("points_cost", { ascending: true }),
+        ]);
+
+        pointsBalance = (custRes.data as any)?.points_balance ?? null;
+        loyaltyRewards = ((rewardsRes.data ?? []) as any[]).map((r: any) => ({
+          name: r.name,
+          pointsCost: r.points_cost,
+        }));
+      }
+
       try {
         const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
         const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
@@ -176,6 +207,9 @@ export async function GET(request: NextRequest) {
           referralUrl,
           referralRewardDescription: shop.referral_referrer_reward ?? null,
           unsubscribeUrl,
+          pointsEarned,
+          pointsBalance,
+          loyaltyRewards,
         });
 
         // Marquer comme envoyé

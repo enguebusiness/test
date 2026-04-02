@@ -1,4 +1,6 @@
-import { Body, Container, Head, Html, Img, Link, Preview, Section, Text } from "@react-email/components";
+import {
+  Body, Container, Head, Html, Img, Link, Preview, Section, Text,
+} from "@react-email/components";
 
 interface PostSessionEmailProps {
   firstName: string;
@@ -11,6 +13,9 @@ interface PostSessionEmailProps {
   referralUrl?: string | null;
   referralRewardDescription?: string | null;
   unsubscribeUrl?: string | null;
+  pointsEarned?: number | null;
+  pointsBalance?: number | null;
+  loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
 }
 
 export function PostSessionEmail({
@@ -23,11 +28,13 @@ export function PostSessionEmail({
   referralUrl,
   referralRewardDescription,
   unsubscribeUrl,
+  pointsEarned,
+  pointsBalance,
+  loyaltyRewards,
 }: PostSessionEmailProps) {
-  const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
+  const greeting = firstName ? `Bonjour ${firstName} !` : "Bonjour !";
   const petLabel = petName ?? "votre compagnon";
 
-  // Résoudre les variables dans le message personnalisé
   const bodyText = customMessage
     ? customMessage
         .replace(/\{firstName\}/g, firstName ?? "")
@@ -36,125 +43,295 @@ export function PostSessionEmail({
         .replace(/\{recommendations\}/g, recommendedProducts.map((p) => p.name).join(", "))
     : `Merci pour votre visite chez ${shopName} ! Nous espérons que ${petLabel} a apprécié sa séance.`;
 
-  return (
-    <Html>
-      <Head />
-      <Preview>🐾 Compte-rendu de la séance de {petLabel} chez {shopName}</Preview>
-      <Body style={{ background: "#F8F9FA", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", margin: 0, padding: "40px 20px" }}>
-        <Container style={{ maxWidth: "560px", margin: "0 auto", background: "#FFFFFF", borderRadius: "24px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
+  const balance = typeof pointsBalance === "number" ? pointsBalance : 0;
+  const rewards = loyaltyRewards ?? [];
 
-          {/* Header */}
-          <Section style={{ background: "#22C55E", padding: "28px 40px" }}>
-            <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
-              🐾 Séance terminée !
-            </Text>
-            <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: "14px", margin: 0 }}>
-              {shopName}
-            </Text>
+  return (
+    <Html lang="fr">
+      <Head>
+        <meta name="color-scheme" content="light" />
+        <meta name="supported-color-schemes" content="light" />
+      </Head>
+      <Preview>🐾 Compte-rendu de la séance de {petLabel} chez {shopName}</Preview>
+      <Body style={{
+        background: "#EEF2EE",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",
+        margin: 0,
+        padding: "40px 16px",
+      }}>
+        <Container style={{
+          maxWidth: "580px",
+          margin: "0 auto",
+          background: "#FFFFFF",
+          borderRadius: "28px",
+          overflow: "hidden",
+          boxShadow: "0 8px 48px rgba(0,0,0,0.10)",
+        }}>
+
+          {/* ─── HEADER ─── */}
+          <Section style={{ background: "linear-gradient(150deg, #082010 0%, #0E3320 55%, #0A2B18 100%)", padding: "0" }}>
+            <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
+              <tbody>
+                <tr>
+                  <td style={{ padding: "36px 36px 32px 40px", verticalAlign: "top" }}>
+                    {/* Frosted pill label */}
+                    <div style={{ display: "inline-block", background: "rgba(255,255,255,0.08)", borderRadius: "100px", padding: "4px 14px", marginBottom: "18px" }}>
+                      <span style={{ color: "rgba(255,255,255,0.55)", fontSize: "10px", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+                        Compte-rendu · {shopName}
+                      </span>
+                    </div>
+                    <p style={{ color: "#FFFFFF", fontSize: "30px", fontWeight: 900, margin: "0 0 8px", letterSpacing: "-0.03em", lineHeight: "1.1" }}>
+                      Séance terminée !
+                    </p>
+                    <p style={{ color: "rgba(255,255,255,0.42)", fontSize: "14px", margin: 0, lineHeight: "20px" }}>
+                      {petLabel} est prêt(e) — compte-rendu ci-dessous
+                    </p>
+                  </td>
+                  {/* Decorative circles */}
+                  <td style={{ width: "90px", paddingRight: "28px", verticalAlign: "middle", textAlign: "right" }}>
+                    <div style={{ display: "inline-block", width: "54px", height: "54px", borderRadius: "50%", background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.18)" }}></div>
+                    <div style={{ display: "block", width: "28px", height: "28px", borderRadius: "50%", background: "rgba(255,255,255,0.05)", marginTop: "10px", marginLeft: "auto" }}></div>
+                    <div style={{ display: "block", width: "14px", height: "14px", borderRadius: "50%", background: "rgba(34,197,94,0.22)", marginTop: "8px", marginLeft: "auto" }}></div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </Section>
 
-          {/* Body */}
-          <Section style={{ padding: "36px 40px 24px" }}>
-            <Text style={{ fontSize: "20px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 16px", letterSpacing: "-0.01em" }}>
+          {/* ─── GREETING + MESSAGE ─── */}
+          <Section style={{ padding: "36px 40px 28px" }}>
+            <Text style={{ fontSize: "22px", fontWeight: 800, color: "#0A1F0E", margin: "0 0 12px", letterSpacing: "-0.02em" }}>
               {greeting}
             </Text>
-            <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 24px" }}>
+            <Text style={{ fontSize: "15px", color: "#3D5445", lineHeight: "27px", margin: 0 }}>
               {bodyText}
             </Text>
           </Section>
 
-          {/* Photo de séance */}
+          {/* ─── SESSION PHOTO ─── */}
           {sessionPhotoUrl && (
             <Section style={{ padding: "0 40px 28px" }}>
               <Img
                 src={sessionPhotoUrl}
                 alt={`Photo de ${petLabel}`}
-                width="480"
-                style={{ width: "100%", borderRadius: "16px", objectFit: "cover" }}
+                width="500"
+                style={{ width: "100%", borderRadius: "18px", objectFit: "cover", maxHeight: "300px", display: "block" }}
               />
             </Section>
           )}
 
-          {/* Produits recommandés */}
+          {/* ─── RECOMMENDED PRODUCTS ─── */}
           {recommendedProducts.length > 0 && (
-            <Section style={{ padding: "0 40px 32px" }}>
-              <Text style={{ fontSize: "13px", fontWeight: "700", color: "#8E8E93", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 14px" }}>
-                Produits recommandés
-              </Text>
+            <Section style={{ padding: "0 40px 28px" }}>
+              <div style={{ marginBottom: "14px" }}>
+                <span style={{
+                  display: "inline-block",
+                  background: "#E8F5EC",
+                  color: "#166534",
+                  borderRadius: "100px",
+                  padding: "4px 12px",
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                }}>
+                  ✦ Recommandé pour {petLabel}
+                </span>
+              </div>
               {recommendedProducts.map((product, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    padding: "12px 16px",
-                    background: "#F9F9FB",
-                    borderRadius: "12px",
-                    marginBottom: "8px",
-                    border: "1px solid #E5E5EA",
-                  }}
-                >
-                  {product.photoUrl && (
-                    <Img
-                      src={product.photoUrl}
-                      alt={product.name}
-                      width="40"
-                      height="40"
-                      style={{ borderRadius: "8px", objectFit: "cover", flexShrink: 0 }}
-                    />
-                  )}
-                  <div>
-                    <Text style={{ fontSize: "14px", fontWeight: "600", color: "#1C1C1E", margin: "0 0 2px" }}>
-                      {product.name}
-                    </Text>
-                    {product.description && (
-                      <Text style={{ fontSize: "12px", color: "#8E8E93", margin: 0, lineHeight: "18px" }}>
-                        {product.description}
-                      </Text>
-                    )}
-                  </div>
-                </div>
+                <table key={i} width="100%" style={{ borderCollapse: "collapse", marginBottom: "8px" }} cellPadding="0" cellSpacing="0">
+                  <tbody>
+                    <tr>
+                      <td style={{ width: "4px", background: "linear-gradient(180deg, #22C55E 0%, #16A34A 100%)", borderRadius: "4px 0 0 4px" }}></td>
+                      <td style={{ background: "#F7FAF7", border: "1px solid #E2EBE4", borderLeft: "none", borderRadius: "0 14px 14px 0", padding: "14px 16px" }}>
+                        <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
+                          <tbody>
+                            <tr>
+                              {product.photoUrl && (
+                                <td style={{ width: "44px", paddingRight: "12px", verticalAlign: "middle" }}>
+                                  <Img src={product.photoUrl} alt={product.name} width="44" height="44" style={{ borderRadius: "50%", objectFit: "cover", display: "block" }} />
+                                </td>
+                              )}
+                              <td style={{ verticalAlign: "middle" }}>
+                                <p style={{ fontSize: "13px", fontWeight: 700, color: "#0A1F0E", margin: "0 0 3px" }}>{product.name}</p>
+                                {product.description && (
+                                  <p style={{ fontSize: "12px", color: "#7A9480", margin: 0, lineHeight: "18px" }}>{product.description}</p>
+                                )}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               ))}
-              <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: "12px 0 0" }}>
+              <Text style={{ fontSize: "12px", color: "#A8BAA8", lineHeight: "18px", margin: "10px 0 0" }}>
                 Ces produits sont disponibles en boutique chez {shopName}.
               </Text>
             </Section>
           )}
 
-          {/* Parrainage */}
-          {referralUrl && (
-            <Section style={{ padding: "0 40px 32px" }}>
-              <div style={{ background: "#FFF7ED", borderRadius: "16px", padding: "20px 24px", border: "1px solid #FED7AA" }}>
-                <Text style={{ fontSize: "13px", fontWeight: "700", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 8px" }}>
-                  🐾 Parrainez une amie
-                </Text>
-                <Text style={{ fontSize: "15px", color: "#1C1C1E", lineHeight: "24px", margin: "0 0 16px" }}>
-                  {referralRewardDescription ?? "Partagez votre lien et profitez tous les deux d'une récompense !"}
-                </Text>
-                <Link
-                  href={referralUrl}
-                  style={{ background: "#F97316", color: "#FFFFFF", borderRadius: "12px", padding: "12px 24px", fontSize: "14px", fontWeight: "700", textDecoration: "none", display: "inline-block" }}
-                >
-                  Partager mon lien →
-                </Link>
-                <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: "12px 0 0", wordBreak: "break-all" }}>
-                  {referralUrl}
-                </Text>
+          {/* ─── LOYALTY POINTS — Dark premium card ─── */}
+          {pointsEarned != null && pointsBalance != null && (
+            <Section style={{ padding: "0 40px 28px" }}>
+              <div style={{ background: "linear-gradient(145deg, #0B1120 0%, #0F1B2E 100%)", borderRadius: "22px", padding: "28px 28px 24px" }}>
+
+                {/* Label badge */}
+                <div style={{ marginBottom: "22px" }}>
+                  <span style={{
+                    display: "inline-block",
+                    background: "rgba(99,102,241,0.18)",
+                    border: "1px solid rgba(99,102,241,0.30)",
+                    borderRadius: "100px",
+                    padding: "4px 14px",
+                    fontSize: "10px",
+                    fontWeight: 700,
+                    color: "#A5B4FC",
+                    letterSpacing: "0.10em",
+                    textTransform: "uppercase",
+                  }}>
+                    ★ Programme Fidélité
+                  </span>
+                </div>
+
+                {/* Big number + solde box */}
+                <table width="100%" style={{ borderCollapse: "collapse", marginBottom: "24px" }} cellPadding="0" cellSpacing="0">
+                  <tbody>
+                    <tr>
+                      <td style={{ verticalAlign: "bottom" }}>
+                        <p style={{ fontSize: "54px", fontWeight: 900, color: "#FBBF24", margin: "0", letterSpacing: "-0.04em", lineHeight: "1" }}>
+                          +{pointsEarned}
+                        </p>
+                        <p style={{ fontSize: "13px", color: "rgba(255,255,255,0.40)", margin: "6px 0 0", fontWeight: 500 }}>
+                          points gagnés aujourd'hui
+                        </p>
+                      </td>
+                      <td style={{ textAlign: "right", verticalAlign: "top" }}>
+                        <div style={{ display: "inline-block", background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.18)", borderRadius: "14px", padding: "10px 16px" }}>
+                          <p style={{ fontSize: "10px", color: "rgba(251,191,36,0.65)", fontWeight: 700, margin: "0 0 4px", letterSpacing: "0.06em", textTransform: "uppercase", textAlign: "center" }}>
+                            Solde total
+                          </p>
+                          <p style={{ fontSize: "24px", fontWeight: 900, color: "#FFFFFF", margin: 0, letterSpacing: "-0.02em", textAlign: "center" }}>
+                            {balance}
+                          </p>
+                          <p style={{ fontSize: "10px", color: "rgba(255,255,255,0.35)", margin: "2px 0 0", textAlign: "center", fontWeight: 600 }}>pts</p>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Separator */}
+                <div style={{ height: "1px", background: "rgba(255,255,255,0.06)", marginBottom: "18px" }}></div>
+
+                {/* Rewards catalog */}
+                {rewards.length > 0 && (
+                  <div>
+                    {rewards.map((r, i) => {
+                      const unlocked = balance >= r.pointsCost;
+                      const remaining = r.pointsCost - balance;
+                      const progressPct = Math.min(100, Math.round((balance / r.pointsCost) * 100));
+                      return (
+                        <table
+                          key={i}
+                          width="100%"
+                          style={{ borderCollapse: "collapse", marginBottom: i < rewards.length - 1 ? "8px" : "0" }}
+                          cellPadding="0"
+                          cellSpacing="0"
+                        >
+                          <tbody>
+                            <tr>
+                              <td style={{
+                                background: unlocked ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.04)",
+                                border: `1px solid ${unlocked ? "rgba(34,197,94,0.20)" : "rgba(255,255,255,0.06)"}`,
+                                borderRadius: "12px",
+                                padding: "12px 16px",
+                              }}>
+                                <table width="100%" style={{ borderCollapse: "collapse" }} cellPadding="0" cellSpacing="0">
+                                  <tbody>
+                                    <tr>
+                                      <td style={{ verticalAlign: "middle" }}>
+                                        <p style={{ fontSize: "13px", fontWeight: 700, color: unlocked ? "#4ADE80" : "#E2E8F0", margin: 0 }}>
+                                          {unlocked ? "🎁 " : "◯ "}{r.name}
+                                        </p>
+                                        {!unlocked && (
+                                          /* Progress bar */
+                                          <table width="100%" style={{ borderCollapse: "collapse", marginTop: "8px", height: "3px" }} cellPadding="0" cellSpacing="0">
+                                            <tbody>
+                                              <tr>
+                                                <td width={`${progressPct}%`} style={{ background: "linear-gradient(90deg, #6366F1, #8B5CF6)", height: "3px", borderRadius: "3px" }}></td>
+                                                <td style={{ background: "rgba(255,255,255,0.08)", height: "3px" }}></td>
+                                              </tr>
+                                            </tbody>
+                                          </table>
+                                        )}
+                                      </td>
+                                      <td style={{ textAlign: "right", paddingLeft: "14px", verticalAlign: "top", whiteSpace: "nowrap" }}>
+                                        {unlocked ? (
+                                          <span style={{ display: "inline-block", background: "#22C55E", color: "#FFFFFF", borderRadius: "100px", padding: "4px 12px", fontSize: "11px", fontWeight: 700 }}>
+                                            Dispo !
+                                          </span>
+                                        ) : (
+                                          <div>
+                                            <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.28)", margin: "0 0 2px", textAlign: "right" }}>{r.pointsCost} pts</p>
+                                            <p style={{ fontSize: "11px", color: "#818CF8", fontWeight: 700, margin: 0, textAlign: "right" }}>encore {remaining}</p>
+                                          </div>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      );
+                    })}
+                    <p style={{ fontSize: "11px", color: "rgba(255,255,255,0.20)", margin: "14px 0 0", lineHeight: "17px" }}>
+                      Mentionnez vos points lors de votre prochaine visite chez {shopName}.
+                    </p>
+                  </div>
+                )}
               </div>
             </Section>
           )}
 
-          {/* Footer */}
-          <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>
-            <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
-              Vous recevez cet email car vous êtes client(e) de {shopName}.
+          {/* ─── REFERRAL ─── */}
+          {referralUrl && (
+            <Section style={{ padding: "0 40px 28px" }}>
+              <div style={{ background: "linear-gradient(150deg, #FFFBEB 0%, #FEF3C7 100%)", borderRadius: "22px", padding: "26px 28px", border: "1px solid #FDE68A" }}>
+                <div style={{ marginBottom: "14px" }}>
+                  <span style={{ display: "inline-block", background: "#F59E0B", color: "#FFFFFF", borderRadius: "100px", padding: "4px 12px", fontSize: "10px", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                    🤝 Parrainage
+                  </span>
+                </div>
+                <p style={{ fontSize: "18px", fontWeight: 800, color: "#3B1C00", margin: "0 0 8px", letterSpacing: "-0.01em" }}>
+                  Parrainez une amie
+                </p>
+                <p style={{ fontSize: "13px", color: "#92400E", margin: "0 0 20px", lineHeight: "21px" }}>
+                  {referralRewardDescription ?? "Partagez votre lien et profitez toutes les deux d'une récompense !"}
+                </p>
+                <Link
+                  href={referralUrl}
+                  style={{ display: "inline-block", background: "#F59E0B", color: "#FFFFFF", borderRadius: "14px", padding: "13px 28px", fontSize: "14px", fontWeight: 800, textDecoration: "none", letterSpacing: "-0.01em" }}
+                >
+                  Partager mon lien →
+                </Link>
+              </div>
+            </Section>
+          )}
+
+          {/* ─── FOOTER ─── */}
+          <Section style={{ padding: "20px 40px 28px", borderTop: "1px solid #EDF2EE" }}>
+            <Text style={{ fontSize: "11px", color: "#A8B8AA", margin: 0, lineHeight: "18px" }}>
+              Vous recevez cet email car vous êtes cliente de {shopName}.
             </Text>
             {unsubscribeUrl && (
-              <Text style={{ fontSize: "10px", color: "#C7C7CC", margin: "8px 0 0", lineHeight: "16px" }}>
-                <a href={unsubscribeUrl} style={{ color: "#C7C7CC", textDecoration: "underline" }}>
+              <Text style={{ fontSize: "10px", color: "#C4CFC5", margin: "8px 0 0" }}>
+                <Link href={unsubscribeUrl} style={{ color: "#C4CFC5", textDecoration: "underline" }}>
                   Ne plus recevoir de communications
-                </a>
+                </Link>
               </Text>
             )}
           </Section>

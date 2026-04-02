@@ -125,6 +125,51 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
   }
 
+  // ─── Points fidélité : 1 € = 1 point, crédité à la fin de séance ─────────
+  if ((status === "completed" || status === "done") && data?.customer_id && (data as any).price_cents) {
+    try {
+      const priceCentsVal = (data as any).price_cents as number;
+      const pointsEarned = Math.floor(priceCentsVal / 100);
+      if (pointsEarned > 0) {
+        const ptDb = admin as any;
+
+        // Éviter le double-crédit si déjà traité
+        const { data: existing } = await ptDb
+          .from("points_transactions")
+          .select("id")
+          .eq("appointment_id", id)
+          .eq("type", "earn")
+          .maybeSingle();
+
+        if (!existing) {
+          await ptDb.from("points_transactions").insert({
+            shop_id:        shopId,
+            customer_id:    data.customer_id,
+            appointment_id: id,
+            type:           "earn",
+            points:         pointsEarned,
+            label:          `Séance ${Math.floor(priceCentsVal / 100)} €`,
+          });
+
+          // Incrémenter le solde
+          const { data: cust } = await ptDb
+            .from("customers")
+            .select("points_balance")
+            .eq("id", data.customer_id)
+            .single();
+          const newBalance = ((cust as any)?.points_balance ?? 0) + pointsEarned;
+          await ptDb
+            .from("customers")
+            .update({ points_balance: newBalance })
+            .eq("id", data.customer_id)
+            .eq("shop_id", shopId);
+        }
+      }
+    } catch (e) {
+      console.error("[appointments PATCH] points earn error:", e);
+    }
+  }
+
   // ─── Abonnement : si RDV terminé → décrémenter sessions + email rebook ──
   if ((status === "completed" || status === "done") && data?.customer_id) {
     (async () => {

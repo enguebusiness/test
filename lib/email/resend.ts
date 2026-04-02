@@ -250,6 +250,9 @@ export async function sendPostSessionEmail(params: {
   referralUrl?: string | null;
   referralRewardDescription?: string | null;
   unsubscribeUrl?: string | null;
+  pointsEarned?: number | null;
+  pointsBalance?: number | null;
+  loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject
