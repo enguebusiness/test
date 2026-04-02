@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Camera, ShoppingBag, Check, X, PackageCheck, Tag } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { scoreProductsRich, type ScoredProduct } from "@/lib/grooming/suggestion";
 
 interface Appointment {
@@ -47,12 +46,13 @@ const SERVICES: Record<string, string> = {
 };
 
 const TRAIT_CHIPS = [
-  { label: "Nœuds",           tag: "#nœuds" },
-  { label: "Pelage gras",     tag: "#pelage_gras" },
-  { label: "Anxieux",         tag: "#anxieux" },
-  { label: "Allergie",        tag: "#allergie" },
-  { label: "Oreilles",        tag: "#oreilles" },
-  { label: "Coussinets secs", tag: "#coussinets" },
+  { label: "Nœuds fréquents",    tag: "#noeuds",            need: "noeuds" },
+  { label: "Taches lacrymales",  tag: "#taches_lacrymales", need: "taches_lacrymales" },
+  { label: "Oreilles sales",     tag: "#oreilles",          need: "oreilles" },
+  { label: "Poil terne/fragile", tag: "#poil_terne",        need: "poil_terne" },
+  { label: "Peau sèche/irritée", tag: "#peau_seche",        need: "peau_seche" },
+  { label: "Coussinets secs",    tag: "#coussinets_secs",   need: "coussinets_secs" },
+  { label: "Odeur entre séances", tag: "#odeur",             need: "odeur" },
 ];
 
 const ALERT_KEYWORDS = ["allergie", "allergique", "sensible", "nerveux", "nerveuse", "agressif", "agressive", "attention", "prudence", "morsure", "ne pas", "interdit"];
@@ -130,13 +130,8 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
   const router = useRouter();
 
   const pastNotes = lastAppt?.session_notes ? [lastAppt.session_notes] : [];
-  const allScored = scoreProductsRich(products, appointment.pet ?? {}, pastNotes)
-    .sort((a, b) => b.score - a.score);
-  const suggested = allScored.filter(p => p.score > 1);
-  const other = allScored.filter(p => p.score <= 1);
 
-  const initialProposed = new Set<string>(appointment.recommended_product_ids ?? []);
-  const [proposed, setProposed] = useState<Set<string>>(initialProposed);
+  const [proposed, setProposed] = useState<Set<string>>(new Set(appointment.recommended_product_ids ?? []));
   const [sold, setSold] = useState<Set<string>>(new Set());
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
   const [priceInput, setPriceInput] = useState<string>(
@@ -146,6 +141,20 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Reactive scoring: re-score when chips / notes change
+  const allScored = useMemo(() => {
+    const notesForScoring = sessionNotes
+      ? [...pastNotes, sessionNotes]
+      : pastNotes;
+    return scoreProductsRich(products, appointment.pet ?? {}, notesForScoring)
+      .sort((a, b) => b.score - a.score);
+  // pastNotes and products are stable (derived from props)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionNotes]);
+
+  const suggested = allScored.filter(p => p.score > 1);
+  const other = allScored.filter(p => p.score <= 1);
 
   const handleToggle = (id: string, state: "proposed" | "sold" | "none") => {
     if (state === "none") {
@@ -232,16 +241,24 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
         <div className="flex items-start gap-3 rounded-2xl px-4 py-3" style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}>
           <span className="text-base">⚠️</span>
           <div>
-            <p className="text-sm font-semibold" style={{ color: "#DC2626" }}>Consignes spéciales</p>
+            <p className="text-sm font-semibold" style={{ color: "#DC2626" }}>Caractéristiques spéciales</p>
             <p className="text-xs mt-0.5" style={{ color: "#B91C1C" }}>{appointment.pet?.notes}</p>
           </div>
         </div>
       )}
 
+      {/* Note pour la séance */}
+      {appointment.notes && (
+        <div className="rounded-2xl px-4 py-3" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>Note pour la séance</p>
+          <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>{appointment.notes}</p>
+        </div>
+      )}
+
       {/* Dernière séance */}
       {lastAppt && (
-        <div className="rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>
+        <div className="rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#8E8E93" }}>
             Dernière séance · {new Date(lastAppt.starts_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
           </p>
           {lastAppt.session_notes && (
@@ -250,33 +267,12 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
         </div>
       )}
 
-      {/* Prix de la prestation */}
-      <div className="rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
-        <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
-          Prix de la prestation
-        </p>
-        <div className="flex items-center gap-1.5">
-          <input
-            type="number"
-            inputMode="decimal"
-            placeholder="0.00"
-            value={priceInput}
-            onChange={e => setPriceInput(e.target.value)}
-            className="w-28 bg-transparent text-2xl font-black outline-none tabular-nums"
-            style={{ color: "#1C1C1E" }}
-            step="0.50"
-            min="0"
-          />
-          <span className="text-2xl font-black" style={{ color: "#8E8E93" }}>€</span>
-        </div>
-      </div>
-
-      {/* Soins utilisés */}
+      {/* Problèmes observés → chips qui mettent à jour les suggestions produits */}
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: "#8E8E93" }}>
-          Soins utilisés
+          Problèmes observés
         </p>
-        <div className="flex flex-wrap gap-1.5 mb-2">
+        <div className="flex flex-wrap gap-1.5">
           {TRAIT_CHIPS.map(chip => {
             const active = sessionNotes.includes(chip.tag);
             return (
@@ -300,6 +296,54 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
             );
           })}
         </div>
+      </div>
+
+      {/* Produits à proposer — se mettent à jour selon les chips */}
+      <div>
+        <p className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
+          Produits à proposer
+        </p>
+
+        {allScored.length === 0 ? (
+          <div className="rounded-2xl py-10 text-center" style={{ background: "#F2F2F7" }}>
+            <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
+            <p className="text-sm" style={{ color: "#8E8E93" }}>
+              Aucun produit dans le catalogue.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {suggested.length > 0 && (
+              <>
+                <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#5865F2" }}>
+                  ✦ Suggestions pour ce profil
+                </p>
+                {suggested.map(p => (
+                  <ProductCard key={p.id} p={p} proposed={proposed} sold={sold} onToggle={handleToggle} />
+                ))}
+              </>
+            )}
+            {other.length > 0 && (
+              <>
+                {suggested.length > 0 && (
+                  <p className="mt-3 text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#C7C7CC" }}>
+                    Autres produits
+                  </p>
+                )}
+                {other.map(p => (
+                  <ProductCard key={p.id} p={p} proposed={proposed} sold={sold} onToggle={handleToggle} />
+                ))}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Notes libres */}
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: "#8E8E93" }}>
+          Notes de séance
+        </p>
         <textarea
           value={sessionNotes}
           onChange={e => setSessionNotes(e.target.value)}
@@ -341,45 +385,25 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
         </label>
       )}
 
-      {/* Produits à proposer */}
-      <div>
-        <p className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
-          Produits
+      {/* Prix */}
+      <div className="rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
+        <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+          Prix de la prestation
         </p>
-
-        {allScored.length === 0 ? (
-          <div className="rounded-2xl py-10 text-center" style={{ background: "#F2F2F7" }}>
-            <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
-            <p className="text-sm" style={{ color: "#8E8E93" }}>
-              Aucun produit dans le catalogue.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {suggested.length > 0 && (
-              <>
-                <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#5865F2" }}>
-                  ✦ Suggestions pour ce profil
-                </p>
-                {suggested.map(p => (
-                  <ProductCard key={p.id} p={p} proposed={proposed} sold={sold} onToggle={handleToggle} />
-                ))}
-              </>
-            )}
-            {other.length > 0 && (
-              <>
-                {suggested.length > 0 && (
-                  <p className="mt-3 text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#C7C7CC" }}>
-                    Autres produits
-                  </p>
-                )}
-                {other.map(p => (
-                  <ProductCard key={p.id} p={p} proposed={proposed} sold={sold} onToggle={handleToggle} />
-                ))}
-              </>
-            )}
-          </div>
-        )}
+        <div className="flex items-center gap-1.5">
+          <input
+            type="number"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={priceInput}
+            onChange={e => setPriceInput(e.target.value)}
+            className="w-28 bg-transparent text-2xl font-black outline-none tabular-nums"
+            style={{ color: "#1C1C1E" }}
+            step="0.50"
+            min="0"
+          />
+          <span className="text-2xl font-black" style={{ color: "#8E8E93" }}>€</span>
+        </div>
       </div>
 
       {/* CTA */}

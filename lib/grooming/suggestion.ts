@@ -36,23 +36,29 @@ export const COAT_TO_NEEDS: Record<string, string[]> = {
 // ─── Labels besoins ────────────────────────────────────────────────────────────
 
 export const NEED_LABELS: Record<string, string> = {
-  noeuds:          "Nœuds / matages",
-  coussinets_secs: "Coussinets secs",
-  odeur:           "Mauvaise odeur",
-  oreilles:        "Oreilles encrassées",
-  tartre:          "Tartre / dents",
-  puces_tiques:    "Puces / tiques",
+  noeuds:            "Nœuds / matages",
+  coussinets_secs:   "Coussinets secs",
+  odeur:             "Odeur entre les séances",
+  oreilles:          "Oreilles sales",
+  taches_lacrymales: "Taches lacrymales",
+  poil_terne:        "Poil terne / fragile",
+  peau_seche:        "Peau sèche / irritée",
+  tartre:            "Tartre / dents",
+  puces_tiques:      "Puces / tiques",
 };
 
 // ─── Mots-clés pour parser session_notes / pet.notes ──────────────────────────
 
 const NEED_KEYWORDS: Record<string, string[]> = {
-  noeuds:          ["nœud", "noeud", "mat", "emmêl", "emmêlé", "pelage dense", "noeuds", "noué"],
-  coussinets_secs: ["coussin", "patte", "sabot", "craqué", "sec"],
-  odeur:           ["odeur", "sent", "malodor", "puant"],
-  oreilles:        ["oreill", "cerumen", "cérumen", "encrassé"],
-  tartre:          ["tartre", "dent", "gencive"],
-  puces_tiques:    ["puce", "tique", "parasit"],
+  noeuds:            ["nœud", "noeud", "mat", "emmêl", "emmêlé", "pelage dense", "noeuds", "noué", "#noeuds"],
+  coussinets_secs:   ["coussin", "patte", "sabot", "craqué", "#coussinets"],
+  odeur:             ["odeur", "sent", "malodor", "puant", "#odeur"],
+  oreilles:          ["oreill", "cerumen", "cérumen", "encrassé", "#oreilles"],
+  taches_lacrymales: ["larmale", "lacrymal", "tache yeux", "yeux coulent", "poil marron", "poil rouill", "#taches_lacrymales"],
+  poil_terne:        ["terne", "fragile", "fragilité", "cassant", "brillance", "manque de brillance", "#poil_terne"],
+  peau_seche:        ["peau sèche", "peau sec", "irritée", "irrité", "démangeaison", "gratt", "#peau_seche"],
+  tartre:            ["tartre", "dent", "gencive"],
+  puces_tiques:      ["puce", "tique", "parasit"],
 };
 
 export function extractNeedsFromText(text: string): string[] {

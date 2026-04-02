@@ -161,6 +161,7 @@ export async function sendAppointmentConfirmEmail(params: {
   petName?: string | null; service?: string | null;
   dateLabel: string; durationLabel: string; shopAddress?: string | null;
   modificationToken?: string; shopSlug?: string;
+  unsubscribeUrl?: string | null;
 }) {
   const html = await render(AppointmentConfirmEmail(params));
   return getResend().emails.send({

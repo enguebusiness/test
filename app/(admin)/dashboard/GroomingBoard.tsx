@@ -32,7 +32,7 @@ interface Appointment {
   price_cents: number | null;
   session_notes: string | null;
   customer: { id: string; first_name: string | null; last_name: string | null; email: string; phone: string | null; visit_count: number } | null;
-  pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null } | null;
+  pet: { id: string; name: string; breed: string | null; coat_type: string | null; notes: string | null; photo_url: string | null } | null;
 }
 
 interface Product {
@@ -74,12 +74,13 @@ const SERVICES: Record<string, string> = {
 };
 
 const TRAIT_CHIPS = [
-  { label: "Nœuds",           tag: "#nœuds" },
-  { label: "Pelage gras",     tag: "#pelage_gras" },
-  { label: "Anxieux",         tag: "#anxieux" },
-  { label: "Allergie",        tag: "#allergie" },
-  { label: "Oreilles",        tag: "#oreilles" },
-  { label: "Coussinets secs", tag: "#coussinets" },
+  { label: "Nœuds fréquents",    tag: "#noeuds",            need: "noeuds" },
+  { label: "Taches lacrymales",  tag: "#taches_lacrymales", need: "taches_lacrymales" },
+  { label: "Oreilles sales",     tag: "#oreilles",          need: "oreilles" },
+  { label: "Poil terne/fragile", tag: "#poil_terne",        need: "poil_terne" },
+  { label: "Peau sèche/irritée", tag: "#peau_seche",        need: "peau_seche" },
+  { label: "Coussinets secs",    tag: "#coussinets_secs",   need: "coussinets_secs" },
+  { label: "Odeur entre séances", tag: "#odeur",             need: "odeur" },
 ];
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; dot: string }> = {
@@ -518,19 +519,33 @@ function DetailPanel({
         {/* Dog info */}
         {appt.pet && (
           <div className="rounded-2xl p-4 space-y-1.5" style={{ background: "#F2F2F7" }}>
-            <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#8E8E93" }}>Chien</p>
-            {appt.pet.breed && (
-              <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
-                <span style={{ color: "#8E8E93" }}>Race : </span>{appt.pet.breed}
-              </p>
-            )}
-            {appt.pet.coat_type && (
-              <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
-                <span style={{ color: "#8E8E93" }}>Pelage : </span>{appt.pet.coat_type}
-              </p>
-            )}
+            <div className="flex items-start gap-3 mb-2">
+              {appt.pet.photo_url && (
+                <img
+                  src={appt.pet.photo_url}
+                  alt={appt.pet.name}
+                  className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                />
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>Chien</p>
+                {appt.pet.breed && (
+                  <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
+                    <span style={{ color: "#8E8E93" }}>Race : </span>{appt.pet.breed}
+                  </p>
+                )}
+                {appt.pet.coat_type && (
+                  <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
+                    <span style={{ color: "#8E8E93" }}>Pelage : </span>{appt.pet.coat_type}
+                  </p>
+                )}
+              </div>
+            </div>
             {appt.pet.notes && (
-              <p className="text-[13px] italic" style={{ color: "#48484A" }}>"{appt.pet.notes}"</p>
+              <div className="rounded-xl px-3 py-2" style={{ background: "#FF950015", border: "1px solid #FF950030" }}>
+                <p className="text-[11px] font-bold uppercase tracking-widest mb-0.5" style={{ color: "#C06A00" }}>Caractéristiques</p>
+                <p className="text-[13px]" style={{ color: "#48484A" }}>{appt.pet.notes}</p>
+              </div>
             )}
           </div>
         )}
@@ -538,7 +553,7 @@ function DetailPanel({
         {/* Notes RDV */}
         {appt.notes && (
           <div className="rounded-2xl p-4" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
-            <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>Note</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>Note pour la séance</p>
             <p className="text-[13px]" style={{ color: "#92610A" }}>{appt.notes}</p>
           </div>
         )}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendAppointmentConfirmEmail } from "@/lib/email/resend";
+import { signOptinToken } from "@/lib/utils";
 
 const SERVICES: Record<string, string> = {
   toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
     .select(`
       *,
       customer:customers(id, first_name, last_name, email, phone, visit_count),
-      pet:pets(id, name, breed, coat_type, notes)
+      pet:pets(id, name, breed, coat_type, notes, photo_url)
     `)
     .eq("shop_id", shopId)
     .order("starts_at");
@@ -116,7 +117,14 @@ export async function POST(request: NextRequest) {
   // Send confirmation email (non-blocking)
   const customerEmail = (data as any)?.customer?.email;
   if (customerEmail) {
-    const { data: shop } = await admin.from("shops").select("name, address, slug").eq("id", shopId).single();
+    const { data: shop } = await admin.from("shops").select("name, address, slug, shop_type").eq("id", shopId).single();
+    const isGrooming = (shop as any)?.shop_type === "grooming";
+    let unsubscribeUrl: string | null = null;
+    if (isGrooming) {
+      const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "fallback-secret");
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+      unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
+    }
     sendAppointmentConfirmEmail({
       to:                customerEmail,
       firstName:         (data as any)?.customer?.first_name ?? "",
@@ -128,6 +136,7 @@ export async function POST(request: NextRequest) {
       shopAddress:       (shop as any)?.address ?? null,
       modificationToken: String((data as any)?.modification_token ?? ""),
       shopSlug:          (shop as any)?.slug ?? "",
+      unsubscribeUrl,
     }).catch(console.error);
   }
 

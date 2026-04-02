@@ -6,6 +6,7 @@ import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton"
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { GroomingCustomerActions } from "./GroomingCustomerActions";
+import { CustomerNameEdit } from "./CustomerNameEdit";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash } from "lucide-react";
 import Link from "next/link";
@@ -315,7 +316,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl font-bold" style={{ color: T.text }}>{formatCustomerName(customer)}</h1>
+            <CustomerNameEdit customerId={customer.id} firstName={customer.first_name} lastName={customer.last_name} />
             {isPrestige && (
               <span className="rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 PRESTIGE

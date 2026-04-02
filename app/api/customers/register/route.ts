@@ -86,8 +86,11 @@ export async function POST(request: NextRequest) {
       ip:           request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
     });
 
-    // Envoi de l'email de bienvenue (non-bloquant)
+    // Envoi de l'email de bienvenue (non-bloquant) — pas pour les salons de toilettage
     const shopAny = shop as any;
+    if (shopAny.shop_type === "grooming") {
+      return NextResponse.json({ customerId: customer.id });
+    }
     sendWelcomeEmail({
       to: customer.email,
       firstName: customer.first_name ?? "",

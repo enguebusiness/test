@@ -1118,11 +1118,11 @@ function AppointmentModal({
                       </button>
                     ))}
                   </div>
-                  {/* Consignes particulières */}
+                  {/* Caractéristiques de l'animal */}
                   <textarea
                     value={newPetNotes}
                     onChange={e => setNewPetNotes(e.target.value)}
-                    placeholder="Consignes particulières (sensible aux pattes, ne pas sécher la tête…)"
+                    placeholder="Caractéristiques de l'animal (sensible aux pattes, allergies…)"
                     rows={2}
                     className="w-full rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none"
                     style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
@@ -1295,12 +1295,12 @@ function AppointmentModal({
 
           {/* Notes */}
           <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Notes (optionnel)</label>
+            <label className="block text-xs font-semibold mb-1" style={{ color: "#8E8E93" }}>Note pour la séance (optionnel)</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
               rows={2}
-              placeholder="Allergies, comportement, demande particulière…"
+              placeholder="Demande particulière, instruction pour cette séance…"
               className="w-full rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none"
               style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
             />

@@ -357,7 +357,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
                 >
                   {pet.notes
                     ? <p className="text-xs truncate flex-1 pt-2" style={{ color: alert ? "#FF9500" : T.textTer }}>{pet.notes}</p>
-                    : <p className="text-xs flex-1 pt-2" style={{ color: T.textQ }}>+ Ajouter une consigne professionnelle</p>}
+                    : <p className="text-xs flex-1 pt-2" style={{ color: T.textQ }}>+ Ajouter une caractéristique</p>}
                   <Pencil className="h-3 w-3 shrink-0 opacity-40 mt-2" style={{ color: T.textTer }} />
                 </button>
               )}
@@ -660,7 +660,7 @@ function PetModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: T.textTer }}>Notes (allergies, comportement…)</label>
+            <label className="block text-xs font-semibold mb-1" style={{ color: T.textTer }}>Caractéristiques de l'animal (allergies, comportement…)</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}

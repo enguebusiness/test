@@ -10,6 +10,7 @@ interface AppointmentConfirmEmailProps {
   shopAddress?: string | null;
   modificationToken?: string;
   shopSlug?: string;
+  unsubscribeUrl?: string | null; // lien de désinscription pour grooming
 }
 
 const SERVICES: Record<string, string> = {
@@ -23,7 +24,7 @@ const SERVICES: Record<string, string> = {
 
 export function AppointmentConfirmEmail({
   firstName, shopName, petName, service, dateLabel, durationLabel, shopAddress,
-  modificationToken, shopSlug,
+  modificationToken, shopSlug, unsubscribeUrl,
 }: AppointmentConfirmEmailProps) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
   const modifyUrl = (modificationToken && shopSlug)
@@ -107,6 +108,14 @@ export function AppointmentConfirmEmail({
             <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
               {shopName} — confirmation automatique de rendez-vous
             </Text>
+            {unsubscribeUrl && (
+              <Text style={{ fontSize: "10px", color: "#C7C7CC", margin: "8px 0 0", lineHeight: "16px" }}>
+                Vous recevrez un rappel la veille de votre RDV.{" "}
+                <a href={unsubscribeUrl} style={{ color: "#C7C7CC", textDecoration: "underline" }}>
+                  Ne plus recevoir de communications
+                </a>
+              </Text>
+            )}
           </Section>
         </Container>
       </Body>
