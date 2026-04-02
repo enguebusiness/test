@@ -1,9 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { CampaignForm } from "./CampaignForm";
-import { CampaignHistory } from "./CampaignHistory";
-import { Sparkles } from "lucide-react";
+import { MarketingClient } from "./MarketingClient";
 import type { Metadata } from "next";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
@@ -66,9 +64,9 @@ async function computePredictions(shopId: string): Promise<TagInsight[]> {
 export default async function MarketingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ segment?: string }>;
+  searchParams: Promise<{ segment?: string; tag?: string }>;
 }) {
-  const { segment: preSelectedSegment } = await searchParams;
+  const { segment: preSelectedSegment, tag: preSelectedTag } = await searchParams;
 
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -144,30 +142,13 @@ export default async function MarketingPage({
         </p>
       </div>
 
-      {/* Guide intro */}
-      <div className="rounded-2xl px-4 py-3 flex items-start gap-3" style={{ background: "#EEF0FF", border: "1px solid #C7CCFF" }}>
-        <Sparkles className="h-4 w-4 shrink-0 mt-0.5" style={{ color: "#5865F2" }} />
-        <div>
-          <p className="text-sm font-semibold" style={{ color: "#3730A3" }}>Comment ça marche ?</p>
-          <p className="text-xs mt-0.5 leading-relaxed" style={{ color: "#4338CA" }}>
-            Écrivez un message, choisissez à qui l'envoyer, et cliquez Envoyer. Vos client(e)s reçoivent un email ou une notification sur leur téléphone. C'est tout.
-          </p>
-        </div>
-      </div>
-
-      {/* Segments Or */}
+      {/* À qui écrire maintenant ? */}
       <div>
-        <div className="mb-4 flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5" style={{ color: "#FF9500" }} />
-          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            À qui écrire maintenant ?
-          </p>
-        </div>
+        <p className="mb-4 text-sm font-semibold" style={{ color: T.text }}>À qui écrire maintenant ?</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Behavioral segments - yellow cards */}
           {segments.map((seg) => (
-            <a
-              key={seg.id}
-              href={`/admin/marketing?segment=${seg.id}#campaign-form`}
+            <a key={seg.id} href={`/admin/marketing?segment=${seg.id}#campaign-form`}
               className="block rounded-2xl p-4 transition-all hover:opacity-80 active:scale-[0.98]"
               style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
             >
@@ -177,89 +158,58 @@ export default async function MarketingPage({
                   <p className="mt-0.5 text-xs" style={{ color: "#B07A20" }}>{seg.description}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className="text-2xl font-black tabular-nums" style={{ color: "#FF9500" }}>
-                    {seg.count}
-                  </span>
-                  <span className="text-[10px] font-semibold" style={{ color: "#FF9500" }}>
-                    Écrire →
-                  </span>
+                  <span className="text-2xl font-black tabular-nums" style={{ color: "#FF9500" }}>{seg.count}</span>
+                  <span className="text-[10px] font-semibold" style={{ color: "#FF9500" }}>Écrire →</span>
                 </div>
               </div>
             </a>
           ))}
-        </div>
-      </div>
-
-      {/* Insights */}
-      {predictions.length > 0 && (
-        <div>
-          <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Ce que vos client(e)s achètent
-          </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {predictions.map((p) => {
-              const parts = p.tag.split(" > ");
-              const leaf = parts.at(-1)!;
-              const breadcrumb = parts.length > 1 ? parts.slice(0, -1).join(" › ") : null;
-              const isFidele = p.avgDaysBetween != null && p.avgDaysBetween < 30;
-              return (
-                <div key={p.tag} className="bento-card p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      {breadcrumb && (
-                        <p className="text-[10px] truncate" style={{ color: T.textQ }}>{breadcrumb}</p>
-                      )}
-                      <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{leaf}</p>
-                      <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>
-                        {p.customerCount} client(e){p.customerCount > 1 ? "s" : ""} ·{" "}
-                        {p.avgVisits} visite{p.avgVisits > 1 ? "s" : ""} en moy.
-                        {p.avgDaysBetween && (
-                          <> · tous les <strong style={{ color: T.textSec }}>{p.avgDaysBetween}j</strong></>
-                        )}
-                      </p>
-                    </div>
-                    <span
-                      className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold"
-                      style={isFidele
-                        ? { background: "#E8FAF0", color: "#15803D" }
-                        : { background: "#EEF0FF", color: "#5865F2" }}
-                    >
-                      {isFidele ? "Fidèles" : "Occasionnel(le)s"}
+          {/* Insight cards - purple cards with CTA */}
+          {predictions.map((p) => {
+            const leaf = p.tag.split(" > ").at(-1)!;
+            const isFidele = p.avgDaysBetween != null && p.avgDaysBetween < 30;
+            return (
+              <a key={p.tag} href={`/admin/marketing?tag=${encodeURIComponent(p.tag)}#campaign-form`}
+                className="block rounded-2xl p-4 transition-all hover:opacity-80 active:scale-[0.98]"
+                style={{ background: T.accentLight, border: "1px solid #C7CCFF" }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{leaf}</p>
+                    <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>
+                      {p.customerCount} clientes · {p.avgVisits} visites moy.
+                      {p.avgDaysBetween && <> · tous les {p.avgDaysBetween}j</>}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className="rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                      style={isFidele ? { background: "#E8FAF0", color: "#15803D" } : { background: "#EEF0FF", color: T.accent }}>
+                      {isFidele ? "Fidèles" : "Occ."}
                     </span>
+                    <span className="text-[10px] font-semibold" style={{ color: T.accent }}>Écrire →</span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </a>
+            );
+          })}
         </div>
-      )}
-
-      {/* Nouvelle campagne */}
-      <div id="campaign-form">
-        <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-          Composer votre message
-        </p>
-        <CampaignForm
-          shopId={shopId}
-          shopName={shopName}
-          availableTags={[...allTags]}
-          availableCities={availableCities}
-          totalAudience={totalAudience}
-          segments={segments}
-          customers={allCustomers}
-          defaultSegmentId={preSelectedSegment}
-        />
       </div>
 
-      {/* Historique */}
-      {campaigns.length > 0 && (
-        <div>
-          <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
-            Messages déjà envoyés
-          </p>
-          <CampaignHistory campaigns={campaigns} />
-        </div>
-      )}
+      {/* MarketingClient: form + history */}
+      <MarketingClient
+        formProps={{
+          shopId,
+          shopName,
+          availableTags: [...allTags],
+          availableCities,
+          totalAudience,
+          segments,
+          customers: allCustomers,
+          defaultSegmentId: preSelectedSegment,
+          defaultTag: preSelectedTag ?? null,
+        }}
+        campaigns={campaigns}
+      />
     </PageWrapper>
   );
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendConsumableReminderEmail } from "@/lib/email/resend";
+import { signOptinToken } from "@/lib/utils";
 
 /**
  * GET /api/cron/consumable-reminder
@@ -96,6 +97,8 @@ export async function GET(request: NextRequest) {
       if (recommendedProducts.length === 0) continue;
 
       try {
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+        const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
         await sendConsumableReminderEmail({
           to:                  customer.email,
           firstName:           customer.first_name ?? "",
@@ -104,6 +107,7 @@ export async function GET(request: NextRequest) {
           recommendedProducts,
           customSubject:       c.consumable_subject ?? null,
           customMessage:       c.consumable_message ?? null,
+          unsubscribeUrl:      `${appUrl}/unsubscribe?token=${optinToken}`,
         });
 
         await admin

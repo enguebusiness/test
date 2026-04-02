@@ -96,7 +96,7 @@ export function BroadcastEmail() {
           style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
         />
         <p className="mt-1 text-[11px]" style={{ color: "#AEAEB2" }}>
-          Envoyé à tous vos clients avec opt-in confirmé.
+          Envoyé à toutes vos clientes qui ont accepté vos messages.
         </p>
       </div>
 
@@ -142,7 +142,7 @@ export function BroadcastEmail() {
       >
         {state === "sending"
           ? <><Loader2 className="h-4 w-4 animate-spin" /> Envoi en cours…</>
-          : <><Send className="h-4 w-4" /> Envoyer à tous mes clients</>
+          : <><Send className="h-4 w-4" /> Envoyer à toutes mes clientes</>
         }
       </button>
     </div>

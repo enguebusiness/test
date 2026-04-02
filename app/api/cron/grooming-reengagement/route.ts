@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendGroomingReengagementEmail } from "@/lib/email/resend";
+import { signOptinToken } from "@/lib/utils";
 
 /**
  * GET /api/cron/grooming-reengagement
@@ -76,15 +77,18 @@ export async function GET(request: NextRequest) {
           .maybeSingle();
 
         const bookingUrl = `${appUrl}/book/${shop.slug}`;
+        const optinToken = await signOptinToken(shop.id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+        const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
 
         try {
           await sendGroomingReengagementEmail({
-            to:           customer.email,
-            firstName:    customer.first_name ?? "",
-            shopName:     shop.name,
-            petName:      (pet as any)?.name ?? null,
-            daysSinceLast: window.days,
+            to:             customer.email,
+            firstName:      customer.first_name ?? "",
+            shopName:       shop.name,
+            petName:        (pet as any)?.name ?? null,
+            daysSinceLast:  window.days,
             bookingUrl,
+            unsubscribeUrl,
           });
           totalSent++;
         } catch (e) {

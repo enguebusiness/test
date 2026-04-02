@@ -12,14 +12,14 @@ const OPTIONS: { action: Action; icon: React.ReactNode; title: string; descripti
   {
     action: "email",
     icon: <MailX className="h-5 w-5 shrink-0" />,
-    title: "Me désinscrire des emails",
-    description: "Vous ne recevrez plus de messages. Vos points de fidélité sont conservés.",
+    title: "Ne plus recevoir d'emails",
+    description: "Vous ne recevrez plus de messages. Vos données et l'historique des séances sont conservés.",
   },
   {
     action: "data",
     icon: <Trash2 className="h-5 w-5 shrink-0" />,
-    title: "Supprimer toutes mes données",
-    description: "Demande de suppression complète (historique de visites, points, bons). Traitement sous 30 jours.",
+    title: "Supprimer mes données personnelles",
+    description: "Vos informations personnelles (nom, email, téléphone) seront anonymisées. L'historique des séances de votre animal est conservé. Traitement sous 30 jours.",
   },
   {
     action: "both",
@@ -30,7 +30,7 @@ const OPTIONS: { action: Action; icon: React.ReactNode; title: string; descripti
       </div>
     ),
     title: "Les deux",
-    description: "Se désinscrire et demander la suppression complète des données.",
+    description: "Se désinscrire des emails et demander l'anonymisation de mes données personnelles.",
   },
 ];
 
@@ -115,11 +115,11 @@ export function UnsubscribeContent() {
             </h1>
             <p className="mt-2 text-sm text-gray-500 leading-relaxed">
               {doneAction === "email" &&
-                "Vous ne recevrez plus d'emails de la part de " + theme.shopName + ". Vos points de fidélité sont conservés."}
+                "Vous ne recevrez plus d'emails de la part de " + theme.shopName + "."}
               {doneAction === "data" &&
-                "Votre demande de suppression a été transmise à " + theme.shopName + ". Elle sera traitée sous 30 jours."}
+                "Votre demande d'anonymisation a été transmise à " + theme.shopName + ". Elle sera traitée sous 30 jours. L'historique des séances de votre animal est conservé."}
               {doneAction === "both" &&
-                "Vous avez été désinscrit et votre demande de suppression a été transmise à " + theme.shopName + "."}
+                "Vous avez été désinscrit(e) et votre demande d'anonymisation a été transmise à " + theme.shopName + "."}
             </p>
           </div>
         )}

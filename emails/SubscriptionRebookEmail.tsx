@@ -6,10 +6,11 @@ interface SubscriptionRebookEmailProps {
   petName?: string | null;
   intervalWeeks: number;
   bookingUrl: string;
+  unsubscribeUrl?: string | null;
 }
 
 export function SubscriptionRebookEmail({
-  firstName, shopName, petName, intervalWeeks, bookingUrl,
+  firstName, shopName, petName, intervalWeeks, bookingUrl, unsubscribeUrl,
 }: SubscriptionRebookEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const petLabel = petName ?? "votre compagnon";
@@ -66,6 +67,13 @@ export function SubscriptionRebookEmail({
             <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
               {shopName} — rappel automatique abonnement toilettage
             </Text>
+            {unsubscribeUrl && (
+              <Text style={{ fontSize: "10px", color: "#C7C7CC", margin: "8px 0 0", lineHeight: "16px" }}>
+                <a href={unsubscribeUrl} style={{ color: "#C7C7CC", textDecoration: "underline" }}>
+                  Ne plus recevoir de communications
+                </a>
+              </Text>
+            )}
           </Section>
         </Container>
       </Body>

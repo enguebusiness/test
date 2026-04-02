@@ -10,6 +10,7 @@ interface PostSessionEmailProps {
   customMessage?: string | null;
   referralUrl?: string | null;
   referralRewardDescription?: string | null;
+  unsubscribeUrl?: string | null;
 }
 
 export function PostSessionEmail({
@@ -21,6 +22,7 @@ export function PostSessionEmail({
   customMessage,
   referralUrl,
   referralRewardDescription,
+  unsubscribeUrl,
 }: PostSessionEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const petLabel = petName ?? "votre compagnon";
@@ -148,6 +150,13 @@ export function PostSessionEmail({
             <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
               Vous recevez cet email car vous êtes client(e) de {shopName}.
             </Text>
+            {unsubscribeUrl && (
+              <Text style={{ fontSize: "10px", color: "#C7C7CC", margin: "8px 0 0", lineHeight: "16px" }}>
+                <a href={unsubscribeUrl} style={{ color: "#C7C7CC", textDecoration: "underline" }}>
+                  Ne plus recevoir de communications
+                </a>
+              </Text>
+            )}
           </Section>
 
         </Container>

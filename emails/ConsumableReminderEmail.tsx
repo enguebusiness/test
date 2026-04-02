@@ -6,6 +6,7 @@ interface ConsumableReminderEmailProps {
   petName?: string | null;
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
   customMessage?: string | null;
+  unsubscribeUrl?: string | null;
 }
 
 export function ConsumableReminderEmail({
@@ -14,6 +15,7 @@ export function ConsumableReminderEmail({
   petName,
   recommendedProducts = [],
   customMessage,
+  unsubscribeUrl,
 }: ConsumableReminderEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const petLabel = petName ?? "votre compagnon";
@@ -98,6 +100,13 @@ export function ConsumableReminderEmail({
             <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
               Vous recevez cet email car vous êtes client(e) de {shopName}.
             </Text>
+            {unsubscribeUrl && (
+              <Text style={{ fontSize: "10px", color: "#C7C7CC", margin: "8px 0 0", lineHeight: "16px" }}>
+                <a href={unsubscribeUrl} style={{ color: "#C7C7CC", textDecoration: "underline" }}>
+                  Ne plus recevoir de communications
+                </a>
+              </Text>
+            )}
           </Section>
 
         </Container>

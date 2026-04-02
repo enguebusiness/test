@@ -3,6 +3,7 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { getResend } from "@/lib/email/resend-internal";
+import { sendSms } from "@/lib/sms/send";
 
 /**
  * POST /api/marketing/send
@@ -146,6 +147,32 @@ export async function POST(request: NextRequest) {
       sentCount = emailResults.filter((r) => r.status === "fulfilled").length;
     }
 
+    // ─── Canal SMS ───────────────────────────────────────────────────────────
+    if (campaign.channel === "sms") {
+      const { data: customers } = await (admin as any)
+        .from("customers")
+        .select("id, phone_normalized, first_name")
+        .in("id", customerIds)
+        .not("phone_normalized", "is", null);
+
+      const smsResults = await Promise.allSettled(
+        (customers ?? [])
+          .filter((cu: any) => cu.phone_normalized)
+          .map((cu: any) =>
+            sendSms({
+              shopId: shopId!,
+              customerId: cu.id,
+              to: (cu as any).phone_normalized as string,
+              message: campaign.message,
+              messageType: "marketing",
+              senderName: (shop?.name ?? "Recurrence").slice(0, 11),
+            })
+          )
+      );
+
+      sentCount = smsResults.filter((r) => r.status === "fulfilled").length;
+    }
+
     // ─── Canal PUSH ──────────────────────────────────────────────────────────
     if (campaign.channel === "push" || campaign.channel === "both") {
       const { data: subscriptions } = await admin
@@ -256,7 +283,6 @@ a{color:#5865F2;text-decoration:none}
 <body>
 <div class="wrap"><div class="card">
   <div class="header">
-    <p class="shop-label">Programme fidélité</p>
     <div class="logo-row"><div class="dot"></div><p class="shop-name">${sName}</p></div>
   </div>
   ${absoluteImageUrl ? `<img src="${absoluteImageUrl}" alt="" class="campaign-img" style="max-height:300px;object-fit:cover;">` : ""}

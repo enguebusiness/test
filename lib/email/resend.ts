@@ -178,6 +178,7 @@ export async function sendAppointmentReminderEmail(params: {
   to: string; firstName: string; shopName: string;
   petName?: string | null; service?: string | null;
   dateLabel: string; timeLabel: string; shopAddress?: string | null;
+  unsubscribeUrl?: string | null;
 }) {
   const html = await render(AppointmentReminderEmail(params));
   return getResend().emails.send({
@@ -193,6 +194,7 @@ export async function sendAppointmentReminderEmail(params: {
 export async function sendGroomingReengagementEmail(params: {
   to: string; firstName: string; shopName: string;
   petName?: string | null; daysSinceLast: number; bookingUrl?: string | null;
+  unsubscribeUrl?: string | null;
 }) {
   const html = await render(GroomingReengagementEmail(params));
   return getResend().emails.send({
@@ -247,6 +249,7 @@ export async function sendPostSessionEmail(params: {
   customMessage?: string | null;
   referralUrl?: string | null;
   referralRewardDescription?: string | null;
+  unsubscribeUrl?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject
@@ -275,6 +278,7 @@ export async function sendConsumableReminderEmail(params: {
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
+  unsubscribeUrl?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject
@@ -303,6 +307,7 @@ export async function sendPetBirthdayEmail(params: {
   petAge?: number | null;
   customSubject?: string | null;
   customMessage?: string | null;
+  unsubscribeUrl?: string | null;
 }) {
   const subject = params.customSubject
     ? params.customSubject
@@ -361,6 +366,7 @@ export async function sendReferralInviteEmail(params: {
 export async function sendSubscriptionRebookEmail(params: {
   to: string; firstName: string; shopName: string;
   petName?: string | null; intervalWeeks: number; bookingUrl: string;
+  unsubscribeUrl?: string | null;
 }) {
   const html = await render(SubscriptionRebookEmail(params));
   return getResend().emails.send({

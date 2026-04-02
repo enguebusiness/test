@@ -211,7 +211,13 @@ function VariantChips({ variants, onSelect }: { variants: EmailVariant[]; onSele
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {variants.map((v, i) => (
           <button key={i} onClick={() => onSelect(v)} type="button"
-            style={{ padding: "4px 12px", borderRadius: 50, fontSize: 11, fontWeight: 600, background: "#EEF0FF", color: T.accent, border: "1px solid #C7CCFF", cursor: "pointer" }}>
+            style={{
+              padding: "4px 12px", borderRadius: 50, fontSize: 11, fontWeight: 600,
+              background: i === 0 ? T.accent : "#EEF0FF",
+              color: i === 0 ? "#fff" : T.accent,
+              border: i === 0 ? "none" : "1px solid #C7CCFF",
+              cursor: "pointer",
+            }}>
             {v.label}
           </button>
         ))}
@@ -223,6 +229,10 @@ function VariantChips({ variants, onSelect }: { variants: EmailVariant[]; onSele
 function ChannelPicker({ value, onChange, emailCount, pushCount }: {
   value: "email" | "push"; onChange: (v: "email" | "push") => void; emailCount: number; pushCount: number;
 }) {
+  if (pushCount === 0) {
+    // No push subscribers — show email-only state, no channel picker
+    return null;
+  }
   return (
     <div>
       <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
@@ -231,11 +241,11 @@ function ChannelPicker({ value, onChange, emailCount, pushCount }: {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {(["email", "push"] as const).map((ch) => {
           const active = value === ch;
-          const sub = ch === "email" ? `${emailCount} client(e)s` : pushCount === 0 ? "Aucune notif activée" : `${pushCount} avec notif`;
+          const sub = ch === "email" ? `${emailCount} client(e)s` : `${pushCount} avec notif`;
           const Icon = ch === "email" ? Mail : Bell;
           return (
-            <button key={ch} onClick={() => onChange(ch)} disabled={ch === "push" && pushCount === 0}
-              style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "10px 12px", borderRadius: 12, border: `1.5px solid ${active ? T.accent : T.border}`, background: active ? T.accentLight : T.bg, cursor: "pointer", opacity: ch === "push" && pushCount === 0 ? 0.5 : 1, textAlign: "left" }}>
+            <button key={ch} onClick={() => onChange(ch)}
+              style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: "10px 12px", borderRadius: 12, border: `1.5px solid ${active ? T.accent : T.border}`, background: active ? T.accentLight : T.bg, cursor: "pointer", textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <Icon size={13} color={active ? T.accent : T.textTer} />
                 <span style={{ fontSize: 12, fontWeight: 700, color: active ? T.accent : T.text }}>{ch === "email" ? "Email" : "Push"}</span>
@@ -306,7 +316,7 @@ function EmailClientPreview({ shopName, subject, message, type, visits, customer
 type AudienceCustomer = { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number };
 type PersonalizationCustomer = { id: string; first_name: string | null; last_name: string | null; email: string; pet_name: string | null; pet_age: number | null };
 
-function AudienceList({ type, days }: { type: string; days?: number }) {
+function AudienceList({ type, days, enabled }: { type: string; days?: number; enabled?: boolean }) {
   const [items, setItems] = useState<AudienceCustomer[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -351,8 +361,10 @@ function AudienceList({ type, days }: { type: string; days?: number }) {
         </button>
       </div>
       {total === 0 ? (
-        <div style={{ padding: "10px 12px", background: "#FFFBEB", borderRadius: 10, fontSize: 11, color: "#92610A" }}>
-          Aucun destinataire pour l'instant
+        <div style={{ padding: "10px 12px", background: enabled ? "#F0FDF4" : "#FFFBEB", borderRadius: 10, fontSize: 11, color: enabled ? "#15803D" : "#92610A" }}>
+          {enabled
+            ? "Prêt · se déclenche automatiquement dès qu'une cliente remplit la condition"
+            : "Aucun destinataire pour l'instant"}
         </div>
       ) : (
         <div style={{ maxHeight: 200, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: 12, background: "#FAFAFA" }}>
@@ -651,7 +663,7 @@ function AutomationCard({
             <div style={{ opacity: enabled ? 1 : 0.55, pointerEvents: enabled ? "auto" : "none", display: "flex", flexDirection: "column", gap: 14 }}>
               {children}
             </div>
-            <AudienceList type={audienceType} days={audienceDays} />
+            <AudienceList type={audienceType} days={audienceDays} enabled={enabled} />
             {/* Footer actions */}
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14, paddingTop: 14, borderTop: `1px solid #F2F2F7` }}>
               <TestSection type={testType} subject={previewSubject} message={previewMessage} visits={previewVisits} customer={previewCustomer} onCustomerChange={setPreviewCustomer} />
@@ -863,87 +875,23 @@ export default function AutomationsPage() {
         </div>
       )}
 
+      {shopType === "grooming" && (
+        <div style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", borderRadius: 24, padding: 24 }}>
+          <div style={{ marginBottom: 16 }}>
+            <p style={{ fontSize: 15, fontWeight: 800, color: "#1C1C1E", margin: 0 }}>Message à toutes mes clientes</p>
+            <p style={{ fontSize: 12, color: "#8E8E93", marginTop: 4, marginBottom: 0 }}>
+              Événement, promo, nouveauté — envoyez un message directement à toutes vos clientes.
+            </p>
+          </div>
+          <BroadcastEmail />
+        </div>
+      )}
+
       {/* Grid */}
       <motion.div style={gridStyle} variants={listContainer} initial="hidden" animate="show">
-
-        {/* Re-engagement */}
-        <motion.div variants={listItem}><AutomationCard
-          icon={<RefreshCw size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
-          title="Rappeler les client(e)s perdu(e)s"
-          triggerHint={`Déclenché après ${config.reengagement_days}j sans visite`}
-          enabled={config.reengagement_enabled} onToggle={(v) => update("reengagement_enabled", v)}
-          infoTitle="Rappel des client(e)s inactifs"
-          infoContent={`Déclencheur : Votre client(e) n'a pas visité depuis ${config.reengagement_days} jours.\n\nQui reçoit : Toutes vos client(e)s opt-in qui n'ont pas eu de visite récente, non désinscrits.\n\nCe qui est envoyé : Un ${config.reengagement_channel === "email" ? "email personnalisé" : "message push"} avec votre message.\n\nFréquence : Une seule fois par période d'inactivité.`}
-          onSave={handleSave}
-          previewSubject={config.reengagement_subject} previewMessage={config.reengagement_message} previewType="reengagement"
-          audienceType="reengagement" audienceDays={config.reengagement_days}
-          testType="reengagement" shopName={shopName}
-          sentCount={stats.reengagementSentMonth}
-        >
-          <ChannelPicker value={config.reengagement_channel} onChange={(v) => update("reengagement_channel", v)}
-            emailCount={stats.inactiveCount} pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
-          <div>
-            <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
-              Contacter après combien de jours d'absence ?
-            </p>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <input type="range" min={7} max={90} step={1} value={config.reengagement_days}
-                onChange={(e) => update("reengagement_days", Number(e.target.value))}
-                style={{ flex: 1, accentColor: "#F59E0B" }} />
-              <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
-                {config.reengagement_days}j
-              </span>
-            </div>
-          </div>
-          {config.reengagement_channel === "email" && (
-            <>
-              <VariantChips variants={REENGAGEMENT_VARIANTS} onSelect={(v) => { update("reengagement_subject", v.subject); update("reengagement_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.reengagement_subject} onChange={(v) => update("reengagement_subject", v)} />
-              <TextareaField label="Message" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} />
-            </>
-          )}
-          {config.reengagement_channel === "push" && (
-            <InputField label="Texte de la notification" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} placeholder="Votre message push (court, 80 car. max)" />
-          )}
-        </AutomationCard></motion.div>
-
-        {/* Birthday */}
-        <motion.div variants={listItem}><AutomationCard
-          icon={<Cake size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
-          title="Souhaiter les anniversaires"
-          triggerHint="Envoyé le jour J à 10h — une fois par an"
-          enabled={config.birthday_enabled} onToggle={(v) => update("birthday_enabled", v)}
-          infoTitle="Message d'anniversaire client(e)"
-          infoContent={`Déclencheur : Le jour de l'anniversaire du/de la client(e), à 10h du matin.\n\nQui reçoit : Les client(e)s dont vous avez renseigné la date de naissance.\n\nCe qui est envoyé : Un ${config.birthday_channel === "email" ? "email de vœux" : "message push"} avec votre message.\n\nFréquence : Une fois par an.`}
-          onSave={handleSave}
-          previewSubject={config.birthday_subject} previewMessage={config.birthday_message} previewType="birthday"
-          audienceType="birthday"
-          testType="birthday" shopName={shopName}
-          sentCount={stats.birthdaySentYear} sentLabel="cette année"
-        >
-          <ChannelPicker value={config.birthday_channel} onChange={(v) => update("birthday_channel", v)}
-            emailCount={stats.withBirthdateCount} pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
-          {config.birthday_channel === "email" && (
-            <>
-              <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
-              <InputField label="Objet de l'email" value={config.birthday_subject} onChange={(v) => update("birthday_subject", v)} />
-              <TextareaField label="Message" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} />
-            </>
-          )}
-          {config.birthday_channel === "push" && (
-            <InputField label="Texte de la notification" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} placeholder="Votre message push (court, 80 car. max)" />
-          )}
-          {stats.withBirthdateCount === 0 && (
-            <div style={{ padding: "10px 12px", background: "#FFFBEB", borderRadius: 10, fontSize: 11, color: "#92610A", border: "1px solid #FDE68A" }}>
-              Aucune date d'anniversaire renseignée. Collectez-les dans les fiches clients.
-            </div>
-          )}
-        </AutomationCard></motion.div>
-
-        {/* Grooming-specific section */}
-        {shopType === "grooming" && (
+        {shopType === "grooming" ? (
           <>
-            {sectionDivider("Toilettage — automatisations spécifiques")}
+            {sectionDivider("Après chaque séance")}
 
             {/* Post-session */}
             <motion.div variants={listItem}><AutomationCard
@@ -976,13 +924,13 @@ export default function AutomationsPage() {
               <TextareaField label="Message" value={config.post_session_message} onChange={(v) => update("post_session_message", v)} />
             </AutomationCard></motion.div>
 
-            {/* Consumable */}
+            {/* Consumable → Rappel produit recommandé */}
             <motion.div variants={listItem}><AutomationCard
               icon={<ShoppingBag size={20} />} iconBg="#FFF3E0" iconColor="#FF9500"
-              title="Rappel consommable produit"
-              triggerHint={`Envoyé ${config.consumable_delay_days}j après une recommandation produit`}
+              title="Rappel produit recommandé"
+              triggerHint={`Envoyé ${config.consumable_delay_days}j après une séance avec produit recommandé`}
               enabled={config.consumable_enabled} onToggle={(v) => update("consumable_enabled", v)}
-              infoTitle="Rappel produit consommable"
+              infoTitle="Rappel produit recommandé"
               infoContent={`Déclencheur : Vous recommandez un produit dans le compte-rendu de séance.\n\nQui reçoit : Le/la propriétaire concerné(e), par email, ${config.consumable_delay_days} jours après la recommandation.\n\nCe qui est envoyé : Un rappel pour renouveler le produit recommandé.\n\nVariables disponibles : {firstName}, {petName}, {shopName}`}
               onSave={handleSave}
               previewSubject={config.consumable_subject} previewMessage={config.consumable_message}
@@ -991,7 +939,7 @@ export default function AutomationsPage() {
             >
               <div>
                 <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
-                  Délai après recommandation
+                  Délai après la séance
                 </p>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <input type="range" min={14} max={90} step={1} value={config.consumable_delay_days}
@@ -1005,6 +953,41 @@ export default function AutomationsPage() {
               <VariantChips variants={CONSUMABLE_VARIANTS} onSelect={(v) => { update("consumable_subject", v.subject); update("consumable_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.consumable_subject} onChange={(v) => update("consumable_subject", v)} />
               <TextareaField label="Message" value={config.consumable_message} onChange={(v) => update("consumable_message", v)} />
+            </AutomationCard></motion.div>
+
+            {sectionDivider("À date fixe")}
+
+            {/* Birthday */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Cake size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
+              title="Souhaiter les anniversaires"
+              triggerHint="Envoyé le jour J à 10h — une fois par an"
+              enabled={config.birthday_enabled} onToggle={(v) => update("birthday_enabled", v)}
+              infoTitle="Message d'anniversaire client(e)"
+              infoContent={`Déclencheur : Le jour de l'anniversaire du/de la client(e), à 10h du matin.\n\nQui reçoit : Les client(e)s dont vous avez renseigné la date de naissance.\n\nCe qui est envoyé : Un ${config.birthday_channel === "email" ? "email de vœux" : "message push"} avec votre message.\n\nFréquence : Une fois par an.`}
+              onSave={handleSave}
+              previewSubject={config.birthday_subject} previewMessage={config.birthday_message} previewType="birthday"
+              audienceType="birthday"
+              testType="birthday" shopName={shopName}
+              sentCount={stats.birthdaySentYear} sentLabel="cette année"
+            >
+              <ChannelPicker value={config.birthday_channel} onChange={(v) => update("birthday_channel", v)}
+                emailCount={stats.withBirthdateCount} pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
+              {config.birthday_channel === "email" && (
+                <>
+                  <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
+                  <InputField label="Objet de l'email" value={config.birthday_subject} onChange={(v) => update("birthday_subject", v)} />
+                  <TextareaField label="Message" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} />
+                </>
+              )}
+              {config.birthday_channel === "push" && (
+                <InputField label="Texte de la notification" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} placeholder="Votre message push (court, 80 car. max)" />
+              )}
+              {stats.withBirthdateCount === 0 && (
+                <div style={{ padding: "10px 12px", background: "#FFFBEB", borderRadius: 10, fontSize: 11, color: "#92610A", border: "1px solid #FDE68A" }}>
+                  Aucune date d'anniversaire renseignée. Collectez-les dans les fiches clientes.
+                </div>
+              )}
             </AutomationCard></motion.div>
 
             {/* Pet birthday */}
@@ -1025,16 +1008,112 @@ export default function AutomationsPage() {
               <TextareaField label="Message" value={config.pet_birthday_message} onChange={(v) => update("pet_birthday_message", v)} />
             </AutomationCard></motion.div>
 
+            {sectionDivider("Si absence")}
+
+            {/* Re-engagement */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<RefreshCw size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
+              title="Rappeler les clientes perdues"
+              triggerHint={`Déclenché après ${config.reengagement_days}j sans visite`}
+              enabled={config.reengagement_enabled} onToggle={(v) => update("reengagement_enabled", v)}
+              infoTitle="Relance clientes silencieuses"
+              infoContent={`Déclencheur : Votre cliente n'a pas visité depuis ${config.reengagement_days} jours.\n\nQui reçoit : Toutes vos clientes opt-in qui n'ont pas eu de visite récente, non désinscrits.\n\nCe qui est envoyé : Un ${config.reengagement_channel === "email" ? "email personnalisé" : "message push"} avec votre message.\n\nFréquence : Une seule fois par période d'inactivité.`}
+              onSave={handleSave}
+              previewSubject={config.reengagement_subject} previewMessage={config.reengagement_message} previewType="reengagement"
+              audienceType="reengagement" audienceDays={config.reengagement_days}
+              testType="reengagement" shopName={shopName}
+              sentCount={stats.reengagementSentMonth}
+            >
+              <ChannelPicker value={config.reengagement_channel} onChange={(v) => update("reengagement_channel", v)}
+                emailCount={stats.inactiveCount} pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Contacter après combien de jours d'absence ?
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={7} max={90} step={1} value={config.reengagement_days}
+                    onChange={(e) => update("reengagement_days", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#F59E0B" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+                    {config.reengagement_days}j
+                  </span>
+                </div>
+              </div>
+              {config.reengagement_channel === "email" && (
+                <>
+                  <VariantChips variants={REENGAGEMENT_VARIANTS} onSelect={(v) => { update("reengagement_subject", v.subject); update("reengagement_message", v.message); }} />
+                  <InputField label="Objet de l'email" value={config.reengagement_subject} onChange={(v) => update("reengagement_subject", v)} />
+                  <TextareaField label="Message" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} />
+                </>
+              )}
+              {config.reengagement_channel === "push" && (
+                <InputField label="Texte de la notification" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} placeholder="Votre message push (court, 80 car. max)" />
+              )}
+            </AutomationCard></motion.div>
+
+            {sectionDivider("Fidélité")}
+
+            {/* Loyalty milestone */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
+              title="Féliciter les paliers de fidélité"
+              triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
+              enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
+              infoTitle="Paliers intermédiaires de fidélité"
+              infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
+              onSave={handleSave}
+              previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
+              audienceType="loyalty_milestone"
+              testType="loyalty_milestone" shopName={shopName}
+            >
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Palier (en nombre de passages)
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={3} max={30} step={1} value={config.loyalty_milestone_visits}
+                    onChange={(e) => update("loyalty_milestone_visits", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#F59E0B" }} />
+                  <span style={{ width: 62, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
+                    {config.loyalty_milestone_visits} visit.
+                  </span>
+                </div>
+              </div>
+              <VariantChips variants={MILESTONE_VARIANTS} onSelect={(v) => { update("loyalty_milestone_subject", v.subject); update("loyalty_milestone_message", v.message); }} />
+              <InputField label="Objet de l'email" value={config.loyalty_milestone_subject} onChange={(v) => update("loyalty_milestone_subject", v)} />
+              <TextareaField label="Message" value={config.loyalty_milestone_message} onChange={(v) => update("loyalty_milestone_message", v)} />
+            </AutomationCard></motion.div>
+
+            {/* Reward unlocked */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
+              title="Récompense débloquée"
+              triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
+              enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
+              infoTitle="Récompense débloquée (carte complète)"
+              infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
+              onSave={handleSave}
+              previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
+              audienceType="reward_unlocked"
+              testType="reward_unlocked" shopName={shopName}
+              sentCount={stats.rewardUnlockedSentMonth}
+            >
+              <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
+              <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />
+              <TextareaField label="Message" value={config.reward_unlocked_message} onChange={(v) => update("reward_unlocked_message", v)} />
+            </AutomationCard></motion.div>
+
+            {sectionDivider("Parrainage entre clientes")}
+
             {/* Referral */}
             <motion.div variants={listItem}><div style={{ background: "#fff", border: referral.referral_enabled ? `1.5px solid ${T.accent}` : `1px solid ${T.border}`, borderRadius: 24, overflow: "hidden", boxShadow: referral.referral_enabled ? "0 0 0 4px #EEF0FF" : "0 1px 4px rgba(0,0,0,0.04)", display: "flex", flexDirection: "column" }}>
-              {/* Header */}
               <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: `1px solid #F2F2F7` }}>
                 <div style={{ width: 38, height: 38, background: referral.referral_enabled ? "#FFF0F6" : "#F2F2F7", color: referral.referral_enabled ? "#EC4899" : "#AEAEB2", borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <Share2 size={20} />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>Programme parrainage</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>Vos clientes parrainent leurs amies</span>
                     {referral.referral_enabled && <span style={{ fontSize: 9, fontWeight: 700, background: "#E8FAF0", color: "#15803D", borderRadius: 50, padding: "2px 7px" }}>Actif</span>}
                   </div>
                 </div>
@@ -1042,16 +1121,14 @@ export default function AutomationsPage() {
                   {referral.referral_enabled ? <ToggleRight size={28} color="#22C55E" /> : <ToggleLeft size={28} color="#C7C7CC" />}
                 </button>
               </div>
-              {/* Body */}
               <div style={{ display: "flex", flex: 1 }}>
-                {/* Left */}
                 <div style={{ flex: 1, padding: "16px 16px 14px", minWidth: 0, borderRight: `1px solid #F2F2F7`, display: "flex", flexDirection: "column", gap: 14 }}>
                   <div style={{ opacity: referral.referral_enabled ? 1 : 0.55, pointerEvents: referral.referral_enabled ? "auto" : "none", display: "flex", flexDirection: "column", gap: 14 }}>
-                    <InputField label="Récompense pour le parrain (votre client)"
+                    <InputField label="Récompense pour la marraine (votre cliente)"
                       value={referral.referral_referrer_reward}
                       onChange={(v) => setReferral(r => ({ ...r, referral_referrer_reward: v }))}
                       placeholder="Ex : -10% sur son prochain toilettage" />
-                    <InputField label="Récompense pour le filleul (le nouvel ami)"
+                    <InputField label="Récompense pour la nouvelle cliente"
                       value={referral.referral_referee_reward}
                       onChange={(v) => setReferral(r => ({ ...r, referral_referee_reward: v }))}
                       placeholder="Ex : 5€ offerts sur le premier toilettage" />
@@ -1066,14 +1143,13 @@ export default function AutomationsPage() {
                     </button>
                   </div>
                 </div>
-                {/* Right — how it works */}
                 <div style={{ flex: "0 0 40%", padding: "18px 20px", background: "#F8F9FA" }}>
                   <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 14 }}>Comment ça marche</p>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {[
-                      { emoji: "🔗", text: "Votre client partage son lien unique à ses amis" },
-                      { emoji: "👋", text: "Un ami s'inscrit via ce lien" },
-                      { emoji: "🎁", text: "Le parrain et le filleul reçoivent chacun leur récompense" },
+                      { emoji: "🔗", text: "Votre cliente partage son lien unique à ses amies" },
+                      { emoji: "👋", text: "Une amie prend son premier rendez-vous" },
+                      { emoji: "🎁", text: "La marraine et la nouvelle cliente reçoivent chacune leur récompense" },
                     ].map((s, i) => (
                       <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                         <span style={{ fontSize: 18, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>{s.emoji}</span>
@@ -1082,88 +1158,150 @@ export default function AutomationsPage() {
                     ))}
                   </div>
                   <div style={{ marginTop: 16, padding: "10px 12px", background: T.accentLight, borderRadius: 10, fontSize: 11, color: "#3730A3" }}>
-                    Le lien de parrainage est disponible dans chaque fiche client.
+                    Le lien de parrainage est disponible dans chaque fiche cliente.
                   </div>
                 </div>
               </div>
             </div></motion.div>
           </>
+        ) : (
+          <>
+            {/* Re-engagement */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<RefreshCw size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
+              title="Rappeler les client(e)s perdu(e)s"
+              triggerHint={`Déclenché après ${config.reengagement_days}j sans visite`}
+              enabled={config.reengagement_enabled} onToggle={(v) => update("reengagement_enabled", v)}
+              infoTitle="Rappel des client(e)s inactifs"
+              infoContent={`Déclencheur : Votre client(e) n'a pas visité depuis ${config.reengagement_days} jours.\n\nQui reçoit : Toutes vos client(e)s opt-in qui n'ont pas eu de visite récente, non désinscrits.\n\nCe qui est envoyé : Un ${config.reengagement_channel === "email" ? "email personnalisé" : "message push"} avec votre message.\n\nFréquence : Une seule fois par période d'inactivité.`}
+              onSave={handleSave}
+              previewSubject={config.reengagement_subject} previewMessage={config.reengagement_message} previewType="reengagement"
+              audienceType="reengagement" audienceDays={config.reengagement_days}
+              testType="reengagement" shopName={shopName}
+              sentCount={stats.reengagementSentMonth}
+            >
+              <ChannelPicker value={config.reengagement_channel} onChange={(v) => update("reengagement_channel", v)}
+                emailCount={stats.inactiveCount} pushCount={Math.min(stats.pushSegmentCount, stats.inactiveCount)} />
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Contacter après combien de jours d'absence ?
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={7} max={90} step={1} value={config.reengagement_days}
+                    onChange={(e) => update("reengagement_days", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#F59E0B" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+                    {config.reengagement_days}j
+                  </span>
+                </div>
+              </div>
+              {config.reengagement_channel === "email" && (
+                <>
+                  <VariantChips variants={REENGAGEMENT_VARIANTS} onSelect={(v) => { update("reengagement_subject", v.subject); update("reengagement_message", v.message); }} />
+                  <InputField label="Objet de l'email" value={config.reengagement_subject} onChange={(v) => update("reengagement_subject", v)} />
+                  <TextareaField label="Message" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} />
+                </>
+              )}
+              {config.reengagement_channel === "push" && (
+                <InputField label="Texte de la notification" value={config.reengagement_message} onChange={(v) => update("reengagement_message", v)} placeholder="Votre message push (court, 80 car. max)" />
+              )}
+            </AutomationCard></motion.div>
+
+            {/* Birthday */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Cake size={20} />} iconBg="#FFF0F6" iconColor="#EC4899"
+              title="Souhaiter les anniversaires"
+              triggerHint="Envoyé le jour J à 10h — une fois par an"
+              enabled={config.birthday_enabled} onToggle={(v) => update("birthday_enabled", v)}
+              infoTitle="Message d'anniversaire client(e)"
+              infoContent={`Déclencheur : Le jour de l'anniversaire du/de la client(e), à 10h du matin.\n\nQui reçoit : Les client(e)s dont vous avez renseigné la date de naissance.\n\nCe qui est envoyé : Un ${config.birthday_channel === "email" ? "email de vœux" : "message push"} avec votre message.\n\nFréquence : Une fois par an.`}
+              onSave={handleSave}
+              previewSubject={config.birthday_subject} previewMessage={config.birthday_message} previewType="birthday"
+              audienceType="birthday"
+              testType="birthday" shopName={shopName}
+              sentCount={stats.birthdaySentYear} sentLabel="cette année"
+            >
+              <ChannelPicker value={config.birthday_channel} onChange={(v) => update("birthday_channel", v)}
+                emailCount={stats.withBirthdateCount} pushCount={Math.min(stats.pushSegmentCount, stats.withBirthdateCount)} />
+              {config.birthday_channel === "email" && (
+                <>
+                  <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
+                  <InputField label="Objet de l'email" value={config.birthday_subject} onChange={(v) => update("birthday_subject", v)} />
+                  <TextareaField label="Message" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} />
+                </>
+              )}
+              {config.birthday_channel === "push" && (
+                <InputField label="Texte de la notification" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} placeholder="Votre message push (court, 80 car. max)" />
+              )}
+              {stats.withBirthdateCount === 0 && (
+                <div style={{ padding: "10px 12px", background: "#FFFBEB", borderRadius: 10, fontSize: 11, color: "#92610A", border: "1px solid #FDE68A" }}>
+                  Aucune date d'anniversaire renseignée. Collectez-les dans les fiches clients.
+                </div>
+              )}
+            </AutomationCard></motion.div>
+
+            {sectionDivider("Programme fidélité")}
+
+            {/* Loyalty milestone */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
+              title="Féliciter les paliers de fidélité"
+              triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
+              enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
+              infoTitle="Paliers intermédiaires de fidélité"
+              infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
+              onSave={handleSave}
+              previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
+              audienceType="loyalty_milestone"
+              testType="loyalty_milestone" shopName={shopName}
+            >
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Palier (en nombre de passages)
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={3} max={30} step={1} value={config.loyalty_milestone_visits}
+                    onChange={(e) => update("loyalty_milestone_visits", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#F59E0B" }} />
+                  <span style={{ width: 62, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
+                    {config.loyalty_milestone_visits} visit.
+                  </span>
+                </div>
+              </div>
+              <VariantChips variants={MILESTONE_VARIANTS} onSelect={(v) => { update("loyalty_milestone_subject", v.subject); update("loyalty_milestone_message", v.message); }} />
+              <InputField label="Objet de l'email" value={config.loyalty_milestone_subject} onChange={(v) => update("loyalty_milestone_subject", v)} />
+              <TextareaField label="Message" value={config.loyalty_milestone_message} onChange={(v) => update("loyalty_milestone_message", v)} />
+            </AutomationCard></motion.div>
+
+            {/* Reward unlocked */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
+              title="Récompense débloquée"
+              triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
+              enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
+              infoTitle="Récompense débloquée (carte complète)"
+              infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
+              onSave={handleSave}
+              previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
+              audienceType="reward_unlocked"
+              testType="reward_unlocked" shopName={shopName}
+              sentCount={stats.rewardUnlockedSentMonth}
+            >
+              <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
+              <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />
+              <TextareaField label="Message" value={config.reward_unlocked_message} onChange={(v) => update("reward_unlocked_message", v)} />
+            </AutomationCard></motion.div>
+          </>
         )}
-
-        {/* Fidélité section */}
-        {sectionDivider("Programme fidélité — automatisations universelles")}
-
-        {/* Loyalty milestone */}
-        <motion.div variants={listItem}><AutomationCard
-          icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
-          title="Féliciter les paliers de fidélité"
-          triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
-          enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
-          infoTitle="Paliers intermédiaires de fidélité"
-          infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
-          onSave={handleSave}
-          previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
-          audienceType="loyalty_milestone"
-          testType="loyalty_milestone" shopName={shopName}
-        >
-          <div>
-            <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
-              Palier (en nombre de passages)
-            </p>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <input type="range" min={3} max={30} step={1} value={config.loyalty_milestone_visits}
-                onChange={(e) => update("loyalty_milestone_visits", Number(e.target.value))}
-                style={{ flex: 1, accentColor: "#F59E0B" }} />
-              <span style={{ width: 62, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF9E6", color: "#92610A", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
-                {config.loyalty_milestone_visits} visit.
-              </span>
-            </div>
-          </div>
-          <VariantChips variants={MILESTONE_VARIANTS} onSelect={(v) => { update("loyalty_milestone_subject", v.subject); update("loyalty_milestone_message", v.message); }} />
-          <InputField label="Objet de l'email" value={config.loyalty_milestone_subject} onChange={(v) => update("loyalty_milestone_subject", v)} />
-          <TextareaField label="Message" value={config.loyalty_milestone_message} onChange={(v) => update("loyalty_milestone_message", v)} />
-        </AutomationCard></motion.div>
-
-        {/* Reward unlocked */}
-        <motion.div variants={listItem}><AutomationCard
-          icon={<Gift size={20} />} iconBg="#E8FAF0" iconColor="#15803D"
-          title="Récompense débloquée"
-          triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
-          enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
-          infoTitle="Récompense débloquée (carte complète)"
-          infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
-          onSave={handleSave}
-          previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
-          audienceType="reward_unlocked"
-          testType="reward_unlocked" shopName={shopName}
-          sentCount={stats.rewardUnlockedSentMonth}
-        >
-          <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
-          <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />
-          <TextareaField label="Message" value={config.reward_unlocked_message} onChange={(v) => update("reward_unlocked_message", v)} />
-        </AutomationCard></motion.div>
-
       </motion.div>
 
       {/* Footer info */}
       <div style={{ background: T.accentLight, border: "1px solid #C7CCFF", borderRadius: 16, padding: "12px 16px", display: "flex", alignItems: "flex-start", gap: 10 }}>
         <Bot size={16} color={T.accent} style={{ marginTop: 1, flexShrink: 0 }} />
         <p style={{ fontSize: 12, color: "#3730A3", lineHeight: 1.6, margin: 0 }}>
-          Les messages partent à 10h du matin. Le message "absence" n'est envoyé qu'une fois par période. Les anniversaires sont envoyés une fois par an. Les notifications push s'affichent sur les téléphones des client(e)s qui ont leur wallet ou l'appli installée.
+          Les messages partent à 10h du matin. La relance absence n'est envoyée qu'une fois par période d'inactivité. Les anniversaires sont envoyés une fois par an.
         </p>
       </div>
-
-      {shopType === "grooming" && (
-        <div style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", borderRadius: 24, padding: 24 }}>
-          <div style={{ marginBottom: 16 }}>
-            <p style={{ fontSize: 15, fontWeight: 800, color: "#1C1C1E", margin: 0 }}>Message à toute la base</p>
-            <p style={{ fontSize: 12, color: "#8E8E93", marginTop: 4, marginBottom: 0 }}>
-              Un événement, une annonce, une nouveauté — envoyez un email à tous vos clients d'un coup.
-            </p>
-          </div>
-          <BroadcastEmail />
-        </div>
-      )}
 
     </motion.div>
   );

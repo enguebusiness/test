@@ -67,13 +67,27 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     if (action === "approve") {
       if (req.customer_id) {
-        const { error: deleteError } = await admin
+        // RGPD art. 17 — pseudonymisation : on efface l'identité mais on conserve
+        // l'historique des séances et les données animal (non personnelles une fois
+        // l'identité retirée).
+        const pseudoEmail = `deleted_${req.customer_id}@noreply.invalid`;
+        const { error: pseudoError } = await admin
           .from("customers")
-          .delete()
+          .update({
+            first_name:        null,
+            last_name:         null,
+            phone:             null,
+            phone_normalized:  null,
+            email:             pseudoEmail,
+            opted_in:          false,
+            marketing_accepted: false,
+            unsubscribed_at:   new Date().toISOString(),
+            deleted_at:        new Date().toISOString(),
+          })
           .eq("id", req.customer_id)
           .eq("shop_id", shopId);
 
-        if (deleteError) throw deleteError;
+        if (pseudoError) throw pseudoError;
       }
 
       // Audit log (le trigger PostgreSQL insère aussi un log, mais on ajoute le contexte applicatif)
@@ -92,8 +106,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         ip,
       });
 
-      // ─── Alerte suppression en masse ──────────────────────────────────────
-      // Si le trigger PostgreSQL a détecté >3 suppressions en 5 min, on alerte par email
+      // ─── Alerte pseudonymisations en masse ────────────────────────────────
       hasMassDeleteAlert(shopId).then(async (alert) => {
         if (!alert) return;
         const { data: shop } = await admin
@@ -106,11 +119,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         resend.emails.send({
           from:    process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr",
           to:      shop.admin_email,
-          subject: `⚠️ [${shop.name}] Alerte : suppressions multiples détectées`,
+          subject: `⚠️ [${shop.name}] Alerte : pseudonymisations multiples détectées`,
           html: `
             <p>Bonjour,</p>
-            <p>Votre boutique <strong>${shop.name}</strong> a enregistré plusieurs suppressions
-            de clients en très peu de temps.</p>
+            <p>Votre boutique <strong>${shop.name}</strong> a enregistré plusieurs pseudonymisations
+            de comptes clients en très peu de temps.</p>
             <p>Si vous n'êtes pas à l'origine de ces actions, connectez-vous immédiatement
             à votre tableau de bord et consultez le journal d'audit.</p>
             <p style="margin-top:24px;color:#888;font-size:12px;">

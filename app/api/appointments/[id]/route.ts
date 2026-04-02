@@ -3,6 +3,7 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logAdminAction } from "@/lib/audit";
 import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail } from "@/lib/email/resend";
+import { signOptinToken } from "@/lib/utils";
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -167,14 +168,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const petName       = (data as any).pet?.name ?? null;
 
         if (customerEmail) {
-          sendSubscriptionRebookEmail({
-            to: customerEmail,
-            firstName,
-            shopName,
-            petName,
-            intervalWeeks,
-            bookingUrl,
-          }).catch(console.error);
+          signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "fallback-secret")
+            .then((tok) => sendSubscriptionRebookEmail({
+              to: customerEmail,
+              firstName,
+              shopName,
+              petName,
+              intervalWeeks,
+              bookingUrl,
+              unsubscribeUrl: `${appUrl}/unsubscribe?token=${tok}`,
+            }))
+            .catch(console.error);
         }
       } catch (e) {
         console.error("[appointments PATCH] subscription rebook error:", e);

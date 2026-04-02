@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPostSessionEmail } from "@/lib/email/resend";
+import { signOptinToken } from "@/lib/utils";
 
 /**
  * GET /api/cron/post-session-email
@@ -138,6 +139,9 @@ export async function GET(request: NextRequest) {
       }
 
       try {
+        const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+        const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
+
         // Construire le texte personnalisé pour {recommendations}
         // Croise race + pelage + description produit pour éviter le générique
         let recommendationsText = "";
@@ -171,6 +175,7 @@ export async function GET(request: NextRequest) {
           customMessage,
           referralUrl,
           referralRewardDescription: shop.referral_referrer_reward ?? null,
+          unsubscribeUrl,
         });
 
         // Marquer comme envoyé

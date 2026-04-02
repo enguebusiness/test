@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink, RefreshCcw } from "lucide-react";
+import type { ReuseData } from "./CampaignForm";
 import { motion, AnimatePresence } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
 
-interface Campaign {
+export interface Campaign {
   id: string;
   title: string;
   message: string;
@@ -43,7 +44,7 @@ function fullName(c: Recipient): string {
   return [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email;
 }
 
-export function CampaignHistory({ campaigns }: { campaigns: Campaign[] }) {
+export function CampaignHistory({ campaigns, onReuse }: { campaigns: Campaign[]; onReuse?: (data: ReuseData) => void }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [recipients, setRecipients] = useState<Record<string, { list: Recipient[]; total: number }>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
@@ -138,6 +139,16 @@ export function CampaignHistory({ campaigns }: { campaigns: Campaign[] }) {
                       style={{ background: isOpen ? T.accentLight : "#F2F2F7", color: isOpen ? T.accent : T.textTer }}>
                       {isOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                       Voir les clients
+                    </button>
+                  )}
+                  {c.status === "sent" && onReuse && (
+                    <button
+                      onClick={() => onReuse({ title: c.title, message: c.message, channel: (c.channel === "sms" ? "sms" : "email") as "email" | "sms" })}
+                      className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all"
+                      style={{ background: "#F2F2F7", color: T.textTer }}
+                    >
+                      <RefreshCcw className="h-3 w-3" />
+                      Réutiliser
                     </button>
                   )}
                 </div>

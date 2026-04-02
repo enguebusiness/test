@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPetBirthdayEmail } from "@/lib/email/resend";
+import { signOptinToken } from "@/lib/utils";
 
 /**
  * GET /api/cron/pet-birthday
@@ -87,14 +88,17 @@ export async function GET(request: NextRequest) {
       const petAge = thisYear - bdate.getFullYear();
 
       try {
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+        const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
         await sendPetBirthdayEmail({
-          to:            customer.email,
-          firstName:     customer.first_name ?? "",
-          shopName:      shop.name,
-          petName:       p.name,
+          to:             customer.email,
+          firstName:      customer.first_name ?? "",
+          shopName:       shop.name,
+          petName:        p.name,
           petAge,
-          customSubject: c.pet_birthday_subject ?? null,
-          customMessage: c.pet_birthday_message ?? null,
+          customSubject:  c.pet_birthday_subject ?? null,
+          customMessage:  c.pet_birthday_message ?? null,
+          unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
         });
 
         // Marquer l'année d'envoi

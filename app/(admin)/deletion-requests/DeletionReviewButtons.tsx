@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { Trash2, X, Mail } from "lucide-react";
+import { ShieldCheck, X, Mail } from "lucide-react";
 
 interface DeletionReviewButtonsProps {
   requestId: string;
@@ -64,10 +64,10 @@ export function DeletionReviewButtons({ requestId, customerEmail }: DeletionRevi
           onClick={() => handle("approve")}
           disabled={!!loading}
           className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-40 transition-all hover:opacity-70"
-          style={{ background: "#FFE5E5", border: "1px solid #FECACA", color: "#DC2626" }}
+          style={{ background: "#FFF3CD", border: "1px solid #FDE68A", color: "#92400E" }}
         >
-          <Trash2 className="h-3.5 w-3.5" />
-          {loading === "approve" ? "…" : "Confirmer suppression"}
+          <ShieldCheck className="h-3.5 w-3.5" />
+          {loading === "approve" ? "…" : "Pseudonymiser"}
         </button>
       </div>
       <AnimatePresence>

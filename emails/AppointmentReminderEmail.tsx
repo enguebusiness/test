@@ -8,6 +8,7 @@ interface AppointmentReminderEmailProps {
   dateLabel: string;
   timeLabel: string;
   shopAddress?: string | null;
+  unsubscribeUrl?: string | null;
 }
 
 const SERVICES: Record<string, string> = {
@@ -20,7 +21,7 @@ const SERVICES: Record<string, string> = {
 };
 
 export function AppointmentReminderEmail({
-  firstName, shopName, petName, service, dateLabel, timeLabel, shopAddress,
+  firstName, shopName, petName, service, dateLabel, timeLabel, shopAddress, unsubscribeUrl,
 }: AppointmentReminderEmailProps) {
   const serviceLabel = service ? (SERVICES[service] ?? service) : null;
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
@@ -73,9 +74,16 @@ export function AppointmentReminderEmail({
           </Section>
 
           <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>
-            <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0 }}>
+            <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
               {shopName} — rappel automatique de rendez-vous
             </Text>
+            {unsubscribeUrl && (
+              <Text style={{ fontSize: "10px", color: "#C7C7CC", margin: "8px 0 0", lineHeight: "16px" }}>
+                <a href={unsubscribeUrl} style={{ color: "#C7C7CC", textDecoration: "underline" }}>
+                  Ne plus recevoir de communications
+                </a>
+              </Text>
+            )}
           </Section>
         </Container>
       </Body>

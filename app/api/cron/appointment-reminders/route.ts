@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendAppointmentReminderEmail } from "@/lib/email/resend";
 import { sendSms } from "@/lib/sms/send";
+import { signOptinToken } from "@/lib/utils";
 
 /**
  * GET /api/cron/appointment-reminders
@@ -63,15 +64,18 @@ export async function GET(request: NextRequest) {
     try {
       // Email reminder (si non désabonné)
       if (customer?.email && !customer?.unsubscribed_at) {
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+        const optinToken = await signOptinToken(shop.id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
         await sendAppointmentReminderEmail({
-          to:          customer.email,
-          firstName:   customer.first_name ?? "",
-          shopName:    shop.name ?? "",
-          petName:     pet?.name ?? null,
-          service:     appt.service ?? null,
+          to:             customer.email,
+          firstName:      customer.first_name ?? "",
+          shopName:       shop.name ?? "",
+          petName:        pet?.name ?? null,
+          service:        appt.service ?? null,
           dateLabel,
           timeLabel,
-          shopAddress: shop.address ?? null,
+          shopAddress:    shop.address ?? null,
+          unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
         });
         sent++;
       }
