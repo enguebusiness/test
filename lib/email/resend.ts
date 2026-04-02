@@ -23,7 +23,10 @@ function getResend() {
 }
 function buildFrom(displayName: string) {
   const email = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
-  return `${displayName} <${email}>`;
+  const name = (displayName ?? "").trim();
+  if (!name) return email;
+  // Always quote the display name to handle special characters (accents, commas…)
+  return `"${name.replace(/"/g, "'")}" <${email}>`;
 }
 
 interface WelcomeEmailParams {
