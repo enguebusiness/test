@@ -14,6 +14,7 @@ import { PageWrapper } from "@/components/ui/PageWrapper";
 import { VisitTimelineClient } from "./VisitTimelineClient";
 import { PetsSection } from "./PetsSection";
 import { CustomerNotesClient } from "./CustomerNotesClient";
+import { LoyaltyPointsCard } from "./LoyaltyPointsCard";
 
 interface PageProps {
   params: Promise<{ customerId: string }>;
@@ -521,63 +522,18 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
       {/* Compteur visites / Points fidélité */}
       <div className={`grid gap-4 ${!isGrooming && topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
-        <div className={isGrooming && loyaltyRewards.length > 0 ? "rounded-3xl overflow-hidden" : "bento-card p-5"}
-          style={isGrooming && loyaltyRewards.length > 0 ? { background: "linear-gradient(145deg, #0B1120, #0F1B2E)" } : undefined}
-        >
+        <div>
           {isGrooming && loyaltyRewards.length > 0 ? (
-            <div className="p-5 space-y-4">
-              {/* Solde */}
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
-                  <span className="text-5xl font-black tabular-nums" style={{ color: "#FBBF24", letterSpacing: "-0.04em" }}>{pointsBalance}</span>
-                  <span className="ml-1.5 text-sm font-semibold" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>1€ = 1 point</p>
-                  <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>{currentVisitCount} passage{currentVisitCount > 1 ? "s" : ""}</p>
-                </div>
-              </div>
-              {/* Rewards list */}
-              <div className="space-y-2">
-                {loyaltyRewards.map((r, i) => {
-                  const unlocked = pointsBalance >= r.points_cost;
-                  const remaining = r.points_cost - pointsBalance;
-                  const pct = Math.min(100, Math.round((pointsBalance / r.points_cost) * 100));
-                  const emojiMatch = r.name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u);
-                  const emoji = emojiMatch ? emojiMatch[1] : "🎁";
-                  const label = emojiMatch ? r.name.slice(emojiMatch[0].length).trim() : r.name;
-                  const colors = ["#22C55E", "#6366F1", "#F59E0B", "#EC4899", "#0EA5E9"];
-                  const color = colors[i % colors.length];
-                  return (
-                    <div key={r.id} className="flex items-center gap-3 rounded-xl p-3"
-                      style={{ background: unlocked ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.04)", border: `1px solid ${unlocked ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.06)"}` }}>
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
-                        style={{ background: unlocked ? `${color}22` : "rgba(255,255,255,0.06)" }}>
-                        {emoji}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold truncate" style={{ color: unlocked ? "#4ADE80" : "#E2E8F0" }}>{label}</p>
-                        {!unlocked && (
-                          <div className="mt-1 h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
-                            <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="shrink-0 text-right">
-                        {unlocked ? (
-                          <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#22C55E", color: "#fff" }}>Dispo !</span>
-                        ) : (
-                          <p className="text-xs font-bold tabular-nums" style={{ color: "#A5B4FC" }}>-{remaining}</p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <LoyaltyPointsCard
+              customerId={customerId}
+              initialBalance={pointsBalance}
+              visitCount={currentVisitCount}
+              rewards={loyaltyRewards}
+            />
           ) : (
-            <VisitCountBadge count={currentVisitCount} />
+            <div className="bento-card p-5">
+              <VisitCountBadge count={currentVisitCount} />
+            </div>
           )}
         </div>
 
