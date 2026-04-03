@@ -279,6 +279,9 @@ export async function sendPostSessionEmail(params: {
   pointsBalance?: number | null;
   loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
   rebookingUrl?: string | null;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
+  headerBannerUrl?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject

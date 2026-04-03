@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       post_session_delay_hours,
       post_session_subject,
       post_session_message,
-      shops!inner(id, name, shop_type, active, slug, referral_enabled, referral_referrer_reward)
+      shops!inner(id, name, shop_type, active, slug, referral_enabled, referral_referrer_reward, email_header_bg_color, email_header_logo_url, email_header_banner_url)
     `)
     .eq("post_session_enabled", true)
     .eq("shops.shop_type", "grooming")
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
 
   for (const config of configs) {
     const c = config as any;
-    const shop = c.shops as { id: string; name: string; slug: string; referral_enabled: boolean; referral_referrer_reward: string | null };
+    const shop = c.shops as { id: string; name: string; slug: string; referral_enabled: boolean; referral_referrer_reward: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
     const delayMs = (c.post_session_delay_hours ?? 20) * 3_600_000;
 
     // RDV terminés il y a au moins delay_hours (fenêtre ±1h pour éviter les manqués)
@@ -215,6 +215,9 @@ export async function GET(request: NextRequest) {
           pointsBalance,
           loyaltyRewards,
           rebookingUrl,
+          headerBgColor:    shop.email_header_bg_color   ?? null,
+          headerLogoUrl:    shop.email_header_logo_url   ?? null,
+          headerBannerUrl:  shop.email_header_banner_url ?? null,
         });
 
         // Marquer comme envoyé
