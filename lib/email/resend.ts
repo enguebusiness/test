@@ -166,7 +166,7 @@ export async function sendAppointmentConfirmEmail(params: {
   dateLabel: string; durationLabel: string; shopAddress?: string | null;
   modificationToken?: string; shopSlug?: string;
   unsubscribeUrl?: string | null;
-  headerBgColor?: string | null; headerLogoUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null; headerBannerUrl?: string | null;
 }) {
   const html = await render(AppointmentConfirmEmail(params));
   return getResend().emails.send({
@@ -184,7 +184,7 @@ export async function sendAppointmentRescheduledEmail(params: {
   petName?: string | null; service?: string | null;
   dateLabel: string; durationLabel: string; shopAddress?: string | null;
   unsubscribeUrl?: string | null;
-  headerBgColor?: string | null; headerLogoUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null; headerBannerUrl?: string | null;
 }) {
   const html = await render(AppointmentRescheduledEmail(params));
   return getResend().emails.send({
@@ -202,7 +202,7 @@ export async function sendAppointmentReminderEmail(params: {
   petName?: string | null; service?: string | null;
   dateLabel: string; timeLabel: string; shopAddress?: string | null;
   unsubscribeUrl?: string | null;
-  headerBgColor?: string | null; headerLogoUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null; headerBannerUrl?: string | null;
 }) {
   const html = await render(AppointmentReminderEmail(params));
   return getResend().emails.send({

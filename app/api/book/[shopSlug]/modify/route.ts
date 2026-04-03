@@ -81,7 +81,7 @@ export async function PATCH(
   if (!token || !newStartsAt) return NextResponse.json({ error: "Données manquantes" }, { status: 400 });
 
   const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops").select("id, name, address, slug, email_header_bg_color, email_header_logo_url").eq("slug", shopSlug).single();
+  const { data: shop } = await admin.from("shops").select("id, name, address, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url").eq("slug", shopSlug).single();
   if (!shop) return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
 
   const shopId = (shop as any).id;
@@ -148,8 +148,9 @@ export async function PATCH(
       shopAddress:       (shop as any).address ?? null,
       modificationToken: String(token),
       shopSlug,
-      headerBgColor:     (shop as any).email_header_bg_color ?? null,
-      headerLogoUrl:     (shop as any).email_header_logo_url ?? null,
+      headerBgColor:     (shop as any).email_header_bg_color   ?? null,
+      headerLogoUrl:     (shop as any).email_header_logo_url   ?? null,
+      headerBannerUrl:   (shop as any).email_header_banner_url ?? null,
     }).catch(console.error);
   }
 

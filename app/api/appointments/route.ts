@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
   const customerEmail = (data as any)?.customer?.email;
   console.log("[appointments POST] confirm email check — customerId:", (data as any)?.customer_id, "email:", customerEmail ?? "(none)");
   if (customerEmail) {
-    const { data: shop, error: shopErr } = await admin.from("shops").select("name, address, slug, shop_type, email_header_bg_color, email_header_logo_url").eq("id", shopId).single();
+    const { data: shop, error: shopErr } = await admin.from("shops").select("name, address, slug, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url").eq("id", shopId).single();
     console.log("[appointments POST] shop for email:", JSON.stringify(shop), shopErr?.message);
     const isGrooming = (shop as any)?.shop_type === "grooming";
     let unsubscribeUrl: string | null = null;
@@ -139,8 +139,9 @@ export async function POST(request: NextRequest) {
       modificationToken: String((data as any)?.modification_token ?? ""),
       shopSlug:          (shop as any)?.slug ?? "",
       unsubscribeUrl,
-      headerBgColor:     (shop as any)?.email_header_bg_color ?? null,
-      headerLogoUrl:     (shop as any)?.email_header_logo_url ?? null,
+      headerBgColor:     (shop as any)?.email_header_bg_color   ?? null,
+      headerLogoUrl:     (shop as any)?.email_header_logo_url   ?? null,
+      headerBannerUrl:   (shop as any)?.email_header_banner_url ?? null,
     })
       .then(r => {
         if ((r as any)?.error) console.error("[appointments POST] confirm email resend error:", JSON.stringify((r as any).error));

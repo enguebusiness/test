@@ -32,7 +32,7 @@ export async function POST(
 
   const { data: shop, error: shopError } = await admin
     .from("shops")
-    .select("id, name, address, shop_type, active, slug, email_header_bg_color, email_header_logo_url")
+    .select("id, name, address, shop_type, active, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url")
     .eq("slug", shopSlug)
     .single();
 
@@ -178,8 +178,9 @@ export async function POST(
     dateLabel:      `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
     durationLabel:  fmtDuration(startsAt, endsAt),
     shopAddress:    (shop as any).address ?? null,
-    headerBgColor:  (shop as any).email_header_bg_color ?? null,
-    headerLogoUrl:  (shop as any).email_header_logo_url ?? null,
+    headerBgColor:   (shop as any).email_header_bg_color   ?? null,
+    headerLogoUrl:   (shop as any).email_header_logo_url   ?? null,
+    headerBannerUrl: (shop as any).email_header_banner_url ?? null,
   }).catch(console.error);
 
   return NextResponse.json({ appointmentId: appt.id }, { status: 201 });
