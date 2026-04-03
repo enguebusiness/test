@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, Check, AlertCircle, Search, X, User } from "lucide-react";
+import { Send, Check, AlertCircle, Search, X, User, Mail } from "lucide-react";
 
 interface Customer {
   id: string;
@@ -25,6 +25,10 @@ type Status = "idle" | "sending" | "sent" | "error";
 export function TestEmailSender() {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [overrideEmail, setOverrideEmail] = useState(() => {
+    if (typeof window !== "undefined") return localStorage.getItem("test-email-override") ?? "";
+    return "";
+  });
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Customer[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -71,6 +75,7 @@ export function TestEmailSender() {
         body: JSON.stringify({
           template: templateId,
           customerId: selectedCustomer?.id ?? undefined,
+          sendTo: overrideEmail.trim() || undefined,
         }),
       });
       if (res.ok) {
@@ -90,6 +95,35 @@ export function TestEmailSender() {
 
   return (
     <div className="space-y-3">
+      {/* Email destinataire */}
+      <div
+        className="flex items-center gap-2.5 rounded-2xl px-4 py-2.5"
+        style={{ background: "#F2F2F7" }}
+      >
+        <Mail className="h-4 w-4 shrink-0" style={{ color: "#8E8E93" }} />
+        <input
+          type="email"
+          inputMode="email"
+          value={overrideEmail}
+          onChange={e => {
+            setOverrideEmail(e.target.value);
+            localStorage.setItem("test-email-override", e.target.value);
+          }}
+          placeholder="Email destinataire (vide = votre email admin)"
+          className="flex-1 bg-transparent text-sm outline-none"
+          style={{ color: "#1C1C1E" }}
+        />
+        {overrideEmail && (
+          <button
+            onClick={() => { setOverrideEmail(""); localStorage.removeItem("test-email-override"); }}
+            className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full"
+            style={{ background: "rgba(142,142,147,0.15)" }}
+          >
+            <X className="h-3 w-3" style={{ color: "#8E8E93" }} />
+          </button>
+        )}
+      </div>
+
       {/* Customer selector */}
       <div ref={wrapperRef} className="relative">
         {selectedCustomer ? (

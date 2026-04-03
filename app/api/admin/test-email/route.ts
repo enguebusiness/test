@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   const shopId = await getShopId();
   if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const { template, customerId } = (await request.json()) as { template: string; customerId?: string };
+  const { template, customerId, sendTo } = (await request.json()) as { template: string; customerId?: string; sendTo?: string };
   if (!TEMPLATES.includes(template as TemplateName)) {
     return NextResponse.json({ error: `Template inconnu : ${template}` }, { status: 400 });
   }
@@ -289,14 +289,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const recipient = sendTo?.trim() || user.email!;
+
     await getResend().emails.send({
       from: buildFrom(shopName),
-      to: user.email!,
+      to: recipient,
       subject: `[TEST] ${subject}`,
       html,
     });
 
-    return NextResponse.json({ sent: true, to: user.email, template });
+    return NextResponse.json({ sent: true, to: recipient, template });
   } catch (e) {
     console.error("[test-email]", e);
     return NextResponse.json({ error: String(e) }, { status: 500 });
