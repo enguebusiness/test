@@ -270,6 +270,7 @@ export async function sendPostSessionEmail(params: {
   sessionPhotoUrl?: string | null;
   sessionPhotoBeforeUrl?: string | null;
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
+  soldProducts?: Array<{ name: string; photoUrl?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
   referralUrl?: string | null;
@@ -279,6 +280,7 @@ export async function sendPostSessionEmail(params: {
   pointsBalance?: number | null;
   loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
   rebookingUrl?: string | null;
+  rebookingPhone?: string | null;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
   headerBannerUrl?: string | null;
@@ -311,6 +313,7 @@ export async function sendConsumableReminderEmail(params: {
   customSubject?: string | null;
   customMessage?: string | null;
   unsubscribeUrl?: string | null;
+  rebookingPhone?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject

@@ -1,4 +1,4 @@
-import { Body, Container, Head, Html, Img, Preview, Section, Text } from "@react-email/components";
+import { Body, Container, Head, Html, Img, Link, Preview, Section, Text } from "@react-email/components";
 
 interface ConsumableReminderEmailProps {
   firstName: string;
@@ -7,6 +7,7 @@ interface ConsumableReminderEmailProps {
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null }>;
   customMessage?: string | null;
   unsubscribeUrl?: string | null;
+  rebookingPhone?: string | null;
 }
 
 export function ConsumableReminderEmail({
@@ -16,6 +17,7 @@ export function ConsumableReminderEmail({
   recommendedProducts = [],
   customMessage,
   unsubscribeUrl,
+  rebookingPhone,
 }: ConsumableReminderEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const petLabel = petName ?? "votre compagnon";
@@ -59,7 +61,7 @@ export function ConsumableReminderEmail({
           {recommendedProducts.length > 0 && (
             <Section style={{ padding: "0 40px 32px" }}>
               <Text style={{ fontSize: "13px", fontWeight: "700", color: "#8E8E93", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 14px" }}>
-                Produits recommandés lors de votre dernière visite
+                Vos produits à renouveler
               </Text>
               {recommendedProducts.map((product, i) => (
                 <div
@@ -92,6 +94,18 @@ export function ConsumableReminderEmail({
               <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: "12px 0 0" }}>
                 Retrouvez ces produits directement en boutique chez {shopName}.
               </Text>
+            </Section>
+          )}
+
+          {/* CTA — phone */}
+          {rebookingPhone && (
+            <Section style={{ padding: "0 40px 24px" }}>
+              <Link
+                href={`tel:${rebookingPhone.replace(/\s/g, "")}`}
+                style={{ display: "block", textAlign: "center", backgroundColor: "#22C55E", color: "#FFFFFF", borderRadius: "12px", padding: "14px 24px", fontSize: "15px", fontWeight: "700", textDecoration: "none" }}
+              >
+                📞 Appelez-nous — {rebookingPhone}
+              </Link>
             </Section>
           )}
 

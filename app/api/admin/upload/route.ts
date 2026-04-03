@@ -39,10 +39,10 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const ts = Date.now();
 
-    // Compression WebP — max 1200px, qualité 80
+    // Compression WebP — max 800px, qualité 72, strip EXIF
     const compressed = await sharp(buffer)
-      .resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 80 })
+      .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 72 })
       .toBuffer();
 
     const key = `products/${ts}.webp`;

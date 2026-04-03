@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   }));
 
   // Boutique info
-  const { data: shop } = await admin.from("shops").select("name, email_header_bg_color, email_header_logo_url, email_header_banner_url").eq("id", shopId).single();
+  const { data: shop } = await admin.from("shops").select("name, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone").eq("id", shopId).single();
   const shopName = (shop as any)?.name ?? "";
 
   // Clientes éligibles
@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
         recommendedProducts,
         customSubject:       customSubject?.trim() || null,
         customMessage:       customMessage?.trim() || null,
+        rebookingPhone:      (shop as any)?.rebooking_phone          ?? null,
         headerBgColor:       (shop as any)?.email_header_bg_color   ?? null,
         headerLogoUrl:       (shop as any)?.email_header_logo_url   ?? null,
         headerBannerUrl:     (shop as any)?.email_header_banner_url ?? null,

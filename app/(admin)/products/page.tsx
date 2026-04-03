@@ -18,12 +18,15 @@ interface Product {
 }
 
 const NEED_OPTIONS = [
-  { value: "noeuds",          label: "Nœuds / matages"    },
-  { value: "coussinets_secs", label: "Coussinets secs"     },
-  { value: "odeur",           label: "Mauvaise odeur"      },
-  { value: "oreilles",        label: "Oreilles encrassées" },
-  { value: "tartre",          label: "Tartre / dents"      },
-  { value: "puces_tiques",    label: "Puces / tiques"      },
+  { value: "noeuds",            label: "Nœuds / matages"     },
+  { value: "coussinets_secs",   label: "Coussinets secs"     },
+  { value: "odeur",             label: "Mauvaise odeur"      },
+  { value: "oreilles",          label: "Oreilles encrassées" },
+  { value: "taches_lacrymales", label: "Taches lacrymales"   },
+  { value: "poil_terne",        label: "Poil terne / fragile"},
+  { value: "peau_seche",        label: "Peau sèche / irritée"},
+  { value: "tartre",            label: "Tartre / dents"      },
+  { value: "puces_tiques",      label: "Puces / tiques"      },
 ];
 
 const COAT_OPTIONS = [
@@ -425,13 +428,28 @@ export default function ProductsPage() {
           <h1 className="text-xl font-black" style={{ color: "#1C1C1E" }}>Catalogue produits</h1>
           <p className="text-sm mt-0.5" style={{ color: "#8E8E93" }}>Produits suggérés lors des visites</p>
         </div>
-        <button
-          onClick={() => { setEditing(undefined); setShowModal(true); }}
-          className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-all active:scale-95"
-          style={{ background: "#5865F2", color: "#FFFFFF" }}
-        >
-          <Plus className="h-4 w-4" /> Ajouter
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleImportCatalog}
+            disabled={importState === "importing"}
+            className="flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-sm font-semibold transition-all active:scale-95 disabled:opacity-60"
+            style={{ background: "#F2F2F7", color: importState === "done" ? "#34C759" : "#5865F2" }}
+          >
+            {importState === "importing"
+              ? <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#5865F2] border-t-transparent" /> Import…</>
+              : importState === "done"
+              ? <><Check className="h-3.5 w-3.5" /> Importé</>
+              : <><Download className="h-3.5 w-3.5" /> Catalogue standard</>
+            }
+          </button>
+          <button
+            onClick={() => { setEditing(undefined); setShowModal(true); }}
+            className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-all active:scale-95"
+            style={{ background: "#5865F2", color: "#FFFFFF" }}
+          >
+            <Plus className="h-4 w-4" /> Ajouter
+          </button>
+        </div>
       </div>
 
       {loading && (

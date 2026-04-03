@@ -42,7 +42,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (sessionPhotoUrl          !== undefined) patch.session_photo_url          = sessionPhotoUrl || null;
   if (sessionPhotoBeforeUrl    !== undefined) patch.session_photo_before_url   = sessionPhotoBeforeUrl || null;
   if (recommendedProductIds    !== undefined) patch.recommended_product_ids    = recommendedProductIds ?? [];
-  if (soldProductIds           !== undefined) (patch as any).sold_product_ids  = soldProductIds ?? [];
+  if (soldProductIds           !== undefined) patch.sold_product_ids           = soldProductIds ?? [];
   if (priceCents               !== undefined) patch.price_cents                = priceCents ?? null;
   if (sessionNotes             !== undefined) patch.session_notes              = sessionNotes?.trim() || null;
 

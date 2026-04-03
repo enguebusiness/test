@@ -10,6 +10,7 @@ interface PostSessionEmailProps {
   sessionPhotoUrl?: string | null;
   sessionPhotoBeforeUrl?: string | null;
   recommendedProducts?: Array<{ name: string; photoUrl?: string | null; description?: string | null }>;
+  soldProducts?: Array<{ name: string; photoUrl?: string | null }>;
   customSubject?: string | null;
   customMessage?: string | null;
   referralUrl?: string | null;
@@ -19,6 +20,7 @@ interface PostSessionEmailProps {
   pointsBalance?: number | null;
   loyaltyRewards?: Array<{ name: string; pointsCost: number }> | null;
   rebookingUrl?: string | null;
+  rebookingPhone?: string | null;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
   headerBannerUrl?: string | null;
@@ -33,6 +35,7 @@ export function PostSessionEmail({
   sessionPhotoUrl,
   sessionPhotoBeforeUrl,
   recommendedProducts = [],
+  soldProducts = [],
   customMessage,
   referralUrl,
   referralRewardDescription,
@@ -41,6 +44,7 @@ export function PostSessionEmail({
   pointsBalance,
   loyaltyRewards,
   rebookingUrl,
+  rebookingPhone,
   headerBgColor,
   headerLogoUrl,
   headerBannerUrl,
@@ -189,7 +193,40 @@ export function PostSessionEmail({
               </Row>
             )}
 
-            {/* ── RECOMMENDED PRODUCTS ── */}
+            {/* ── SOLD PRODUCTS (confirmation) ── */}
+            {soldProducts.length > 0 && (
+              <Row>
+                <Column style={{ padding: "28px 32px 0" }}>
+                  <Text style={{ fontSize: "11px", fontWeight: "700", color: "#22C55E", textTransform: "uppercase", letterSpacing: "0.10em", margin: "0 0 12px" }}>
+                    ✓ Vos achats du jour
+                  </Text>
+                  {soldProducts.map((product, i) => (
+                    <Section key={i} style={{ backgroundColor: "#F0FDF4", borderRadius: "12px", border: "1px solid #BBF7D0", marginBottom: "8px" }}>
+                      <Row>
+                        {product.photoUrl && (
+                          <Column style={{ width: "72px", paddingLeft: "16px", verticalAlign: "middle" }}>
+                            <Img
+                              src={product.photoUrl}
+                              alt={product.name}
+                              width="48"
+                              height="48"
+                              style={{ display: "block", borderRadius: "10px", objectFit: "cover", marginTop: "12px" }}
+                            />
+                          </Column>
+                        )}
+                        <Column style={{ padding: "14px 16px", verticalAlign: "middle" }}>
+                          <Text style={{ fontSize: "14px", fontWeight: "700", color: "#1C1C1E", margin: 0, letterSpacing: "-0.01em" }}>
+                            {product.name}
+                          </Text>
+                        </Column>
+                      </Row>
+                    </Section>
+                  ))}
+                </Column>
+              </Row>
+            )}
+
+            {/* ── RECOMMENDED PRODUCTS (proposed but not sold) ── */}
             {recommendedProducts.length > 0 && (
               <Row>
                 <Column style={{ padding: "28px 32px 0" }}>
@@ -387,8 +424,8 @@ export function PostSessionEmail({
               </Row>
             )}
 
-            {/* ── REBOOKING CTA — en bas après tout le contenu ── */}
-            {rebookingUrl && (
+            {/* ── REBOOKING CTA — phone prioritaire, sinon URL ── */}
+            {(rebookingPhone || rebookingUrl) && (
               <Row>
                 <Column style={{ padding: "28px 32px 0" }}>
                   <Section style={{ backgroundColor: accent, borderRadius: "16px" }}>
@@ -398,13 +435,15 @@ export function PostSessionEmail({
                           Reprendre un rendez-vous
                         </Text>
                         <Text style={{ fontSize: "13px", color: "rgba(255,255,255,0.55)", margin: "0 0 18px" }}>
-                          La prochaine séance de {petLabel} se réserve en 1 clic
+                          {rebookingPhone
+                            ? `Appelez-nous pour réserver la prochaine séance de ${petLabel}`
+                            : `La prochaine séance de ${petLabel} se réserve en 1 clic`}
                         </Text>
                         <Link
-                          href={rebookingUrl}
+                          href={rebookingPhone ? `tel:${rebookingPhone.replace(/\s/g, "")}` : rebookingUrl!}
                           style={{ display: "inline-block", backgroundColor: "rgba(255,255,255,0.15)", color: "#FFFFFF", borderRadius: "10px", padding: "13px 32px", fontSize: "14px", fontWeight: "700", textDecoration: "none", border: "1px solid rgba(255,255,255,0.25)" }}
                         >
-                          Réserver →
+                          {rebookingPhone ? `📞 ${rebookingPhone}` : "Réserver →"}
                         </Link>
                       </Column>
                     </Row>

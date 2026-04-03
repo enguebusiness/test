@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest) {
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl } = body as {
+    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl, rebookingPhone } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
@@ -35,6 +35,7 @@ export async function PATCH(request: NextRequest) {
       emailHeaderBgColor?: string | null;
       emailHeaderLogoUrl?: string | null;
       emailHeaderBannerUrl?: string | null;
+      rebookingPhone?: string | null;
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,6 +102,7 @@ export async function PATCH(request: NextRequest) {
     if (emailHeaderBgColor   !== undefined) updates.email_header_bg_color   = emailHeaderBgColor?.trim()   || null;
     if (emailHeaderLogoUrl   !== undefined) updates.email_header_logo_url   = emailHeaderLogoUrl?.trim()   || null;
     if (emailHeaderBannerUrl !== undefined) updates.email_header_banner_url = emailHeaderBannerUrl?.trim() || null;
+    if (rebookingPhone      !== undefined) updates.rebooking_phone        = rebookingPhone?.trim()      || null;
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });

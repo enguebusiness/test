@@ -334,11 +334,11 @@ function SessionRecapDrawer({
     stopCamera(); setUploading(true);
     canvas.toBlob(async (blob) => {
       if (!blob) { setUploading(false); return; }
-      const fd = new FormData(); fd.append("file", blob, "photo.jpg");
+      const fd = new FormData(); fd.append("file", blob, "photo.webp");
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       if (res.ok) { const { url } = await res.json(); setPhotoUrl(url); }
       setUploading(false);
-    }, "image/jpeg", 0.92);
+    }, "image/webp", 0.80);
   };
 
   const handlePhotoClick = () => {
@@ -668,11 +668,11 @@ function DetailPanel({
     stopBeforeCam(); setPhotoUploading(true);
     canvas.toBlob(async (blob) => {
       if (!blob) { setPhotoUploading(false); return; }
-      const fd = new FormData(); fd.append("file", blob, "avant.jpg");
+      const fd = new FormData(); fd.append("file", blob, "avant.webp");
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       if (res.ok) { const { url } = await res.json(); await onPhotoBefore(url); }
       setPhotoUploading(false);
-    }, "image/jpeg", 0.92);
+    }, "image/webp", 0.80);
   };
 
   const handleBeforeClick = () => {

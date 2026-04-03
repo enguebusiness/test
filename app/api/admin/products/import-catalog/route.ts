@@ -13,20 +13,24 @@ export async function POST() {
 
   const admin = getSupabaseAdminClient();
 
-  // Refuse d'importer si des produits existent déjà pour éviter les doublons
-  const { count } = await admin
+  // Récupérer les noms des produits existants pour éviter les doublons
+  const { data: existing } = await admin
     .from("shop_products")
-    .select("id", { count: "exact", head: true })
+    .select("name")
     .eq("shop_id", shopId);
 
-  if (count && count > 0) {
-    return NextResponse.json(
-      { error: "Des produits existent déjà pour cette boutique." },
-      { status: 409 }
-    );
+  const existingNames = new Set((existing ?? []).map((p: any) => p.name.toLowerCase().trim()));
+
+  // Filtrer les produits du catalogue qui n'existent pas encore
+  const newProducts = STANDARD_CATALOG.filter(
+    (p) => !existingNames.has(p.name.toLowerCase().trim())
+  );
+
+  if (newProducts.length === 0) {
+    return NextResponse.json({ imported: 0, message: "Tous les produits du catalogue existent déjà." });
   }
 
-  const rows = STANDARD_CATALOG.map((p) => ({
+  const rows = newProducts.map((p) => ({
     shop_id:       shopId,
     name:          p.name,
     description:   p.description,

@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
       consumable_delay_days,
       consumable_subject,
       consumable_message,
-      shops!inner(id, name, shop_type, active)
+      shops!inner(id, name, shop_type, active, rebooking_phone)
     `)
     .eq("consumable_enabled", true)
     .eq("shops.shop_type", "grooming")
@@ -42,20 +42,20 @@ export async function GET(request: NextRequest) {
 
   for (const config of configs) {
     const c = config as any;
-    const shop = c.shops as { id: string; name: string };
+    const shop = c.shops as { id: string; name: string; rebooking_phone: string | null };
     const delayMs = (c.consumable_delay_days ?? 45) * 86_400_000;
 
     // Fenêtre ±1 jour autour du délai cible
     const minCompletedAt = new Date(now - delayMs - 86_400_000).toISOString();
     const maxCompletedAt = new Date(now - delayMs + 86_400_000).toISOString();
 
-    const { data: appointments } = await admin
+    const { data: appointments } = await (admin as any)
       .from("appointments")
       .select(`
         id,
         customer_id,
         pet_id,
-        recommended_product_ids,
+        sold_product_ids,
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
         pet:pets(id, name)
       `)
@@ -63,15 +63,15 @@ export async function GET(request: NextRequest) {
       .eq("status", "completed")
       .is("consumable_email_sent_at", null)
       .not("completed_at", "is", null)
-      .not("recommended_product_ids", "is", null)
+      .not("sold_product_ids", "eq", "{}")
       .gte("completed_at", minCompletedAt)
       .lte("completed_at", maxCompletedAt);
 
     if (!appointments?.length) continue;
 
     for (const appt of appointments) {
-      const productIds: string[] = (appt as any).recommended_product_ids ?? [];
-      // Pas de produits recommandés → skip
+      const productIds: string[] = (appt as any).sold_product_ids ?? [];
+      // Pas de produits vendus → skip (on ne relance que pour les achats)
       if (productIds.length === 0) continue;
 
       const customer = (appt as any).customer as {
@@ -108,6 +108,7 @@ export async function GET(request: NextRequest) {
           customSubject:       c.consumable_subject ?? null,
           customMessage:       c.consumable_message ?? null,
           unsubscribeUrl:      `${appUrl}/unsubscribe?token=${optinToken}`,
+          rebookingPhone:      shop.rebooking_phone ?? null,
         });
 
         await admin

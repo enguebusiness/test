@@ -10,6 +10,7 @@ import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/Wal
 import { SmsOptinCard } from "./SmsOptinCard";
 import { SmsStatsCard } from "./SmsStatsCard";
 import { EmailTemplateSettings } from "./EmailTemplateSettings";
+import { RebookingPhoneInput } from "./RebookingPhoneInput";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -52,7 +53,7 @@ export default async function SettingsPage() {
   const admin = getSupabaseAdminClient();
   const [sellersRes, shopRes, deletionRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
-    admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name, email_header_bg_color, email_header_logo_url, email_header_banner_url").eq("id", shopId).single(),
+    admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone").eq("id", shopId).single(),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending"),
   ]);
 
@@ -65,6 +66,7 @@ export default async function SettingsPage() {
     wallet_logo_url?: string | null; wallet_strip_url?: string | null; wallet_logo_text?: string | null;
     wallet_tagline?: string | null; wallet_program_name?: string | null;
     email_header_bg_color?: string | null; email_header_logo_url?: string | null; email_header_banner_url?: string | null;
+    rebooking_phone?: string | null;
   } | null;
 
   const walletDesign = {
@@ -146,7 +148,16 @@ export default async function SettingsPage() {
 
       {isGrooming && (
         <>
-          <SectionCard number="2" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
+          <SectionCard number="2" title="Téléphone de contact" description="Le numéro affiché dans les emails pour reprendre rendez-vous (CTA « Appeler »).">
+            <RebookingPhoneInput initial={shopData?.rebooking_phone ?? ""} />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
+      {isGrooming && (
+        <>
+          <SectionCard number="3" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
             <div className="space-y-3">
               <SmsStatsCard />
               <SmsOptinCard />
@@ -156,7 +167,7 @@ export default async function SettingsPage() {
         </>
       )}
 
-      <SectionCard number={isGrooming ? "3" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number={isGrooming ? "4" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
@@ -171,7 +182,7 @@ export default async function SettingsPage() {
       {isGrooming && (
         <>
           <div style={{ borderTop: "1px solid #E5E5EA" }} />
-          <SectionCard id="rgpd" number="4" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+          <SectionCard id="rgpd" number="5" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
             <div className="space-y-3">
               <a
                 href="/admin/deletion-requests"

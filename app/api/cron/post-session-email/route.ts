@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       post_session_delay_hours,
       post_session_subject,
       post_session_message,
-      shops!inner(id, name, shop_type, active, slug, referral_enabled, referral_referrer_reward, email_header_bg_color, email_header_logo_url, email_header_banner_url)
+      shops!inner(id, name, shop_type, active, slug, referral_enabled, referral_referrer_reward, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone)
     `)
     .eq("post_session_enabled", true)
     .eq("shops.shop_type", "grooming")
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
 
   for (const config of configs) {
     const c = config as any;
-    const shop = c.shops as { id: string; name: string; slug: string; referral_enabled: boolean; referral_referrer_reward: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
+    const shop = c.shops as { id: string; name: string; slug: string; referral_enabled: boolean; referral_referrer_reward: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null; rebooking_phone: string | null };
     const delayMs = (c.post_session_delay_hours ?? 20) * 3_600_000;
 
     // RDV terminés il y a au moins delay_hours (fenêtre ±1h pour éviter les manqués)
@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
         session_photo_url,
         session_photo_before_url,
         recommended_product_ids,
+        sold_product_ids,
         customer:customers(id, first_name, email, opted_in, unsubscribed_at),
         pet:pets(id, name, breed, coat_type)
       `)
@@ -82,22 +83,37 @@ export async function GET(request: NextRequest) {
       // Ne pas envoyer si le client s'est désabonné ou n'a pas opté
       if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
 
-      // Résoudre les produits recommandés — manuels d'abord, sinon auto par pelage
-      const productIds: string[] = (appt as any).recommended_product_ids ?? [];
+      // Résoudre les produits : séparer vendus vs recommandés (proposés mais non achetés)
+      const allRecommendedIds: string[] = (appt as any).recommended_product_ids ?? [];
+      const soldIds: string[] = (appt as any).sold_product_ids ?? [];
+      const soldSet = new Set(soldIds);
+
+      // IDs proposés-seulement = recommended - sold
+      const proposedOnlyIds = allRecommendedIds.filter(id => !soldSet.has(id));
+
+      let soldProducts: Array<{ name: string; photoUrl?: string | null }> = [];
       let recommendedProducts: Array<{ name: string; photoUrl?: string | null; description?: string | null }> = [];
 
-      if (productIds.length > 0) {
+      // Fetch tous les produits d'un coup
+      const allIds = [...new Set([...allRecommendedIds, ...soldIds])];
+      if (allIds.length > 0) {
         const { data: products } = await admin
           .from("shop_products")
           .select("id, name, photo_url, description")
           .eq("shop_id", c.shop_id)
-          .in("id", productIds);
+          .in("id", allIds);
 
-        recommendedProducts = (products ?? []).map((p: any) => ({
-          name: p.name,
-          photoUrl: p.photo_url ?? null,
-          description: p.description ?? null,
-        }));
+        const prodMap = new Map((products ?? []).map((p: any) => [p.id, p]));
+
+        soldProducts = soldIds
+          .map(id => prodMap.get(id))
+          .filter(Boolean)
+          .map((p: any) => ({ name: p.name, photoUrl: p.photo_url ?? null }));
+
+        recommendedProducts = proposedOnlyIds
+          .map(id => prodMap.get(id))
+          .filter(Boolean)
+          .map((p: any) => ({ name: p.name, photoUrl: p.photo_url ?? null, description: p.description ?? null }));
       } else if (pet?.coat_type) {
         // Auto-suggestion : produits compatibles avec le pelage du chien
         const { data: autoProducts } = await (admin as any)
@@ -206,6 +222,7 @@ export async function GET(request: NextRequest) {
           sessionPhotoUrl:           (appt as any).session_photo_url ?? null,
           sessionPhotoBeforeUrl:     (appt as any).session_photo_before_url ?? null,
           recommendedProducts,
+          soldProducts,
           customSubject:             c.post_session_subject ?? null,
           customMessage,
           referralUrl,
@@ -215,6 +232,7 @@ export async function GET(request: NextRequest) {
           pointsBalance,
           loyaltyRewards,
           rebookingUrl,
+          rebookingPhone:   shop.rebooking_phone         ?? null,
           headerBgColor:    shop.email_header_bg_color   ?? null,
           headerLogoUrl:    shop.email_header_logo_url   ?? null,
           headerBannerUrl:  shop.email_header_banner_url ?? null,
