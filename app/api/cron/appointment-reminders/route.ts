@@ -3,6 +3,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendAppointmentReminderEmail } from "@/lib/email/resend";
 import { sendSms } from "@/lib/sms/send";
 import { signOptinToken } from "@/lib/utils";
+import { parisYMD, parisMidnight, PARIS_TZ } from "@/lib/paris-date";
 
 /**
  * GET /api/cron/appointment-reminders
@@ -17,12 +18,16 @@ export async function GET(request: NextRequest) {
 
   const admin = getSupabaseAdminClient();
 
-  // Fenêtre : demain 00:00 → demain 23:59
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  const tomorrowEnd = new Date(tomorrow);
-  tomorrowEnd.setHours(23, 59, 59, 999);
+  // Fenêtre : demain 00:00 → demain 23:59 (heure de Paris, DST-aware)
+  const todayParis = parisYMD();
+  // "Demain" = today + 1 day (use noon UTC to avoid DST edge cases)
+  const tomorrowNoon = new Date(Date.UTC(todayParis.year, todayParis.month - 1, todayParis.day + 1, 12));
+  const tmr = parisYMD(tomorrowNoon);
+  const tomorrowStart = parisMidnight(tmr.year, tmr.month, tmr.day);
+  // Day after tomorrow's midnight − 1ms = tomorrow 23:59:59.999 Paris time
+  const datNoon = new Date(Date.UTC(tmr.year, tmr.month - 1, tmr.day + 1, 12));
+  const dat = parisYMD(datNoon);
+  const tomorrowEnd = new Date(parisMidnight(dat.year, dat.month, dat.day).getTime() - 1);
 
   // Récupérer tous les RDV de demain (scheduled ou confirmed) pour les boutiques grooming
   const { data: appointments } = await admin
@@ -34,7 +39,7 @@ export async function GET(request: NextRequest) {
       shop:shops(id, name, address, shop_type)
     `)
     .in("status", ["scheduled", "confirmed"])
-    .gte("starts_at", tomorrow.toISOString())
+    .gte("starts_at", tomorrowStart.toISOString())
     .lte("starts_at", tomorrowEnd.toISOString());
 
   if (!appointments?.length) {
@@ -55,10 +60,10 @@ export async function GET(request: NextRequest) {
 
     const pet = (appt as any).pet;
     const dateLabel = new Date(appt.starts_at).toLocaleDateString("fr-FR", {
-      weekday: "long", day: "numeric", month: "long",
+      weekday: "long", day: "numeric", month: "long", timeZone: PARIS_TZ,
     });
     const timeLabel = new Date(appt.starts_at).toLocaleTimeString("fr-FR", {
-      hour: "2-digit", minute: "2-digit",
+      hour: "2-digit", minute: "2-digit", timeZone: PARIS_TZ,
     });
 
     try {

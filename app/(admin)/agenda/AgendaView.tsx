@@ -126,9 +126,15 @@ function minutesToTime(totalMin: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+function parisHMin(iso: string): number {
+  const d = new Date(iso);
+  const s = d.toLocaleTimeString("en-US", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hour12: false });
+  const [h, m] = s.split(":").map(Number);
+  return h * 60 + m;
+}
+
 function apptTopPx(appt: Appointment): number {
-  const d = new Date(appt.starts_at);
-  const min = d.getHours() * 60 + d.getMinutes();
+  const min = parisHMin(appt.starts_at);
   return Math.max(0, (min - GRID_START * 60) * (HOUR_PX / 60));
 }
 
@@ -255,8 +261,8 @@ export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?
     const top      = apptTopPx(appt);
     const height   = apptHeightPx(appt);
     const service  = SERVICES.find(s => s.value === appt.service)?.label;
-    const startStr = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    const endStr   = new Date(appt.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const startStr = new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+    const endStr   = new Date(appt.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
     return (
       <motion.div
@@ -587,9 +593,7 @@ function AppointmentModal({
 
   const toDateStr = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const defaultStartMin = prefillStartMin ?? (appt
-    ? new Date(appt.starts_at).getHours() * 60 + new Date(appt.starts_at).getMinutes()
-    : 9 * 60);
+  const defaultStartMin = prefillStartMin ?? (appt ? parisHMin(appt.starts_at) : 9 * 60);
   const defaultDur = appt
     ? Math.round((new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime()) / 60000)
     : 60;

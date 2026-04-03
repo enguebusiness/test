@@ -104,7 +104,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 }
 function fmtDuration(a: string, b: string) {
   const min = Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);

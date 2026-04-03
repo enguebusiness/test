@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendMonthlyReport } from "@/lib/email/resend";
+import { parisYMD, parisMidnight, PARIS_TZ } from "@/lib/paris-date";
 
 /**
  * GET /api/cron/monthly-report
@@ -15,13 +16,17 @@ export async function GET(request: NextRequest) {
 
   const admin = getSupabaseAdminClient();
 
-  // Mois dernier
-  const now         = new Date();
-  const lastMonth   = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthLabel  = lastMonth.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-  const startIso    = lastMonth.toISOString();
-  const endIso      = lastMonthEnd.toISOString();
+  // Mois dernier (heure de Paris, DST-aware)
+  const { year, month } = parisYMD();
+  // Dernier mois : on prend le 1er du mois précédent à minuit Paris
+  // Date.UTC avec month-2 (month est 1-indexé) gère le débordement vers décembre de l'année précédente
+  const lmNoon   = new Date(Date.UTC(year, month - 2, 1, 12));
+  const { year: lmY, month: lmM } = parisYMD(lmNoon);
+  const startIso = parisMidnight(lmY, lmM, 1).toISOString();
+  const endIso   = parisMidnight(year, month, 1).toISOString();
+  const monthLabel = new Date(startIso).toLocaleDateString("fr-FR", {
+    month: "long", year: "numeric", timeZone: PARIS_TZ,
+  });
 
   // Toutes les boutiques actives
   const { data: shops } = await admin

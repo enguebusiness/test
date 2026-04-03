@@ -2,8 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logAdminAction } from "@/lib/audit";
-import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail } from "@/lib/email/resend";
+import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail, sendAppointmentConfirmEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
+
+const TZ = "Europe/Paris";
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TZ });
+}
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+}
+function fmtDuration(s: string, e: string) {
+  const min = Math.round((new Date(e).getTime() - new Date(s).getTime()) / 60000);
+  const h = Math.floor(min / 60); const m = min % 60;
+  return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`) : `${m} min`;
+}
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -51,6 +64,46 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // ─── Email de confirmation si la date/heure du RDV a changé ──────────────
+  if (startsAt !== undefined && data) {
+    const customerEmail = (data as any).customer?.email;
+    if (customerEmail) {
+      (async () => {
+        try {
+          const { data: shop } = await admin
+            .from("shops")
+            .select("name, address, slug, shop_type")
+            .eq("id", shopId)
+            .single();
+          const isGrooming = (shop as any)?.shop_type === "grooming";
+          let unsubscribeUrl: string | null = null;
+          if (isGrooming) {
+            const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+            const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "fallback-secret");
+            unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
+          }
+          const effectiveEndsAt = (data as any).ends_at ?? endsAt;
+          const r = await sendAppointmentConfirmEmail({
+            to:                customerEmail,
+            firstName:         (data as any).customer?.first_name ?? "",
+            shopName:          (shop as any)?.name ?? "",
+            petName:           (data as any).pet?.name ?? null,
+            service:           (data as any).service ?? null,
+            dateLabel:         `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
+            durationLabel:     fmtDuration(startsAt, effectiveEndsAt),
+            shopAddress:       (shop as any)?.address ?? null,
+            modificationToken: String((data as any).modification_token ?? ""),
+            shopSlug:          (shop as any)?.slug ?? "",
+            unsubscribeUrl,
+          });
+          if ((r as any)?.error) console.error("[appointments PATCH] confirm email error:", JSON.stringify((r as any).error));
+        } catch (e) {
+          console.error("[appointments PATCH] confirm email exception:", e);
+        }
+      })();
+    }
+  }
 
   // RDV marqué comme terminé → créer une visite automatiquement
   if ((status === "completed" || status === "done") && data && !data.visit_id) {

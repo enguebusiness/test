@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPetBirthdayEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
+import { parisYMD } from "@/lib/paris-date";
 
 /**
  * GET /api/cron/pet-birthday
@@ -22,11 +23,9 @@ export async function GET(request: NextRequest) {
   let totalSent = 0;
   const errors: string[] = [];
 
-  const now = new Date();
-  const todayMonth = now.getMonth() + 1; // 1–12
-  const todayDay   = now.getDate();      // 1–31
-  const thisYear   = now.getFullYear();
-  const maxAge     = 11; // au-delà, on n'envoie pas (risque que l'animal soit décédé)
+  // Utilise l'heure de Paris (DST-aware) pour le jour/mois/année courants
+  const { year: thisYear, month: todayMonth, day: todayDay } = parisYMD();
+  const maxAge = 11; // au-delà, on n'envoie pas (risque que l'animal soit décédé)
 
   // Récupérer toutes les boutiques grooming actives avec birthday activé
   const { data: configs } = await admin

@@ -4,10 +4,10 @@ import { sendAppointmentConfirmEmail } from "@/lib/email/resend";
 import { sendNewBookingEmail } from "@/lib/email/resend";
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
 }
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 }
 function fmtDuration(s: string, e: string) {
   const min = Math.round((new Date(e).getTime() - new Date(s).getTime()) / 60000);

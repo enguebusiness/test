@@ -39,6 +39,7 @@ export function VoucherEmail({
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Europe/Paris",
   }).format(new Date(expiresAt));
 
   const brandColor = headerBgColor || "#1a1a2e";
