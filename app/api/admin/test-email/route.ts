@@ -298,7 +298,7 @@ export async function POST(request: NextRequest) {
       html,
     });
 
-    return NextResponse.json({ sent: true, to: recipient, template });
+    return NextResponse.json({ sent: true, to: recipient, template, debug: { shopName, branding } });
   } catch (e) {
     console.error("[test-email]", e);
     return NextResponse.json({ error: String(e) }, { status: 500 });

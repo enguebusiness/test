@@ -24,6 +24,7 @@ type Status = "idle" | "sending" | "sent" | "error";
 
 export function TestEmailSender() {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
+  const [debugInfo, setDebugInfo] = useState<string | null>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [overrideEmail, setOverrideEmail] = useState(() => {
     if (typeof window !== "undefined") return localStorage.getItem("test-email-override") ?? "";
@@ -78,8 +79,10 @@ export function TestEmailSender() {
           sendTo: overrideEmail.trim() || undefined,
         }),
       });
+      const data = await res.json();
       if (res.ok) {
         setStatuses(prev => ({ ...prev, [templateId]: "sent" }));
+        if (data.debug) setDebugInfo(JSON.stringify(data.debug, null, 2));
         setTimeout(() => setStatuses(prev => ({ ...prev, [templateId]: "idle" })), 3000);
       } else {
         setStatuses(prev => ({ ...prev, [templateId]: "error" }));
@@ -234,6 +237,11 @@ export function TestEmailSender() {
       <p className="text-[11px] pt-1" style={{ color: "#AEAEB2" }}>
         Les emails sont envoyés à votre adresse admin — jamais au client sélectionné.
       </p>
+      {debugInfo && (
+        <pre className="mt-2 rounded-xl p-3 text-[10px] overflow-x-auto" style={{ background: "#F2F2F7", color: "#48484A" }}>
+          {debugInfo}
+        </pre>
+      )}
     </div>
   );
 }
