@@ -1,16 +1,18 @@
-import { Body, Container, Head, Html, Preview, Section, Text } from "@react-email/components";
+import { Body, Container, Head, Html, Img, Preview, Section, Text } from "@react-email/components";
 
 interface AppointmentConfirmEmailProps {
   firstName: string;
   shopName: string;
   petName?: string | null;
   service?: string | null;
-  dateLabel: string;   // "Mardi 3 juin à 14h00"
-  durationLabel: string; // "1h00"
+  dateLabel: string;
+  durationLabel: string;
   shopAddress?: string | null;
   modificationToken?: string;
   shopSlug?: string;
-  unsubscribeUrl?: string | null; // lien de désinscription pour grooming
+  unsubscribeUrl?: string | null;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 const SERVICES: Record<string, string> = {
@@ -24,7 +26,7 @@ const SERVICES: Record<string, string> = {
 
 export function AppointmentConfirmEmail({
   firstName, shopName, petName, service, dateLabel, durationLabel, shopAddress,
-  modificationToken, shopSlug, unsubscribeUrl,
+  modificationToken, shopSlug, unsubscribeUrl, headerBgColor, headerLogoUrl,
 }: AppointmentConfirmEmailProps) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
   const modifyUrl = (modificationToken && shopSlug)
@@ -32,6 +34,7 @@ export function AppointmentConfirmEmail({
     : null;
   const serviceLabel = service ? (SERVICES[service] ?? service) : null;
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
+  const headerBg = headerBgColor || "#5865F2";
 
   return (
     <Html>
@@ -40,13 +43,24 @@ export function AppointmentConfirmEmail({
       <Body style={{ background: "#F8F9FA", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", margin: 0, padding: "40px 20px" }}>
         <Container style={{ maxWidth: "560px", margin: "0 auto", background: "#FFFFFF", borderRadius: "24px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
-          <Section style={{ background: "#5865F2", padding: "28px 40px" }}>
-            <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
+          <Section style={{ background: headerBg, padding: headerLogoUrl ? "24px 40px 20px" : "28px 40px", textAlign: "center" as const }}>
+            {headerLogoUrl && (
+              <Img
+                src={headerLogoUrl}
+                alt={shopName}
+                width="180"
+                height="60"
+                style={{ display: "block", margin: "0 auto 14px", maxHeight: "60px", maxWidth: "180px", objectFit: "contain" }}
+              />
+            )}
+            <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em", textAlign: "left" as const }}>
               ✅ Rendez-vous confirmé
             </Text>
-            <Text style={{ color: "rgba(255,255,255,0.65)", fontSize: "14px", margin: 0 }}>
-              {shopName}
-            </Text>
+            {!headerLogoUrl && (
+              <Text style={{ color: "rgba(255,255,255,0.65)", fontSize: "14px", margin: 0, textAlign: "left" as const }}>
+                {shopName}
+              </Text>
+            )}
           </Section>
 
           <Section style={{ padding: "36px 40px" }}>
@@ -54,7 +68,6 @@ export function AppointmentConfirmEmail({
               {greeting}
             </Text>
 
-            {/* Récapitulatif */}
             <div style={{ background: "#F8F9FA", borderRadius: "16px", padding: "20px 24px", marginBottom: "24px" }}>
               <Text style={{ fontSize: "13px", fontWeight: "700", color: "#AEAEB2", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 12px" }}>
                 Votre rendez-vous
@@ -83,7 +96,7 @@ export function AppointmentConfirmEmail({
                   style={{
                     display: "inline-block",
                     background: "#F2F2F7",
-                    color: "#5865F2",
+                    color: headerBg,
                     fontSize: "14px",
                     fontWeight: "600",
                     textDecoration: "none",

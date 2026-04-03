@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { logAdminAction } from "@/lib/audit";
-import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail, sendAppointmentConfirmEmail } from "@/lib/email/resend";
+import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail, sendAppointmentRescheduledEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 
 const TZ = "Europe/Paris";
@@ -73,7 +73,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         try {
           const { data: shop } = await admin
             .from("shops")
-            .select("name, address, slug, shop_type")
+            .select("name, address, slug, shop_type, email_header_bg_color, email_header_logo_url")
             .eq("id", shopId)
             .single();
           const isGrooming = (shop as any)?.shop_type === "grooming";
@@ -84,18 +84,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
           }
           const effectiveEndsAt = (data as any).ends_at ?? endsAt;
-          const r = await sendAppointmentConfirmEmail({
-            to:                customerEmail,
-            firstName:         (data as any).customer?.first_name ?? "",
-            shopName:          (shop as any)?.name ?? "",
-            petName:           (data as any).pet?.name ?? null,
-            service:           (data as any).service ?? null,
-            dateLabel:         `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
-            durationLabel:     fmtDuration(startsAt, effectiveEndsAt),
-            shopAddress:       (shop as any)?.address ?? null,
-            modificationToken: String((data as any).modification_token ?? ""),
-            shopSlug:          (shop as any)?.slug ?? "",
+          const r = await sendAppointmentRescheduledEmail({
+            to:            customerEmail,
+            firstName:     (data as any).customer?.first_name ?? "",
+            shopName:      (shop as any)?.name ?? "",
+            petName:       (data as any).pet?.name ?? null,
+            service:       (data as any).service ?? null,
+            dateLabel:     `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
+            durationLabel: fmtDuration(startsAt, effectiveEndsAt),
+            shopAddress:   (shop as any)?.address ?? null,
             unsubscribeUrl,
+            headerBgColor: (shop as any)?.email_header_bg_color ?? null,
+            headerLogoUrl: (shop as any)?.email_header_logo_url ?? null,
           });
           if ((r as any)?.error) console.error("[appointments PATCH] confirm email error:", JSON.stringify((r as any).error));
         } catch (e) {

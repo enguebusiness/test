@@ -1,4 +1,4 @@
-import { Body, Container, Head, Html, Preview, Section, Text } from "@react-email/components";
+import { Body, Container, Head, Html, Img, Preview, Section, Text } from "@react-email/components";
 
 interface AppointmentReminderEmailProps {
   firstName: string;
@@ -9,6 +9,8 @@ interface AppointmentReminderEmailProps {
   timeLabel: string;
   shopAddress?: string | null;
   unsubscribeUrl?: string | null;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
 }
 
 const SERVICES: Record<string, string> = {
@@ -22,9 +24,11 @@ const SERVICES: Record<string, string> = {
 
 export function AppointmentReminderEmail({
   firstName, shopName, petName, service, dateLabel, timeLabel, shopAddress, unsubscribeUrl,
+  headerBgColor, headerLogoUrl,
 }: AppointmentReminderEmailProps) {
   const serviceLabel = service ? (SERVICES[service] ?? service) : null;
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
+  const headerBg = headerBgColor || "#FF9500";
 
   return (
     <Html>
@@ -33,13 +37,24 @@ export function AppointmentReminderEmail({
       <Body style={{ background: "#F8F9FA", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", margin: 0, padding: "40px 20px" }}>
         <Container style={{ maxWidth: "560px", margin: "0 auto", background: "#FFFFFF", borderRadius: "24px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
-          <Section style={{ background: "#FF9500", padding: "28px 40px" }}>
-            <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
+          <Section style={{ background: headerBg, padding: headerLogoUrl ? "24px 40px 20px" : "28px 40px", textAlign: "center" as const }}>
+            {headerLogoUrl && (
+              <Img
+                src={headerLogoUrl}
+                alt={shopName}
+                width="180"
+                height="60"
+                style={{ display: "block", margin: "0 auto 14px", maxHeight: "60px", maxWidth: "180px", objectFit: "contain" }}
+              />
+            )}
+            <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em", textAlign: "left" as const }}>
               🔔 Rappel rendez-vous
             </Text>
-            <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: "14px", margin: 0 }}>
-              {shopName}
-            </Text>
+            {!headerLogoUrl && (
+              <Text style={{ color: "rgba(255,255,255,0.75)", fontSize: "14px", margin: 0, textAlign: "left" as const }}>
+                {shopName}
+              </Text>
+            )}
           </Section>
 
           <Section style={{ padding: "36px 40px" }}>

@@ -9,6 +9,7 @@ import { StripeSettings } from "./StripeSettings";
 import { AppleWalletPreview, GoogleWalletPreview } from "@/components/wallet/WalletCardPreview";
 import { SmsOptinCard } from "./SmsOptinCard";
 import { SmsStatsCard } from "./SmsStatsCard";
+import { EmailTemplateSettings } from "./EmailTemplateSettings";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -51,7 +52,7 @@ export default async function SettingsPage() {
   const admin = getSupabaseAdminClient();
   const [sellersRes, shopRes, deletionRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
-    admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name").eq("id", shopId).single(),
+    admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name, email_header_bg_color, email_header_logo_url").eq("id", shopId).single(),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending"),
   ]);
 
@@ -63,6 +64,7 @@ export default async function SettingsPage() {
     wallet_bg_color?: string | null; wallet_fg_color?: string | null; wallet_label_color?: string | null;
     wallet_logo_url?: string | null; wallet_strip_url?: string | null; wallet_logo_text?: string | null;
     wallet_tagline?: string | null; wallet_program_name?: string | null;
+    email_header_bg_color?: string | null; email_header_logo_url?: string | null;
   } | null;
 
   const walletDesign = {
@@ -121,6 +123,21 @@ export default async function SettingsPage() {
         <>
           <SectionCard number="3" title="Paiement en ligne (Stripe)" description="Configurez vos clés Stripe et activez le paiement à la réservation pour chaque prestation.">
             <StripeSettings />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
+      {isGrooming && (
+        <>
+          <SectionCard number="1" title="Emails — Apparence" description="Personnalisez la bannière de vos emails de rendez-vous avec votre couleur et votre logo.">
+            <EmailTemplateSettings
+              shopName={shopData?.name ?? ""}
+              initial={{
+                headerBgColor: shopData?.email_header_bg_color ?? null,
+                headerLogoUrl: shopData?.email_header_logo_url ?? null,
+              }}
+            />
           </SectionCard>
           <div style={{ borderTop: "1px solid #E5E5EA" }} />
         </>

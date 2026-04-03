@@ -5,6 +5,7 @@ import { VoucherEmail } from "@/emails/VoucherEmail";
 import { MonthlyReportEmail } from "@/emails/MonthlyReportEmail";
 import { ShopInvitationEmail } from "@/emails/ShopInvitationEmail";
 import { AppointmentConfirmEmail } from "@/emails/AppointmentConfirmEmail";
+import { AppointmentRescheduledEmail } from "@/emails/AppointmentRescheduledEmail";
 import { AppointmentReminderEmail } from "@/emails/AppointmentReminderEmail";
 import { GroomingReengagementEmail } from "@/emails/GroomingReengagementEmail";
 import { NewBookingEmail } from "@/emails/NewBookingEmail";
@@ -165,12 +166,31 @@ export async function sendAppointmentConfirmEmail(params: {
   dateLabel: string; durationLabel: string; shopAddress?: string | null;
   modificationToken?: string; shopSlug?: string;
   unsubscribeUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null;
 }) {
   const html = await render(AppointmentConfirmEmail(params));
   return getResend().emails.send({
     from: buildFrom(params.shopName),
     to: params.to,
     subject: `✅ RDV confirmé — ${params.dateLabel} chez ${params.shopName}`,
+    html,
+  });
+}
+
+// ─── Grooming: RDV déplacé (notification de modification) ───────────────────
+
+export async function sendAppointmentRescheduledEmail(params: {
+  to: string; firstName: string; shopName: string;
+  petName?: string | null; service?: string | null;
+  dateLabel: string; durationLabel: string; shopAddress?: string | null;
+  unsubscribeUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null;
+}) {
+  const html = await render(AppointmentRescheduledEmail(params));
+  return getResend().emails.send({
+    from: buildFrom(params.shopName),
+    to: params.to,
+    subject: `📅 RDV déplacé — ${params.dateLabel} chez ${params.shopName}`,
     html,
   });
 }
@@ -182,6 +202,7 @@ export async function sendAppointmentReminderEmail(params: {
   petName?: string | null; service?: string | null;
   dateLabel: string; timeLabel: string; shopAddress?: string | null;
   unsubscribeUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null;
 }) {
   const html = await render(AppointmentReminderEmail(params));
   return getResend().emails.send({
