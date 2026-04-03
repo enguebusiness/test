@@ -1,4 +1,5 @@
 import { Body, Column, Container, Head, Html, Img, Preview, Row, Section, Text } from "@react-email/components";
+import { absoluteUrl } from "./utils";
 
 interface PetBirthdayEmailProps {
   firstName: string;
@@ -28,6 +29,8 @@ export function PetBirthdayEmail({
 }: PetBirthdayEmailProps) {
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const accent = headerBgColor || "#EC4899";
+  const banner = absoluteUrl(headerBannerUrl);
+  const logo   = absoluteUrl(headerLogoUrl);
 
   const bodyText = customMessage
     ? customMessage
@@ -49,11 +52,11 @@ export function PetBirthdayEmail({
           <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "20px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
             {/* ── HEADER avec branding ── */}
-            {headerBannerUrl ? (
+            {banner ? (
               <>
                 <Row style={{ margin: 0 }}>
                   <Column style={{ padding: 0, lineHeight: 0 }}>
-                    <Img src={headerBannerUrl} alt={shopName} width="600" style={{ display: "block", width: "100%", height: "auto" }} />
+                    <Img src={banner!} alt={shopName} width="600" style={{ display: "block", width: "100%", height: "auto" }} />
                   </Column>
                 </Row>
                 <Row style={{ backgroundColor: accent }}>
@@ -66,9 +69,9 @@ export function PetBirthdayEmail({
               </>
             ) : (
               <Row style={{ backgroundColor: accent }}>
-                <Column style={{ padding: headerLogoUrl ? "24px 32px 20px" : "28px 40px" }}>
-                  {headerLogoUrl && (
-                    <Img src={headerLogoUrl} alt={shopName} width="160" style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }} />
+                <Column style={{ padding: logo ? "24px 32px 20px" : "28px 40px" }}>
+                  {logo && (
+                    <Img src={logo} alt={shopName} width="160" style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }} />
                   )}
                   <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
                     🎂 Joyeux anniversaire {petName} !

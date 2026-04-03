@@ -2,6 +2,7 @@ import {
   Body, Column, Container, Head, Html,
   Img, Link, Preview, Row, Section, Text,
 } from "@react-email/components";
+import { absoluteUrl } from "./utils";
 
 interface PostSessionEmailProps {
   firstName: string;
@@ -53,8 +54,12 @@ export function PostSessionEmail({
   const accent    = headerBgColor || "#14532d";
   const balance   = typeof pointsBalance === "number" ? pointsBalance : 0;
   const rewards   = loyaltyRewards ?? [];
-  const hasBefore = !!sessionPhotoBeforeUrl;
-  const hasAfter  = !!sessionPhotoUrl;
+  const banner    = absoluteUrl(headerBannerUrl);
+  const logo      = absoluteUrl(headerLogoUrl);
+  const photoAfter  = absoluteUrl(sessionPhotoUrl);
+  const photoBefore = absoluteUrl(sessionPhotoBeforeUrl);
+  const hasBefore = !!photoBefore;
+  const hasAfter  = !!photoAfter;
   const hasBoth   = hasBefore && hasAfter;
 
   const bodyText = customMessage
@@ -78,12 +83,12 @@ export function PostSessionEmail({
           <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "20px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
             {/* ── HEADER ── */}
-            {headerBannerUrl ? (
+            {banner ? (
               <>
                 <Row style={{ margin: 0 }}>
                   <Column style={{ padding: 0, lineHeight: 0 }}>
                     <Img
-                      src={headerBannerUrl}
+                      src={banner!}
                       alt={shopName}
                       width="600"
                       style={{ display: "block", width: "100%", height: "auto" }}
@@ -100,10 +105,10 @@ export function PostSessionEmail({
               </>
             ) : (
               <Row style={{ backgroundColor: accent }}>
-                <Column style={{ padding: headerLogoUrl ? "24px 32px 20px" : "28px 32px" }}>
-                  {headerLogoUrl && (
+                <Column style={{ padding: logo ? "24px 32px 20px" : "28px 32px" }}>
+                  {logo && (
                     <Img
-                      src={headerLogoUrl}
+                      src={logo}
                       alt={shopName}
                       width="160"
                       style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }}
@@ -147,7 +152,7 @@ export function PostSessionEmail({
                       <Row>
                         <Column style={{ paddingRight: "6px", width: "50%" }}>
                           <Img
-                            src={sessionPhotoBeforeUrl!}
+                            src={photoBefore!}
                             alt={`${petLabel} avant`}
                             width="268"
                             style={{ display: "block", width: "100%", borderRadius: "12px", objectFit: "cover" }}
@@ -158,7 +163,7 @@ export function PostSessionEmail({
                         </Column>
                         <Column style={{ paddingLeft: "6px", width: "50%" }}>
                           <Img
-                            src={sessionPhotoUrl!}
+                            src={photoAfter!}
                             alt={`${petLabel} après`}
                             width="268"
                             style={{ display: "block", width: "100%", borderRadius: "12px", objectFit: "cover" }}
@@ -171,7 +176,7 @@ export function PostSessionEmail({
                     </Section>
                   ) : hasAfter ? (
                     <Img
-                      src={sessionPhotoUrl!}
+                      src={photoAfter!}
                       alt={`${petLabel}`}
                       width="536"
                       style={{ display: "block", width: "100%", borderRadius: "14px", objectFit: "cover" }}
@@ -179,7 +184,7 @@ export function PostSessionEmail({
                   ) : (
                     <>
                       <Img
-                        src={sessionPhotoBeforeUrl!}
+                        src={photoBefore!}
                         alt={`${petLabel}`}
                         width="536"
                         style={{ display: "block", width: "100%", borderRadius: "14px", objectFit: "cover" }}
@@ -203,10 +208,10 @@ export function PostSessionEmail({
                   {soldProducts.map((product, i) => (
                     <Section key={i} style={{ backgroundColor: "#F0FDF4", borderRadius: "12px", border: "1px solid #BBF7D0", marginBottom: "8px" }}>
                       <Row>
-                        {product.photoUrl && (
+                        {absoluteUrl(product.photoUrl) && (
                           <Column style={{ width: "72px", paddingLeft: "16px", verticalAlign: "middle" }}>
                             <Img
-                              src={product.photoUrl}
+                              src={absoluteUrl(product.photoUrl)!}
                               alt={product.name}
                               width="48"
                               height="48"
@@ -236,10 +241,10 @@ export function PostSessionEmail({
                   {recommendedProducts.map((product, i) => (
                     <Section key={i} style={{ backgroundColor: "#F8F9FA", borderRadius: "12px", border: "1px solid #E5E5EA", marginBottom: "8px" }}>
                       <Row>
-                        {product.photoUrl && (
+                        {absoluteUrl(product.photoUrl) && (
                           <Column style={{ width: "72px", paddingLeft: "16px", verticalAlign: "top" }}>
                             <Img
-                              src={product.photoUrl}
+                              src={absoluteUrl(product.photoUrl)!}
                               alt={product.name}
                               width="56"
                               height="56"

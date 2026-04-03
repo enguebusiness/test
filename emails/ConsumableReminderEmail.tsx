@@ -1,4 +1,5 @@
 import { Body, Column, Container, Head, Html, Img, Link, Preview, Row, Section, Text } from "@react-email/components";
+import { absoluteUrl } from "./utils";
 
 interface ConsumableReminderEmailProps {
   firstName: string;
@@ -30,6 +31,8 @@ export function ConsumableReminderEmail({
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const petLabel = petName ?? "votre compagnon";
   const accent = headerBgColor || "#22C55E";
+  const banner = absoluteUrl(headerBannerUrl);
+  const logo   = absoluteUrl(headerLogoUrl);
 
   const bodyText = customMessage
     ? customMessage
@@ -51,11 +54,11 @@ export function ConsumableReminderEmail({
           <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "20px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
             {/* ── HEADER avec branding ── */}
-            {headerBannerUrl ? (
+            {banner ? (
               <>
                 <Row style={{ margin: 0 }}>
                   <Column style={{ padding: 0, lineHeight: 0 }}>
-                    <Img src={headerBannerUrl} alt={shopName} width="600" style={{ display: "block", width: "100%", height: "auto" }} />
+                    <Img src={banner!} alt={shopName} width="600" style={{ display: "block", width: "100%", height: "auto" }} />
                   </Column>
                 </Row>
                 <Row style={{ backgroundColor: accent }}>
@@ -68,9 +71,9 @@ export function ConsumableReminderEmail({
               </>
             ) : (
               <Row style={{ backgroundColor: accent }}>
-                <Column style={{ padding: headerLogoUrl ? "24px 32px 20px" : "28px 40px" }}>
-                  {headerLogoUrl && (
-                    <Img src={headerLogoUrl} alt={shopName} width="160" style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }} />
+                <Column style={{ padding: logo ? "24px 32px 20px" : "28px 40px" }}>
+                  {logo && (
+                    <Img src={logo} alt={shopName} width="160" style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }} />
                   )}
                   <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
                     🛍 Un petit rappel pour {petLabel}
@@ -101,9 +104,9 @@ export function ConsumableReminderEmail({
                 {recommendedProducts.map((product, i) => (
                   <Section key={i} style={{ backgroundColor: "#F9F9FB", borderRadius: "12px", border: "1px solid #E5E5EA", marginBottom: "8px" }}>
                     <Row>
-                      {product.photoUrl && (
+                      {absoluteUrl(product.photoUrl) && (
                         <Column style={{ width: "56px", paddingLeft: "12px", verticalAlign: "middle" }}>
-                          <Img src={product.photoUrl} alt={product.name} width="40" height="40" style={{ display: "block", borderRadius: "8px", objectFit: "cover" }} />
+                          <Img src={absoluteUrl(product.photoUrl)!} alt={product.name} width="40" height="40" style={{ display: "block", borderRadius: "8px", objectFit: "cover" }} />
                         </Column>
                       )}
                       <Column style={{ padding: "12px 16px", verticalAlign: "middle" }}>

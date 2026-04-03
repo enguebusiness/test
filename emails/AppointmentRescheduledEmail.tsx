@@ -2,6 +2,7 @@ import {
   Body, Column, Container, Head, Html,
   Img, Preview, Row, Section, Text,
 } from "@react-email/components";
+import { absoluteUrl } from "./utils";
 
 interface AppointmentRescheduledEmailProps {
   firstName: string;
@@ -35,6 +36,8 @@ export function AppointmentRescheduledEmail({
   const serviceLabel = service ? (SERVICES[service] ?? service) : null;
   const greeting     = firstName ? `Bonjour ${firstName},` : "Bonjour,";
   const accent       = headerBgColor || "#FF9500";
+  const banner       = absoluteUrl(headerBannerUrl);
+  const logo         = absoluteUrl(headerLogoUrl);
   const petLine      = serviceLabel && petName ? `${serviceLabel} pour ${petName}`
                      : serviceLabel            ? serviceLabel
                      : petName                 ? `Pour ${petName}`
@@ -55,12 +58,12 @@ export function AppointmentRescheduledEmail({
           <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "20px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
             {/* ── Header ── */}
-            {headerBannerUrl ? (
+            {banner ? (
               <>
                 <Row style={{ margin: 0 }}>
                   <Column style={{ padding: 0, lineHeight: 0 }}>
                     <Img
-                      src={headerBannerUrl}
+                      src={banner!}
                       alt={shopName}
                       width="600"
                       style={{ display: "block", width: "100%", height: "auto", borderRadius: 0 }}
@@ -77,10 +80,10 @@ export function AppointmentRescheduledEmail({
               </>
             ) : (
               <Row style={{ backgroundColor: accent }}>
-                <Column style={{ padding: headerLogoUrl ? "24px 32px 20px" : "28px 32px" }}>
-                  {headerLogoUrl && (
+                <Column style={{ padding: logo ? "24px 32px 20px" : "28px 32px" }}>
+                  {logo && (
                     <Img
-                      src={headerLogoUrl}
+                      src={logo}
                       alt={shopName}
                       width="160"
                       style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }}
@@ -89,7 +92,7 @@ export function AppointmentRescheduledEmail({
                   <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 3px", letterSpacing: "-0.02em" }}>
                     📅 Rendez-vous déplacé
                   </Text>
-                  {!headerLogoUrl && (
+                  {!logo && (
                     <Text style={{ color: "rgba(255,255,255,0.70)", fontSize: "13px", margin: 0 }}>
                       {shopName}
                     </Text>

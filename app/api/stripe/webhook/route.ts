@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     if (customerEmail) {
       const { data: shopRow } = await (getSupabaseAdminClient())
         .from("shops")
-        .select("name, address")
+        .select("name, address, email_header_bg_color, email_header_logo_url, email_header_banner_url")
         .eq("id", meta.shopId)
         .single();
 
@@ -109,6 +109,9 @@ export async function POST(request: NextRequest) {
         shopAddress:   (shopRow as any)?.address ?? null,
         modificationToken: meta.modificationToken || undefined,
         shopSlug:      meta.shopSlug || undefined,
+        headerBgColor:   (shopRow as any)?.email_header_bg_color   ?? null,
+        headerLogoUrl:   (shopRow as any)?.email_header_logo_url   ?? null,
+        headerBannerUrl: (shopRow as any)?.email_header_banner_url ?? null,
       }).catch(console.error);
     }
   }

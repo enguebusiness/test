@@ -1,4 +1,5 @@
 import { Body, Column, Container, Head, Html, Img, Link, Preview, Row, Section, Text } from "@react-email/components";
+import { absoluteUrl } from "./utils";
 
 interface GroomingReengagementEmailProps {
   firstName: string;
@@ -23,6 +24,8 @@ export function GroomingReengagementEmail({
   const subjectPet = petName ?? "votre compagnon";
   const daysLabel = daysSinceLast >= 45 ? "plus de 6 semaines" : "environ un mois";
   const accent = headerBgColor || "#22C55E";
+  const banner = absoluteUrl(headerBannerUrl);
+  const logo   = absoluteUrl(headerLogoUrl);
 
   return (
     <Html lang="fr" dir="ltr">
@@ -36,11 +39,11 @@ export function GroomingReengagementEmail({
           <Section style={{ backgroundColor: "#FFFFFF", borderRadius: "20px", border: "1px solid #E5E5EA", overflow: "hidden" }}>
 
             {/* ── HEADER avec branding ── */}
-            {headerBannerUrl ? (
+            {banner ? (
               <>
                 <Row style={{ margin: 0 }}>
                   <Column style={{ padding: 0, lineHeight: 0 }}>
-                    <Img src={headerBannerUrl} alt={shopName} width="600" style={{ display: "block", width: "100%", height: "auto" }} />
+                    <Img src={banner!} alt={shopName} width="600" style={{ display: "block", width: "100%", height: "auto" }} />
                   </Column>
                 </Row>
                 <Row style={{ backgroundColor: accent }}>
@@ -53,9 +56,9 @@ export function GroomingReengagementEmail({
               </>
             ) : (
               <Row style={{ backgroundColor: accent }}>
-                <Column style={{ padding: headerLogoUrl ? "24px 32px 20px" : "28px 40px" }}>
-                  {headerLogoUrl && (
-                    <Img src={headerLogoUrl} alt={shopName} width="160" style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }} />
+                <Column style={{ padding: logo ? "24px 32px 20px" : "28px 40px" }}>
+                  {logo && (
+                    <Img src={logo} alt={shopName} width="160" style={{ display: "block", maxHeight: "48px", objectFit: "contain", marginBottom: "14px" }} />
                   )}
                   <Text style={{ color: "#FFFFFF", fontSize: "22px", fontWeight: "800", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
                     🐾 Il est temps de revenir !
