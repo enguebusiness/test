@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
   const admin = getSupabaseAdminClient();
 
   // ── Shop branding ──────────────────────────────────────────────────────
-  const { data: shop } = await admin
+  const { data: shop, error: shopError } = await admin
     .from("shops")
     .select("name, address, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, referral_enabled, referral_referrer_reward")
     .eq("id", shopId)
@@ -298,7 +298,7 @@ export async function POST(request: NextRequest) {
       html,
     });
 
-    return NextResponse.json({ sent: true, to: recipient, template, debug: { shopName, branding } });
+    return NextResponse.json({ sent: true, to: recipient, template, debug: { shopId, shopName, branding, shopError: shopError?.message ?? null } });
   } catch (e) {
     console.error("[test-email]", e);
     return NextResponse.json({ error: String(e) }, { status: 500 });
