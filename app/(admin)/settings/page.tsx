@@ -11,6 +11,7 @@ import { SmsOptinCard } from "./SmsOptinCard";
 import { SmsStatsCard } from "./SmsStatsCard";
 import { EmailTemplateSettings } from "./EmailTemplateSettings";
 import { RebookingPhoneInput } from "./RebookingPhoneInput";
+import { TestEmailSender } from "./TestEmailSender";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -157,7 +158,16 @@ export default async function SettingsPage() {
 
       {isGrooming && (
         <>
-          <SectionCard number="3" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
+          <SectionCard number="3" title="Tester les emails" description="Envoyez-vous chaque template pour vérifier le rendu dans votre boîte de réception.">
+            <TestEmailSender />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
+      {isGrooming && (
+        <>
+          <SectionCard number="4" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
             <div className="space-y-3">
               <SmsStatsCard />
               <SmsOptinCard />
@@ -167,7 +177,7 @@ export default async function SettingsPage() {
         </>
       )}
 
-      <SectionCard number={isGrooming ? "4" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number={isGrooming ? "5" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
@@ -182,7 +192,7 @@ export default async function SettingsPage() {
       {isGrooming && (
         <>
           <div style={{ borderTop: "1px solid #E5E5EA" }} />
-          <SectionCard id="rgpd" number="5" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+          <SectionCard id="rgpd" number="6" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
             <div className="space-y-3">
               <a
                 href="/admin/deletion-requests"
