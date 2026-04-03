@@ -114,7 +114,7 @@ export function AppointmentConfirmEmail({
             {/* ── Body ── */}
             <Row>
               <Column style={{ padding: "32px 32px 0" }}>
-                <Text style={{ fontSize: "19px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 20px", letterSpacing: "-0.01em" }}>
+                <Text style={{ fontSize: "17px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 16px" }}>
                   {greeting}
                 </Text>
               </Column>
@@ -126,10 +126,10 @@ export function AppointmentConfirmEmail({
                 <Section style={{ backgroundColor: "#F8F9FA", borderRadius: "14px", border: "1px solid #E5E5EA" }}>
                   <Row>
                     <Column style={{ padding: "20px 24px" }}>
-                      <Text style={{ fontSize: "11px", fontWeight: "700", color: "#AEAEB2", textTransform: "uppercase", letterSpacing: "0.10em", margin: "0 0 10px" }}>
+                      <Text style={{ fontSize: "12px", fontWeight: "600", color: "#8E8E93", margin: "0 0 8px" }}>
                         Votre rendez-vous
                       </Text>
-                      <Text style={{ fontSize: "21px", fontWeight: "800", color: "#1C1C1E", margin: "0 0 10px", letterSpacing: "-0.02em" }}>
+                      <Text style={{ fontSize: "20px", fontWeight: "800", color: "#1C1C1E", margin: "0 0 8px", letterSpacing: "-0.02em" }}>
                         {dateLabel}
                       </Text>
                       {petLine && (

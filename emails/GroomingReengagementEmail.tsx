@@ -70,39 +70,28 @@ export function GroomingReengagementEmail({
               </Row>
             )}
 
-            <Section style={{ padding: "36px 40px" }}>
-              <Text style={{ fontSize: "20px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 16px", letterSpacing: "-0.01em" }}>
+            <Section style={{ padding: "28px 32px" }}>
+              <Text style={{ fontSize: "17px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 10px" }}>
                 {greeting}
               </Text>
-              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 8px" }}>
+              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 6px" }}>
                 Cela fait {daysLabel} que {petName ? <strong>{petName}</strong> : "votre compagnon"} n'est pas passé(e) chez nous.
               </Text>
-              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 32px" }}>
-                Un toilettage régulier maintient le poil en bonne santé et rend les séances plus agréables pour {subjectPet}. On vous accueille avec plaisir !
+              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 24px" }}>
+                Un toilettage régulier garde le poil en bonne santé. On vous accueille avec plaisir !
               </Text>
 
-              {rebookingPhone ? (
+              {(rebookingPhone || bookingUrl) && (
                 <Link
-                  href={`tel:${rebookingPhone.replace(/\s/g, "")}`}
-                  style={{ display: "inline-block", backgroundColor: accent, color: "#FFFFFF", padding: "16px 36px", borderRadius: "14px", fontWeight: "800", fontSize: "16px", textDecoration: "none" }}
+                  href={rebookingPhone ? `tel:${rebookingPhone.replace(/\s/g, "")}` : bookingUrl!}
+                  style={{ display: "block", textAlign: "center", backgroundColor: accent, color: "#FFFFFF", padding: "15px 24px", borderRadius: "12px", fontWeight: "700", fontSize: "15px", textDecoration: "none" }}
                 >
-                  📞 Appelez-nous — {rebookingPhone}
+                  {rebookingPhone ? `📞 Reprendre RDV — ${rebookingPhone}` : "📅 Prendre rendez-vous"}
                 </Link>
-              ) : bookingUrl ? (
-                <Link
-                  href={bookingUrl}
-                  style={{ display: "inline-block", backgroundColor: accent, color: "#FFFFFF", padding: "16px 36px", borderRadius: "14px", fontWeight: "800", fontSize: "16px", textDecoration: "none" }}
-                >
-                  🗓 Prendre rendez-vous
-                </Link>
-              ) : (
-                <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: 0 }}>
-                  Contactez-nous pour fixer un rendez-vous au plus vite.
-                </Text>
               )}
             </Section>
 
-            <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>
+            <Section style={{ padding: "16px 32px 22px", borderTop: "1px solid #F2F2F7" }}>
               <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
                 Vous recevez cet email car vous êtes client(e) de {shopName}.
               </Text>

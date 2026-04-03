@@ -1,4 +1,4 @@
-import { Body, Column, Container, Head, Html, Img, Preview, Row, Section, Text } from "@react-email/components";
+import { Body, Column, Container, Head, Html, Img, Link, Preview, Row, Section, Text } from "@react-email/components";
 import { absoluteUrl } from "./utils";
 
 interface PetBirthdayEmailProps {
@@ -8,6 +8,7 @@ interface PetBirthdayEmailProps {
   petAge?: number | null;
   customSubject?: string | null;
   customMessage?: string | null;
+  rebookingPhone?: string | null;
   unsubscribeUrl?: string | null;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
@@ -22,6 +23,7 @@ export function PetBirthdayEmail({
   petName,
   petAge,
   customMessage,
+  rebookingPhone,
   unsubscribeUrl,
   headerBgColor,
   headerLogoUrl,
@@ -83,16 +85,24 @@ export function PetBirthdayEmail({
               </Row>
             )}
 
-            <Section style={{ padding: "36px 40px 32px" }}>
-              <Text style={{ fontSize: "20px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 16px", letterSpacing: "-0.01em" }}>
+            <Section style={{ padding: "28px 32px" }}>
+              <Text style={{ fontSize: "17px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 10px" }}>
                 {greeting}
               </Text>
-              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "26px", margin: 0 }}>
+              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 24px" }}>
                 {bodyText}
               </Text>
+              {rebookingPhone && (
+                <Link
+                  href={`tel:${rebookingPhone.replace(/\s/g, "")}`}
+                  style={{ display: "block", textAlign: "center", backgroundColor: accent, color: "#FFFFFF", padding: "15px 24px", borderRadius: "12px", fontWeight: "700", fontSize: "15px", textDecoration: "none" }}
+                >
+                  📞 Réserver une séance cadeau
+                </Link>
+              )}
             </Section>
 
-            <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>
+            <Section style={{ padding: "16px 32px 22px", borderTop: "1px solid #F2F2F7" }}>
               <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
                 Vous recevez cet email car vous êtes client(e) de {shopName}.
               </Text>

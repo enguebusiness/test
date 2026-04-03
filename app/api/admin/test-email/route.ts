@@ -227,7 +227,7 @@ export async function POST(request: NextRequest) {
       subject = `⏰ Rappel RDV demain — ${petName} chez ${shopName}`;
       html = await render(AppointmentReminderEmail({
         firstName, shopName, petName, service, dateLabel, timeLabel,
-        shopAddress, unsubscribeUrl, ...branding,
+        shopAddress, rebookingPhone: phone, unsubscribeUrl, ...branding,
       }));
       break;
 
@@ -274,7 +274,7 @@ export async function POST(request: NextRequest) {
     case "pet-birthday":
       subject = `🎂 Joyeux anniversaire ${petName} !`;
       html = await render(PetBirthdayEmail({
-        firstName, shopName, petName, petAge, unsubscribeUrl, ...branding,
+        firstName, shopName, petName, petAge, rebookingPhone: phone, unsubscribeUrl, ...branding,
       }));
       break;
 

@@ -86,20 +86,32 @@ export function ConsumableReminderEmail({
             )}
 
             {/* Body */}
-            <Section style={{ padding: "36px 40px 24px" }}>
-              <Text style={{ fontSize: "20px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 16px", letterSpacing: "-0.01em" }}>
+            <Section style={{ padding: "28px 32px 20px" }}>
+              <Text style={{ fontSize: "17px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 10px" }}>
                 {greeting}
               </Text>
-              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: "0 0 24px" }}>
+              <Text style={{ fontSize: "15px", color: "#48484A", lineHeight: "24px", margin: 0 }}>
                 {bodyText}
               </Text>
             </Section>
 
+            {/* CTA phone — avant les produits */}
+            {rebookingPhone && (
+              <Section style={{ padding: "0 32px 20px" }}>
+                <Link
+                  href={`tel:${rebookingPhone.replace(/\s/g, "")}`}
+                  style={{ display: "block", textAlign: "center", backgroundColor: accent, color: "#FFFFFF", borderRadius: "12px", padding: "14px 24px", fontSize: "15px", fontWeight: "700", textDecoration: "none" }}
+                >
+                  📞 Passer en boutique — {rebookingPhone}
+                </Link>
+              </Section>
+            )}
+
             {/* Produits */}
             {recommendedProducts.length > 0 && (
-              <Section style={{ padding: "0 40px 32px" }}>
-                <Text style={{ fontSize: "13px", fontWeight: "700", color: "#8E8E93", textTransform: "uppercase", letterSpacing: "0.08em", margin: "0 0 14px" }}>
-                  Vos produits à renouveler
+              <Section style={{ padding: "0 32px 28px" }}>
+                <Text style={{ fontSize: "13px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 10px" }}>
+                  Vos produits
                 </Text>
                 {recommendedProducts.map((product, i) => (
                   <Section key={i} style={{ backgroundColor: "#F9F9FB", borderRadius: "12px", border: "1px solid #E5E5EA", marginBottom: "8px" }}>
@@ -117,26 +129,14 @@ export function ConsumableReminderEmail({
                     </Row>
                   </Section>
                 ))}
-                <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: "12px 0 0" }}>
-                  Retrouvez ces produits directement en boutique chez {shopName}.
+                <Text style={{ fontSize: "12px", color: "#AEAEB2", margin: "8px 0 0" }}>
+                  Disponibles en boutique chez {shopName}.
                 </Text>
               </Section>
             )}
 
-            {/* CTA phone */}
-            {rebookingPhone && (
-              <Section style={{ padding: "0 40px 24px" }}>
-                <Link
-                  href={`tel:${rebookingPhone.replace(/\s/g, "")}`}
-                  style={{ display: "block", textAlign: "center", backgroundColor: accent, color: "#FFFFFF", borderRadius: "12px", padding: "14px 24px", fontSize: "15px", fontWeight: "700", textDecoration: "none" }}
-                >
-                  📞 Appelez-nous — {rebookingPhone}
-                </Link>
-              </Section>
-            )}
-
             {/* Footer */}
-            <Section style={{ padding: "20px 40px", borderTop: "1px solid #F2F2F7" }}>
+            <Section style={{ padding: "16px 32px 22px", borderTop: "1px solid #F2F2F7" }}>
               <Text style={{ fontSize: "11px", color: "#AEAEB2", margin: 0, lineHeight: "18px" }}>
                 Vous recevez cet email car vous êtes client(e) de {shopName}.
               </Text>

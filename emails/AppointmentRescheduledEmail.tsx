@@ -104,11 +104,11 @@ export function AppointmentRescheduledEmail({
             {/* ── Body ── */}
             <Row>
               <Column style={{ padding: "32px 32px 0" }}>
-                <Text style={{ fontSize: "19px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 8px", letterSpacing: "-0.01em" }}>
+                <Text style={{ fontSize: "17px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 8px" }}>
                   {greeting}
                 </Text>
-                <Text style={{ fontSize: "14px", color: "#48484A", lineHeight: "22px", margin: "0 0 20px" }}>
-                  Votre rendez-vous{shopName ? ` chez ${shopName}` : ""} a été déplacé à une nouvelle date.
+                <Text style={{ fontSize: "14px", color: "#48484A", lineHeight: "22px", margin: "0 0 16px" }}>
+                  Votre rendez-vous{shopName ? ` chez ${shopName}` : ""} a été déplacé.
                 </Text>
               </Column>
             </Row>
@@ -119,10 +119,10 @@ export function AppointmentRescheduledEmail({
                 <Section style={{ backgroundColor: "#FFFBF5", borderRadius: "14px", border: "1px solid #FDE68A" }}>
                   <Row>
                     <Column style={{ padding: "20px 24px" }}>
-                      <Text style={{ fontSize: "11px", fontWeight: "700", color: "#B45309", textTransform: "uppercase", letterSpacing: "0.10em", margin: "0 0 10px" }}>
+                      <Text style={{ fontSize: "12px", fontWeight: "600", color: "#B45309", margin: "0 0 8px" }}>
                         Nouveau créneau
                       </Text>
-                      <Text style={{ fontSize: "21px", fontWeight: "800", color: "#1C1C1E", margin: "0 0 10px", letterSpacing: "-0.02em" }}>
+                      <Text style={{ fontSize: "20px", fontWeight: "800", color: "#1C1C1E", margin: "0 0 8px", letterSpacing: "-0.02em" }}>
                         {dateLabel}
                       </Text>
                       {petLine && (

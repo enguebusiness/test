@@ -12,6 +12,7 @@ interface AppointmentReminderEmailProps {
   dateLabel: string;
   timeLabel: string;
   shopAddress?: string | null;
+  rebookingPhone?: string | null;
   unsubscribeUrl?: string | null;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;
@@ -31,7 +32,7 @@ const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, s
 
 export function AppointmentReminderEmail({
   firstName, shopName, petName, service, dateLabel, timeLabel, shopAddress,
-  unsubscribeUrl, headerBgColor, headerLogoUrl, headerBannerUrl,
+  rebookingPhone, unsubscribeUrl, headerBgColor, headerLogoUrl, headerBannerUrl,
 }: AppointmentReminderEmailProps) {
   const serviceLabel = service ? (SERVICES[service] ?? service) : null;
   const greeting     = firstName ? `Bonjour ${firstName},` : "Bonjour,";
@@ -104,10 +105,10 @@ export function AppointmentReminderEmail({
             {/* ── Body ── */}
             <Row>
               <Column style={{ padding: "32px 32px 0" }}>
-                <Text style={{ fontSize: "19px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 8px", letterSpacing: "-0.01em" }}>
+                <Text style={{ fontSize: "17px", fontWeight: "700", color: "#1C1C1E", margin: "0 0 8px" }}>
                   {greeting}
                 </Text>
-                <Text style={{ fontSize: "14px", color: "#48484A", lineHeight: "22px", margin: "0 0 20px" }}>
+                <Text style={{ fontSize: "14px", color: "#48484A", lineHeight: "22px", margin: "0 0 16px" }}>
                   Petit rappel : vous avez un rendez-vous <strong>demain</strong>{shopName ? ` chez ${shopName}` : ""}.
                 </Text>
               </Column>
@@ -119,10 +120,10 @@ export function AppointmentReminderEmail({
                 <Section style={{ backgroundColor: "#F8F9FA", borderRadius: "14px", border: "1px solid #E5E5EA" }}>
                   <Row>
                     <Column style={{ padding: "20px 24px" }}>
-                      <Text style={{ fontSize: "11px", fontWeight: "700", color: "#AEAEB2", textTransform: "uppercase", letterSpacing: "0.10em", margin: "0 0 10px" }}>
+                      <Text style={{ fontSize: "12px", fontWeight: "600", color: "#8E8E93", margin: "0 0 8px" }}>
                         Votre rendez-vous
                       </Text>
-                      <Text style={{ fontSize: "21px", fontWeight: "800", color: "#1C1C1E", margin: "0 0 10px", letterSpacing: "-0.02em" }}>
+                      <Text style={{ fontSize: "20px", fontWeight: "800", color: "#1C1C1E", margin: "0 0 8px", letterSpacing: "-0.02em" }}>
                         {dateLabel} à {timeLabel}
                       </Text>
                       {petLine && (
@@ -141,12 +142,18 @@ export function AppointmentReminderEmail({
               </Column>
             </Row>
 
-            {/* Note */}
+            {/* CTA / Note */}
             <Row>
               <Column style={{ padding: "24px 32px 8px" }}>
-                <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: 0 }}>
-                  En cas d'empêchement, prévenez le salon dès que possible.
-                </Text>
+                {rebookingPhone ? (
+                  <Text style={{ fontSize: "13px", color: "#48484A", lineHeight: "20px", margin: 0 }}>
+                    En cas d'empêchement, prévenez-nous au <a href={`tel:${rebookingPhone.replace(/\s/g, "")}`} style={{ color: accent, fontWeight: "600", textDecoration: "none" }}>{rebookingPhone}</a>.
+                  </Text>
+                ) : (
+                  <Text style={{ fontSize: "13px", color: "#8E8E93", lineHeight: "20px", margin: 0 }}>
+                    En cas d'empêchement, prévenez le salon dès que possible.
+                  </Text>
+                )}
               </Column>
             </Row>
 

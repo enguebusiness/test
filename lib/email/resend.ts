@@ -201,7 +201,7 @@ export async function sendAppointmentReminderEmail(params: {
   to: string; firstName: string; shopName: string;
   petName?: string | null; service?: string | null;
   dateLabel: string; timeLabel: string; shopAddress?: string | null;
-  unsubscribeUrl?: string | null;
+  rebookingPhone?: string | null; unsubscribeUrl?: string | null;
   headerBgColor?: string | null; headerLogoUrl?: string | null; headerBannerUrl?: string | null;
 }) {
   const html = await render(AppointmentReminderEmail(params));
@@ -346,6 +346,7 @@ export async function sendPetBirthdayEmail(params: {
   petAge?: number | null;
   customSubject?: string | null;
   customMessage?: string | null;
+  rebookingPhone?: string | null;
   unsubscribeUrl?: string | null;
   headerBgColor?: string | null;
   headerLogoUrl?: string | null;

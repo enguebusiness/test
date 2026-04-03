@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       id, starts_at, ends_at, service,
       customer:customers(id, first_name, email, unsubscribed_at, sms_opted_in, phone_normalized),
       pet:pets(name),
-      shop:shops(id, name, address, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url)
+      shop:shops(id, name, address, shop_type, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
     `)
     .in("status", ["scheduled", "confirmed"])
     .gte("starts_at", tomorrowStart.toISOString())
@@ -80,6 +80,7 @@ export async function GET(request: NextRequest) {
           dateLabel,
           timeLabel,
           shopAddress:    shop.address ?? null,
+          rebookingPhone: (shop as any).rebooking_phone          ?? null,
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
           headerBgColor:   (shop as any).email_header_bg_color   ?? null,
           headerLogoUrl:   (shop as any).email_header_logo_url   ?? null,

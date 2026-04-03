@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       shop_id,
       pet_birthday_subject,
       pet_birthday_message,
-      shops!inner(id, name, shop_type, active, email_header_bg_color, email_header_logo_url, email_header_banner_url)
+      shops!inner(id, name, shop_type, active, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
     `)
     .eq("pet_birthday_enabled", true)
     .eq("shops.shop_type", "grooming")
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
 
   for (const config of configs) {
     const c = config as any;
-    const shop = c.shops as { id: string; name: string; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
+    const shop = c.shops as { id: string; name: string; rebooking_phone: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
 
     // Trouver les animaux nés aujourd'hui (même jour/mois) et âge < 11 ans
     // On filtre en JS car EXTRACT n'est pas facilement disponible via client
@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
           petAge,
           customSubject:  c.pet_birthday_subject ?? null,
           customMessage:  c.pet_birthday_message ?? null,
+          rebookingPhone: shop.rebooking_phone   ?? null,
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
           headerBgColor:  shop.email_header_bg_color   ?? null,
           headerLogoUrl:  shop.email_header_logo_url   ?? null,
