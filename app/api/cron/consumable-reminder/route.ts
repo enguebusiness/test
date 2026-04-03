@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
       consumable_delay_days,
       consumable_subject,
       consumable_message,
-      shops!inner(id, name, shop_type, active, rebooking_phone)
+      shops!inner(id, name, shop_type, active, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
     `)
     .eq("consumable_enabled", true)
     .eq("shops.shop_type", "grooming")
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
 
   for (const config of configs) {
     const c = config as any;
-    const shop = c.shops as { id: string; name: string; rebooking_phone: string | null };
+    const shop = c.shops as { id: string; name: string; rebooking_phone: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
     const delayMs = (c.consumable_delay_days ?? 45) * 86_400_000;
 
     // Fenêtre ±1 jour autour du délai cible
@@ -109,6 +109,9 @@ export async function GET(request: NextRequest) {
           customMessage:       c.consumable_message ?? null,
           unsubscribeUrl:      `${appUrl}/unsubscribe?token=${optinToken}`,
           rebookingPhone:      shop.rebooking_phone ?? null,
+          headerBgColor:       shop.email_header_bg_color   ?? null,
+          headerLogoUrl:       shop.email_header_logo_url   ?? null,
+          headerBannerUrl:     shop.email_header_banner_url ?? null,
         });
 
         await admin

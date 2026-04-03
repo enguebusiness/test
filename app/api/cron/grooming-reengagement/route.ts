@@ -18,9 +18,9 @@ export async function GET(request: NextRequest) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 
   // Récupérer toutes les boutiques grooming actives
-  const { data: shops } = await admin
+  const { data: shops } = await (admin as any)
     .from("shops")
-    .select("id, name, slug")
+    .select("id, name, slug, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url")
     .eq("shop_type", "grooming")
     .eq("active", true);
 
@@ -88,7 +88,11 @@ export async function GET(request: NextRequest) {
             petName:        (pet as any)?.name ?? null,
             daysSinceLast:  window.days,
             bookingUrl,
+            rebookingPhone: (shop as any).rebooking_phone ?? null,
             unsubscribeUrl,
+            headerBgColor:  (shop as any).email_header_bg_color   ?? null,
+            headerLogoUrl:  (shop as any).email_header_logo_url   ?? null,
+            headerBannerUrl:(shop as any).email_header_banner_url ?? null,
           });
           totalSent++;
         } catch (e) {

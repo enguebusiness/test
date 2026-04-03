@@ -218,7 +218,8 @@ export async function sendAppointmentReminderEmail(params: {
 export async function sendGroomingReengagementEmail(params: {
   to: string; firstName: string; shopName: string;
   petName?: string | null; daysSinceLast: number; bookingUrl?: string | null;
-  unsubscribeUrl?: string | null;
+  rebookingPhone?: string | null; unsubscribeUrl?: string | null;
+  headerBgColor?: string | null; headerLogoUrl?: string | null; headerBannerUrl?: string | null;
 }) {
   const html = await render(GroomingReengagementEmail(params));
   return getResend().emails.send({
@@ -314,6 +315,9 @@ export async function sendConsumableReminderEmail(params: {
   customMessage?: string | null;
   unsubscribeUrl?: string | null;
   rebookingPhone?: string | null;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
+  headerBannerUrl?: string | null;
 }) {
   const petLabel = params.petName ?? "votre compagnon";
   const subject = params.customSubject
@@ -343,6 +347,9 @@ export async function sendPetBirthdayEmail(params: {
   customSubject?: string | null;
   customMessage?: string | null;
   unsubscribeUrl?: string | null;
+  headerBgColor?: string | null;
+  headerLogoUrl?: string | null;
+  headerBannerUrl?: string | null;
 }) {
   const subject = params.customSubject
     ? params.customSubject

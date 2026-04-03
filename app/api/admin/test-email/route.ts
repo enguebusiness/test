@@ -258,7 +258,7 @@ export async function POST(request: NextRequest) {
       html = await render(ConsumableReminderEmail({
         firstName, shopName, petName,
         recommendedProducts: soldProducts.length > 0 ? soldProducts : [{ name: "Shampooing démêlant" }, { name: "Spray démêlant" }],
-        unsubscribeUrl, rebookingPhone: phone,
+        unsubscribeUrl, rebookingPhone: phone, ...branding,
       }));
       break;
 
@@ -267,14 +267,14 @@ export async function POST(request: NextRequest) {
       html = await render(GroomingReengagementEmail({
         firstName, shopName, petName, daysSinceLast: 65,
         bookingUrl: `${appUrl}/book/${s?.slug ?? "demo"}`,
-        unsubscribeUrl,
+        rebookingPhone: phone, unsubscribeUrl, ...branding,
       }));
       break;
 
     case "pet-birthday":
       subject = `🎂 Joyeux anniversaire ${petName} !`;
       html = await render(PetBirthdayEmail({
-        firstName, shopName, petName, petAge, unsubscribeUrl,
+        firstName, shopName, petName, petAge, unsubscribeUrl, ...branding,
       }));
       break;
 
