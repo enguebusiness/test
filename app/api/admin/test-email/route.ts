@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   // ── Shop branding ──────────────────────────────────────────────────────
   const { data: shop, error: shopError } = await admin
     .from("shops")
-    .select("name, address, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, referral_enabled, referral_referrer_reward")
+    .select("name, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, referral_enabled, referral_referrer_reward")
     .eq("id", shopId)
     .single();
 
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
     ? lastApptDate.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ })
     : "14h00";
 
-  const shopAddress = s?.address ?? "12 rue du Toilettage, 75011 Paris";
+  const shopAddress = ""; // shops.address n'existe pas
   const unsubscribeUrl = "#unsubscribe-preview";
   const service = lastApptService ?? "toilettage_complet";
 
