@@ -2,7 +2,7 @@
 
 import { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, ShoppingBag, Check, X, PackageCheck, Tag } from "lucide-react";
+import { ArrowLeft, Camera, ShoppingBag, Check, X, ChevronDown } from "lucide-react";
 import { scoreProductsRich, type ScoredProduct } from "@/lib/grooming/suggestion";
 
 interface Appointment {
@@ -46,13 +46,13 @@ const SERVICES: Record<string, string> = {
 };
 
 const TRAIT_CHIPS = [
-  { label: "Nœuds fréquents",    tag: "#noeuds",            need: "noeuds" },
-  { label: "Taches lacrymales",  tag: "#taches_lacrymales", need: "taches_lacrymales" },
-  { label: "Oreilles sales",     tag: "#oreilles",          need: "oreilles" },
-  { label: "Poil terne/fragile", tag: "#poil_terne",        need: "poil_terne" },
-  { label: "Peau sèche/irritée", tag: "#peau_seche",        need: "peau_seche" },
-  { label: "Coussinets secs",    tag: "#coussinets_secs",   need: "coussinets_secs" },
-  { label: "Odeur entre séances", tag: "#odeur",             need: "odeur" },
+  { label: "Nœuds fréquents",    need: "noeuds" },
+  { label: "Taches lacrymales",  need: "taches_lacrymales" },
+  { label: "Oreilles sales",     need: "oreilles" },
+  { label: "Poil terne/fragile", need: "poil_terne" },
+  { label: "Peau sèche/irritée", need: "peau_seche" },
+  { label: "Coussinets secs",    need: "coussinets_secs" },
+  { label: "Odeur entre séances", need: "odeur" },
 ];
 
 const ALERT_KEYWORDS = ["allergie", "allergique", "sensible", "nerveux", "nerveuse", "agressif", "agressive", "attention", "prudence", "morsure", "ne pas", "interdit"];
@@ -62,14 +62,36 @@ function hasAlert(notes: string | null) {
   return ALERT_KEYWORDS.some(kw => notes.toLowerCase().includes(kw));
 }
 
-function ProductCard({ p, proposed, sold, onToggle }: {
+// Extract selected needs from saved notes (hashtags like #noeuds)
+function parseNeedsFromNotes(notes: string | null): Set<string> {
+  if (!notes) return new Set();
+  const needs = new Set<string>();
+  TRAIT_CHIPS.forEach(chip => {
+    if (notes.includes(`#${chip.need}`)) needs.add(chip.need);
+  });
+  return needs;
+}
+
+// Strip hashtags from notes for clean textarea display
+function parseCleanNotes(notes: string | null): string {
+  if (!notes) return "";
+  return TRAIT_CHIPS.reduce((acc, chip) => acc.replace(`#${chip.need}`, ""), notes)
+    .replace(/\s{2,}/g, " ").trim();
+}
+
+// Single product card with 3-state cycling: none → proposé → vendu → none
+function ProductCard({
+  p, proposed, sold, onCycle, petName, isFirst,
+}: {
   p: ScoredProduct;
   proposed: Set<string>;
   sold: Set<string>;
-  onToggle: (id: string, state: "proposed" | "sold" | "none") => void;
+  onCycle: (id: string) => void;
+  petName: string;
+  isFirst: boolean;
 }) {
-  const isProposed = proposed.has(p.id);
   const isSold = sold.has(p.id);
+  const isProposed = proposed.has(p.id);
 
   return (
     <div
@@ -79,49 +101,51 @@ function ProductCard({ p, proposed, sold, onToggle }: {
         border: isSold ? "1.5px solid #BBF7D0" : isProposed ? "1.5px solid #C7CCFF" : "1px solid transparent",
       }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-sm" style={{ color: "#1C1C1E" }}>{p.name}</p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            {p.price_cents && (
-              <span className="text-[11px]" style={{ color: "#8E8E93" }}>
-                {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
-              </span>
-            )}
-            {p.score > 1 && p.reason && (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
-                {p.reason}
-              </span>
-            )}
-          </div>
+      {/* Sales phrase — only on the first suggested product */}
+      {isFirst && (
+        <div className="mb-3 rounded-xl px-3 py-2" style={{ background: "rgba(88,101,242,0.08)" }}>
+          <p className="text-[11px] leading-relaxed italic" style={{ color: "#5865F2" }}>
+            💬 "Au fait, pour {petName} j'ai quelque chose qui correspond exactement à son profil — vous voulez voir ?"
+          </p>
+        </div>
+      )}
+
+      <div className="mb-3">
+        <p className="font-semibold text-sm" style={{ color: "#1C1C1E" }}>{p.name}</p>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2">
+          {p.price_cents && (
+            <span className="text-[11px]" style={{ color: "#8E8E93" }}>
+              {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
+            </span>
+          )}
+          {p.score > 1 && p.reason && (
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+              {p.reason}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* State toggles */}
-      <div className="mt-3 flex gap-2">
-        <button
-          onClick={() => onToggle(p.id, isProposed && !isSold ? "none" : "proposed")}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold transition-all"
-          style={isProposed || isSold
+      {/* Single cycling button */}
+      <button
+        onClick={() => onCycle(p.id)}
+        className="w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold transition-all"
+        style={
+          isSold
+            ? { background: "#D1FAE5", color: "#15803D" }
+            : isProposed
             ? { background: "#EEF0FF", color: "#5865F2" }
-            : { background: "#FFFFFF", color: "#8E8E93", border: "1px solid #E5E5EA" }
-          }
-        >
-          {isProposed || isSold ? <Check className="h-3.5 w-3.5" /> : <Tag className="h-3.5 w-3.5" />}
-          Proposé
-        </button>
-        <button
-          onClick={() => onToggle(p.id, isSold ? "proposed" : "sold")}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold transition-all"
-          style={isSold
-            ? { background: "#E8FAF0", color: "#15803D" }
-            : { background: "#FFFFFF", color: "#8E8E93", border: "1px solid #E5E5EA" }
-          }
-        >
-          {isSold ? <Check className="h-3.5 w-3.5" /> : <PackageCheck className="h-3.5 w-3.5" />}
-          Vendu
-        </button>
-      </div>
+            : { background: "#FFFFFF", color: "#48484A", border: "1px solid #E5E5EA" }
+        }
+      >
+        {isSold ? (
+          <><Check className="h-3.5 w-3.5" /> Vendu ✓</>
+        ) : isProposed ? (
+          <><Check className="h-3.5 w-3.5" /> Proposé · Appuyer pour marquer vendu</>
+        ) : (
+          "Proposer à la cliente →"
+        )}
+      </button>
     </div>
   );
 }
@@ -131,41 +155,49 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
 
   const pastNotes = lastAppt?.session_notes ? [lastAppt.session_notes] : [];
 
+  // Chips: separate Set, decoupled from the notes textarea
+  const [selectedNeeds, setSelectedNeeds] = useState<Set<string>>(
+    parseNeedsFromNotes(appointment.session_notes)
+  );
+  // Product states
   const [proposed, setProposed] = useState<Set<string>>(new Set(appointment.recommended_product_ids ?? []));
   const [sold, setSold] = useState<Set<string>>(new Set());
+  // Other fields
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
   const [priceInput, setPriceInput] = useState<string>(
     appointment.price_cents ? (appointment.price_cents / 100).toFixed(2) : ""
   );
-  const [sessionNotes, setSessionNotes] = useState<string>(appointment.session_notes ?? "");
+  const [sessionNotes, setSessionNotes] = useState<string>(
+    parseCleanNotes(appointment.session_notes)
+  );
+  const [showAllProducts, setShowAllProducts] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Reactive scoring: re-score when chips / notes change
+  // Reactive scoring: re-score when chips change (not when textarea changes)
   const allScored = useMemo(() => {
-    const notesForScoring = sessionNotes
-      ? [...pastNotes, sessionNotes]
-      : pastNotes;
+    const needsNote = [...selectedNeeds].map(n => `#${n}`).join(" ");
+    const notesForScoring = [...pastNotes, needsNote].filter(Boolean);
     return scoreProductsRich(products, appointment.pet ?? {}, notesForScoring)
       .sort((a, b) => b.score - a.score);
   // pastNotes and products are stable (derived from props)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionNotes]);
+  }, [selectedNeeds]);
 
+  // Only show scored suggestions (score > 1), max 3 visible unless expanded
   const suggested = allScored.filter(p => p.score > 1);
-  const other = allScored.filter(p => p.score <= 1);
+  const visible = showAllProducts ? suggested : suggested.slice(0, 3);
 
-  const handleToggle = (id: string, state: "proposed" | "sold" | "none") => {
-    if (state === "none") {
+  // 3-state cycle: none → proposed → sold → none
+  const cycleProduct = (id: string) => {
+    if (sold.has(id)) {
+      setSold(prev => { const s = new Set(prev); s.delete(id); return s; });
       setProposed(prev => { const s = new Set(prev); s.delete(id); return s; });
-      setSold(prev => { const s = new Set(prev); s.delete(id); return s; });
-    } else if (state === "proposed") {
-      setProposed(prev => new Set([...prev, id]));
-      setSold(prev => { const s = new Set(prev); s.delete(id); return s; });
+    } else if (proposed.has(id)) {
+      setSold(prev => new Set([...prev, id]));
     } else {
       setProposed(prev => new Set([...prev, id]));
-      setSold(prev => new Set([...prev, id]));
     }
   };
 
@@ -192,6 +224,10 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
     const parsed = parseFloat(priceInput.replace(",", "."));
     const priceCents = !isNaN(parsed) && parsed > 0 ? Math.round(parsed * 100) : null;
 
+    // Persist needs as hashtags in notes so future scoring picks them up
+    const needsPrefix = [...selectedNeeds].map(n => `#${n}`).join(" ");
+    const savedNotes = [needsPrefix, sessionNotes].filter(Boolean).join("\n").trim();
+
     await fetch(`/api/appointments/${appointment.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -201,7 +237,7 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
         soldProductIds: [...sold],
         sessionPhotoUrl: photoUrl,
         priceCents,
-        sessionNotes,
+        sessionNotes: savedNotes,
       }),
     });
 
@@ -262,30 +298,30 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
             Dernière séance · {new Date(lastAppt.starts_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
           </p>
           {lastAppt.session_notes && (
-            <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>{lastAppt.session_notes}</p>
+            <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>
+              {parseCleanNotes(lastAppt.session_notes)}
+            </p>
           )}
         </div>
       )}
 
-      {/* Problèmes observés → chips qui mettent à jour les suggestions produits */}
+      {/* ── 1. Observations : chips qui pilotent les suggestions ─── */}
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: "#8E8E93" }}>
-          Problèmes observés
+          Observations
         </p>
         <div className="flex flex-wrap gap-1.5">
           {TRAIT_CHIPS.map(chip => {
-            const active = sessionNotes.includes(chip.tag);
+            const active = selectedNeeds.has(chip.need);
             return (
               <button
-                key={chip.tag}
+                key={chip.need}
                 type="button"
-                onClick={() => {
-                  if (active) {
-                    setSessionNotes(prev => prev.replace(chip.tag, "").replace(/\s{2,}/g, " ").trim());
-                  } else {
-                    setSessionNotes(prev => prev ? `${prev} ${chip.tag}` : chip.tag);
-                  }
-                }}
+                onClick={() => setSelectedNeeds(prev => {
+                  const s = new Set(prev);
+                  if (s.has(chip.need)) s.delete(chip.need); else s.add(chip.need);
+                  return s;
+                })}
                 className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all"
                 style={active
                   ? { background: "#5865F2", color: "#FFFFFF" }
@@ -298,63 +334,7 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
         </div>
       </div>
 
-      {/* Produits à proposer — se mettent à jour selon les chips */}
-      <div>
-        <p className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
-          Produits à proposer
-        </p>
-
-        {allScored.length === 0 ? (
-          <div className="rounded-2xl py-10 text-center" style={{ background: "#F2F2F7" }}>
-            <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
-            <p className="text-sm" style={{ color: "#8E8E93" }}>
-              Aucun produit dans le catalogue.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {suggested.length > 0 && (
-              <>
-                <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#5865F2" }}>
-                  ✦ Suggestions pour ce profil
-                </p>
-                {suggested.map(p => (
-                  <ProductCard key={p.id} p={p} proposed={proposed} sold={sold} onToggle={handleToggle} />
-                ))}
-              </>
-            )}
-            {other.length > 0 && (
-              <>
-                {suggested.length > 0 && (
-                  <p className="mt-3 text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#C7C7CC" }}>
-                    Autres produits
-                  </p>
-                )}
-                {other.map(p => (
-                  <ProductCard key={p.id} p={p} proposed={proposed} sold={sold} onToggle={handleToggle} />
-                ))}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Notes libres */}
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-widest mb-2" style={{ color: "#8E8E93" }}>
-          Notes de séance
-        </p>
-        <textarea
-          value={sessionNotes}
-          onChange={e => setSessionNotes(e.target.value)}
-          placeholder="Shampoing utilisé, soin appliqué, remarques…"
-          rows={2}
-          className="w-full rounded-2xl px-4 py-3 text-sm resize-none outline-none"
-          style={{ background: "#F2F2F7", color: "#1C1C1E" }}
-        />
-      </div>
-
-      {/* Photo */}
+      {/* ── 2. Photo ─────────────────────────────────────────────── */}
       <input
         ref={fileRef}
         type="file"
@@ -385,7 +365,56 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
         </label>
       )}
 
-      {/* Prix */}
+      {/* ── 3. Produits à proposer (max 3, pas d'"Autres") ───────── */}
+      <div>
+        <p className="mb-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
+          Produits à proposer
+        </p>
+
+        {products.length === 0 ? (
+          <div className="rounded-2xl py-10 text-center" style={{ background: "#F2F2F7" }}>
+            <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
+            <p className="text-sm" style={{ color: "#8E8E93" }}>
+              Aucun produit dans le catalogue.
+            </p>
+          </div>
+        ) : suggested.length === 0 ? (
+          <div className="rounded-2xl py-6 px-4 text-center" style={{ background: "#F2F2F7" }}>
+            <p className="text-sm" style={{ color: "#8E8E93" }}>
+              Cochez des observations pour voir les suggestions.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {visible.map((p, i) => (
+              <ProductCard
+                key={p.id}
+                p={p}
+                proposed={proposed}
+                sold={sold}
+                onCycle={cycleProduct}
+                petName={petName}
+                isFirst={i === 0}
+              />
+            ))}
+            {suggested.length > 3 && (
+              <button
+                onClick={() => setShowAllProducts(v => !v)}
+                className="w-full flex items-center justify-center gap-1 py-2 text-[12px] font-medium"
+                style={{ color: "#8E8E93" }}
+              >
+                <ChevronDown
+                  className="h-3.5 w-3.5 transition-transform"
+                  style={{ transform: showAllProducts ? "rotate(180deg)" : "none" }}
+                />
+                {showAllProducts ? "Afficher moins" : `${suggested.length - 3} autre${suggested.length - 3 > 1 ? "s" : ""} produit${suggested.length - 3 > 1 ? "s" : ""}`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── 4. Prix ──────────────────────────────────────────────── */}
       <div className="rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
         <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
           Prix de la prestation
@@ -404,6 +433,22 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
           />
           <span className="text-2xl font-black" style={{ color: "#8E8E93" }}>€</span>
         </div>
+      </div>
+
+      {/* ── 5. Notes internes (optionnel, séparées des observations) */}
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-widest mb-1" style={{ color: "#8E8E93" }}>
+          Notes internes{" "}
+          <span className="normal-case font-normal" style={{ color: "#C7C7CC" }}>— optionnel</span>
+        </p>
+        <textarea
+          value={sessionNotes}
+          onChange={e => setSessionNotes(e.target.value)}
+          placeholder="Shampoing utilisé, soin appliqué, comportement…"
+          rows={2}
+          className="w-full rounded-2xl px-4 py-3 text-sm resize-none outline-none"
+          style={{ background: "#F2F2F7", color: "#1C1C1E" }}
+        />
       </div>
 
       {/* CTA */}

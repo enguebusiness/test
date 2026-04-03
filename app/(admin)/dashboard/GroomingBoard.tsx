@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { motion } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
 import {
@@ -123,48 +123,93 @@ function extractEmoji(name: string): { emoji: string; label: string } {
   return m ? { emoji: m[1], label: name.slice(m[0].length).trim() } : { emoji: "🎁", label: name };
 }
 
-// ─── Product row (reused in SessionRecapDrawer) ───────────────────────────────
+// ─── Helpers for chips / notes decoupling ─────────────────────────────────────
 
-function ProductRow({
-  p, recommended, toggle, showReason,
+const TRAIT_CHIPS_NEEDS = [
+  "noeuds", "taches_lacrymales", "oreilles", "poil_terne",
+  "peau_seche", "coussinets_secs", "odeur",
+];
+
+function parseNeedsFromNotes(notes: string | null): Set<string> {
+  if (!notes) return new Set();
+  const needs = new Set<string>();
+  TRAIT_CHIPS_NEEDS.forEach(need => {
+    if (notes.includes(`#${need}`)) needs.add(need);
+  });
+  return needs;
+}
+
+function parseCleanNotes(notes: string | null): string {
+  if (!notes) return "";
+  return TRAIT_CHIPS_NEEDS.reduce((acc, need) => acc.replace(`#${need}`, ""), notes)
+    .replace(/\s{2,}/g, " ").trim();
+}
+
+// ─── Product card with 3-state cycling ────────────────────────────────────────
+
+function ProductCard({
+  p, proposed, sold, onCycle, petName, isFirst,
 }: {
   p: ScoredProduct;
-  recommended: string[];
-  toggle: (id: string) => void;
-  showReason: boolean;
+  proposed: Set<string>;
+  sold: Set<string>;
+  onCycle: (id: string) => void;
+  petName: string;
+  isFirst: boolean;
 }) {
-  const checked = recommended.includes(p.id);
+  const isSold = sold.has(p.id);
+  const isProposed = proposed.has(p.id);
+
   return (
-    <button
-      onClick={() => toggle(p.id)}
-      className={cn(
-        "w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all",
-        checked ? "ring-2 ring-[#5865F2]" : ""
-      )}
-      style={{ background: checked ? "#EEF0FF" : "#F2F2F7" }}
+    <div
+      className="rounded-2xl p-4"
+      style={{
+        background: isSold ? "#E8FAF0" : isProposed ? "#EEF0FF" : "#F2F2F7",
+        border: isSold ? "1.5px solid #BBF7D0" : isProposed ? "1.5px solid #C7CCFF" : "1px solid transparent",
+      }}
     >
-      <div className={cn(
-        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
-        checked ? "border-[#5865F2] bg-[#5865F2]" : "border-[#C7C7CC] bg-white"
-      )}>
-        {checked && <Check className="h-3 w-3 text-white" />}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>{p.name}</p>
-        <div className="flex items-center gap-2 flex-wrap">
+      {isFirst && (
+        <div className="mb-3 rounded-xl px-3 py-2" style={{ background: "rgba(88,101,242,0.08)" }}>
+          <p className="text-[11px] leading-relaxed italic" style={{ color: "#5865F2" }}>
+            💬 "Au fait, pour {petName} j'ai quelque chose qui correspond exactement à son profil — vous voulez voir ?"
+          </p>
+        </div>
+      )}
+      <div className="mb-3">
+        <p className="font-semibold text-[13px]" style={{ color: "#1C1C1E" }}>{p.name}</p>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2">
           {p.price_cents && (
-            <p className="text-[11px]" style={{ color: "#8E8E93" }}>
+            <span className="text-[11px]" style={{ color: "#8E8E93" }}>
               {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
-            </p>
+            </span>
           )}
-          {showReason && p.reason && (
-            <span className="text-[10px] font-medium rounded-full px-2 py-0.5" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+          {p.score > 1 && p.reason && (
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
               {p.reason}
             </span>
           )}
         </div>
       </div>
-    </button>
+      <button
+        onClick={() => onCycle(p.id)}
+        className="w-full flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold transition-all"
+        style={
+          isSold
+            ? { background: "#D1FAE5", color: "#15803D" }
+            : isProposed
+            ? { background: "#EEF0FF", color: "#5865F2" }
+            : { background: "#FFFFFF", color: "#48484A", border: "1px solid #E5E5EA" }
+        }
+      >
+        {isSold ? (
+          <><Check className="h-3.5 w-3.5" /> Vendu ✓</>
+        ) : isProposed ? (
+          <><Check className="h-3.5 w-3.5" /> Proposé · Tap → Vendu</>
+        ) : (
+          "Proposer à la cliente →"
+        )}
+      </button>
+    </div>
   );
 }
 
@@ -175,15 +220,25 @@ function SessionRecapDrawer({
 }: {
   appointment: Appointment;
   products: Product[];
-  onSave: (recommendedIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => Promise<void>;
+  onSave: (recommendedIds: string[], soldIds: string[], photoUrl: string | null, priceCents: number | null, sessionNotes: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [recommended, setRecommended] = useState<string[]>(appointment.recommended_product_ids ?? []);
+  // Chips: separate Set, decoupled from notes textarea
+  const [selectedNeeds, setSelectedNeeds] = useState<Set<string>>(
+    parseNeedsFromNotes(appointment.session_notes)
+  );
+  const [proposed, setProposed] = useState<Set<string>>(
+    new Set(appointment.recommended_product_ids ?? [])
+  );
+  const [sold, setSold] = useState<Set<string>>(new Set());
   const [photoUrl, setPhotoUrl] = useState<string | null>(appointment.session_photo_url ?? null);
   const [priceInput, setPriceInput] = useState<string>(
     appointment.price_cents ? (appointment.price_cents / 100).toFixed(2) : ""
   );
-  const [sessionNotes, setSessionNotes] = useState<string>(appointment.session_notes ?? "");
+  const [sessionNotes, setSessionNotes] = useState<string>(
+    parseCleanNotes(appointment.session_notes)
+  );
+  const [showAllProducts, setShowAllProducts] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -192,10 +247,9 @@ function SessionRecapDrawer({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // Fetch historique séances du chien pour enrichir le scoring
+  // Fetch past sessions for scoring context
   const [pastNotes, setPastNotes] = useState<string[]>([]);
   const [lastSession, setLastSession] = useState<{ notes: string; date: string } | null>(null);
-  const [autoPreTickDone, setAutoPreTickDone] = useState(false);
 
   useEffect(() => {
     if (!appointment.pet?.id) return;
@@ -213,24 +267,18 @@ function SessionRecapDrawer({
       .catch(() => {});
   }, [appointment.pet?.id, appointment.id]);
 
-  // Scoring enrichi : race + historique + notes propriétaire
-  const allScored = scoreProductsRich(products, appointment.pet ?? {}, pastNotes)
-    .sort((a, b) => b.score - a.score);
+  // Reactive scoring: re-scores when chips change
+  const allScored = useMemo(() => {
+    const needsNote = [...selectedNeeds].map(n => `#${n}`).join(" ");
+    const notesForScoring = [...pastNotes, needsNote].filter(Boolean);
+    return scoreProductsRich(products, appointment.pet ?? {}, notesForScoring)
+      .sort((a, b) => b.score - a.score);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNeeds, pastNotes]);
 
   const suggested = allScored.filter(p => p.score > 1);
-  const other = allScored.filter(p => p.score <= 1);
+  const visible = showAllProducts ? suggested : suggested.slice(0, 3);
 
-  // Auto-pre-tick des produits les mieux scorés à l'ouverture (si pas encore de sélection)
-  useEffect(() => {
-    if (autoPreTickDone || recommended.length > 0) return;
-    const top = allScored.filter(p => p.score > 2).map(p => p.id);
-    if (top.length > 0) {
-      setRecommended(top);
-      setAutoPreTickDone(true);
-    }
-  }, [allScored.length, pastNotes.length]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Assign stream to video element once camera modal is rendered
   useEffect(() => {
     if (showCamera && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
@@ -238,13 +286,21 @@ function SessionRecapDrawer({
     }
   }, [showCamera]);
 
-  // Stop stream on unmount
   useEffect(() => {
     return () => { streamRef.current?.getTracks().forEach(t => t.stop()); };
   }, []);
 
-  const toggle = (id: string) =>
-    setRecommended(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  // 3-state cycle: none → proposed → sold → none
+  const cycleProduct = (id: string) => {
+    if (sold.has(id)) {
+      setSold(prev => { const s = new Set(prev); s.delete(id); return s; });
+      setProposed(prev => { const s = new Set(prev); s.delete(id); return s; });
+    } else if (proposed.has(id)) {
+      setSold(prev => new Set([...prev, id]));
+    } else {
+      setProposed(prev => new Set([...prev, id]));
+    }
+  };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -295,9 +351,13 @@ function SessionRecapDrawer({
     setSaving(true);
     const parsed = parseFloat(priceInput.replace(",", "."));
     const priceCents = !isNaN(parsed) && parsed > 0 ? Math.round(parsed * 100) : null;
-    await onSave(recommended, photoUrl, priceCents, sessionNotes);
+    const needsPrefix = [...selectedNeeds].map(n => `#${n}`).join(" ");
+    const savedNotes = [needsPrefix, sessionNotes].filter(Boolean).join("\n").trim();
+    await onSave([...proposed], [...sold], photoUrl, priceCents, savedNotes);
     setSaving(false);
   };
+
+  const petName = appointment.pet?.name ?? "Animal";
 
   return (
     <>
@@ -312,21 +372,12 @@ function SessionRecapDrawer({
             <X className="h-5 w-5 text-white" />
           </button>
         </div>
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          className="w-full object-cover"
-          style={{ flex: "1 1 0", minHeight: 0 }}
-        />
+        <video ref={videoRef} autoPlay playsInline muted
+          className="w-full object-cover" style={{ flex: "1 1 0", minHeight: 0 }} />
         <div className="shrink-0 flex justify-center items-center py-8" style={{ background: "rgba(0,0,0,0.6)" }}>
-          <button
-            type="button"
-            onClick={capturePhoto}
+          <button type="button" onClick={capturePhoto}
             className="h-20 w-20 rounded-full border-4 border-white flex items-center justify-center"
-            style={{ background: "rgba(255,255,255,0.25)" }}
-          >
+            style={{ background: "rgba(255,255,255,0.25)" }}>
             <Camera className="h-7 w-7 text-white" />
           </button>
         </div>
@@ -338,13 +389,15 @@ function SessionRecapDrawer({
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden"
         style={{ background: "#FFFFFF", maxHeight: "90vh" }}>
+
+        {/* Drawer header */}
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
           <div>
             <p className="font-bold text-[15px]" style={{ color: "#1C1C1E" }}>
-              Chien prêt — {appointment.pet?.name ?? "Animal"}
+              Compte-rendu — {petName}
             </p>
             <p className="text-[12px] mt-0.5" style={{ color: "#8E8E93" }}>
-              Cochez les produits à recommander à l'achat
+              {appointment.customer?.first_name ?? "Client"}
             </p>
           </div>
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full"
@@ -353,8 +406,109 @@ function SessionRecapDrawer({
           </button>
         </div>
 
-        <div className="overflow-y-auto p-5 space-y-3" style={{ maxHeight: "calc(90vh - 140px)" }}>
-          {/* Prix de la prestation */}
+        <div className="overflow-y-auto p-5 space-y-4" style={{ maxHeight: "calc(90vh - 140px)" }}>
+
+          {/* Dernière séance */}
+          {lastSession && (
+            <div className="rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>
+                Dernière séance · {new Date(lastSession.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+              </p>
+              <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>
+                {parseCleanNotes(lastSession.notes)}
+              </p>
+            </div>
+          )}
+
+          {/* ── 1. Observations (chips, pilotent les suggestions) ── */}
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+              Observations
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {TRAIT_CHIPS.map(chip => {
+                const active = selectedNeeds.has(chip.need);
+                return (
+                  <button
+                    key={chip.need}
+                    type="button"
+                    onClick={() => setSelectedNeeds(prev => {
+                      const s = new Set(prev);
+                      if (s.has(chip.need)) s.delete(chip.need); else s.add(chip.need);
+                      return s;
+                    })}
+                    className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all active:scale-95"
+                    style={active
+                      ? { background: "#5865F2", color: "#FFFFFF" }
+                      : { background: "#F2F2F7", color: "#48484A", border: "1px solid #E5E5EA" }}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── 2. Photo après ──────────────────────────────────── */}
+          <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="sr-only" />
+          {photoUrl ? (
+            <div className="relative rounded-2xl overflow-hidden">
+              <img src={photoUrl} alt="Photo après" className="w-full object-cover" style={{ maxHeight: 200 }} />
+              <button type="button" onClick={() => setPhotoUrl(null)}
+                className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full"
+                style={{ background: "rgba(0,0,0,0.5)" }}>
+                <X className="h-3.5 w-3.5 text-white" />
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={handlePhotoClick} disabled={uploading}
+              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3"
+              style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
+              <Camera className="h-4 w-4" />
+              <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Photo après la séance"}</span>
+            </button>
+          )}
+
+          {/* ── 3. Produits à proposer (max 3) ──────────────────── */}
+          {products.length === 0 ? (
+            <div className="text-center py-8">
+              <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
+              <p className="text-[13px]" style={{ color: "#8E8E93" }}>
+                Aucun produit dans le catalogue.
+              </p>
+            </div>
+          ) : suggested.length === 0 ? (
+            <div className="rounded-2xl py-5 px-4 text-center" style={{ background: "#F2F2F7" }}>
+              <p className="text-[13px]" style={{ color: "#8E8E93" }}>
+                Cochez des observations pour voir les suggestions.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {visible.map((p, i) => (
+                <ProductCard
+                  key={p.id}
+                  p={p}
+                  proposed={proposed}
+                  sold={sold}
+                  onCycle={cycleProduct}
+                  petName={petName}
+                  isFirst={i === 0}
+                />
+              ))}
+              {suggested.length > 3 && (
+                <button
+                  onClick={() => setShowAllProducts(v => !v)}
+                  className="w-full flex items-center justify-center gap-1 py-2 text-[12px] font-medium"
+                  style={{ color: "#8E8E93" }}
+                >
+                  {showAllProducts ? "Afficher moins" : `${suggested.length - 3} autre${suggested.length - 3 > 1 ? "s" : ""} produit${suggested.length - 3 > 1 ? "s" : ""}`}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* ── 4. Prix ─────────────────────────────────────────── */}
           <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
             <div className="flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
@@ -377,116 +531,21 @@ function SessionRecapDrawer({
             </div>
           </div>
 
-          {/* Notes de séance / soins utilisés */}
+          {/* ── 5. Notes internes ───────────────────────────────── */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
-              Soins utilisés
+              Notes internes{" "}
+              <span className="normal-case font-normal" style={{ color: "#C7C7CC" }}>— optionnel</span>
             </p>
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {TRAIT_CHIPS.map(chip => {
-                const active = sessionNotes.includes(chip.tag);
-                return (
-                  <button
-                    key={chip.tag}
-                    type="button"
-                    onClick={() => {
-                      if (active) {
-                        setSessionNotes(prev => prev.replace(chip.tag, "").replace(/\s{2,}/g, " ").trim());
-                      } else {
-                        setSessionNotes(prev => prev ? `${prev} ${chip.tag}` : chip.tag);
-                      }
-                    }}
-                    className="rounded-full px-3 py-1 text-[12px] font-semibold transition-all active:scale-95"
-                    style={active
-                      ? { background: "#5865F2", color: "#FFFFFF" }
-                      : { background: "#F2F2F7", color: "#48484A", border: "1px solid #E5E5EA" }}
-                  >
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
             <textarea
               value={sessionNotes}
               onChange={e => setSessionNotes(e.target.value)}
-              placeholder="Shampoing utilisé, soin appliqué, remarques…"
+              placeholder="Shampoing utilisé, soin appliqué, comportement…"
               rows={2}
               className="w-full rounded-2xl px-4 py-3 text-[13px] resize-none focus:outline-none"
               style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
             />
           </div>
-
-          {/* Photo après */}
-          <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="sr-only" />
-          {photoUrl ? (
-            <div className="relative rounded-2xl overflow-hidden">
-              <img src={photoUrl} alt="Photo après" className="w-full object-cover" style={{ maxHeight: 200 }} />
-              <button type="button" onClick={() => setPhotoUrl(null)}
-                className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full"
-                style={{ background: "rgba(0,0,0,0.5)" }}>
-                <X className="h-3.5 w-3.5 text-white" />
-              </button>
-            </div>
-          ) : (
-            <button type="button" onClick={handlePhotoClick} disabled={uploading}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl py-3"
-              style={{ background: "#F2F2F7", border: "1.5px dashed #C7CCFF", color: uploading ? "#C7C7CC" : "#5865F2" }}>
-              <Camera className="h-4 w-4" />
-              <span className="font-semibold text-[13px]">{uploading ? "Envoi…" : "Photo après la séance"}</span>
-            </button>
-          )}
-
-          {/* Contexte dernière séance */}
-          {lastSession && (
-            <div className="rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>
-                Dernière séance · {new Date(lastSession.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
-              </p>
-              <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>
-                {lastSession.notes}
-              </p>
-            </div>
-          )}
-
-          {allScored.length > 0 && suggested.length > 0 && (
-            <div className="rounded-2xl px-4 py-3 mb-1" style={{ background: "#EEF0FF", border: "1px solid #C7CCFF" }}>
-              <p className="text-[12px] font-semibold" style={{ color: "#5865F2" }}>💬 Phrase à dire :</p>
-              <p className="text-[13px] mt-1" style={{ color: "#1C1C1E" }}>
-                "Au fait, pour {appointment.pet?.name ?? "lui"} j'ai quelque chose qui correspond exactement à son profil — vous voulez voir ?"
-              </p>
-            </div>
-          )}
-
-          {allScored.length === 0 ? (
-            <div className="text-center py-8">
-              <ShoppingBag className="h-10 w-10 mx-auto mb-2" style={{ color: "#C7C7CC" }} />
-              <p className="text-[13px]" style={{ color: "#8E8E93" }}>
-                Aucun produit dans le catalogue.
-                <br />Ajoutez-en depuis la page Produits.
-              </p>
-            </div>
-          ) : (
-            <>
-              {suggested.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#5865F2" }}>
-                    ✦ Suggestions pour ce profil
-                  </p>
-                  {suggested.map(p => <ProductRow key={p.id} p={p} recommended={recommended} toggle={toggle} showReason />)}
-                </div>
-              )}
-              {other.length > 0 && (
-                <div className="space-y-2">
-                  {suggested.length > 0 && (
-                    <p className="text-[10px] font-bold uppercase tracking-widest px-1 mt-3" style={{ color: "#C7C7CC" }}>
-                      Autres produits
-                    </p>
-                  )}
-                  {other.map(p => <ProductRow key={p.id} p={p} recommended={recommended} toggle={toggle} showReason={false} />)}
-                </div>
-              )}
-            </>
-          )}
         </div>
 
         <div className="px-5 py-4" style={{ borderTop: "1px solid #F2F2F7" }}>
@@ -1167,6 +1226,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
 
   const handleRecapSave = async (
     recommendedIds: string[],
+    soldIds: string[],
     photoUrl: string | null,
     priceCents: number | null,
     sessionNotes: string,
@@ -1178,6 +1238,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
       body: JSON.stringify({
         status: "ready",
         recommendedProductIds: recommendedIds,
+        soldProductIds: soldIds,
         sessionPhotoUrl: photoUrl,
         priceCents,
         sessionNotes,
