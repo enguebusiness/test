@@ -50,26 +50,26 @@ function injectVars(text: string, vars: Record<string, string>): string {
 function blockToHtml(block: Block, vars: Record<string, string>): string {
   switch (block.type) {
     case "title": {
-      const b = block as { level: "h1" | "h2"; text: string; align: string; color: string };
+      const b = block as unknown as { level: "h1" | "h2"; text: string; align: string; color: string };
       const size = b.level === "h1" ? "22px" : "17px";
       return `<tr><td style="padding:0 24px 16px;font-family:Arial,sans-serif;font-size:${size};font-weight:700;color:${b.color ?? "#1c1c1e"};text-align:${b.align ?? "left"};">${injectVars(b.text ?? "", vars)}</td></tr>`;
     }
     case "text": {
-      const b = block as { content: string };
+      const b = block as unknown as { content: string };
       const html = injectVars(b.content ?? "", vars).replace(/\n/g, "<br/>");
       return `<tr><td style="padding:0 24px 16px;font-family:Arial,sans-serif;font-size:15px;color:#1c1c1e;line-height:1.6;">${html}</td></tr>`;
     }
     case "image": {
-      const b = block as { url: string; alt: string };
+      const b = block as unknown as { url: string; alt: string };
       if (!b.url) return "";
       return `<tr><td style="padding:0 0 16px;"><img src="${b.url}" alt="${b.alt ?? ""}" width="600" style="display:block;width:100%;max-height:300px;object-fit:cover;" /></td></tr>`;
     }
     case "cta": {
-      const b = block as { label: string; url: string; color: string; radius: number; align: string };
+      const b = block as unknown as { label: string; url: string; color: string; radius: number; align: string };
       return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${b.url ?? "#"}" style="display:inline-block;background:${b.color ?? "#5865F2"};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${b.label ?? "Voir l'offre"}</a></td></tr>`;
     }
     case "spacer": {
-      const b = block as { height: number };
+      const b = block as unknown as { height: number };
       return `<tr><td style="height:${b.height ?? 16}px;line-height:${b.height ?? 16}px;font-size:1px;">&nbsp;</td></tr>`;
     }
     default:
