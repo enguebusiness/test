@@ -26,10 +26,22 @@ export interface SegmentCondition {
   icon: string;
 }
 
+export interface QuickCampaignInitialData {
+  campaignName?: string;
+  mode?: "email" | "wallet";
+  blocks?: Block[];
+  pushTitle?: string;
+  pushBody?: string;
+  segmentConditions?: SegmentCondition[];
+  segmentOperators?: ("and" | "or")[];
+  channels?: string[];
+}
+
 interface Props {
   visitTags: string[];
   onClose: () => void;
   onCreated: () => void;
+  initialData?: QuickCampaignInitialData;
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -548,25 +560,27 @@ function SegmentBuilder({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
-  const [mode, setMode] = useState<"email" | "wallet">("email");
-  const [campaignName, setCampaignName] = useState("");
-  const [blocks, setBlocks] = useState<Block[]>([
-    { type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." },
-  ]);
+export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Props) {
+  const [mode, setMode] = useState<"email" | "wallet">(initialData?.mode ?? "email");
+  const [campaignName, setCampaignName] = useState(initialData?.campaignName ?? "");
+  const [blocks, setBlocks] = useState<Block[]>(
+    initialData?.blocks?.length
+      ? (initialData.blocks as Block[]).map(b => ({ ...b, id: genId() }))
+      : [{ type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." }]
+  );
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
 
   // Wallet Push
-  const [pushTitle, setPushTitle] = useState("");
-  const [pushBody, setPushBody] = useState("");
+  const [pushTitle, setPushTitle] = useState(initialData?.pushTitle ?? "");
+  const [pushBody, setPushBody] = useState(initialData?.pushBody ?? "");
 
   // Compound segment
-  const [segmentConditions, setSegmentConditions] = useState<SegmentCondition[]>([]);
-  const [segmentOperators, setSegmentOperators] = useState<("and" | "or")[]>([]); // per-gap
+  const [segmentConditions, setSegmentConditions] = useState<SegmentCondition[]>(initialData?.segmentConditions ?? []);
+  const [segmentOperators, setSegmentOperators] = useState<("and" | "or")[]>(initialData?.segmentOperators ?? []); // per-gap
 
   // Dispatcher
-  const [channels, setChannels] = useState<string[]>(["email"]);
+  const [channels, setChannels] = useState<string[]>(initialData?.channels ?? ["email"]);
   const [timing, setTiming] = useState<"immediate" | "scheduled">("immediate");
   const [scheduledAt, setScheduledAt] = useState("");
   const [estimate, setEstimate] = useState<number | null>(null);

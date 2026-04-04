@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Settings } from "lucide-react";
+import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -20,21 +20,149 @@ const OBJECTIVE_ICONS: Record<string, string> = {
   reactiver: "📩", recompenser: "🎁", promouvoir: "📢", fideliser: "💎", anniversaire: "🎂",
 };
 
+interface CampaignOffer {
+  mode?: "email" | "wallet";
+  blocks?: unknown[];
+  pushTitle?: string;
+  pushBody?: string;
+}
+
+interface SegmentRules {
+  conditions?: { type: "rfm" | "tag"; value: string; label?: string; icon?: string }[];
+  operators?: ("and" | "or")[];
+  operator?: "and" | "or";
+}
+
 interface Campaign {
   id: string;
   name: string;
   type: string;
   objective: string;
   status: string;
-  stats: { sent?: number } | null;
+  stats: { sent?: number; opened?: number; clicked?: number; redeemed?: number } | null;
   created_at: string;
+  sent_at: string | null;
+  offer: CampaignOffer | null;
+  segment_type: string | null;
+  segment_rules: SegmentRules | null;
+  channels: string[] | null;
 }
+
+// ─── Campaign Detail Panel ────────────────────────────────────────────────────
+
+function CampaignDetailPanel({ campaign, onClose, onReuse }: {
+  campaign: Campaign;
+  onClose: () => void;
+  onReuse: () => void;
+}) {
+  const s = STATUS_STYLES[campaign.status] ?? STATUS_STYLES.draft;
+  const icon = OBJECTIVE_ICONS[campaign.objective] ?? "📢";
+  const stats = campaign.stats ?? {};
+  const sentAt = campaign.sent_at
+    ? new Date(campaign.sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  const segmentLabel = (() => {
+    const { segment_type, segment_rules } = campaign;
+    if (!segment_type || segment_type === "tous") return "Tous les clients";
+    if (segment_type === "custom" && segment_rules?.conditions?.length) {
+      return segment_rules.conditions.map((c, i) => {
+        const label = c.label ?? c.value;
+        const op = segment_rules.operators?.[i - 1] ?? segment_rules.operator;
+        return i === 0 ? label : `${op === "or" ? " OU " : " ET "}${label}`;
+      }).join("");
+    }
+    return segment_type;
+  })();
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div
+        className="w-full max-w-lg rounded-t-[32px] overflow-hidden"
+        style={{ background: "#FFFFFF" }}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Handle */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
+        </div>
+
+        <div className="px-6 pt-2 pb-8 space-y-5">
+          {/* Header */}
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="text-2xl">{icon}</span>
+              <div className="min-w-0">
+                <p className="font-bold text-base truncate" style={{ color: "#1C1C1E" }}>{campaign.name}</p>
+                {sentAt && (
+                  <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Envoyée le {sentAt}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: s.bg, color: s.color }}>
+                {s.label}
+              </span>
+              <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Stats */}
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: "Envoyés",  value: stats.sent    ?? 0, icon: <Send className="h-4 w-4" />     },
+              { label: "Ouverts",  value: stats.opened  ?? 0, icon: <BarChart2 className="h-4 w-4" /> },
+              { label: "Cliqués",  value: stats.clicked ?? 0, icon: <BarChart2 className="h-4 w-4" /> },
+            ].map(({ label, value, icon: ic }) => (
+              <div key={label} className="rounded-2xl p-3 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+                <div className="flex justify-center mb-1" style={{ color: "#AEAEB2" }}>{ic}</div>
+                <p className="text-xl font-black tabular-nums" style={{ color: "#1C1C1E" }}>{value.toLocaleString("fr-FR")}</p>
+                <p className="text-[11px]" style={{ color: "#8E8E93" }}>{label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Audience + canal */}
+          <div className="rounded-2xl p-4 space-y-2.5" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+            <div className="flex items-center gap-2">
+              <Users className="h-3.5 w-3.5 shrink-0" style={{ color: "#8E8E93" }} />
+              <p className="text-sm" style={{ color: "#1C1C1E" }}>{segmentLabel}</p>
+            </div>
+            {(campaign.channels ?? []).length > 0 && (
+              <div className="flex items-center gap-2">
+                <Send className="h-3.5 w-3.5 shrink-0" style={{ color: "#8E8E93" }} />
+                <p className="text-sm capitalize" style={{ color: "#1C1C1E" }}>
+                  {(campaign.channels ?? []).join(", ")}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Actions */}
+          <button
+            onClick={onReuse}
+            className="flex w-full items-center justify-center gap-2 rounded-full py-4 text-base font-bold transition-all active:scale-95"
+            style={{ background: "#5865F2", color: "#FFFFFF" }}
+          >
+            <Copy className="h-4 w-4" /> Réutiliser comme modèle
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function CampagnesPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [showQuick, setShowQuick] = useState(false);
   const [editingAuto, setEditingAuto] = useState<TemplateConfig | null>(null);
+  const [detailCampaign, setDetailCampaign] = useState<Campaign | null>(null);
+  const [reuseData, setReuseData] = useState<import("./QuickCampaign").QuickCampaignInitialData | null>(null);
   const [visitTags, setVisitTags] = useState<string[]>([]);
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [shopName, setShopName] = useState("Ma Boutique");
@@ -209,9 +337,9 @@ export default function CampagnesPage() {
                     className="flex items-center justify-between rounded-2xl px-5 py-3.5"
                     style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span className="text-lg">{icon}</span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{c.name}</p>
                         <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
                           {new Date(c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
@@ -219,12 +347,21 @@ export default function CampagnesPage() {
                         </p>
                       </div>
                     </div>
-                    <span
-                      className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                      style={{ background: s.bg, color: s.color }}
-                    >
-                      {s.label}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                        style={{ background: s.bg, color: s.color }}
+                      >
+                        {s.label}
+                      </span>
+                      <button
+                        onClick={() => setDetailCampaign(c)}
+                        className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-all hover:opacity-80"
+                        style={{ background: "#F2F2F7", color: T.textTer }}
+                      >
+                        Détail <ChevronRight className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -236,8 +373,38 @@ export default function CampagnesPage() {
       {showQuick && (
         <QuickCampaign
           visitTags={visitTags}
-          onClose={() => setShowQuick(false)}
+          onClose={() => { setShowQuick(false); setReuseData(null); }}
           onCreated={fetchCampaigns}
+          initialData={reuseData ?? undefined}
+        />
+      )}
+
+      {detailCampaign && (
+        <CampaignDetailPanel
+          campaign={detailCampaign}
+          onClose={() => setDetailCampaign(null)}
+          onReuse={() => {
+            const offer = detailCampaign.offer;
+            const sr = detailCampaign.segment_rules;
+            const initialData: import("./QuickCampaign").QuickCampaignInitialData = {
+              campaignName: detailCampaign.name,
+              mode: offer?.mode ?? "email",
+              blocks: offer?.blocks as import("./QuickCampaign").QuickCampaignInitialData["blocks"] ?? [],
+              pushTitle: offer?.pushTitle ?? "",
+              pushBody: offer?.pushBody ?? "",
+              segmentConditions: sr?.conditions?.map(c => ({
+                type: c.type,
+                value: c.value,
+                label: c.label ?? c.value,
+                icon: c.icon ?? (c.type === "tag" ? "🏷️" : "👥"),
+              })) ?? [],
+              segmentOperators: sr?.operators ?? [],
+              channels: detailCampaign.channels ?? ["email"],
+            };
+            setReuseData(initialData);
+            setDetailCampaign(null);
+            setShowQuick(true);
+          }}
         />
       )}
 
