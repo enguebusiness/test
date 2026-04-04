@@ -56,6 +56,7 @@ export default function CampagnesPage() {
       .then(data => {
         if (!data) return;
         if (data.shopName) setShopName(data.shopName);
+        if (Array.isArray(data.visitTags) && data.visitTags.length > 0) setVisitTags(data.visitTags);
 
         const remote = data.templateConfigs as Record<string, Partial<TemplateConfig>>;
         const primary = data.primaryColor as string | null;
@@ -80,7 +81,8 @@ export default function CampagnesPage() {
         }
       });
 
-    setVisitTags(["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie"]);
+    // visitTags loaded from template-configs API above; keep a fallback
+    setVisitTags(prev => prev.length > 0 ? prev : ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie"]);
 
     // Load shop loyalty rewards (paliers)
     fetch("/api/admin/loyalty/rewards")

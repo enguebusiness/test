@@ -10,7 +10,7 @@ import type { UserRole } from "@/types/database";
 import type { GroomingKpis } from "./GroomingBoard";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Tableau de bord" };
+export const metadata: import("next").Metadata = { title: "Tableau de bord" };
 
 function AdminCockpitSkeleton() {
   return (
@@ -146,16 +146,24 @@ export default async function DashboardPage() {
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin
-    .from("shops")
-    .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
-    .eq("id", shopId)
-    .single();
+  const [{ data: shop }, posRes] = await Promise.all([
+    admin
+      .from("shops")
+      .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
+      .eq("id", shopId)
+      .single(),
+    (admin as any)
+      .from("pos_connections")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", shopId)
+      .eq("active", true),
+  ]);
 
   const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number } | null;
   const shopType: string = shopData?.shop_type ?? "retail";
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const endowedBonus: number = shopData?.endowed_progress_bonus ?? 0;
+  const hasPosConnection: boolean = ((posRes as any).count ?? 0) > 0;
 
   // Grooming: always GroomingBoard for both admin and seller
   if (shopType === "grooming") {
@@ -179,6 +187,7 @@ export default async function DashboardPage() {
         visitTags={visitTags}
         rewardThreshold={rewardThreshold}
         shopType={shopType}
+        hasPosConnection={hasPosConnection}
       />
     );
   }

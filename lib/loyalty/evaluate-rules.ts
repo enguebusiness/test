@@ -28,8 +28,16 @@ const SPEND_MID: Record<string, number> = {
   '200+': 200,
 };
 
+function parseSpendValue(range: string): number {
+  // Ancien format fourchette : "<50", "50-100", "100-200", "200+"
+  if (SPEND_MID[range] !== undefined) return SPEND_MID[range];
+  // Nouveau format : montant exact saisi par la vendeuse (ex: "85.50", "120")
+  const direct = parseFloat(range);
+  return isNaN(direct) ? 0 : direct;
+}
+
 export function computeEstimatedSpend(visits: { spend_range: string | null }[]): number {
-  return visits.reduce((sum, v) => sum + (v.spend_range ? (SPEND_MID[v.spend_range] ?? 0) : 0), 0);
+  return visits.reduce((sum, v) => sum + (v.spend_range ? parseSpendValue(v.spend_range) : 0), 0);
 }
 
 export function ruleValueScore(rule: RewardRule): number {

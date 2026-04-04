@@ -302,6 +302,7 @@ interface SellerSpeedBoardProps {
   visitTags?: string[];
   rewardThreshold?: number;
   shopType?: string;
+  hasPosConnection?: boolean;
 }
 
 type VisitState =
@@ -481,7 +482,7 @@ function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName }: {
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 
-export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10, shopType = "retail" }: SellerSpeedBoardProps) {
+export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10, shopType = "retail", hasPosConnection = false }: SellerSpeedBoardProps) {
   const [query, setQuery]                           = useState("");
   const [searchResults, setSearchResults]           = useState<Customer[]>([]);
   const [showDropdown, setShowDropdown]             = useState(false);
@@ -699,7 +700,8 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       // Event pour le compteur SellerNav
       if (typeof window !== "undefined") window.dispatchEvent(new Event("sellerVisitAdded"));
 
-      if (tagTree.length > 0) {
+      // En mode SumUp, pas besoin de catégoriser (le POS s'en charge)
+      if (tagTree.length > 0 && !hasPosConnection) {
         setVisitState({ status: "tagging", visitId: newVisitId, visitCount: newCount, isReward: newIsReward });
       } else {
         setVisitState({ status: "success", visitCount: newCount, isReward: newIsReward });
@@ -1431,33 +1433,32 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             );
           })()}
 
-          {/* Panier estimé — retail uniquement, masqué par défaut */}
-          {selectedSummary && shopType !== "grooming" && (
-            <div>
-              <button
-                onClick={() => setSpendRangeVisible(v => !v)}
-                className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider transition-all"
-                style={{ color: spendRangeVisible ? "#1C1C1E" : "#AEAEB2" }}
-              >
-                PANIER ESTIMÉ
-                {spendRangeVisible ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                {spendRange && <span className="rounded-full px-1.5 py-0.5 text-[11px] font-black" style={{ background: "#1C1C1E", color: "#FFFFFF" }}>{SPEND_RANGES.find(r => r.value === spendRange)?.label}</span>}
-              </button>
-              {spendRangeVisible && (
-                <div className="flex gap-2 mt-2">
-                  {SPEND_RANGES.map(({ value, label }) => (
-                    <button key={value}
-                      onClick={() => setSpendRange(spendRange === value ? null : value)}
-                      className="flex-1 rounded-full py-2.5 min-[900px]:py-3 text-sm min-[900px]:text-base font-bold transition-all active:scale-95 border-2"
-                      style={spendRange === value
-                        ? { background: "#1C1C1E", color: "#FFFFFF", borderColor: "#1C1C1E" }
-                        : { background: "transparent", color: "#1C1C1E", borderColor: "#1C1C1E" }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
+          {/* Montant du panier — retail + mode manuel uniquement */}
+          {selectedSummary && shopType !== "grooming" && !hasPosConnection && (
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                Montant de la vente
+              </p>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  value={spendRange ?? ""}
+                  onChange={e => setSpendRange(e.target.value || null)}
+                  placeholder="0"
+                  className="w-full rounded-2xl py-3 pl-4 pr-10 text-base font-bold outline-none border-2 transition-colors"
+                  style={{
+                    background: spendRange ? "#1C1C1E" : "transparent",
+                    color: spendRange ? "#FFFFFF" : "#1C1C1E",
+                    borderColor: "#1C1C1E",
+                  }}
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-base font-bold pointer-events-none"
+                  style={{ color: spendRange ? "#FFFFFF" : "#AEAEB2" }}>
+                  €
+                </span>
+              </div>
             </div>
           )}
 

@@ -19,7 +19,7 @@ export async function GET() {
   const admin = getSupabaseAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("template_configs, email_header_bg_color, email_header_logo_url, name")
+    .select("template_configs, email_header_bg_color, email_header_logo_url, name, visit_tags")
     .eq("id", shopId)
     .single();
 
@@ -30,6 +30,7 @@ export async function GET() {
     primaryColor: (s?.email_header_bg_color as string | null) ?? null,
     logoUrl: (s?.email_header_logo_url as string | null) ?? null,
     shopName: (s?.name as string | null) ?? "",
+    visitTags: (s?.visit_tags as string[] | null) ?? [],
   });
 }
 

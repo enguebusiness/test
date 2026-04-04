@@ -13,6 +13,13 @@ const SPEND_LABEL: Record<string, string> = {
   "200+":    "200€+",
 };
 
+function formatSpend(range: string): string {
+  if (SPEND_LABEL[range]) return SPEND_LABEL[range];
+  const n = parseFloat(range);
+  if (isNaN(n)) return range;
+  return n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " €";
+}
+
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.floor(diff / 60_000);
@@ -100,7 +107,7 @@ export function VisitTimelineClient({ customerId, initialVisits, initialTotal, i
                     className="rounded-full px-1.5 py-0.5 text-[9px] font-medium"
                     style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
                   >
-                    {SPEND_LABEL[visit.spend_range] ?? visit.spend_range}
+                    {formatSpend(visit.spend_range)}
                   </span>
                 )}
               </div>

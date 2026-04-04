@@ -1,0 +1,450 @@
+{
+  "version": 1,
+  "skills": {
+    "abstraction-concrete-examples": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "6754de937ede1e331688e6b59e4329c6d954f3c55cfe394c29a8df06db70ff42"
+    },
+    "academic-letter-architect": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "bd7c25684908725efd4bb9306668c22ca2fff7a77e526198a4837785ea2067fd"
+    },
+    "adr-architecture": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "c66d6fb8ba81a66257d2ad243df1162b08d830d7fa5f05f5839295d948dc3937"
+    },
+    "alignment-values-north-star": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "dc31e6e8de248b66a30576b580a74c54e062856bb2ef5f418a4c78a09823ee73"
+    },
+    "bayesian-reasoning-calibration": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "7ea87e7dcefffe7c960bdc63fda5b09faa66dffd8cb205195256cca978b76ab6"
+    },
+    "brainstorm-diverge-converge": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "205fe7c4a840b45a1e6c0fb924fcc02b0afcb70972f6e06deee897a3b3e5161c"
+    },
+    "career-document-architect": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "b3436bb70df76510e2121626b47a744120e07074b9d15a3eb8405e524e31fdf2"
+    },
+    "causal-inference-root-cause": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "04fecabd9992801349b0bd5b9821e1bf6ba924b5d75d64867e4791b10efeca38"
+    },
+    "chain-estimation-decision-storytelling": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "0f1fc5f54a3ee6d5301a70af7ebabeeae0e128c452f3c3347791b9d5631525e4"
+    },
+    "chain-roleplay-debate-synthesis": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "1ad4fe914954067409df226cbefb4bde08dba6bdabcdb24e259ea2dd95474072"
+    },
+    "chain-spec-risk-metrics": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "72be8e2f8e40fce206c4696a07e2faac7701856c3ba740b7929ca474b34c2e52"
+    },
+    "chef-assistant": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "d2ccf753518e9e8868833832d5a24c0dad6d3ee9b4bce7da93159ba860d58bf1"
+    },
+    "code-data-analysis-scaffolds": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "cc2ec7b35532b650f26d569923f6660ef51a0e287347a355a1a56c1e4126a6f9"
+    },
+    "cognitive-design": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "5cbf4682c52c67b15c2914fe0eb4feecfae189df3efac64a996425372b4cbedb"
+    },
+    "cognitive-fallacies-guard": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "1dea39db49696286e7ce3ba0805c9775d16b26877c1b109f59b3f6f62a989c33"
+    },
+    "communication-storytelling": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "9eafe074cdf7970d9975cd56b776c75e44c4b7a5c7dd572fa43886f4dbe37be0"
+    },
+    "constraint-based-creativity": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "baa289e0b227a1d02fcfb23a5da40769c56387456a45d324979f3fc8b3a14310"
+    },
+    "d3-visualization": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "f86f902a07f89333d171e14a8951ac57817c59e78bb9af37bb016147b4f1f51e"
+    },
+    "data-schema-knowledge-modeling": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "fe564a2741af76198ecfa2536042149a1bff3bbd7078f9e5521d7e9f6f76a48d"
+    },
+    "decision-matrix": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "32538e0bf216dd0fb4a9a618f294579beda48b5a6b1ba30f5fb44611ce1c3008"
+    },
+    "decomposition-reconstruction": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "07c61896dd6d844381d2633bed858fd5da658a2d717f987d344623d11c018d58"
+    },
+    "deliberation-debate-red-teaming": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "aaca9295c1872aadbada4896a6a3c60fbaedff1361d174a08057ca4703a439a6"
+    },
+    "design-evaluation-audit": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "515379722ea2eeda4d10c5fce33c97048a5de25b62212cefcea772fe5549b305"
+    },
+    "design-of-experiments": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "b62ed0a1d7619211fc4edd508d61bb60df4eba35c0ddcb327814102e5871fde4"
+    },
+    "dialectical-mapping-steelmanning": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "3f4d34576e719a498d5e8cf089e8ac52e66c16b1abb61d1ea9d24965159a335c"
+    },
+    "discovery-interviews-surveys": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "3db98cc18cfea2fbe14a8294f8cbb2e3676092be5fea211be62f67e22e31adec"
+    },
+    "domain-research-health-science": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "988321eb39b32854279fa675054738121500a3db50142fce31e299ff05a4c1ea"
+    },
+    "embedding-fusion-strategy": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "4fa7fabb11e00b39535e4c22e65e9f11464cb7c00857aff383bc88eabeeb09fe"
+    },
+    "environmental-scanning-foresight": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "4bc1c7e0d67c18ca1b943c27d7c743e8dd9d8095510c31fff88c393eb7c97212"
+    },
+    "equivariant-architecture-designer": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "16ef85fa5361c4408816220ba6eaaf50ac09748ccf2901d8740e5b6f53c08c9e"
+    },
+    "estimation-fermi": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e1f7fcaec65a913620fdb12f10dd4556d966e9f0e4f951ab1c694a2c0067037a"
+    },
+    "ethics-safety-impact": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ed45ed7434d1b4aa9c409b9e88b68dbbb1f034d29555f79f7768d4e55189c70d"
+    },
+    "evaluation-rubrics": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "3739dcf5255ded7e772c59c290dc5b242f3e261744ba9ab3a9feb7fe5ae45084"
+    },
+    "expected-value": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "0ff0ad77e94db7ca7fd395c704988d3f49d595a9b60a3e4a77f2dc6417d5d37c"
+    },
+    "facilitation-patterns": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ea9e6d72f28cbe520eec15a9a501ca8dbb6b77882aa19908c52b9ad231f7f757"
+    },
+    "financial-unit-economics": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "1b892649ee73462aa6c6600db0fa839a915fbf5fbbde2eb62ec737c86d38ff33"
+    },
+    "focus-timeboxing-8020": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "492d71bcf772d0c1a582cf193cb5acbfea55ea9a9b0c24f29e214b261bf0552f"
+    },
+    "forecast-premortem": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ef9f2e04c9731cecfd0a0c5f5871f0cf56c140ebda9f03d886d8879a99a89c81"
+    },
+    "grant-proposal-assistant": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ad0714ea7fc6d790741edc7b1fe83267cd4e058d2d78492a55c3f4feda4b56fe"
+    },
+    "graphrag-evaluation": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "faef51ed8d93288aeb8d61be718dd0368b414b6ff59e9295335c54ec0bc498bb"
+    },
+    "graphrag-system-design": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "b19c0b49e992685336b5657bb7786f8b68da0640592ac1ad9e9012cb095de075"
+    },
+    "heuristics-and-checklists": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "2f4c75447a30b964bf7c7180763fbfff6b790f0d3218a4d2dcae4754bc2b8a02"
+    },
+    "hypotheticals-counterfactuals": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "2dbf0aed7a3944d95b774985191fedcff4d651f1920881eb2b27284a53dd398b"
+    },
+    "information-architecture": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e4a7b91b746a2814995f96da29e84f22da2415d9cf2301247ad7689e8b21af82"
+    },
+    "kill-criteria-exit-ramps": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e0e3c5e2c8551d6e89d115944197426b34a245cf6a14d0e07f61b6f6f8282550"
+    },
+    "knowledge-graph-construction": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "4629197bd4bfb8b5733eb40470e47b72440d6c0a618b576c3c6a4bff542441ba"
+    },
+    "layered-reasoning": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "3012e91176cb86f84046b75cddf8d9ce30e83fee3bf5a0b5df1b5b8520e75baf"
+    },
+    "mapping-visualization-scaffolds": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "79889507dcf5cc4d2cb49b12ddcd12d5f2939899d4c1f03e54b245630e7e299b"
+    },
+    "market-mechanics-betting": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "12ea6129d08db8ee67c8435148199b9e12377487548edb81d2ad62dab3d9eb80"
+    },
+    "memory-retrieval-learning": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "21a0f56be54ea0abc225066fb1f89773e3bf0b35dedc34300ceded0634a1d7ac"
+    },
+    "meta-prompt-engineering": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e1ea5f1ff32d700b5dd5bac02e698ee7732282d4f5b3b60fb8616920928a634e"
+    },
+    "metrics-tree": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "031dd8b33a691b7091b8052d13dff7489a9d38c1682deceb4ae080d48e00bb3f"
+    },
+    "model-equivariance-auditor": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "33b140ae1404c6cfbfd72a6b0ccae6cfbd926d2ebabb62c615f786313ff00ab3"
+    },
+    "morphological-analysis-triz": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "c01a7abcb887e08d87b156e9320a5bf5c4dfb76df27fc3f5ffe3ae4f3a76bbd7"
+    },
+    "negative-contrastive-framing": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ea7c4e065609438b1c820c16b0d4843c4f7b02f3ab4f85cac74dd0686c30c589"
+    },
+    "negotiation-alignment-governance": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "a1a2c54e7eed85beddb21f55cb6cd3638e4771601a351b194ac459895e9659fb"
+    },
+    "one-pager-prd": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "6a9305f7e5d5662aa6d2253418468cf86735115f5d2dd5287d9ef7190d25a0b1"
+    },
+    "portfolio-roadmapping-bets": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "34bd77433524f014e26c80d18f7fc2991218c612f20f821e1bdf36775264acac"
+    },
+    "postmortem": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "a1fad5d9fc4932f9b52562199a2a486c1ed0cd3e0ae6dc862c8c08fe1026f177"
+    },
+    "prioritization-effort-impact": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "d3dd9c094a617fbee5bed13e9c14601de8c46b06a10da49e35ddad181bf4ccfb"
+    },
+    "project-risk-register": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "11f20afc66cd06d73b058500e5c22293bc5e7b6c0bd5e13f67766a962bfe086f"
+    },
+    "prototyping-pretotyping": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "36559cd1d9af3fb0571601227109e22be8aeaa185c4e86f52723c0ec1124ef2c"
+    },
+    "reference-class-forecasting": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "2f6a7611a1965403b91708e196e2ffbe5397c2a12396aa7f9cc2f87925a0c5f9"
+    },
+    "research-claim-map": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "42db8423e5ff6eda08d281c8bfe20bb5a8c5808588f80ff59cb059386b58b45c"
+    },
+    "retrieval-search-orchestration": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "0c163815085346429893f95cea79a3cf1cf3eb29f526de6dba23e31347d4c38c"
+    },
+    "reviews-retros-reflection": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "80b5d5ebcf5f6d5960dd878a3a8dfa5a93ba15301589b4e2f6d56fab792e66f4"
+    },
+    "roadmap-backcast": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "6a387ee8fa2615a2bc4fad96cce919efd3e5917140e6b2f23d773fdb0355730f"
+    },
+    "role-switch": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "26aa5296d09ed523e0d80a8841aeb5764900241f5ae1b280452c89566b65bc55"
+    },
+    "scientific-clarity-checker": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e54da5ebd00ebe9e420e4968e16e38fae5df9dc8fb93a3ff67696119818cd9fd"
+    },
+    "scientific-email-polishing": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ce932ee4e4a562f3a63e3add35a5ac0dd44b842292ea147e24eaf0ce29cca5a1"
+    },
+    "scientific-manuscript-review": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e6bfdc734a1ce2656ed45c19a6b614ea04f78cb967ada0b9c232d0a3f883f51a"
+    },
+    "scout-mindset-bias-check": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "ee2fbd1133a33c54bb97b3109154931621d6f4fc9d7ccf29b36e649239e4d2e3"
+    },
+    "security-threat-model": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "1c536daa555bd5dd05ba115c46246d5e86ca12da4a4afb069d775169b19cf029"
+    },
+    "skill-creator": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "89828110d23e190da119ed66f048c66f3eae889afe03356cbbb5ec295ebca982"
+    },
+    "socratic-teaching-scaffolds": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e40a0e1ba2230f604c62468e1cf15afe0f4c5af0b7df76968633f5880564cc74"
+    },
+    "stakeholders-org-design": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "167bd7c13903b4ba9bab5a2d5c1086b023cbf314302ee5b0ee72742a735eef9b"
+    },
+    "strategy-and-competitive-analysis": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "e052d855a32e0712a3922d7d053a8f1062c5a28c175c11277732a6e18da49585"
+    },
+    "symmetry-discovery-questionnaire": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "8b1cd2abeaf8ce22e7b2de0e9ae9ef15afada7711ed0eaec9f460051bbbb5205"
+    },
+    "symmetry-group-identifier": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "b043097f56d9d5f554d967759db040a154440a1695ca05c7a1086642307b27d3"
+    },
+    "symmetry-validation-suite": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "95627035be56b6616ed35294d38d54382e7abf4bc43533bea2f2923383081fbc"
+    },
+    "synthesis-and-analogy": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "7aadc141b8bb817624baeec6be387eccd3556adf0e7389ecb801794def3d4339"
+    },
+    "systems-thinking-leverage": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "797263a95ff2f6c9877d72ab692842421cf1a1e2f70eecbbd85102e96149b3d8"
+    },
+    "translation-reframing-audience-shift": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "9af12521c0fd4d983f9ea37774b4d6619c4b2dcf3d036f6b3fba57a605963021"
+    },
+    "visual-storytelling-design": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "7862185f2053f9702e7b10269674cff773a95bbdee406b7385d996b5039a39fd"
+    },
+    "visualization-choice-reporting": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "512cffc23f12c8c48713a5a9d2f4f65efb0099e77df0dfc5917dae1192945032"
+    },
+    "writing-pre-publish-checklist": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "b5e43cc161dbb71f33e8378d97ffe2576c9dc5be1309651e204edcdff5b73b7f"
+    },
+    "writing-revision": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "b0b6b817adabb25dc6e2fdf8cbf3dbd2e14ca15fee30e9eb876d30b5d7e53dad"
+    },
+    "writing-stickiness": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "a1c3ee995cbf0e298258fc4680e5b0ef3b181ceb56434bdf73409411b17d4901"
+    },
+    "writing-structure-planner": {
+      "source": "lyndonkl/claude",
+      "sourceType": "github",
+      "computedHash": "30155ea0fa22ded51e3d535b0ec037a32ce8479791358d5a457c08dea15e1701"
+    }
+  }
+}

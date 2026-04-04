@@ -1,7 +1,30 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { X, Send, Check, ChevronRight } from "lucide-react";
+import {
+  X, Plus, Trash2, ArrowUp, ArrowDown, Send,
+  Image as ImageIcon, AlignLeft, AlignCenter, AlignRight,
+  Mail, Bell, Upload, Check, ChevronDown,
+} from "lucide-react";
+import { SEGMENT_DEFS } from "../segments/segment-definitions";
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+type BlockType = "title" | "text" | "image" | "cta" | "spacer";
+
+interface TitleBlock  { type: "title";  id: string; level: "h1" | "h2"; text: string; align: "left" | "center" | "right"; color: string; }
+interface TextBlock   { type: "text";   id: string; content: string; }
+interface ImageBlock  { type: "image";  id: string; url: string; alt: string; ratio: "16/9" | "4/3" | "1/1"; caption: string; }
+interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
+interface SpacerBlock { type: "spacer"; id: string; height: number; }
+type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock;
+
+export interface SegmentCondition {
+  type: "rfm" | "tag";
+  value: string;
+  label: string;
+  icon: string;
+}
 
 interface Props {
   visitTags: string[];
@@ -9,235 +32,801 @@ interface Props {
   onCreated: () => void;
 }
 
-const T = { text: "#1C1C1E", textTer: "#8E8E93", accent: "#5865F2" };
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const ACCENT = "#5865F2";
+const T = { text: "#1C1C1E", textTer: "#8E8E93" };
+
+const BLOCK_LABELS: Record<BlockType, string> = {
+  title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur",
+};
+
+const BLOCK_DEFAULTS = {
+  title:  { type: "title"  as const, level: "h1"    as const, text: "Votre titre", align: "left" as const, color: "#1C1C1E" },
+  text:   { type: "text"   as const, content: "Bonjour {firstName},\n\nVotre message ici." },
+  image:  { type: "image"  as const, url: "", alt: "", ratio: "16/9" as const, caption: "" },
+  cta:    { type: "cta"    as const, label: "Voir l'offre", url: "#", color: ACCENT, radius: 8, align: "center" as const },
+  spacer: { type: "spacer" as const, height: 24 },
+};
+
+const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
+  { type: "title",  label: "Titre",      icon: "T" },
+  { type: "text",   label: "Texte",      icon: "¶" },
+  { type: "image",  label: "Image",      icon: "🖼" },
+  { type: "cta",    label: "Bouton CTA", icon: "→" },
+  { type: "spacer", label: "Espaceur",   icon: "—" },
+];
+
+function genId() { return Math.random().toString(36).slice(2, 9); }
+
+function injectVars(text: string) {
+  return text
+    .replace(/\{firstName\}/g, "Marie")
+    .replace(/\{petName\}/g, "Luna")
+    .replace(/\{shopName\}/g, "Ma Boutique")
+    .replace(/\{points\}/g, "120")
+    .replace(/\{reward\}/g, "Shampooing offert");
+}
+
+// ─── Block Preview ───────────────────────────────────────────────────────────
+
+function BlockPreview({ block }: { block: Block }) {
+  if (block.type === "title") {
+    return (
+      <p style={{
+        margin: 0, fontFamily: "Arial, sans-serif",
+        fontSize: block.level === "h1" ? 18 : 15,
+        fontWeight: 700, color: block.color,
+        textAlign: block.align, lineHeight: 1.3,
+      }}>
+        {injectVars(block.text) || <span style={{ color: "#C7C7CC" }}>Titre…</span>}
+      </p>
+    );
+  }
+  if (block.type === "text") {
+    return (
+      <p style={{ margin: 0, fontFamily: "Arial, sans-serif", fontSize: 14, color: "#1C1C1E", lineHeight: 1.6, whiteSpace: "pre-line" }}>
+        {injectVars(block.content) || <span style={{ color: "#C7C7CC" }}>Texte…</span>}
+      </p>
+    );
+  }
+  if (block.type === "image") {
+    const ratioMap = { "16/9": "56.25%", "4/3": "75%", "1/1": "100%" };
+    return (
+      <div>
+        <div style={{ position: "relative", paddingTop: ratioMap[block.ratio], background: "#F2F2F7", borderRadius: 8, overflow: "hidden" }}>
+          {block.url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={block.url} alt={block.alt} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <ImageIcon style={{ height: 28, width: 28, color: "#C7C7CC" }} />
+            </div>
+          )}
+        </div>
+        {block.caption && <p style={{ margin: "4px 0 0", fontSize: 12, color: "#8E8E93", fontFamily: "Arial, sans-serif" }}>{block.caption}</p>}
+      </div>
+    );
+  }
+  if (block.type === "cta") {
+    return (
+      <div style={{ textAlign: block.align }}>
+        <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "11px 24px", borderRadius: block.radius, fontSize: 14, fontWeight: 700, fontFamily: "Arial, sans-serif" }}>
+          {block.label || "Bouton"}
+        </span>
+      </div>
+    );
+  }
+  if (block.type === "spacer") {
+    return <div style={{ height: block.height }} />;
+  }
+  return null;
+}
+
+// ─── Image Block Editor ──────────────────────────────────────────────────────
+
+function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b: Block) => void }) {
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
+      const data = await res.json() as { url?: string };
+      if (data.url) onChange({ ...block, url: data.url });
+    } catch { /* ignore */ }
+    setUploading(false);
+  };
+
+  return (
+    <div className="space-y-2 pt-2">
+      <div onClick={() => fileRef.current?.click()}
+        className="flex items-center justify-center rounded-xl cursor-pointer overflow-hidden"
+        style={{ height: 72, border: "2px dashed #C7C7CC", background: block.url ? "transparent" : "#FAFAFA" }}>
+        {uploading ? (
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
+        ) : block.url ? (
+          <div className="relative w-full h-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={block.url} alt="" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity" style={{ background: "rgba(0,0,0,0.4)" }}>
+              <Upload className="h-5 w-5 text-white" />
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-1">
+            <Upload style={{ height: 18, width: 18, color: "#AEAEB2" }} />
+            <p className="text-[11px]" style={{ color: "#AEAEB2" }}>Uploader une image</p>
+          </div>
+        )}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden"
+        onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+      <div className="flex gap-1.5">
+        {(["16/9", "4/3", "1/1"] as const).map(r => (
+          <button key={r} onClick={() => onChange({ ...block, ratio: r })}
+            className="rounded-lg px-3 py-1 text-xs font-semibold"
+            style={block.ratio === r ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+            {r}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Block Editor ────────────────────────────────────────────────────────────
+
+function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+  const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
+  const inputClass = "w-full rounded-lg px-3 py-2 text-sm outline-none";
+
+  const AlignButtons = ({ value, onAlign }: { value: "left" | "center" | "right"; onAlign: (a: "left" | "center" | "right") => void }) => (
+    <>
+      {([{ a: "left" as const, I: AlignLeft }, { a: "center" as const, I: AlignCenter }, { a: "right" as const, I: AlignRight }]).map(({ a, I }) => (
+        <button key={a} onClick={() => onAlign(a)}
+          className="flex h-7 w-7 items-center justify-center rounded-lg"
+          style={value === a ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+          <I className="h-3.5 w-3.5" />
+        </button>
+      ))}
+    </>
+  );
+
+  if (block.type === "title") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.text} onChange={e => onChange({ ...block, text: e.target.value })}
+          placeholder="Titre…" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(["h1", "h2"] as const).map(l => (
+            <button key={l} onClick={() => onChange({ ...block, level: l })}
+              className="rounded-lg px-2.5 py-1 text-xs font-bold"
+              style={block.level === l ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+          <div className="w-px h-5 mx-1" style={{ background: "#E5E5EA" }} />
+          <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
+          <div className="w-px h-5 mx-1" style={{ background: "#E5E5EA" }} />
+          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
+            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "text") {
+    return (
+      <div className="space-y-1 pt-2">
+        <textarea value={block.content} onChange={e => onChange({ ...block, content: e.target.value })}
+          rows={4} placeholder="Texte…"
+          className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none" style={inputStyle} />
+        <p className="text-[10px]" style={{ color: "#AEAEB2" }}>
+          Variables : {"{firstName}"} {"{petName}"} {"{shopName}"} {"{points}"} {"{reward}"}
+        </p>
+      </div>
+    );
+  }
+  if (block.type === "image") return <ImageBlockEditor block={block} onChange={onChange} />;
+  if (block.type === "cta") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.label} onChange={e => onChange({ ...block, label: e.target.value })}
+          placeholder="Texte du bouton" className={inputClass} style={inputStyle} />
+        <input type="url" value={block.url} onChange={e => onChange({ ...block, url: e.target.value })}
+          placeholder="https://…" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-2">
+          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
+            className="h-7 w-7 shrink-0 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <input type="range" min={0} max={24} value={block.radius}
+            onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
+          <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.radius}px</span>
+          <div className="w-px h-5 shrink-0" style={{ background: "#E5E5EA" }} />
+          <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "spacer") {
+    return (
+      <div className="flex items-center gap-3 pt-2">
+        <span className="text-xs shrink-0" style={{ color: T.textTer }}>Hauteur</span>
+        <input type="range" min={8} max={80} step={8} value={block.height}
+          onChange={e => onChange({ ...block, height: Number(e.target.value) })} className="flex-1" />
+        <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.height}px</span>
+      </div>
+    );
+  }
+  return null;
+}
+
+// ─── Block Row ───────────────────────────────────────────────────────────────
+
+function BlockRow({
+  block, isSelected, isFirst, isLast,
+  onSelect, onChange, onDelete, onMoveUp, onMoveDown,
+}: {
+  block: Block; isSelected: boolean; isFirst: boolean; isLast: boolean;
+  onSelect: () => void; onChange: (b: Block) => void;
+  onDelete: () => void; onMoveUp: () => void; onMoveDown: () => void;
+}) {
+  const sub =
+    block.type === "title" && block.text ? ` — ${block.text.slice(0, 22)}${block.text.length > 22 ? "…" : ""}` :
+    block.type === "text"  && block.content ? ` — ${block.content.slice(0, 22)}${block.content.length > 22 ? "…" : ""}` :
+    block.type === "cta"   && block.label ? ` — ${block.label}` : "";
+
+  return (
+    <div className="rounded-xl overflow-hidden"
+      style={{ border: isSelected ? `2px solid ${ACCENT}` : "1px solid #E5E5EA", background: "#FFFFFF" }}>
+      <div className="flex items-center gap-2 px-3 py-2 cursor-pointer select-none"
+        style={{ background: isSelected ? "#EEF0FF" : "#FAFAFA" }} onClick={onSelect}>
+        <span className="text-xs font-semibold flex-1 truncate" style={{ color: isSelected ? ACCENT : T.text }}>
+          {BLOCK_LABELS[block.type]}{sub}
+        </span>
+        <button onClick={e => { e.stopPropagation(); onMoveUp(); }} disabled={isFirst}
+          className="flex h-6 w-6 items-center justify-center rounded disabled:opacity-25" style={{ color: T.textTer }}>
+          <ArrowUp className="h-3 w-3" />
+        </button>
+        <button onClick={e => { e.stopPropagation(); onMoveDown(); }} disabled={isLast}
+          className="flex h-6 w-6 items-center justify-center rounded disabled:opacity-25" style={{ color: T.textTer }}>
+          <ArrowDown className="h-3 w-3" />
+        </button>
+        <button onClick={e => { e.stopPropagation(); onDelete(); }}
+          className="flex h-6 w-6 items-center justify-center rounded" style={{ color: "#FF3B30" }}>
+          <Trash2 className="h-3 w-3" />
+        </button>
+      </div>
+      {isSelected && (
+        <div className="px-3 pb-3">
+          <BlockEditor block={block} onChange={onChange} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Email Preview ───────────────────────────────────────────────────────────
+
+function EmailPreview({ blocks, campaignName }: { blocks: Block[]; campaignName: string }) {
+  return (
+    <div style={{ width: "100%", maxWidth: 320, background: "#fff", borderRadius: 16, overflow: "hidden", boxShadow: "0 4px 20px rgba(0,0,0,0.12)" }}>
+      <div style={{ padding: "10px 14px 8px", background: "#F8F9FA", borderBottom: "1px solid #E5E5EA" }}>
+        <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: "#1C1C1E" }}>{campaignName.trim() || "Nouveau message"}</p>
+        <p style={{ margin: "2px 0 0", fontSize: 10, color: "#8E8E93" }}>Ma Boutique &lt;noreply@…&gt;</p>
+      </div>
+      <div style={{ padding: "16px 16px 20px" }}>
+        {blocks.length === 0 ? (
+          <p style={{ textAlign: "center", fontSize: 13, color: "#C7C7CC", padding: "20px 0" }}>
+            Ajoutez des blocs dans le panneau gauche
+          </p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {blocks.map(b => <BlockPreview key={b.id} block={b} />)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Wallet Push Preview ─────────────────────────────────────────────────────
+
+function WalletPushPreview({ pushTitle, pushBody }: { pushTitle: string; pushBody: string }) {
+  const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return (
+    <div style={{ width: "100%", maxWidth: 320, background: "#1C1C1E", borderRadius: 40, overflow: "hidden", boxShadow: "0 8px 40px rgba(0,0,0,0.4)", padding: "40px 20px 28px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20, padding: "0 4px" }}>
+        <span style={{ color: "#fff", fontSize: 13, fontWeight: 600, fontFamily: "system-ui, sans-serif" }}>9:41</span>
+        <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, fontFamily: "system-ui, sans-serif" }}>●●● 100%</span>
+      </div>
+      <div style={{ textAlign: "center", marginBottom: 24 }}>
+        <p style={{ margin: 0, color: "#fff", fontSize: 60, fontWeight: 200, fontFamily: "system-ui, sans-serif", letterSpacing: -2, lineHeight: 1 }}>9:41</p>
+        <p style={{ margin: "6px 0 0", color: "rgba(255,255,255,0.55)", fontSize: 14, fontFamily: "system-ui, sans-serif" }}>{today}</p>
+      </div>
+      <div style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(20px)", borderRadius: 16, padding: "12px 14px", border: "1px solid rgba(255,255,255,0.18)" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 9, background: ACCENT, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 18 }}>🎁</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif" }}>Ma Boutique</p>
+              <p style={{ margin: 0, fontSize: 10, color: "rgba(255,255,255,0.45)", fontFamily: "system-ui, sans-serif" }}>À l&apos;instant</p>
+            </div>
+            <p style={{ margin: "3px 0 0", fontSize: 13, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif", lineHeight: 1.3 }}>
+              {injectVars(pushTitle) || <span style={{ color: "rgba(255,255,255,0.35)" }}>Titre de la notification</span>}
+            </p>
+            {pushBody && <p style={{ margin: "3px 0 0", fontSize: 12, color: "rgba(255,255,255,0.72)", fontFamily: "system-ui, sans-serif", lineHeight: 1.4 }}>{injectVars(pushBody)}</p>}
+          </div>
+        </div>
+      </div>
+      <div style={{ width: 120, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.35)", margin: "24px auto 0" }} />
+    </div>
+  );
+}
+
+// ─── Compound Segment Builder ─────────────────────────────────────────────────
+
+function SegmentBuilder({
+  conditions, operator, visitTags,
+  onChange, onOperatorChange, estimate, estimating,
+}: {
+  conditions: SegmentCondition[];
+  operator: "and" | "or";
+  visitTags: string[];
+  onChange: (c: SegmentCondition[]) => void;
+  onOperatorChange: (op: "and" | "or") => void;
+  estimate: number | null;
+  estimating: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  // Close picker on outside click
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  const addCondition = (c: SegmentCondition) => {
+    if (conditions.some(x => x.type === c.type && x.value === c.value)) return;
+    onChange([...conditions, c]);
+    setOpen(false);
+  };
+
+  const remove = (idx: number) => {
+    onChange(conditions.filter((_, i) => i !== idx));
+  };
+
+  const existingKeys = new Set(conditions.map(c => `${c.type}:${c.value}`));
+
+  return (
+    <div>
+      <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Audience</p>
+
+      {/* Pills */}
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {conditions.length === 0 ? (
+          <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            style={{ background: "#F2F2F7", color: T.textTer }}>
+            👥 Tous les clients
+          </span>
+        ) : (
+          conditions.map((c, i) => (
+            <span key={i} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              style={{ background: "#EEF0FF", color: ACCENT }}>
+              {c.icon} {c.label}
+              <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60"
+                style={{ color: ACCENT }}>×</button>
+            </span>
+          ))
+        )}
+
+        {/* Add condition button */}
+        <div className="relative" ref={pickerRef}>
+          <button onClick={() => setOpen(v => !v)}
+            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+            style={{ background: open ? ACCENT : "#F2F2F7", color: open ? "#fff" : T.textTer, border: "1px dashed #C7C7CC" }}>
+            <Plus className="h-3 w-3" /> Filtre
+          </button>
+
+          {open && (
+            <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-xl overflow-hidden"
+              style={{ border: "1px solid #E5E5EA", background: "#FFFFFF", boxShadow: "0 4px 16px rgba(0,0,0,0.10)" }}>
+              <div className="p-3 space-y-3 max-h-72 overflow-y-auto">
+
+                {/* Predefined segments */}
+                <div>
+                  <p className="text-[10px] font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>SEGMENTS</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SEGMENT_DEFS.map(s => {
+                      const key = `rfm:${s.id}`;
+                      const already = existingKeys.has(key);
+                      return (
+                        <button key={s.id}
+                          onClick={() => !already && addCondition({ type: "rfm", value: s.id, label: s.label, icon: s.icon })}
+                          className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+                          style={already
+                            ? { background: "#EEF0FF", color: ACCENT, opacity: 0.5, cursor: "default" }
+                            : { background: "#F2F2F7", color: T.text }}>
+                          {s.icon} {s.label}
+                          {already && <Check className="inline h-3 w-3 ml-1" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Tag affinities */}
+                {visitTags.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>AFFINITÉ CATÉGORIE</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {visitTags.map(tag => {
+                        const key = `tag:${tag}`;
+                        const already = existingKeys.has(key);
+                        return (
+                          <button key={tag}
+                            onClick={() => !already && addCondition({ type: "tag", value: tag, label: tag, icon: "🏷️" })}
+                            className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+                            style={already
+                              ? { background: "#F0FDF4", color: "#15803D", opacity: 0.5, cursor: "default" }
+                              : { background: "#F2F2F7", color: T.text }}>
+                            🏷️ {tag}
+                            {already && <Check className="inline h-3 w-3 ml-1" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <button onClick={() => setOpen(false)}
+                className="w-full py-2 text-xs text-center"
+                style={{ borderTop: "1px solid #F2F2F7", color: T.textTer }}>
+                Fermer
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* AND / OR toggle (only when 2+ conditions) */}
+      {conditions.length >= 2 && (
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-[11px]" style={{ color: T.textTer }}>Combiner :</span>
+          <button onClick={() => onOperatorChange("and")}
+            className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
+            style={operator === "and" ? { background: ACCENT, color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
+            ET (tous)
+          </button>
+          <button onClick={() => onOperatorChange("or")}
+            className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
+            style={operator === "or" ? { background: "#34C759", color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
+            OU (l&apos;un)
+          </button>
+        </div>
+      )}
+
+      {/* Estimate */}
+      <p className="text-[11px]" style={{ color: ACCENT, minHeight: 16 }}>
+        {estimating ? "Calcul…" : estimate !== null
+          ? `≈ ${estimate} client${estimate > 1 ? "s" : ""} ciblé${estimate > 1 ? "s" : ""}`
+          : ""}
+      </p>
+    </div>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
-  const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<"email" | "wallet">("email");
+  const [campaignName, setCampaignName] = useState("");
+  const [blocks, setBlocks] = useState<Block[]>([
+    { type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." },
+  ]);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [showAddMenu, setShowAddMenu] = useState(false);
+
+  // Wallet Push
+  const [pushTitle, setPushTitle] = useState("");
+  const [pushBody, setPushBody] = useState("");
+
+  // Compound segment
+  const [segmentConditions, setSegmentConditions] = useState<SegmentCondition[]>([]);
+  const [operator, setOperator] = useState<"and" | "or">("and");
+
+  // Dispatcher
+  const [channels, setChannels] = useState<string[]>(["email"]);
+  const [timing, setTiming] = useState<"immediate" | "scheduled">("immediate");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [estimate, setEstimate] = useState<number | null>(null);
+  const [estimating, setEstimating] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Step 1: Article
-  const [articleName, setArticleName] = useState("");
-  const [category, setCategory] = useState("");
-
-  // Step 2: Message
-  const [message, setMessage] = useState("");
-
-  // Step 3: Estimation
-  const [estimate, setEstimate] = useState<{ count: number; label: string } | null>(null);
-  const [estimating, setEstimating] = useState(false);
-
-  // Auto-generate message when article changes
-  useEffect(() => {
-    if (articleName && !message) {
-      setMessage(`Bonjour {firstName},\n\nOn vient de recevoir ${articleName} — on a pensé à vous ! Passez en boutique pour le découvrir.`);
-    }
-  }, [articleName]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Fetch estimate when reaching step 2
-  useEffect(() => {
-    if (step === 2) {
-      setEstimating(true);
-      fetch(`/api/admin/campaigns/estimate?category=${encodeURIComponent(category)}`)
+  const fetchEstimate = (conditions: SegmentCondition[], op: "and" | "or") => {
+    setEstimating(true);
+    if (conditions.length === 0) {
+      // No filter → tous
+      fetch("/api/admin/campaigns/estimate?segment=tous")
         .then(r => r.json())
-        .then(data => { setEstimate(data); setEstimating(false); })
+        .then((d: { count: number }) => { setEstimate(d.count); setEstimating(false); })
         .catch(() => setEstimating(false));
+      return;
     }
-  }, [step, category]);
+    fetch("/api/admin/campaigns/estimate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conditions: conditions.map(c => ({ type: c.type, value: c.value })), operator: op }),
+    })
+      .then(r => r.json())
+      .then((d: { count: number }) => { setEstimate(d.count); setEstimating(false); })
+      .catch(() => setEstimating(false));
+  };
+
+  useEffect(() => { fetchEstimate([], "and"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleConditionsChange = (conditions: SegmentCondition[]) => {
+    setSegmentConditions(conditions);
+    fetchEstimate(conditions, operator);
+  };
+
+  const handleOperatorChange = (op: "and" | "or") => {
+    setOperator(op);
+    fetchEstimate(segmentConditions, op);
+  };
+
+  const addBlock = (type: BlockType) => {
+    const newBlock = { ...BLOCK_DEFAULTS[type], id: genId() } as Block;
+    setBlocks(prev => [...prev, newBlock]);
+    setSelectedBlockId(newBlock.id);
+    setShowAddMenu(false);
+  };
+
+  const updateBlock = (updated: Block) => setBlocks(prev => prev.map(b => b.id === updated.id ? updated : b));
+
+  const deleteBlock = (id: string) => {
+    setBlocks(prev => {
+      const next = prev.filter(b => b.id !== id);
+      if (selectedBlockId === id) setSelectedBlockId(next[0]?.id ?? null);
+      return next;
+    });
+  };
+
+  const moveBlock = (id: string, dir: -1 | 1) => {
+    setBlocks(prev => {
+      const idx = prev.findIndex(b => b.id === id);
+      if (idx < 0) return prev;
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
+  };
+
+  const toggleChannel = (ch: string) =>
+    setChannels(prev => prev.includes(ch) ? prev.filter(c => c !== ch) : [...prev, ch]);
+
+  const canSend = mode === "email" ? blocks.length > 0 : pushTitle.trim().length > 0;
 
   const handleSend = async () => {
     setSaving(true);
+    const offer = mode === "email"
+      ? { blocks, mode: "email" }
+      : { mode: "wallet", pushTitle, pushBody };
+
+    const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
+    const segmentType = segmentConditions.length === 0
+      ? "tous"
+      : segmentConditions.length === 1 && segmentConditions[0].type === "rfm"
+        ? segmentConditions[0].value
+        : "custom";
+    const segmentRules = hasCompound
+      ? { conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })), operator }
+      : null;
+
     const res = await fetch("/api/admin/campaigns", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: articleName || "Nouveau message",
+        name: campaignName.trim() || "Nouveau message",
         type: "ponctuelle",
         objective: "promouvoir",
-        status: "active",
-        segment_type: category ? null : "tous",
-        segment_rules: category ? { tag_contains: category } : null,
-        offer: { title: articleName, message },
-        channels: ["email"],
-        timing: { immediate: true },
+        status: timing === "immediate" ? "active" : "draft",
+        segment_type: segmentType,
+        segment_rules: segmentRules,
+        offer,
+        channels,
+        timing: timing === "immediate" ? { immediate: true } : { scheduled_at: scheduledAt },
       }),
     });
     setSaving(false);
-    if (res.ok) {
-      onCreated();
-      onClose();
-    }
+    if (res.ok) { onCreated(); onClose(); }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden" style={{ background: "#FFFFFF", maxHeight: "90vh" }}>
+    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
-          <div>
-            <p className="text-sm font-bold" style={{ color: T.text }}>Nouveau message</p>
-            <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
-              {["Quel article ?", "Votre message", "On envoie ?"][step]}
-            </p>
-          </div>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "#F2F2F7" }}>
-            <X className="h-4 w-4" style={{ color: T.textTer }} />
-          </button>
-        </div>
+      {/* ── Top bar ── */}
+      <div className="flex items-center gap-3 px-5 py-3 shrink-0"
+        style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
+        <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          style={{ background: "#F2F2F7" }}>
+          <X className="h-4 w-4" style={{ color: T.textTer }} />
+        </button>
+        <input
+          type="text" value={campaignName} onChange={e => setCampaignName(e.target.value)}
+          placeholder="Nom de la campagne…"
+          className="flex-1 text-sm font-semibold outline-none bg-transparent"
+          style={{ color: T.text }}
+        />
+        <button onClick={handleSend} disabled={saving || !canSend}
+          className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
+          style={{ background: "#34C759" }}>
+          <Send className="h-4 w-4" />
+          {saving ? "Envoi…" : timing === "immediate"
+            ? `Envoyer${estimate !== null ? ` (${estimate})` : ""}`
+            : "Programmer"}
+        </button>
+      </div>
 
-        {/* Progress */}
-        <div className="flex px-5 pt-3 gap-1">
-          {[0, 1, 2].map(i => (
-            <div key={i} className="flex-1 h-1 rounded-full" style={{ background: i <= step ? T.accent : "#E5E5EA" }} />
-          ))}
-        </div>
+      {/* ── Mode toggle ── */}
+      <div className="flex justify-center gap-2 px-5 py-2.5 shrink-0"
+        style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
+        <button onClick={() => setMode("email")}
+          className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all"
+          style={mode === "email" ? { background: ACCENT, color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
+          <Mail className="h-4 w-4" /> Email
+        </button>
+        <button onClick={() => setMode("wallet")}
+          className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all"
+          style={mode === "wallet" ? { background: ACCENT, color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
+          <Bell className="h-4 w-4" /> Wallet Push
+        </button>
+      </div>
 
-        {/* Content */}
-        <div className="p-5 space-y-4" style={{ maxHeight: "calc(90vh - 160px)", overflowY: "auto" }}>
+      {/* ── 2-column body ── */}
+      <div className="flex flex-1 min-h-0">
 
-          {/* Step 0: Quel article ? */}
-          {step === 0 && (
-            <>
-              <div>
-                <label className="text-xs font-medium" style={{ color: T.textTer }}>Nom de l'article ou nouveauté</label>
-                <input
-                  type="text" value={articleName} onChange={e => setArticleName(e.target.value)}
-                  placeholder="Ex: Nouvelle robe été, Collection capsule..."
-                  autoFocus
-                  className="w-full mt-1 rounded-xl px-4 py-3 text-sm outline-none"
-                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
-                />
-              </div>
-              {visitTags.length > 0 && (
+        {/* LEFT: Editor + Dispatcher */}
+        <div className="flex flex-col overflow-y-auto shrink-0"
+          style={{ width: 360, borderRight: "1px solid #E5E5EA", background: "#FFFFFF" }}>
+
+          {/* Blocks / Wallet inputs */}
+          <div className="flex-1 p-4 space-y-2.5">
+            {mode === "email" ? (
+              <>
+                {blocks.map((block, idx) => (
+                  <BlockRow
+                    key={block.id} block={block}
+                    isSelected={selectedBlockId === block.id}
+                    isFirst={idx === 0} isLast={idx === blocks.length - 1}
+                    onSelect={() => setSelectedBlockId(selectedBlockId === block.id ? null : block.id)}
+                    onChange={updateBlock}
+                    onDelete={() => deleteBlock(block.id)}
+                    onMoveUp={() => moveBlock(block.id, -1)}
+                    onMoveDown={() => moveBlock(block.id, 1)}
+                  />
+                ))}
+                <div className="relative">
+                  <button onClick={() => setShowAddMenu(v => !v)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold"
+                    style={{ border: `2px dashed ${showAddMenu ? ACCENT : "#C7C7CC"}`, color: showAddMenu ? ACCENT : T.textTer }}>
+                    <Plus className="h-4 w-4" /> Ajouter un bloc
+                  </button>
+                  {showAddMenu && (
+                    <div className="absolute left-0 right-0 top-full z-10 mt-1 rounded-xl overflow-hidden"
+                      style={{ border: "1px solid #E5E5EA", background: "#FFFFFF", boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}>
+                      {ADD_BLOCKS.map(({ type, label, icon }) => (
+                        <button key={type} onClick={() => addBlock(type)}
+                          className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-left transition-colors hover:bg-gray-50"
+                          style={{ color: T.text }}>
+                          <span className="w-5 text-center text-base">{icon}</span>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3">
                 <div>
-                  <label className="text-xs font-medium" style={{ color: T.textTer }}>
-                    Catégorie (les clientes qui achètent ça seront ciblées)
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    <button
-                      onClick={() => setCategory("")}
-                      className="rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all"
-                      style={!category
-                        ? { background: T.accent, color: "#FFFFFF" }
-                        : { background: "#F2F2F7", color: "#48484A", border: "1px solid #E5E5EA" }
-                      }
-                    >
-                      Toutes les clientes
-                    </button>
-                    {visitTags.map(tag => (
-                      <button
-                        key={tag}
-                        onClick={() => setCategory(tag)}
-                        className="rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all"
-                        style={category === tag
-                          ? { background: T.accent, color: "#FFFFFF" }
-                          : { background: "#F2F2F7", color: "#48484A", border: "1px solid #E5E5EA" }
-                        }
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                  </div>
+                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Titre de la notification</label>
+                  <input type="text" value={pushTitle} onChange={e => setPushTitle(e.target.value)}
+                    placeholder="Votre offre exclusive" autoFocus
+                    className="w-full mt-1 rounded-xl px-3 py-2.5 text-sm outline-none"
+                    style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
                 </div>
-              )}
-            </>
-          )}
+                <div>
+                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Corps de la notification</label>
+                  <textarea value={pushBody} onChange={e => setPushBody(e.target.value)}
+                    placeholder="Bonjour {firstName}, votre récompense vous attend…"
+                    rows={3}
+                    className="w-full mt-1 rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
+                    style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
+                </div>
+                <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
+                  Variables : {"{firstName}"} {"{points}"} {"{reward}"}
+                </p>
+              </div>
+            )}
+          </div>
 
-          {/* Step 1: Message */}
-          {step === 1 && (
+          {/* ── Dispatcher ── */}
+          <div className="shrink-0 p-4 space-y-4" style={{ borderTop: "1px solid #F2F2F7", background: "#FAFAFA" }}>
+
+            {/* Compound Segment */}
+            <SegmentBuilder
+              conditions={segmentConditions}
+              operator={operator}
+              visitTags={visitTags}
+              onChange={handleConditionsChange}
+              onOperatorChange={handleOperatorChange}
+              estimate={estimate}
+              estimating={estimating}
+            />
+
+            {/* Canal */}
             <div>
-              <label className="text-xs font-medium" style={{ color: T.textTer }}>Message à envoyer</label>
-              <textarea
-                value={message} onChange={e => setMessage(e.target.value)}
-                rows={5}
-                className="w-full mt-1 rounded-xl px-4 py-3 text-sm resize-none outline-none"
-                style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
-              />
-              <p className="mt-1 text-[11px]" style={{ color: "#AEAEB2" }}>
-                {"{firstName}"} sera remplacé par le prénom de chaque cliente.
-              </p>
+              <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Canal</p>
+              <div className="flex gap-2">
+                {[
+                  { id: "email", label: "Email" },
+                  { id: "apple_wallet", label: "Apple" },
+                  { id: "google_wallet", label: "Google" },
+                ].map(ch => {
+                  const active = channels.includes(ch.id);
+                  return (
+                    <button key={ch.id} onClick={() => toggleChannel(ch.id)}
+                      className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                      style={active
+                        ? { background: ACCENT, color: "#fff" }
+                        : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}>
+                      {active && <Check className="h-3 w-3" />}
+                      {ch.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          )}
 
-          {/* Step 2: Résumé + envoi */}
-          {step === 2 && (
-            <div className="space-y-4">
-              <div className="rounded-2xl p-4" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-xs" style={{ color: T.textTer }}>Article</span>
-                    <span className="text-xs font-semibold" style={{ color: T.text }}>{articleName || "—"}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-xs" style={{ color: T.textTer }}>Ciblage</span>
-                    <span className="text-xs font-semibold" style={{ color: T.text }}>
-                      {estimating ? "Calcul..." : estimate?.label ?? "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-xs" style={{ color: T.textTer }}>Destinataires</span>
-                    <span className="text-xs font-bold" style={{ color: T.accent }}>
-                      {estimating ? "..." : `${estimate?.count ?? 0} clientes`}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-xs" style={{ color: T.textTer }}>Canal</span>
-                    <span className="text-xs font-semibold" style={{ color: T.text }}>Email</span>
-                  </div>
-                </div>
+            {/* Timing */}
+            <div>
+              <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Envoi</p>
+              <div className="flex gap-2">
+                {(["immediate", "scheduled"] as const).map(t => (
+                  <button key={t} onClick={() => setTiming(t)}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold"
+                    style={timing === t
+                      ? { background: ACCENT, color: "#fff" }
+                      : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}>
+                    {t === "immediate" ? "Maintenant" : "Programmer"}
+                  </button>
+                ))}
               </div>
-
-              {/* Aperçu message */}
-              <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
-                <div className="px-4 py-2" style={{ background: T.accent }}>
-                  <p className="text-[11px] font-semibold text-white truncate">{articleName || "Nouveau message"}</p>
-                </div>
-                <div className="px-4 py-3">
-                  <p className="text-xs leading-relaxed whitespace-pre-line" style={{ color: "#48484A" }}>
-                    {message.replace(/\{firstName\}/g, "Marie")}
-                  </p>
-                </div>
-              </div>
-
-              {estimate && estimate.count === 0 && (
-                <div className="rounded-xl px-3 py-2" style={{ background: "#FFF3E0" }}>
-                  <p className="text-xs" style={{ color: "#FF9500" }}>
-                    Aucune cliente ne correspond à ce ciblage. Essayez "Toutes les clientes" ou une autre catégorie.
-                  </p>
-                </div>
+              {timing === "scheduled" && (
+                <input type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)}
+                  className="mt-2 w-full rounded-xl px-3 py-2 text-sm outline-none"
+                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
               )}
             </div>
-          )}
+          </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between px-5 py-4" style={{ borderTop: "1px solid #F2F2F7" }}>
-          {step > 0 ? (
-            <button onClick={() => setStep(s => s - 1)} className="text-sm font-medium" style={{ color: T.textTer }}>
-              Précédent
-            </button>
-          ) : <div />}
-          {step < 2 ? (
-            <button
-              onClick={() => setStep(s => s + 1)}
-              disabled={step === 0 && !articleName.trim()}
-              className="flex items-center gap-1 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
-              style={{ background: T.accent }}
-            >
-              Suivant <ChevronRight className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              onClick={handleSend}
-              disabled={saving || (estimate?.count ?? 0) === 0}
-              className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40"
-              style={{ background: "#34C759" }}
-            >
-              <Send className="h-4 w-4" />
-              {saving ? "Envoi..." : `Envoyer à ${estimate?.count ?? 0} clientes`}
-            </button>
-          )}
+        {/* RIGHT: Live preview */}
+        <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
+          {mode === "email"
+            ? <EmailPreview blocks={blocks} campaignName={campaignName} />
+            : <WalletPushPreview pushTitle={pushTitle} pushBody={pushBody} />
+          }
         </div>
       </div>
     </div>
