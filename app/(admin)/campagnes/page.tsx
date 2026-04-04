@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Settings } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
-import { TemplateEditor, type TemplateConfig } from "../modeles/TemplateEditor";
+import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
 
 const T = { text: "#1C1C1E", textTer: "#8E8E93", accent: "#5865F2" };
@@ -38,6 +38,7 @@ export default function CampagnesPage() {
   const [visitTags, setVisitTags] = useState<string[]>([]);
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [shopName, setShopName] = useState("Ma Boutique");
+  const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
 
   const fetchCampaigns = () => {
     fetch("/api/admin/campaigns")
@@ -80,6 +81,12 @@ export default function CampagnesPage() {
       });
 
     setVisitTags(["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie"]);
+
+    // Load shop loyalty rewards (paliers)
+    fetch("/api/admin/loyalty/rewards")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.rewards) setShopTiers(data.rewards); })
+      .catch(() => null);
   }, []);
 
   const handleSaveTemplate = async (updated: TemplateConfig) => {
@@ -235,6 +242,7 @@ export default function CampagnesPage() {
         <TemplateEditor
           template={editingAuto}
           shopName={shopName}
+          shopTiers={shopTiers}
           onClose={() => setEditingAuto(null)}
           onSave={handleSaveTemplate}
         />

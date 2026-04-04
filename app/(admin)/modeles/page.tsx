@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { TemplateEditor, type TemplateConfig } from "./TemplateEditor";
+import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "./TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "./template-definitions";
 
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
@@ -10,6 +10,7 @@ export default function ModelesPage() {
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [editing, setEditing] = useState<TemplateConfig | null>(null);
   const [shopName, setShopName] = useState("");
+  const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
 
   useEffect(() => {
     // Load saved template configs from localStorage (persisted per device)
@@ -20,11 +21,16 @@ export default function ModelesPage() {
         setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
       } catch { /* ignore */ }
     }
-    // Load shop name
-    fetch("/api/admin/campaigns").then(r => r.json()).catch(() => null);
-    // Simple — get shop name from the page title or a quick fetch
-    const el = document.querySelector("[data-shop-name]");
-    if (el) setShopName(el.getAttribute("data-shop-name") ?? "");
+    // Load shop name + template configs from Supabase
+    fetch("/api/admin/template-configs")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.shopName) setShopName(data.shopName); })
+      .catch(() => null);
+    // Load loyalty tiers
+    fetch("/api/admin/loyalty/rewards")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.rewards) setShopTiers(data.rewards); })
+      .catch(() => null);
   }, []);
 
   const handleSave = async (updated: TemplateConfig) => {
@@ -128,6 +134,7 @@ export default function ModelesPage() {
         <TemplateEditor
           template={editing}
           shopName={shopName || "Ma Boutique"}
+          shopTiers={shopTiers}
           onClose={() => setEditing(null)}
           onSave={handleSave}
         />
