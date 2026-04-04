@@ -14,6 +14,8 @@ import { RebookingPhoneInput } from "./RebookingPhoneInput";
 import { TestEmailSender } from "./TestEmailSender";
 import { PosConnectionCard } from "./PosConnectionCard";
 import { SmartSendSettings } from "./SmartSendSettings";
+import { ProductMappingRules } from "./ProductMappingRules";
+import { PosTestSimulator } from "./PosTestSimulator";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -145,7 +147,25 @@ export default async function SettingsPage() {
 
       {!isGrooming && (
         <>
-          <SectionCard number="5" title="Envoi intelligent" description="Le système choisit automatiquement le meilleur canal (email ou Wallet) pour chaque client.">
+          <SectionCard number="5" title="Mapping produits → catégories" description="Configurez comment les articles de votre caisse sont classés dans vos catégories d'achat.">
+            <ProductMappingRules visitTags={visitTags} />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
+      {!isGrooming && (
+        <>
+          <SectionCard number="6" title="Tester la caisse" description="Simulez un encaissement pour vérifier que tout fonctionne (mapping, catégories, fiche client).">
+            <PosTestSimulator />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
+      {!isGrooming && (
+        <>
+          <SectionCard number="7" title="Envoi intelligent" description="Le système choisit automatiquement le meilleur canal (email ou Wallet) pour chaque client.">
             <SmartSendSettings
               initial={{
                 channelAutoEnabled: (shopData as any)?.channel_auto_enabled ?? true,
@@ -206,7 +226,7 @@ export default async function SettingsPage() {
         </>
       )}
 
-      <SectionCard number={isGrooming ? "5" : "6"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number={isGrooming ? "5" : "8"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
@@ -220,7 +240,7 @@ export default async function SettingsPage() {
 
       <>
         <div style={{ borderTop: "1px solid #E5E5EA" }} />
-        <SectionCard id="rgpd" number={isGrooming ? "6" : "7"} title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+        <SectionCard id="rgpd" number={isGrooming ? "6" : "9"} title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
             <div className="space-y-3">
               <a
                 href="/admin/deletion-requests"

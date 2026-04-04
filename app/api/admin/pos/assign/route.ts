@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { mapItemsToTags, generateDefaultRules, type CategoryRule } from "@/lib/campaigns/product-mapper";
 
 /**
  * POST /api/admin/pos/assign
@@ -56,13 +57,21 @@ export async function POST(request: NextRequest) {
 
   if (!customer) return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
 
-  // Créer la visite avec les données POS
+  // Mapper les produits vers les catégories de la boutique
   const sellerName = user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Caisse";
   const items = tx.items ?? [];
-  const tags = items
-    .map((item: any) => item.name)
-    .filter(Boolean)
-    .slice(0, 10);
+
+  // Charger les règles de mapping + les tags par défaut
+  const [rulesRes, shopRes] = await Promise.all([
+    (admin as any).from("product_category_rules").select("category, keywords").eq("shop_id", shopId),
+    admin.from("shops").select("visit_tags").eq("id", shopId).single(),
+  ]);
+  const rules: CategoryRule[] = (rulesRes.data ?? []) as CategoryRule[];
+  const visitTags: string[] = (shopRes.data as any)?.visit_tags ?? [];
+
+  // Si pas de règles → générer depuis les tags
+  const effectiveRules = rules.length > 0 ? rules : generateDefaultRules(visitTags);
+  const tags = mapItemsToTags(items, effectiveRules, visitTags);
 
   const { data: visit, error: visitErr } = await admin
     .from("visits")
