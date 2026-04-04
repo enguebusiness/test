@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest) {
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl, rebookingPhone } = body as {
+    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl, rebookingPhone, channelAutoEnabled, channelFallbackHours, frequencyCap7d, frequencyCap30d, stopOnPurchaseDays } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
@@ -36,6 +36,11 @@ export async function PATCH(request: NextRequest) {
       emailHeaderLogoUrl?: string | null;
       emailHeaderBannerUrl?: string | null;
       rebookingPhone?: string | null;
+      channelAutoEnabled?: boolean;
+      channelFallbackHours?: number;
+      frequencyCap7d?: number;
+      frequencyCap30d?: number;
+      stopOnPurchaseDays?: number;
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -103,6 +108,11 @@ export async function PATCH(request: NextRequest) {
     if (emailHeaderLogoUrl   !== undefined) updates.email_header_logo_url   = emailHeaderLogoUrl?.trim()   || null;
     if (emailHeaderBannerUrl !== undefined) updates.email_header_banner_url = emailHeaderBannerUrl?.trim() || null;
     if (rebookingPhone      !== undefined) updates.rebooking_phone        = rebookingPhone?.trim()      || null;
+    if (channelAutoEnabled  !== undefined) updates.channel_auto_enabled   = channelAutoEnabled;
+    if (channelFallbackHours !== undefined) updates.channel_fallback_hours = channelFallbackHours;
+    if (frequencyCap7d      !== undefined) updates.frequency_cap_7d       = frequencyCap7d;
+    if (frequencyCap30d     !== undefined) updates.frequency_cap_30d      = frequencyCap30d;
+    if (stopOnPurchaseDays  !== undefined) updates.stop_on_purchase_days  = stopOnPurchaseDays;
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
