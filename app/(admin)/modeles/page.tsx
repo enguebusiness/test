@@ -1,156 +1,148 @@
-import { redirect } from "next/navigation";
-import type { Metadata } from "next";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { PageWrapper } from "@/components/ui/PageWrapper";
+"use client";
 
-export const metadata: Metadata = { title: "Modèles" };
+import { useState, useEffect } from "react";
+import { TemplateEditor, type TemplateConfig } from "./TemplateEditor";
+import { TEMPLATE_DEFINITIONS } from "./template-definitions";
 
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
-export default async function ModelesPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+export default function ModelesPage() {
+  const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
+  const [editing, setEditing] = useState<TemplateConfig | null>(null);
+  const [shopName, setShopName] = useState("");
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  useEffect(() => {
+    // Load saved template configs from localStorage (persisted per device)
+    const saved = localStorage.getItem("template-configs");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved) as Record<string, Partial<TemplateConfig>>;
+        setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
+      } catch { /* ignore */ }
+    }
+    // Load shop name
+    fetch("/api/admin/campaigns").then(r => r.json()).catch(() => null);
+    // Simple — get shop name from the page title or a quick fetch
+    const el = document.querySelector("[data-shop-name]");
+    if (el) setShopName(el.getAttribute("data-shop-name") ?? "");
+  }, []);
 
-  const admin = getSupabaseAdminClient();
+  const handleSave = async (updated: TemplateConfig) => {
+    // Save to localStorage
+    const saved = JSON.parse(localStorage.getItem("template-configs") ?? "{}");
+    saved[updated.id] = {
+      subject: updated.subject,
+      message: updated.message,
+      shortMessage: updated.shortMessage,
+      offerValue: updated.offerValue,
+      offerValidityDays: updated.offerValidityDays,
+      delayHours: updated.delayHours,
+      ctaLabel: updated.ctaLabel,
+      active: updated.active,
+    };
+    localStorage.setItem("template-configs", JSON.stringify(saved));
 
-  // Récupérer les configs d'automation pour afficher les sujets/messages personnalisés
-  const { data: config } = await (admin as any)
-    .from("automation_configs")
-    .select("post_session_subject, post_session_message, consumable_subject, consumable_message, pet_birthday_subject, pet_birthday_message")
-    .eq("shop_id", shopId)
-    .maybeSingle();
+    // Update state
+    setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
 
-  const c = config as any;
+    // Also save to server (automation_configs) for the relevant templates
+    if (["welcome", "birthday", "reengagement", "reward-unlocked"].includes(updated.id)) {
+      await fetch("/api/admin/shop-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mapToAutomationConfig(updated)),
+      });
+    }
+  };
 
-  const emailTemplates = [
-    {
-      name: "Bienvenue",
-      usage: "Après le 1er passage",
-      icon: "👋",
-      customizable: false,
-    },
-    {
-      name: "Compte-rendu séance",
-      usage: "Après une séance terminée",
-      icon: "🐾",
-      customizable: true,
-      hasCustom: !!c?.post_session_subject || !!c?.post_session_message,
-    },
-    {
-      name: "Rappel consommable",
-      usage: "45 jours après un achat produit",
-      icon: "🛍",
-      customizable: true,
-      hasCustom: !!c?.consumable_subject || !!c?.consumable_message,
-    },
-    {
-      name: "Anniversaire animal",
-      usage: "Date d'anniversaire de l'animal",
-      icon: "🎂",
-      customizable: true,
-      hasCustom: !!c?.pet_birthday_subject || !!c?.pet_birthday_message,
-    },
-    {
-      name: "Relance inactivité",
-      usage: "30 ou 45 jours sans visite",
-      icon: "📩",
-      customizable: false,
-    },
-    {
-      name: "Confirmation RDV",
-      usage: "Après une réservation",
-      icon: "✅",
-      customizable: false,
-    },
-    {
-      name: "Rappel RDV",
-      usage: "La veille du rendez-vous",
-      icon: "⏰",
-      customizable: false,
-    },
-  ];
-
-  const walletTemplates = [
-    { name: "Nouveau solde de points", usage: "Mise à jour carte fidélité", icon: "💳" },
-    { name: "Récompense disponible", usage: "Palier débloqué", icon: "🏆" },
-    { name: "Offre expire bientôt", usage: "Dernier rappel avant expiration", icon: "⏰" },
-  ];
+  const emailTemplates = templates.filter(t => t.category === "email");
+  const walletTemplates = templates.filter(t => t.category === "wallet");
 
   return (
-    <PageWrapper className="max-w-2xl space-y-8">
+    <div className="max-w-2xl mx-auto py-8 px-6 space-y-8">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: T.text }}>Modèles</h1>
         <p className="mt-1 text-sm" style={{ color: T.textTer }}>
-          Templates de messages réutilisables dans vos campagnes.
+          Templates de messages — cliquez pour personnaliser.
         </p>
       </div>
 
       {/* Email templates */}
       <div>
-        <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>
-          Modèles email
-        </p>
+        <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Modèles email</p>
         <div className="space-y-2">
-          {emailTemplates.map((t) => (
-            <div
-              key={t.name}
-              className="flex items-center gap-4 rounded-2xl px-5 py-3.5"
+          {emailTemplates.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setEditing(t)}
+              className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
               style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
             >
               <span className="text-lg">{t.icon}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
-                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
-                  {t.usage}
-                  {t.hasCustom && (
-                    <span className="ml-2 font-medium" style={{ color: "#22C55E" }}>· Personnalisé</span>
-                  )}
-                </p>
+                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
               </div>
-              <a
-                href="/admin/settings#emails"
-                className="shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-semibold"
-                style={{ background: "#F2F2F7", color: "#5865F2" }}
+              <span
+                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={t.active
+                  ? { background: "#E8F8EE", color: "#15803D" }
+                  : { background: "#F2F2F7", color: "#8E8E93" }
+                }
               >
-                Voir
-              </a>
-            </div>
+                {t.active ? "Actif" : "Inactif"}
+              </span>
+            </button>
           ))}
         </div>
       </div>
 
       {/* Wallet templates */}
       <div>
-        <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>
-          Notifications Wallet
-        </p>
+        <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Notifications Wallet</p>
         <div className="space-y-2">
-          {walletTemplates.map((t) => (
-            <div
-              key={t.name}
-              className="flex items-center gap-4 rounded-2xl px-5 py-3.5"
+          {walletTemplates.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setEditing(t)}
+              className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
               style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
             >
               <span className="text-lg">{t.icon}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
-                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.usage}</p>
+                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
               </div>
-              <span className="shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-semibold" style={{ background: "#F2F2F7", color: "#8E8E93" }}>
+              <span
+                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={{ background: "#E8F8EE", color: "#15803D" }}
+              >
                 Auto
               </span>
-            </div>
+            </button>
           ))}
         </div>
-        <p className="mt-3 text-[11px]" style={{ color: "#AEAEB2" }}>
-          Les notifications Wallet sont envoyées automatiquement lors des mises à jour de la carte fidélité.
-        </p>
       </div>
-    </PageWrapper>
+
+      {editing && (
+        <TemplateEditor
+          template={editing}
+          shopName={shopName || "Ma Boutique"}
+          onClose={() => setEditing(null)}
+          onSave={handleSave}
+        />
+      )}
+    </div>
   );
+}
+
+/** Map template config to automation_configs fields for server persistence */
+function mapToAutomationConfig(t: TemplateConfig): Record<string, unknown> {
+  const map: Record<string, Record<string, unknown>> = {
+    "birthday": {
+      petBirthdaySubject: t.subject || null,
+      petBirthdayMessage: t.message || null,
+    },
+  };
+  return map[t.id] ?? {};
 }
