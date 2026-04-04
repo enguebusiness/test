@@ -36,8 +36,9 @@ export async function GET(request: NextRequest) {
       id, starts_at, ends_at, service,
       customer:customers(id, first_name, email, unsubscribed_at, sms_opted_in, phone_normalized),
       pet:pets(name),
-      shop:shops(id, name, address, shop_type, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
+      shop:shops!inner(id, name, address, shop_type, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
     `)
+    .eq("shop.shop_type", "grooming")
     .in("status", ["scheduled", "confirmed"])
     .gte("starts_at", tomorrowStart.toISOString())
     .lte("starts_at", tomorrowEnd.toISOString());
