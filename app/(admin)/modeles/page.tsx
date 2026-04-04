@@ -13,18 +13,18 @@ export default function ModelesPage() {
   const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
 
   useEffect(() => {
-    // Load saved template configs from localStorage (persisted per device)
-    const saved = localStorage.getItem("template-configs");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as Record<string, Partial<TemplateConfig>>;
-        setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
-      } catch { /* ignore */ }
-    }
-    // Load shop name + template configs from Supabase
+    // Load shop name + template configs from Supabase (source de vérité serveur)
     fetch("/api/admin/template-configs")
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.shopName) setShopName(data.shopName); })
+      .then(data => {
+        if (data?.shopName) setShopName(data.shopName);
+        if (data?.templateConfigs && typeof data.templateConfigs === "object") {
+          const serverConfigs = data.templateConfigs as Record<string, Partial<TemplateConfig>>;
+          setTemplates(prev => prev.map(t =>
+            serverConfigs[t.id] ? { ...t, ...serverConfigs[t.id] } : t
+          ));
+        }
+      })
       .catch(() => null);
     // Load loyalty tiers
     fetch("/api/admin/loyalty/rewards")
@@ -34,9 +34,11 @@ export default function ModelesPage() {
   }, []);
 
   const handleSave = async (updated: TemplateConfig) => {
-    // Save to localStorage
-    const saved = JSON.parse(localStorage.getItem("template-configs") ?? "{}");
-    saved[updated.id] = {
+    // Update state immediately
+    setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
+
+    // Build full config object (includes emailMode + blocks)
+    const configToSave = {
       subject: updated.subject,
       message: updated.message,
       shortMessage: updated.shortMessage,
@@ -44,14 +46,28 @@ export default function ModelesPage() {
       offerValidityDays: updated.offerValidityDays,
       delayHours: updated.delayHours,
       ctaLabel: updated.ctaLabel,
+      ctaUrl: updated.ctaUrl,
       active: updated.active,
+      primaryColor: updated.primaryColor,
+      logoUrl: updated.logoUrl,
+      bannerUrl: updated.bannerUrl,
+      headerEnabled: updated.headerEnabled,
+      headerTitle: updated.headerTitle,
+      bodyEnabled: updated.bodyEnabled,
+      ctaEnabled: updated.ctaEnabled,
+      tiersEnabled: updated.tiersEnabled,
+      emailMode: updated.emailMode,
+      blocks: updated.blocks,
     };
-    localStorage.setItem("template-configs", JSON.stringify(saved));
 
-    // Update state
-    setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
+    // Save to server (template_configs JSONB on shops)
+    await fetch("/api/admin/template-configs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ templateId: updated.id, config: configToSave }),
+    });
 
-    // Also save to server (automation_configs) for the relevant templates
+    // Also persist automation-specific fields
     if (["welcome", "birthday", "reengagement", "reward-unlocked"].includes(updated.id)) {
       await fetch("/api/admin/shop-settings", {
         method: "PATCH",
@@ -82,22 +98,29 @@ export default function ModelesPage() {
               key={t.id}
               onClick={() => setEditing(t)}
               className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
-              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+              style={{ background: "#FFFFFF", border: t.emailMode === "blocks" ? "1.5px solid #5865F2" : "1px solid #E5E5EA" }}
             >
               <span className="text-lg">{t.icon}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
                 <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
               </div>
-              <span
-                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                style={t.active
-                  ? { background: "#E8F8EE", color: "#15803D" }
-                  : { background: "#F2F2F7", color: "#8E8E93" }
-                }
-              >
-                {t.active ? "Actif" : "Inactif"}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {t.emailMode === "blocks" && (
+                  <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                    ✦ Blocs
+                  </span>
+                )}
+                <span
+                  className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  style={t.active
+                    ? { background: "#E8F8EE", color: "#15803D" }
+                    : { background: "#F2F2F7", color: "#8E8E93" }
+                  }
+                >
+                  {t.active ? "Actif" : "Inactif"}
+                </span>
+              </div>
             </button>
           ))}
         </div>

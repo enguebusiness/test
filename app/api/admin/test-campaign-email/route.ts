@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { TemplateConfig, LoyaltyTier } from "@/app/(admin)/modeles/TemplateEditor";
+import { buildEmailHtml as buildBlocksEmailHtml } from "@/lib/campaigns/dispatch";
 
 function getResend() {
   return new Resend(process.env.RESEND_API_KEY ?? "");
@@ -201,7 +202,17 @@ export async function POST(request: NextRequest) {
 
   const recipient = body.sendTo?.trim() || user.email!;
   const subject = `[TEST] ${body.config.subject || body.config.name}`;
-  const html = buildEmailHtml(body.config, shopName, tiers);
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+
+  // Mode blocs : utiliser le renderer partagé de dispatch.ts
+  let html: string;
+  if (body.config.emailMode === "blocks" && (body.config.blocks as unknown[])?.length) {
+    const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe` };
+    html = buildBlocksEmailHtml(body.config.blocks as unknown as Parameters<typeof buildBlocksEmailHtml>[0], shopName, vars, appUrl)
+      .replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+  } else {
+    html = buildEmailHtml(body.config, shopName, tiers);
+  }
 
   try {
     await getResend().emails.send({
