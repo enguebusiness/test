@@ -288,10 +288,11 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
     try {
       const result = await resend.batch.send(emails);
-      if (result.data) {
-        sent += result.data.length;
+      const resultData = (result as unknown as { data?: { id: string }[] }).data;
+      if (resultData) {
+        sent += resultData.length;
         // Track resend IDs for open/click webhooks
-        const sends = result.data
+        const sends = resultData
           .map((r: { id: string }, i: number) => ({
             campaign_id: campaignId,
             shop_id:     shopId,
@@ -300,7 +301,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           }))
           .filter((s: { resend_id: string }) => s.resend_id);
         if (sends.length) {
-          await (admin as any).from("campaign_sends").insert(sends).throwOnError();
+          await (admin as any).from("campaign_sends").insert(sends);
         }
       } else {
         sent += batch.length; // fallback: assume all sent if no data
