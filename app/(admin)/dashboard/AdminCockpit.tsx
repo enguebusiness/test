@@ -560,7 +560,7 @@ export async function AdminCockpit() {
           </div>
           {stats.inactiveCount > 0 && (
             <Link
-              href="/admin/marketing"
+              href="/admin/campagnes"
               className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-semibold transition-all hover:opacity-80"
               style={{ background: "#FF9500", color: "#fff" }}
             >
@@ -571,7 +571,39 @@ export async function AdminCockpit() {
         </div>
       )}
 
-      {/* Derniers passages — en haut pour réponse immédiate */}
+      {/* À faire aujourd'hui */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {stats.inactiveCount > 0 && (
+          <Link href="/admin/segments" className="bento-card p-4 flex items-center gap-3 transition-all hover:shadow-sm">
+            <span className="text-lg">📩</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold" style={{ color: T.text }}>{stats.inactiveCount} clients à relancer</p>
+              <p className="text-[11px]" style={{ color: T.textTer }}>Inactifs depuis 30+ jours</p>
+            </div>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
+          </Link>
+        )}
+        {stats.vouchersThisMonth > 0 && (
+          <Link href="/admin/campagnes" className="bento-card p-4 flex items-center gap-3 transition-all hover:shadow-sm">
+            <span className="text-lg">🎁</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold" style={{ color: T.text }}>{stats.vouchersThisMonth} récompenses ce mois</p>
+              <p className="text-[11px]" style={{ color: T.textTer }}>Bons envoyés automatiquement</p>
+            </div>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
+          </Link>
+        )}
+        <Link href="/admin/segments" className="bento-card p-4 flex items-center gap-3 transition-all hover:shadow-sm">
+          <span className="text-lg">⭐</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Voir les segments</p>
+            <p className="text-[11px]" style={{ color: T.textTer }}>VIP, actifs, inactifs, perdus</p>
+          </div>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
+        </Link>
+      </div>
+
+      {/* Derniers passages */}
       {stats.recentVisits.length > 0 && (
         <div className="bento-card overflow-hidden">
           <div
@@ -701,7 +733,7 @@ export async function AdminCockpit() {
               </p>
             </div>
             <Link
-              href="/admin/marketing"
+              href="/admin/campagnes"
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-medium transition-all"
               style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >

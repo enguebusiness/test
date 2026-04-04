@@ -123,11 +123,21 @@ export function CampaignWizard({ onClose, onCreated }: Props) {
           </button>
         </div>
 
-        {/* Progress */}
-        <div className="flex px-6 pt-3 gap-1">
-          {STEPS.map((_, i) => (
-            <div key={i} className="flex-1 h-1 rounded-full" style={{ background: i <= step ? T.accent : "#E5E5EA" }} />
-          ))}
+        {/* Progress + mini résumé */}
+        <div className="px-6 pt-3 space-y-2">
+          <div className="flex gap-1">
+            {STEPS.map((_, i) => (
+              <div key={i} className="flex-1 h-1 rounded-full" style={{ background: i <= step ? T.accent : "#E5E5EA" }} />
+            ))}
+          </div>
+          {step > 0 && (
+            <div className="flex flex-wrap gap-2 text-[11px]" style={{ color: T.textTer }}>
+              <span>{OBJECTIVES.find(o => o.id === objective)?.icon} {OBJECTIVES.find(o => o.id === objective)?.label}</span>
+              {step > 1 && <span>· {SEGMENTS.find(s => s.id === segmentType)?.label}</span>}
+              {step > 2 && offerTitle && <span>· {offerTitle}</span>}
+              {step > 3 && <span>· {channels.length} canal{channels.length > 1 ? "x" : ""}</span>}
+            </div>
+          )}
         </div>
 
         {/* Content */}
