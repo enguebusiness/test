@@ -85,24 +85,25 @@ function BlockPreview({ block }: { block: Block }) {
   }
   if (block.type === "image") {
     const ratioMap = { "16/9": "56.25%", "4/3": "75%", "1/1": "100%" };
+    const ratio = block.ratio ?? "16/9";
     const zoom = block.zoom ?? 1;
     const ox = block.offsetX ?? 50;
     const oy = block.offsetY ?? 50;
+    // Build the same Sharp-cropped URL that the real email uses → pixel-perfect preview
+    let imgSrc = block.url || "";
+    if (imgSrc && imgSrc.includes("/api/image/")) {
+      const sep = imgSrc.includes("?") ? "&" : "?";
+      imgSrc = `${imgSrc}${sep}ratio=${ratio.replace("/", ":")}&zoom=${zoom}&ox=${ox}&oy=${oy}`;
+    }
     return (
       <div>
-        <div style={{ position: "relative", paddingTop: ratioMap[block.ratio], background: "#F2F2F7", borderRadius: 8, overflow: "hidden" }}>
-          {block.url ? (
-            <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-              <div style={{
-                position: "absolute", inset: 0,
-                backgroundImage: `url(${block.url})`,
-                backgroundSize: "cover",
-                backgroundPosition: `${ox}% ${oy}%`,
-                backgroundRepeat: "no-repeat",
-                transform: zoom !== 1 ? `scale(${zoom})` : undefined,
-                transformOrigin: `${ox}% ${oy}%`,
-              }} />
-            </div>
+        <div style={{ position: "relative", paddingTop: ratioMap[ratio], background: "#F2F2F7", borderRadius: 8, overflow: "hidden" }}>
+          {imgSrc ? (
+            <img
+              src={imgSrc}
+              alt={block.alt || ""}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", display: "block" }}
+            />
           ) : (
             <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <ImageIcon style={{ height: 28, width: 28, color: "#C7C7CC" }} />
