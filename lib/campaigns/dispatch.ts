@@ -287,8 +287,24 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
     });
 
     try {
-      await resend.batch.send(emails);
-      sent += batch.length;
+      const result = await resend.batch.send(emails);
+      if (result.data) {
+        sent += result.data.length;
+        // Track resend IDs for open/click webhooks
+        const sends = result.data
+          .map((r: { id: string }, i: number) => ({
+            campaign_id: campaignId,
+            shop_id:     shopId,
+            customer_id: batch[i].id,
+            resend_id:   r.id,
+          }))
+          .filter((s: { resend_id: string }) => s.resend_id);
+        if (sends.length) {
+          await (admin as any).from("campaign_sends").insert(sends).throwOnError();
+        }
+      } else {
+        sent += batch.length; // fallback: assume all sent if no data
+      }
     } catch (e) {
       console.error("[dispatchCampaign] batch error", e);
     }

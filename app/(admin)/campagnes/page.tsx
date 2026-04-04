@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight } from "lucide-react";
+import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2 } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -50,14 +50,25 @@ interface Campaign {
 
 // ─── Campaign Detail Panel ────────────────────────────────────────────────────
 
-function CampaignDetailPanel({ campaign, onClose, onReuse }: {
+function CampaignDetailPanel({ campaign, onClose, onReuse, onDeleted }: {
   campaign: Campaign;
   onClose: () => void;
   onReuse: () => void;
+  onDeleted: () => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    await fetch(`/api/admin/campaigns/${campaign.id}`, { method: "DELETE" });
+    onDeleted();
+  };
+
   const s = STATUS_STYLES[campaign.status] ?? STATUS_STYLES.draft;
   const icon = OBJECTIVE_ICONS[campaign.objective] ?? "📢";
   const stats = campaign.stats ?? {};
+  const isSent = campaign.status === "completed" || !!campaign.sent_at;
   const sentAt = campaign.sent_at
     ? new Date(campaign.sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })
     : null;
@@ -111,17 +122,25 @@ function CampaignDetailPanel({ campaign, onClose, onReuse }: {
 
           {/* Stats */}
           <div className="grid grid-cols-3 gap-3">
-            {[
-              { label: "Envoyés",  value: stats.sent    ?? 0, icon: <Send className="h-4 w-4" />     },
-              { label: "Ouverts",  value: stats.opened  ?? 0, icon: <BarChart2 className="h-4 w-4" /> },
-              { label: "Cliqués",  value: stats.clicked ?? 0, icon: <BarChart2 className="h-4 w-4" /> },
-            ].map(({ label, value, icon: ic }) => (
-              <div key={label} className="rounded-2xl p-3 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
-                <div className="flex justify-center mb-1" style={{ color: "#AEAEB2" }}>{ic}</div>
-                <p className="text-xl font-black tabular-nums" style={{ color: "#1C1C1E" }}>{value.toLocaleString("fr-FR")}</p>
-                <p className="text-[11px]" style={{ color: "#8E8E93" }}>{label}</p>
-              </div>
-            ))}
+            {(() => {
+              const sent = stats.sent ?? 0;
+              const opened = stats.opened ?? 0;
+              const clicked = stats.clicked ?? 0;
+              const openRate = isSent && sent > 0 ? `${Math.round(opened / sent * 100)} %` : null;
+              const clickRate = isSent && sent > 0 ? `${Math.round(clicked / sent * 100)} %` : null;
+              return [
+                { label: "Envoyés",       display: isSent ? sent.toLocaleString("fr-FR") : "—",    sub: null,       icon: <Send className="h-4 w-4" /> },
+                { label: "Ouverts",       display: isSent ? opened.toLocaleString("fr-FR") : "—",  sub: openRate,   icon: <BarChart2 className="h-4 w-4" /> },
+                { label: "Cliqués",       display: isSent ? clicked.toLocaleString("fr-FR") : "—", sub: clickRate,  icon: <BarChart2 className="h-4 w-4" /> },
+              ].map(({ label, display, sub, icon: ic }) => (
+                <div key={label} className="rounded-2xl p-3 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+                  <div className="flex justify-center mb-1" style={{ color: "#AEAEB2" }}>{ic}</div>
+                  <p className="text-xl font-black tabular-nums" style={{ color: "#1C1C1E" }}>{display}</p>
+                  {sub && <p className="text-[10px] font-semibold mt-0.5" style={{ color: "#5865F2" }}>{sub}</p>}
+                  <p className="text-[11px]" style={{ color: "#8E8E93" }}>{label}</p>
+                </div>
+              ));
+            })()}
           </div>
 
           {/* Audience + canal */}
@@ -148,6 +167,34 @@ function CampaignDetailPanel({ campaign, onClose, onReuse }: {
           >
             <Copy className="h-4 w-4" /> Réutiliser comme modèle
           </button>
+
+          {!confirmDelete ? (
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold transition-all active:scale-95"
+              style={{ background: "#FFF1F0", color: "#FF3B30" }}
+            >
+              <Trash2 className="h-4 w-4" /> Supprimer de l&apos;historique
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirmDelete(false)}
+                className="flex-1 rounded-full py-3 text-sm font-semibold"
+                style={{ background: "#F2F2F7", color: "#8E8E93" }}
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex-1 rounded-full py-3 text-sm font-bold disabled:opacity-50"
+                style={{ background: "#FF3B30", color: "#FFFFFF" }}
+              >
+                {deleting ? "Suppression…" : "Confirmer"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -156,9 +203,12 @@ function CampaignDetailPanel({ campaign, onClose, onReuse }: {
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
+const PAGE_SIZE = 8;
+
 export default function CampagnesPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showAll, setShowAll] = useState(false);
   const [showQuick, setShowQuick] = useState(false);
   const [editingAuto, setEditingAuto] = useState<TemplateConfig | null>(null);
   const [detailCampaign, setDetailCampaign] = useState<Campaign | null>(null);
@@ -251,6 +301,8 @@ export default function CampagnesPage() {
   };
 
   const ponctuelle = campaigns.filter(c => c.type !== "automatique");
+  const visiblePonctuelle = showAll ? ponctuelle : ponctuelle.slice(0, PAGE_SIZE);
+  const hiddenCount = ponctuelle.length - PAGE_SIZE;
   const autoTemplates = templates.filter(t => t.category === "email");
 
   return (
@@ -327,7 +379,7 @@ export default function CampagnesPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {ponctuelle.map(c => {
+              {visiblePonctuelle.map(c => {
                 const s = STATUS_STYLES[c.status] ?? STATUS_STYLES.draft;
                 const icon = OBJECTIVE_ICONS[c.objective] ?? "📢";
                 const sent = c.stats?.sent ?? 0;
@@ -365,6 +417,26 @@ export default function CampagnesPage() {
                   </div>
                 );
               })}
+
+              {/* Pagination */}
+              {!showAll && hiddenCount > 0 && (
+                <button
+                  onClick={() => setShowAll(true)}
+                  className="w-full rounded-2xl py-3 text-sm font-semibold transition-all hover:opacity-80"
+                  style={{ background: "#F2F2F7", color: T.textTer }}
+                >
+                  Voir les {hiddenCount} précédente{hiddenCount > 1 ? "s" : ""}
+                </button>
+              )}
+              {showAll && ponctuelle.length > PAGE_SIZE && (
+                <button
+                  onClick={() => setShowAll(false)}
+                  className="w-full rounded-2xl py-3 text-sm font-semibold transition-all hover:opacity-80"
+                  style={{ background: "#F2F2F7", color: T.textTer }}
+                >
+                  Réduire
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -383,6 +455,7 @@ export default function CampagnesPage() {
         <CampaignDetailPanel
           campaign={detailCampaign}
           onClose={() => setDetailCampaign(null)}
+          onDeleted={() => { setDetailCampaign(null); fetchCampaigns(); }}
           onReuse={() => {
             const offer = detailCampaign.offer;
             const sr = detailCampaign.segment_rules;
