@@ -3,11 +3,11 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { dispatchCampaign } from "@/lib/campaigns/dispatch";
 
 interface RouteParams {
-  params: Promise<{ campaignId: string }>;
+  params: Promise<{ id: string }>;
 }
 
 export async function POST(_req: NextRequest, { params }: RouteParams) {
-  const { campaignId } = await params;
+  const { id: campaignId } = await params;
 
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
