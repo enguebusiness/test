@@ -200,10 +200,9 @@ export default async function SettingsPage() {
         </div>
       </SectionCard>
 
-      {isGrooming && (
-        <>
-          <div style={{ borderTop: "1px solid #E5E5EA" }} />
-          <SectionCard id="rgpd" number="6" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+      <>
+        <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        <SectionCard id="rgpd" number={isGrooming ? "6" : "6"} title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
             <div className="space-y-3">
               <a
                 href="/admin/deletion-requests"
@@ -235,8 +234,7 @@ export default async function SettingsPage() {
               </a>
             </div>
           </SectionCard>
-        </>
-      )}
+      </>
     </PageWrapper>
   );
 }
