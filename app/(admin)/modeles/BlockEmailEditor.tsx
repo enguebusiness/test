@@ -173,10 +173,12 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
     if (!dragRef.current) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    const overflow = zoom - 1;
-    if (overflow < 0.01) return;
-    const newOx = Math.max(0, Math.min(100, dragRef.current.ox - (dx / (overflow * previewW)) * 100));
-    const newOy = Math.max(0, Math.min(100, dragRef.current.oy - (dy / (overflow * previewH)) * 100));
+    // Sensitivity: base drag distance = 1.5× preview size → full 0–100% range
+    // Works at any zoom level, including zoom=1 (useful for cover crop positioning)
+    const dragBase = Math.max(zoom, 1) * previewW * 1.5;
+    const dragBaseH = Math.max(zoom, 1) * previewH * 1.5;
+    const newOx = Math.max(0, Math.min(100, dragRef.current.ox - (dx / dragBase) * 100));
+    const newOy = Math.max(0, Math.min(100, dragRef.current.oy - (dy / dragBaseH) * 100));
     onChange({ ...block, offsetX: newOx, offsetY: newOy });
   };
   const onMouseUp = () => { dragRef.current = null; };
@@ -219,7 +221,7 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
       {block.url && (
         <div className="space-y-1.5">
           <p className="text-[10px]" style={{ color: "#8E8E93" }}>
-            Cadrage <span style={{ color: "#AEAEB2" }}>· glisser pour déplacer</span>
+            Cadrage <span style={{ color: "#AEAEB2" }}>· glisser pour repositionner · zoomer pour recadrer</span>
           </p>
           <div
             onMouseDown={onMouseDown}
@@ -231,7 +233,7 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
               width: previewW,
               height: previewH,
               overflow: "hidden",
-              cursor: zoom > 1.01 ? "grab" : "default",
+              cursor: "grab",
               border: "1px solid #E5E5EA",
               position: "relative",
             }}
