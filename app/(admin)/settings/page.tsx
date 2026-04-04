@@ -12,6 +12,7 @@ import { SmsStatsCard } from "./SmsStatsCard";
 import { EmailTemplateSettings } from "./EmailTemplateSettings";
 import { RebookingPhoneInput } from "./RebookingPhoneInput";
 import { TestEmailSender } from "./TestEmailSender";
+import { PosConnectionCard } from "./PosConnectionCard";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -52,10 +53,11 @@ export default async function SettingsPage() {
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-  const [sellersRes, shopRes, deletionRes] = await Promise.all([
+  const [sellersRes, shopRes, deletionRes, posRes] = await Promise.all([
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
     admin.from("shops").select("name, shop_type, visit_tags, visit_reward_threshold, wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_logo_url, wallet_strip_url, wallet_logo_text, wallet_tagline, wallet_program_name, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone").eq("id", shopId).single(),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending"),
+    (admin as any).from("pos_connections").select("provider, active, merchant_id, last_synced_at").eq("shop_id", shopId).eq("active", true).maybeSingle(),
   ]);
 
   const isGrooming = (shopRes.data as any)?.shop_type === "grooming";
@@ -131,6 +133,15 @@ export default async function SettingsPage() {
         </>
       )}
 
+      {!isGrooming && (
+        <>
+          <SectionCard number="4" title="Caisse enregistreuse" description="Connectez votre caisse pour importer automatiquement les ventes dans les fiches clients.">
+            <PosConnectionCard connection={(posRes.data as any) ?? null} />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
+
       {isGrooming && (
         <>
           <SectionCard number="1" title="Emails — Apparence" description="Personnalisez la bannière de vos emails de rendez-vous avec votre couleur et votre logo.">
@@ -177,7 +188,7 @@ export default async function SettingsPage() {
         </>
       )}
 
-      <SectionCard number={isGrooming ? "5" : "4"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number={isGrooming ? "5" : "5"} title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
