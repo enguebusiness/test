@@ -61,7 +61,7 @@ function buildEmailHtml(config: TemplateConfig, shopName: string, shopTiers: Loy
   const bannerSection = bannerUrl ? `
     <tr>
       <td style="padding:0;line-height:0;">
-        <img src="${bannerUrl}" alt="" width="600" style="display:block;width:100%;max-height:200px;object-fit:cover;" />
+        <img src="${bannerUrl}" alt="" width="600" style="display:block;width:100%;height:auto;" />
       </td>
     </tr>` : "";
 

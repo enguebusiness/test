@@ -80,7 +80,7 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
         const sep = src.includes("?") ? "&" : "?";
         src = `${src}${sep}ratio=${ratio.replace("/", ":")}&zoom=${zoom}&ox=${ox}&oy=${oy}`;
       }
-      return `<tr><td style="padding:0 0 16px;line-height:0;font-size:0;"><img src="${src}" alt="${b.alt ?? ""}" width="600" height="${height}" style="display:block;width:100%;height:${height}px;border:0;" /></td></tr>`;
+      return `<tr><td style="padding:0 0 16px;line-height:0;font-size:0;"><img src="${src}" alt="${b.alt ?? ""}" width="600" height="${height}" style="display:block;width:100%;height:auto;border:0;" /></td></tr>`;
     }
     case "cta": {
       const b = block as unknown as { label: string; url: string; color: string; radius: number; align: string };
