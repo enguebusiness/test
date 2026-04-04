@@ -30,10 +30,18 @@ function injectVars(text: string, vars: Record<string, string>): string {
     .replace(/\{daysSince\}/g, vars.daysSince ?? "45");
 }
 
+/** Convertit un chemin relatif en URL absolue pour les emails. */
+function toAbsoluteUrl(url: string): string {
+  if (!url) return "";
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  return base ? `${base}${url}` : url;
+}
+
 function buildEmailHtml(config: TemplateConfig, shopName: string, shopTiers: LoyaltyTier[]): string {
   const primary = config.primaryColor ?? "#5865F2";
-  const logoUrl = config.logoUrl ?? "";
-  const bannerUrl = config.bannerUrl ?? "";
+  const logoUrl = toAbsoluteUrl(config.logoUrl ?? "");
+  const bannerUrl = toAbsoluteUrl(config.bannerUrl ?? "");
   const radius = `${config.ctaBorderRadius ?? "8"}px`;
 
   const vars = { firstName: "Marie", petName: "Luna", shopName, points: "120", reward: "Shampooing offert", daysSince: "45" };
