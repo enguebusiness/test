@@ -797,7 +797,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, onCl
                           <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>{f.label}</label>
                           {f.type === "textarea" ? (
                             <textarea
-                              value={(t as Record<string, unknown>)[f.key] as string ?? ""}
+                              value={(t as unknown as Record<string, unknown>)[f.key] as string ?? ""}
                               onChange={e => update({ [f.key]: e.target.value } as Partial<TemplateConfig>)}
                               placeholder={f.placeholder} rows={2}
                               className={`${inputCls} resize-none`}
@@ -805,7 +805,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, onCl
                             />
                           ) : f.type === "select" ? (
                             <select
-                              value={(t as Record<string, unknown>)[f.key] as string ?? ""}
+                              value={(t as unknown as Record<string, unknown>)[f.key] as string ?? ""}
                               onChange={e => update({ [f.key]: e.target.value } as Partial<TemplateConfig>)}
                               className={inputCls}
                               style={inputStyle}
@@ -815,7 +815,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, onCl
                           ) : (
                             <input
                               type={f.type}
-                              value={(t as Record<string, unknown>)[f.key] as string ?? ""}
+                              value={(t as unknown as Record<string, unknown>)[f.key] as string ?? ""}
                               onChange={e => update({ [f.key]: e.target.value } as Partial<TemplateConfig>)}
                               placeholder={f.placeholder}
                               className={inputCls}
