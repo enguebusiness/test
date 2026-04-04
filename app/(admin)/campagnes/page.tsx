@@ -37,6 +37,7 @@ export default function CampagnesPage() {
   const [editingAuto, setEditingAuto] = useState<TemplateConfig | null>(null);
   const [visitTags, setVisitTags] = useState<string[]>([]);
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
+  const [shopName, setShopName] = useState("Ma Boutique");
 
   const fetchCampaigns = () => {
     fetch("/api/admin/campaigns")
@@ -47,42 +48,68 @@ export default function CampagnesPage() {
 
   useEffect(() => {
     fetchCampaigns();
-    // Load visit tags for category selector
-    fetch("/api/admin/shop-settings")
-      .then(r => r.json())
-      .catch(() => null);
-    // Load saved template configs
-    const saved = localStorage.getItem("template-configs");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as Record<string, Partial<TemplateConfig>>;
-        setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
-      } catch { /* */ }
-    }
-  }, []);
 
-  // Get visit tags from shop settings
-  useEffect(() => {
-    fetch("/api/admin/shop-settings")
-      .then(async r => {
-        if (!r.ok) return;
-        // The endpoint doesn't return tags directly — use a dedicated approach
+    // Load template configs from Supabase (with localStorage fallback)
+    fetch("/api/admin/template-configs")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        if (data.shopName) setShopName(data.shopName);
+
+        const remote = data.templateConfigs as Record<string, Partial<TemplateConfig>>;
+        const primary = data.primaryColor as string | null;
+        const logoUrl = data.logoUrl as string | null;
+
+        setTemplates(prev => prev.map(t => {
+          const saved = remote?.[t.id] ?? {};
+          // Apply shop-level theme if no per-template override
+          if (!saved.primaryColor && primary) saved.primaryColor = primary;
+          if (!saved.logoUrl && logoUrl) saved.logoUrl = logoUrl;
+          return { ...t, ...saved };
+        }));
       })
-      .catch(() => null);
-    // For now, use hardcoded common tags — will be replaced by shop.visit_tags
+      .catch(() => {
+        // Fallback to localStorage if API fails
+        const saved = localStorage.getItem("template-configs");
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved) as Record<string, Partial<TemplateConfig>>;
+            setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
+          } catch { /* ignore */ }
+        }
+      });
+
     setVisitTags(["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie"]);
   }, []);
 
   const handleSaveTemplate = async (updated: TemplateConfig) => {
-    const saved = JSON.parse(localStorage.getItem("template-configs") ?? "{}");
-    saved[updated.id] = {
+    // Persist to localStorage immediately (optimistic)
+    const localSaved = JSON.parse(localStorage.getItem("template-configs") ?? "{}");
+    localSaved[updated.id] = {
       subject: updated.subject, message: updated.message,
       shortMessage: updated.shortMessage, offerValue: updated.offerValue,
       offerValidityDays: updated.offerValidityDays, delayHours: updated.delayHours,
       ctaLabel: updated.ctaLabel, active: updated.active,
+      primaryColor: updated.primaryColor, logoUrl: updated.logoUrl,
+      headerEnabled: updated.headerEnabled, headerTitle: updated.headerTitle,
+      bodyEnabled: updated.bodyEnabled, ctaEnabled: updated.ctaEnabled,
+      ctaUrl: updated.ctaUrl, ctaBorderRadius: updated.ctaBorderRadius,
+      tiersEnabled: updated.tiersEnabled, tiers: updated.tiers,
     };
-    localStorage.setItem("template-configs", JSON.stringify(saved));
+    localStorage.setItem("template-configs", JSON.stringify(localSaved));
     setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
+
+    // Persist to Supabase
+    await fetch("/api/admin/template-configs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        templateId: updated.id,
+        config: localSaved[updated.id],
+        primaryColor: updated.primaryColor,
+        logoUrl: updated.logoUrl,
+      }),
+    });
   };
 
   const ponctuelle = campaigns.filter(c => c.type !== "automatique");
@@ -112,7 +139,7 @@ export default function CampagnesPage() {
         </div>
       )}
 
-      {/* Scénarios automatiques (les anciens "modèles") */}
+      {/* Scénarios automatiques */}
       {!loading && (
         <div>
           <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Scénarios automatiques</p>
@@ -149,7 +176,7 @@ export default function CampagnesPage() {
         </div>
       )}
 
-      {/* Messages ponctuels (envoyés manuellement) */}
+      {/* Messages ponctuels */}
       {!loading && (
         <div>
           <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Messages ponctuels</p>
@@ -196,7 +223,6 @@ export default function CampagnesPage() {
         </div>
       )}
 
-      {/* Quick campaign modal (3 steps) */}
       {showQuick && (
         <QuickCampaign
           visitTags={visitTags}
@@ -205,11 +231,10 @@ export default function CampagnesPage() {
         />
       )}
 
-      {/* Auto scenario editor (from TemplateEditor) */}
       {editingAuto && (
         <TemplateEditor
           template={editingAuto}
-          shopName="Ma Boutique"
+          shopName={shopName}
           onClose={() => setEditingAuto(null)}
           onSave={handleSaveTemplate}
         />
