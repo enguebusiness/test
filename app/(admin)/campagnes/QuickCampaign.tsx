@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import {
   X, Plus, Trash2, ArrowUp, ArrowDown, Send,
   Image as ImageIcon, AlignLeft, AlignCenter, AlignRight,
-  Mail, Bell, Upload, Check, ChevronDown,
+  Mail, Bell, Upload, Check, ChevronDown, Search, Users,
 } from "lucide-react";
 import { SEGMENT_DEFS } from "../segments/segment-definitions";
 
@@ -26,6 +26,18 @@ export interface SegmentCondition {
   icon: string;
 }
 
+export interface CustomerInfo {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
+}
+
+function customerDisplayName(c: CustomerInfo): string {
+  const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+  return name || c.email;
+}
+
 export interface QuickCampaignInitialData {
   campaignName?: string;
   mode?: "email" | "wallet";
@@ -35,6 +47,7 @@ export interface QuickCampaignInitialData {
   segmentConditions?: SegmentCondition[];
   segmentOperators?: ("and" | "or")[];
   channels?: string[];
+  specificCustomers?: CustomerInfo[];
 }
 
 interface Props {
@@ -622,6 +635,121 @@ function SegmentBuilder({
   );
 }
 
+// ─── Customer Selector ────────────────────────────────────────────────────────
+
+function CustomerSelector({
+  selected, onAdd, onRemove,
+}: {
+  selected: CustomerInfo[];
+  onAdd: (c: CustomerInfo) => void;
+  onRemove: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<CustomerInfo[]>([]);
+  const [loading, setLoading] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectedIds = new Set(selected.map(c => c.id));
+
+  useEffect(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (query.trim().length < 2) { setResults([]); return; }
+    timerRef.current = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/admin/customers?q=${encodeURIComponent(query)}&limit=8`);
+        const data = await res.json() as { customers: CustomerInfo[] };
+        setResults((data.customers ?? []).filter(c => !selectedIds.has(c.id)));
+      } catch { /* ignore */ }
+      setLoading(false);
+    }, 280);
+  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="space-y-2">
+      {/* Pills clients sélectionnés */}
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selected.map(c => (
+            <span
+              key={c.id}
+              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              style={{ background: "#EEF0FF", color: ACCENT }}
+            >
+              👤 {customerDisplayName(c)}
+              <button
+                onClick={() => onRemove(c.id)}
+                className="ml-0.5 text-sm leading-none hover:opacity-60"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Champ de recherche */}
+      <div className="relative">
+        <div className="relative">
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5"
+            style={{ color: T.textTer }}
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Rechercher par nom ou email…"
+            className="w-full rounded-xl py-2.5 pl-8 pr-9 text-sm outline-none"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+          />
+          {loading && (
+            <div
+              className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }}
+            />
+          )}
+        </div>
+
+        {/* Dropdown résultats */}
+        {results.length > 0 && (
+          <div
+            className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl overflow-hidden"
+            style={{ border: "1px solid #E5E5EA", background: "#FFFFFF", boxShadow: "0 4px 16px rgba(0,0,0,0.10)" }}
+          >
+            {results.map(c => (
+              <button
+                key={c.id}
+                onClick={() => { onAdd(c); setQuery(""); setResults([]); }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#F8F9FA]"
+              >
+                <div
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                  style={{ background: "#EEF0FF", color: ACCENT }}
+                >
+                  {(c.first_name?.[0] ?? c.email[0] ?? "?").toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold truncate" style={{ color: T.text }}>
+                    {customerDisplayName(c)}
+                  </p>
+                  <p className="text-xs truncate" style={{ color: T.textTer }}>{c.email}</p>
+                </div>
+                <Plus className="h-3.5 w-3.5 shrink-0" style={{ color: ACCENT }} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {selected.length === 0 && (
+        <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
+          Tapez au moins 2 caractères pour chercher un client.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Props) {
@@ -643,6 +771,14 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
   // Compound segment
   const [segmentConditions, setSegmentConditions] = useState<SegmentCondition[]>(initialData?.segmentConditions ?? []);
   const [segmentOperators, setSegmentOperators] = useState<("and" | "or")[]>(initialData?.segmentOperators ?? []); // per-gap
+
+  // Ciblage spécifique
+  const [targeting, setTargeting] = useState<"segment" | "specific">(
+    (initialData?.specificCustomers?.length ?? 0) > 0 ? "specific" : "segment"
+  );
+  const [specificCustomers, setSpecificCustomers] = useState<CustomerInfo[]>(
+    initialData?.specificCustomers ?? []
+  );
 
   // Dispatcher
   const [channels, setChannels] = useState<string[]>(initialData?.channels ?? ["email"]);
@@ -727,7 +863,11 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
   const toggleChannel = (ch: string) =>
     setChannels(prev => prev.includes(ch) ? prev.filter(c => c !== ch) : [...prev, ch]);
 
+  const isSpecific = targeting === "specific";
+  const effectiveEstimate = isSpecific ? specificCustomers.length : estimate;
+
   const canSend =
+    (isSpecific ? specificCustomers.length > 0 : true) &&
     (channels.includes("email") ? blocks.length > 0 : true) &&
     (channels.some(c => c !== "email") ? pushTitle.trim().length > 0 : true) &&
     channels.length > 0;
@@ -744,19 +884,27 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
         : channels.includes("email") ? "email" : "wallet",
     };
 
-    const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
-    const segmentType = segmentConditions.length === 0
-      ? "tous"
-      : segmentConditions.length === 1 && segmentConditions[0].type === "rfm"
-        ? segmentConditions[0].value
-        : "custom";
-    const segmentRules = hasCompound
-      ? {
-          conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })),
-          operators: segmentOperators,
-          operator: effectiveOperator(segmentOperators),
-        }
-      : null;
+    let segmentType: string;
+    let segmentRules: object | null;
+
+    if (isSpecific) {
+      segmentType = "specific";
+      segmentRules = { customer_ids: specificCustomers.map(c => c.id) };
+    } else {
+      const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
+      segmentType = segmentConditions.length === 0
+        ? "tous"
+        : segmentConditions.length === 1 && segmentConditions[0].type === "rfm"
+          ? segmentConditions[0].value
+          : "custom";
+      segmentRules = hasCompound
+        ? {
+            conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })),
+            operators: segmentOperators,
+            operator: effectiveOperator(segmentOperators),
+          }
+        : null;
+    }
 
     try {
       const res = await fetch("/api/admin/campaigns", {
@@ -809,7 +957,7 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
           style={{ background: "#34C759" }}>
           <Send className="h-4 w-4" />
           {saving ? "Envoi…" : timing === "immediate"
-            ? `Envoyer${estimate !== null ? ` (${estimate})` : ""}`
+            ? `Envoyer${effectiveEstimate !== null ? ` (${effectiveEstimate})` : ""}`
             : "Programmer"}
         </button>
       </div>
@@ -911,16 +1059,55 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
           {/* ── Dispatcher ── */}
           <div className="shrink-0 p-4 space-y-4" style={{ borderTop: "1px solid #F2F2F7", background: "#FAFAFA" }}>
 
-            {/* Compound Segment */}
-            <SegmentBuilder
-              conditions={segmentConditions}
-              operators={segmentOperators}
-              visitTags={visitTags}
-              onChange={handleConditionsChange}
-              onOperatorToggle={handleOperatorToggle}
-              estimate={estimate}
-              estimating={estimating}
-            />
+            {/* Audience — toggle segment / clients spécifiques */}
+            <div>
+              <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Audience</p>
+              <div className="flex gap-1.5 mb-3">
+                <button
+                  onClick={() => setTargeting("segment")}
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                  style={targeting === "segment"
+                    ? { background: ACCENT, color: "#fff" }
+                    : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}
+                >
+                  <Users className="h-3 w-3" /> Par segment
+                </button>
+                <button
+                  onClick={() => setTargeting("specific")}
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                  style={targeting === "specific"
+                    ? { background: ACCENT, color: "#fff" }
+                    : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}
+                >
+                  <Search className="h-3 w-3" /> Clients spécifiques
+                </button>
+              </div>
+
+              {targeting === "segment" ? (
+                <SegmentBuilder
+                  conditions={segmentConditions}
+                  operators={segmentOperators}
+                  visitTags={visitTags}
+                  onChange={handleConditionsChange}
+                  onOperatorToggle={handleOperatorToggle}
+                  estimate={estimate}
+                  estimating={estimating}
+                />
+              ) : (
+                <>
+                  <CustomerSelector
+                    selected={specificCustomers}
+                    onAdd={c => setSpecificCustomers(prev => [...prev, c])}
+                    onRemove={id => setSpecificCustomers(prev => prev.filter(c => c.id !== id))}
+                  />
+                  <p className="text-[11px] mt-1" style={{ color: ACCENT, minHeight: 16 }}>
+                    {specificCustomers.length > 0
+                      ? `${specificCustomers.length} client${specificCustomers.length > 1 ? "s" : ""} sélectionné${specificCustomers.length > 1 ? "s" : ""}`
+                      : ""}
+                  </p>
+                </>
+              )}
+            </div>
 
             {/* Canal */}
             <div>

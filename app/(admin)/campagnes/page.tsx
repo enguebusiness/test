@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2 } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
@@ -217,6 +218,23 @@ export default function CampagnesPage() {
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [shopName, setShopName] = useState("Ma Boutique");
   const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
+
+  const searchParams = useSearchParams();
+
+  // Ouverture automatique si ?customer=ID — pré-sélectionne ce client
+  useEffect(() => {
+    const customerId = searchParams.get("customer");
+    if (!customerId) return;
+    fetch(`/api/admin/customers?id=${encodeURIComponent(customerId)}`)
+      .then(r => r.json())
+      .then((data: { customers: import("./QuickCampaign").CustomerInfo[] }) => {
+        const customer = data.customers?.[0];
+        if (!customer) return;
+        setReuseData({ specificCustomers: [customer] });
+        setShowQuick(true);
+      })
+      .catch(() => null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchCampaigns = () => {
     fetch("/api/admin/campaigns")

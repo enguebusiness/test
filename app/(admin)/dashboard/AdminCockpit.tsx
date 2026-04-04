@@ -5,6 +5,7 @@ import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Crown, Zap, Me
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { KpiCardAnimated } from "./KpiCardAnimated";
+import { TagDonutClient } from "./TagDonutClient";
 
 // ─── Types internes ─────────────────────────────────────────────────────────
 
@@ -62,65 +63,6 @@ function relativeTime(iso: string): string {
 
 import { VisitHeatmap } from "./VisitHeatmap";
 
-// ─── Donut catégories ───────────────────────────────────────────────────────
-
-function TagDonut({ tags }: { tags: [string, number][] }) {
-  if (tags.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-6 gap-2">
-        <Tag className="h-8 w-8" aria-hidden="true" style={{ color: T.border }} />
-        <p className="text-sm" style={{ color: T.textQuaternary }}>Aucun tag ce mois-ci</p>
-      </div>
-    );
-  }
-
-  const palette = ["#5865F2", "#34C759", "#FF9500", "#FF375F", "#AF52DE"];
-  const total = tags.reduce((s, [, n]) => s + n, 0) || 1;
-  const r = 40; const cx = 56; const cy = 56;
-  const circumference = 2 * Math.PI * r;
-  let offset = 0;
-
-  const segments = tags.map(([label, count], i) => {
-    const pct = count / total;
-    const dashLen = pct * circumference;
-    const seg = { label, count, pct, dashLen, offset, color: palette[i % palette.length] };
-    offset += dashLen;
-    return seg;
-  });
-
-  return (
-    <div className="flex items-center gap-5">
-      <div className="relative shrink-0">
-        <svg viewBox="0 0 112 112" width={100} height={100} aria-labelledby="tag-donut-title" role="img">
-          <title id="tag-donut-title">Top catégories ce mois</title>
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke="#F2F2F7" strokeWidth={12} />
-          {segments.map((seg, i) => (
-            <circle
-              key={i} cx={cx} cy={cy} r={r} fill="none"
-              stroke={seg.color} strokeWidth={12} strokeLinecap="round"
-              strokeDasharray={`${seg.dashLen - 1} ${circumference - seg.dashLen + 1}`}
-              strokeDashoffset={circumference / 4 - seg.offset}
-            />
-          ))}
-          <circle cx={cx} cy={cy} r={28} fill={T.surface} />
-          <text x={cx} y={cy - 5} textAnchor="middle" fontSize="13" fontWeight="700" fill={T.text}>{total}</text>
-          <text x={cx} y={cy + 8} textAnchor="middle" fontSize="7" fill={T.textTer}>tags</text>
-        </svg>
-      </div>
-      <div className="flex flex-col gap-2 min-w-0 flex-1">
-        {segments.map((seg, i) => (
-          <div key={i} className="flex items-center gap-2 min-w-0">
-            <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: seg.color }} />
-            <span className="truncate text-xs flex-1" style={{ color: T.textSec }}>{seg.label}</span>
-            <span className="shrink-0 text-xs font-bold tabular-nums" style={{ color: seg.color }}>
-              {Math.round(seg.pct * 100)}%
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // ─── Rétention cohorte ──────────────────────────────────────────────────────
 
@@ -476,6 +418,34 @@ async function getAdminStats(shopId: string) {
   const vouchersPrevMonth = prevVouchersRes.count ?? 0;
   const voucherDelta = vouchersThisMonth - vouchersPrevMonth;
 
+  // Opportunités du jour : clients à 1 visite d'une récompense
+  const { data: rulesData } = await (admin as any)
+    .from("reward_rules")
+    .select("visit_threshold, reward_label, reward_type, reward_pct, reward_amount_euros")
+    .eq("shop_id", shopId)
+    .eq("active", true)
+    .order("is_default", { ascending: false })
+    .limit(1);
+  const defaultRule = ((rulesData as any[])?.[0] ?? null) as { visit_threshold: number; reward_label: string | null; reward_type: string; reward_pct: number | null; reward_amount_euros: number | null } | null;
+  const threshold = defaultRule?.visit_threshold ?? 0;
+
+  let nearThresholdCustomers: { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number }[] = [];
+  if (threshold >= 2) {
+    const nearVals: number[] = [];
+    for (let i = 1; i <= 30; i++) nearVals.push(i * threshold - 1);
+    const { data: nearData } = await (admin as any)
+      .from("customers")
+      .select("id, first_name, last_name, email, visit_count")
+      .eq("shop_id", shopId)
+      .eq("opted_in", true)
+      .is("unsubscribed_at", null)
+      .in("visit_count", nearVals)
+      .gte("last_visit_at", thirtyDaysAgo.toISOString())
+      .order("last_visit_at", { ascending: false })
+      .limit(5);
+    nearThresholdCustomers = (nearData as any[]) ?? [];
+  }
+
   return {
     total,
     retentionRate: total > 0 ? Math.round((returners / total) * 100) : 0,
@@ -504,6 +474,8 @@ async function getAdminStats(shopId: string) {
       newVisitsThisMonth,
       vouchersThisMonth,
     },
+    nearThresholdCustomers,
+    defaultRule,
   };
 }
 
@@ -603,6 +575,55 @@ export async function AdminCockpit() {
         </Link>
       </div>
 
+      {/* Opportunités du jour */}
+      {stats.nearThresholdCustomers.length > 0 && stats.defaultRule && (
+        <div className="bento-card overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid #F2F2F7` }}>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>Opportunités du jour</p>
+              <p className="mt-0.5 text-xs" style={{ color: T.textSec }}>À 1 visite d&apos;une récompense</p>
+            </div>
+            <span
+              className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+              style={{ background: "#FF950018", color: "#FF9500", border: "1px solid #FF950030" }}
+            >
+              {stats.nearThresholdCustomers.length} client{stats.nearThresholdCustomers.length > 1 ? "s" : ""}
+            </span>
+          </div>
+          {stats.nearThresholdCustomers.map((c, idx) => {
+            const rule = stats.defaultRule!;
+            const rewardLabel = rule.reward_label ??
+              (rule.reward_type === "voucher_pct" ? `${rule.reward_pct}% de remise` :
+               rule.reward_type === "voucher_fixed" ? `${rule.reward_amount_euros}€ offerts` : "Cadeau");
+            return (
+              <div
+                key={c.id}
+                className="flex items-center gap-3 px-5 py-3.5"
+                style={idx > 0 ? { borderTop: `1px solid #F2F2F7` } : undefined}
+              >
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style={{ background: "#FF950018", color: "#FF9500" }}
+                >
+                  {customerInitial(c)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold" style={{ color: T.text }}>{formatCustomerName(c)}</p>
+                  <p className="text-[11px]" style={{ color: T.textTer }}>Visite {c.visit_count} · prochaine 🎁 {rewardLabel}</p>
+                </div>
+                <Link
+                  href={`/admin/customers/${c.id}`}
+                  className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-all hover:opacity-80"
+                  style={{ background: T.accentLight, color: T.accent }}
+                >
+                  Fiche <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Derniers passages */}
       {stats.recentVisits.length > 0 && (
         <div className="bento-card overflow-hidden">
@@ -622,33 +643,47 @@ export async function AdminCockpit() {
             </Link>
           </div>
           {stats.recentVisits.map((visit: any, idx: number) => (
-            <Link
+            <div
               key={visit.id}
-              href={`/admin/customers/${visit.customer?.id ?? ""}`}
-              className="flex items-center gap-3 px-5 py-3.5 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA] active:scale-[0.98]"
+              className="flex items-center gap-3 px-5 py-3.5"
               style={idx > 0 ? { borderTop: `1px solid #F2F2F7` } : undefined}
             >
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                style={{ background: T.accentLight, color: T.accent }}
+              <Link
+                href={`/admin/customers/${visit.customer?.id ?? ""}`}
+                className="flex items-center gap-3 min-w-0 flex-1 transition-all hover:opacity-75 active:scale-[0.99]"
               >
-                {visit.customer ? customerInitial(visit.customer) : "?"}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
-                  {visit.customer ? formatCustomerName(visit.customer) : "—"}
-                </p>
-                {visit.tags?.length > 0 && (
-                  <p className="mt-0.5 truncate text-[11px]" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
-                )}
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-[12px] font-medium" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
-                <p className="mt-0.5 text-[10px] tabular-nums" style={{ color: T.textQuaternary }}>
-                  visite n°{visit.visit_count}
-                </p>
-              </div>
-            </Link>
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style={{ background: T.accentLight, color: T.accent }}
+                >
+                  {visit.customer ? customerInitial(visit.customer) : "?"}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold" style={{ color: T.text }}>
+                    {visit.customer ? formatCustomerName(visit.customer) : "—"}
+                  </p>
+                  {visit.tags?.length > 0 && (
+                    <p className="mt-0.5 truncate text-[11px]" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
+                  )}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-[12px] font-medium" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
+                  <p className="mt-0.5 text-[10px] tabular-nums" style={{ color: T.textQuaternary }}>
+                    visite n°{visit.visit_count}
+                  </p>
+                </div>
+              </Link>
+              {visit.customer?.id && (
+                <Link
+                  href={`/admin/campagnes?customer=${visit.customer.id}`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all hover:opacity-80"
+                  style={{ background: T.accentLight }}
+                  title="Envoyer un message"
+                >
+                  <Megaphone className="h-3.5 w-3.5" style={{ color: T.accent }} />
+                </Link>
+              )}
+            </div>
           ))}
         </div>
       )}
@@ -701,7 +736,7 @@ export async function AdminCockpit() {
             <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos client(e)s</p>
             <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>30 derniers jours</p>
           </div>
-          <TagDonut tags={stats.topTags} />
+          <TagDonutClient tags={stats.topTags} />
         </div>
       </div>
 

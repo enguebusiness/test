@@ -8,7 +8,7 @@ import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { GroomingCustomerActions } from "./GroomingCustomerActions";
 import { CustomerNameEdit } from "./CustomerNameEdit";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash, Star } from "lucide-react";
+import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash, Star, Wallet } from "lucide-react";
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { VisitTimelineClient } from "./VisitTimelineClient";
@@ -206,6 +206,13 @@ const SPEND_LABEL: Record<string, string> = {
   "<50": "< 50€", "50-100": "50–100€", "100-200": "100–200€", "200+": "200€+",
 };
 
+const SPEND_MID_VAL: Record<string, number> = { "<50": 35, "50-100": 75, "100-200": 150, "200+": 260 };
+function parseSpendVal(range: string): number {
+  if (SPEND_MID_VAL[range] !== undefined) return SPEND_MID_VAL[range];
+  const n = parseFloat(range);
+  return isNaN(n) ? 0 : n;
+}
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default async function CustomerDetailPage({ params }: PageProps) {
@@ -286,6 +293,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const avgValueScore = computeValueScore(visits);
   const hasDecline = detectDecline(visits);
 
+  const visitsWithSpend = visits.filter((v) => v.spend_range);
+  const avgBasket = visitsWithSpend.length > 0
+    ? Math.round(visitsWithSpend.reduce((s, v) => s + parseSpendVal(v.spend_range!), 0) / visitsWithSpend.length)
+    : null;
+
   const locationCount: Record<string, number> = {};
   for (const v of visits) {
     const loc = (v as { store_location?: string | null }).store_location;
@@ -355,6 +367,22 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             ) : (
               <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 Confirmation en attente
+              </span>
+            )}
+            {/* Canal de contact */}
+            {customer.apple_push_token && (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>
+                <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Apple Wallet
+              </span>
+            )}
+            {customer.google_wallet_object_id && (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#1A73E8", color: "#fff" }}>
+                <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Google Wallet
+              </span>
+            )}
+            {!customer.apple_push_token && !customer.google_wallet_object_id && (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#8E8E93", border: "1px solid #E5E5EA" }}>
+                <Mail className="h-2.5 w-2.5" aria-hidden="true" />Email uniquement
               </span>
             )}
           </div>
@@ -478,7 +506,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         ) : (
           <div className="flex flex-wrap gap-2">
             <Link
-              href={`/admin/marketing?customerId=${customerId}`}
+              href={`/admin/campagnes?customer=${customerId}`}
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
               style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >
@@ -558,7 +586,18 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Indice de Valeur — retail uniquement */}
       {!isGrooming && avgValueScore !== null && (
         <div className="bento-card p-5 space-y-5">
-          <ValueScoreBar score={avgValueScore} />
+          <div className="flex items-start gap-4">
+            <div className="flex-1 min-w-0">
+              <ValueScoreBar score={avgValueScore} />
+            </div>
+            {avgBasket !== null && (
+              <div className="shrink-0 text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Panier moyen</p>
+                <p className="text-3xl font-black tabular-nums leading-tight mt-1" style={{ color: T.text }}>{avgBasket}€</p>
+                <p className="text-[10px] mt-0.5" style={{ color: T.textQ }}>{visitsWithSpend.length} visite{visitsWithSpend.length > 1 ? "s" : ""} tracée{visitsWithSpend.length > 1 ? "s" : ""}</p>
+              </div>
+            )}
+          </div>
           <div style={{ borderTop: "1px solid #F2F2F7" }} className="pt-5">
             <SpendBarsChart visits={visits} />
           </div>
@@ -700,6 +739,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           initialVisits={visits}
           initialTotal={customer.visit_count ?? visits.length}
           initialHasMore={visits.length === 50 && (customer.visit_count ?? 0) > 50}
+          isGrooming={isGrooming}
         />
       )}
     </PageWrapper>

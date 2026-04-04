@@ -198,6 +198,11 @@ async function resolveAudience(admin: AdminClient, shopId: string, campaign: {
 }): Promise<string[]> {
   const { segment_type, segment_rules } = campaign;
 
+  // Ciblage de clients spécifiques (IDs directs)
+  if (segment_type === "specific" && (segment_rules as any)?.customer_ids?.length) {
+    return (segment_rules as any).customer_ids as string[];
+  }
+
   // Compound custom audience
   if (segment_type === "custom" && segment_rules?.conditions?.length) {
     const { conditions, operators, operator: globalOp } = segment_rules;

@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageCircle, CalendarDays, MoreHorizontal, Gift, Share2, Trash2 } from "lucide-react";
+import { MessageCircle, CalendarDays, MoreHorizontal, Gift, Share2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { SendMessageModal } from "@/components/SendMessageModal";
 import { CustomerDeleteButton } from "./CustomerDeleteButton";
 
 interface Props {
@@ -16,21 +15,20 @@ interface Props {
 }
 
 export function GroomingCustomerActions({ customerId, customerName, petName, referralCode, isAdmin }: Props) {
-  const [msgOpen, setMsgOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <>
       <div className="flex items-center gap-2">
         {/* Primary: Envoyer un message */}
-        <button
-          onClick={() => setMsgOpen(true)}
+        <Link
+          href={`/admin/campagnes?customer=${customerId}`}
           className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all hover:opacity-90"
           style={{ background: "#5865F2", color: "#FFFFFF" }}
         >
           <MessageCircle className="h-4 w-4" />
           Envoyer un message
-        </button>
+        </Link>
 
         {/* Secondary: Planifier un RDV */}
         <Link
@@ -97,14 +95,6 @@ export function GroomingCustomerActions({ customerId, customerName, petName, ref
         </div>
       </div>
 
-      <SendMessageModal
-        customerId={customerId}
-        customerName={customerName}
-        petName={petName}
-        templateHint="custom"
-        open={msgOpen}
-        onClose={() => setMsgOpen(false)}
-      />
     </>
   );
 }
