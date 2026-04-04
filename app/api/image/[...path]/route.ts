@@ -73,7 +73,7 @@ export async function GET(
         .webp({ quality: 85 })
         .toBuffer();
 
-      return new NextResponse(new Uint8Array(cropped), {
+      return new Response(cropped.buffer as ArrayBuffer, {
         headers: {
           "Content-Type": "image/webp",
           "Cache-Control": "public, max-age=31536000, immutable",
@@ -81,7 +81,7 @@ export async function GET(
       });
     }
 
-    return new NextResponse(bytes, {
+    return new Response(bytes.buffer as ArrayBuffer, {
       headers: {
         "Content-Type": res.ContentType ?? "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
