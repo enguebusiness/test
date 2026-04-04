@@ -47,7 +47,13 @@ function injectVars(text: string, vars: Record<string, string>): string {
 
 // ─── Block → HTML ─────────────────────────────────────────────────────────────
 
-function blockToHtml(block: Block, vars: Record<string, string>): string {
+function absoluteUrl(url: string, appUrl: string): string {
+  if (!url) return url;
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  return `${appUrl}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
+function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string): string {
   switch (block.type) {
     case "title": {
       const b = block as unknown as { level: "h1" | "h2"; text: string; align: string; color: string };
@@ -62,7 +68,8 @@ function blockToHtml(block: Block, vars: Record<string, string>): string {
     case "image": {
       const b = block as unknown as { url: string; alt: string };
       if (!b.url) return "";
-      return `<tr><td style="padding:0 0 16px;"><img src="${b.url}" alt="${b.alt ?? ""}" width="600" style="display:block;width:100%;max-height:300px;object-fit:cover;" /></td></tr>`;
+      const src = absoluteUrl(b.url, appUrl);
+      return `<tr><td style="padding:0 0 16px;"><img src="${src}" alt="${b.alt ?? ""}" width="600" height="auto" style="display:block;width:100%;border:0;" /></td></tr>`;
     }
     case "cta": {
       const b = block as unknown as { label: string; url: string; color: string; radius: number; align: string };
@@ -77,8 +84,8 @@ function blockToHtml(block: Block, vars: Record<string, string>): string {
   }
 }
 
-function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>): string {
-  const rows = blocks.map(b => blockToHtml(b, vars)).join("");
+function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string): string {
+  const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
   return `<!DOCTYPE html>
 <html lang="fr">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -275,7 +282,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
         from,
         to: c.email,
         subject,
-        html: buildEmailHtml(blocks, shopName, vars).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
+        html: buildEmailHtml(blocks, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
       };
     });
 
