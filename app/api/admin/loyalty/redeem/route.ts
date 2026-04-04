@@ -5,8 +5,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 export async function POST(request: NextRequest) {
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+  if (!user) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
   const shopId = await getShopId();
@@ -60,12 +60,28 @@ export async function POST(request: NextRequest) {
     label: reward.name,
   });
 
-  // Decrement balance
-  await (admin as any)
-    .from("customers")
-    .update({ points_balance: newBalance })
-    .eq("id", customerId)
-    .eq("shop_id", shopId);
+  // Decrement balance + create voucher (for staff to mark as used at checkout)
+  const expiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString();
+  const [, voucherRes] = await Promise.all([
+    (admin as any)
+      .from("customers")
+      .update({ points_balance: newBalance })
+      .eq("id", customerId)
+      .eq("shop_id", shopId),
+    (admin as any)
+      .from("vouchers")
+      .insert({
+        shop_id: shopId,
+        customer_id: customerId,
+        discount_pct: 0,
+        reward_label: reward.name,
+        source: "points_redeem",
+        expires_at: expiresAt,
+      })
+      .select("id, code, discount_pct, expires_at, reward_label")
+      .single(),
+  ]);
 
-  return NextResponse.json({ newBalance });
+  const voucher = voucherRes.data ?? null;
+  return NextResponse.json({ newBalance, voucher });
 }

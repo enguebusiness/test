@@ -149,7 +149,7 @@ export default async function DashboardPage() {
   const [{ data: shop }, posRes] = await Promise.all([
     admin
       .from("shops")
-      .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus")
+      .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus, loyalty_mode")
       .eq("id", shopId)
       .single(),
     (admin as any)
@@ -159,10 +159,11 @@ export default async function DashboardPage() {
       .eq("active", true),
   ]);
 
-  const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number } | null;
+  const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number; loyalty_mode?: string } | null;
   const shopType: string = shopData?.shop_type ?? "retail";
   const rewardThreshold: number = shopData?.visit_reward_threshold ?? 10;
   const endowedBonus: number = shopData?.endowed_progress_bonus ?? 0;
+  const loyaltyMode: "visits" | "points" = (shopData?.loyalty_mode === "points") ? "points" : "visits";
   const hasPosConnection: boolean = ((posRes as any).count ?? 0) > 0;
 
   // Grooming: always GroomingBoard for both admin and seller
@@ -188,6 +189,7 @@ export default async function DashboardPage() {
         rewardThreshold={rewardThreshold}
         shopType={shopType}
         hasPosConnection={hasPosConnection}
+        loyaltyMode={loyaltyMode}
       />
     );
   }
@@ -207,6 +209,7 @@ export default async function DashboardPage() {
           visitTags={visitTags}
           rewardThreshold={rewardThreshold}
           shopType={shopType}
+          loyaltyMode={loyaltyMode}
         />
       }
     />

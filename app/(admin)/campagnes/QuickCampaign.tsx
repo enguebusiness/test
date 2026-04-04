@@ -366,17 +366,26 @@ function WalletPushPreview({ pushTitle, pushBody }: { pushTitle: string; pushBod
   );
 }
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** "Prêt-à-porter > Bas > Jupes" → { path: "Prêt-à-porter > Bas", leaf: "Jupes" } */
+function splitTagLabel(tag: string): { path: string; leaf: string } {
+  const parts = tag.split(" > ").map(s => s.trim()).filter(Boolean);
+  if (parts.length <= 1) return { path: "", leaf: tag };
+  return { path: parts.slice(0, -1).join(" > "), leaf: parts[parts.length - 1] };
+}
+
 // ─── Compound Segment Builder ─────────────────────────────────────────────────
 
 function SegmentBuilder({
-  conditions, operator, visitTags,
-  onChange, onOperatorChange, estimate, estimating,
+  conditions, operators, visitTags,
+  onChange, onOperatorToggle, estimate, estimating,
 }: {
   conditions: SegmentCondition[];
-  operator: "and" | "or";
+  operators: ("and" | "or")[];   // length = conditions.length - 1, one per gap
   visitTags: string[];
-  onChange: (c: SegmentCondition[]) => void;
-  onOperatorChange: (op: "and" | "or") => void;
+  onChange: (c: SegmentCondition[], ops: ("and" | "or")[]) => void;
+  onOperatorToggle: (gapIndex: number) => void;
   estimate: number | null;
   estimating: boolean;
 }) {
@@ -395,12 +404,17 @@ function SegmentBuilder({
 
   const addCondition = (c: SegmentCondition) => {
     if (conditions.some(x => x.type === c.type && x.value === c.value)) return;
-    onChange([...conditions, c]);
+    // Inherit the last operator as default for the new gap
+    const newOps = [...operators, operators[operators.length - 1] ?? "and"];
+    onChange([...conditions, c], newOps);
     setOpen(false);
   };
 
   const remove = (idx: number) => {
-    onChange(conditions.filter((_, i) => i !== idx));
+    const newConds = conditions.filter((_, i) => i !== idx);
+    // Remove the operator at gap idx (or idx-1 if last)
+    const newOps = operators.filter((_, i) => i !== (idx === 0 ? 0 : idx - 1)).slice(0, newConds.length - 1);
+    onChange(newConds, newOps);
   };
 
   const existingKeys = new Set(conditions.map(c => `${c.type}:${c.value}`));
@@ -409,22 +423,40 @@ function SegmentBuilder({
     <div>
       <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Audience</p>
 
-      {/* Pills */}
-      <div className="flex flex-wrap gap-1.5 mb-2">
+      {/* Pills with inline operators between them */}
+      <div className="flex flex-wrap items-center gap-1.5 mb-2">
         {conditions.length === 0 ? (
           <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
             style={{ background: "#F2F2F7", color: T.textTer }}>
             👥 Tous les clients
           </span>
         ) : (
-          conditions.map((c, i) => (
-            <span key={i} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-              style={{ background: "#EEF0FF", color: ACCENT }}>
-              {c.icon} {c.label}
-              <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60"
-                style={{ color: ACCENT }}>×</button>
-            </span>
-          ))
+          conditions.map((c, i) => {
+            const leaf = c.type === "tag" ? splitTagLabel(c.label).leaf : c.label;
+            const op = operators[i - 1]; // operator BEFORE this condition
+            return (
+              <span key={i} className="contents">
+                {/* Inline operator badge between conditions */}
+                {i > 0 && (
+                  <button
+                    onClick={() => onOperatorToggle(i - 1)}
+                    className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide transition-all hover:opacity-80 active:scale-95"
+                    style={op === "and"
+                      ? { background: ACCENT, color: "#fff" }
+                      : { background: "#34C759", color: "#fff" }}
+                    title="Cliquer pour basculer ET / OU"
+                  >
+                    {op === "and" ? "ET" : "OU"}
+                  </button>
+                )}
+                <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  style={{ background: c.type === "tag" ? "#F0FDF4" : "#EEF0FF", color: c.type === "tag" ? "#15803D" : ACCENT }}>
+                  {c.icon} {leaf}
+                  <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60">×</button>
+                </span>
+              </span>
+            );
+          })
         )}
 
         {/* Add condition button */}
@@ -470,6 +502,7 @@ function SegmentBuilder({
                       {visitTags.map(tag => {
                         const key = `tag:${tag}`;
                         const already = existingKeys.has(key);
+                        const { leaf } = splitTagLabel(tag);
                         return (
                           <button key={tag}
                             onClick={() => !already && addCondition({ type: "tag", value: tag, label: tag, icon: "🏷️" })}
@@ -477,7 +510,7 @@ function SegmentBuilder({
                             style={already
                               ? { background: "#F0FDF4", color: "#15803D", opacity: 0.5, cursor: "default" }
                               : { background: "#F2F2F7", color: T.text }}>
-                            🏷️ {tag}
+                            🏷️ {leaf}
                             {already && <Check className="inline h-3 w-3 ml-1" />}
                           </button>
                         );
@@ -496,21 +529,11 @@ function SegmentBuilder({
         </div>
       </div>
 
-      {/* AND / OR toggle (only when 2+ conditions) */}
+      {/* Hint when 2+ conditions */}
       {conditions.length >= 2 && (
-        <div className="flex items-center gap-2 mb-2">
-          <span className="text-[11px]" style={{ color: T.textTer }}>Combiner :</span>
-          <button onClick={() => onOperatorChange("and")}
-            className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
-            style={operator === "and" ? { background: ACCENT, color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
-            ET (tous)
-          </button>
-          <button onClick={() => onOperatorChange("or")}
-            className="rounded-lg px-2.5 py-1 text-[11px] font-bold"
-            style={operator === "or" ? { background: "#34C759", color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
-            OU (l&apos;un)
-          </button>
-        </div>
+        <p className="text-[10px] mb-1.5" style={{ color: "#AEAEB2" }}>
+          Cliquez sur ET / OU pour changer la logique entre deux filtres.
+        </p>
       )}
 
       {/* Estimate */}
@@ -540,7 +563,7 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
 
   // Compound segment
   const [segmentConditions, setSegmentConditions] = useState<SegmentCondition[]>([]);
-  const [operator, setOperator] = useState<"and" | "or">("and");
+  const [segmentOperators, setSegmentOperators] = useState<("and" | "or")[]>([]); // per-gap
 
   // Dispatcher
   const [channels, setChannels] = useState<string[]>(["email"]);
@@ -549,11 +572,17 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
   const [estimate, setEstimate] = useState<number | null>(null);
   const [estimating, setEstimating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
-  const fetchEstimate = (conditions: SegmentCondition[], op: "and" | "or") => {
+  /** For the estimate we use the majority operator (or "and" by default). */
+  const effectiveOperator = (ops: ("and" | "or")[]): "and" | "or" => {
+    const orCount = ops.filter(o => o === "or").length;
+    return orCount > ops.length / 2 ? "or" : "and";
+  };
+
+  const fetchEstimate = (conditions: SegmentCondition[], ops: ("and" | "or")[]) => {
     setEstimating(true);
     if (conditions.length === 0) {
-      // No filter → tous
       fetch("/api/admin/campaigns/estimate?segment=tous")
         .then(r => r.json())
         .then((d: { count: number }) => { setEstimate(d.count); setEstimating(false); })
@@ -563,23 +592,28 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
     fetch("/api/admin/campaigns/estimate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ conditions: conditions.map(c => ({ type: c.type, value: c.value })), operator: op }),
+      body: JSON.stringify({
+        conditions: conditions.map(c => ({ type: c.type, value: c.value })),
+        operator: effectiveOperator(ops),
+      }),
     })
       .then(r => r.json())
       .then((d: { count: number }) => { setEstimate(d.count); setEstimating(false); })
       .catch(() => setEstimating(false));
   };
 
-  useEffect(() => { fetchEstimate([], "and"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchEstimate([], []); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleConditionsChange = (conditions: SegmentCondition[]) => {
+  const handleConditionsChange = (conditions: SegmentCondition[], ops: ("and" | "or")[]) => {
     setSegmentConditions(conditions);
-    fetchEstimate(conditions, operator);
+    setSegmentOperators(ops);
+    fetchEstimate(conditions, ops);
   };
 
-  const handleOperatorChange = (op: "and" | "or") => {
-    setOperator(op);
-    fetchEstimate(segmentConditions, op);
+  const handleOperatorToggle = (gapIndex: number) => {
+    const newOps = segmentOperators.map((op, i) => i === gapIndex ? (op === "and" ? "or" : "and") : op);
+    setSegmentOperators(newOps);
+    fetchEstimate(segmentConditions, newOps);
   };
 
   const addBlock = (type: BlockType) => {
@@ -618,6 +652,7 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
 
   const handleSend = async () => {
     setSaving(true);
+    setSendError(null);
     const offer = mode === "email"
       ? { blocks, mode: "email" }
       : { mode: "wallet", pushTitle, pushBody };
@@ -629,26 +664,41 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
         ? segmentConditions[0].value
         : "custom";
     const segmentRules = hasCompound
-      ? { conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })), operator }
+      ? {
+          conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })),
+          operators: segmentOperators,
+          operator: effectiveOperator(segmentOperators),
+        }
       : null;
 
-    const res = await fetch("/api/admin/campaigns", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: campaignName.trim() || "Nouveau message",
-        type: "ponctuelle",
-        objective: "promouvoir",
-        status: timing === "immediate" ? "active" : "draft",
-        segment_type: segmentType,
-        segment_rules: segmentRules,
-        offer,
-        channels,
-        timing: timing === "immediate" ? { immediate: true } : { scheduled_at: scheduledAt },
-      }),
-    });
-    setSaving(false);
-    if (res.ok) { onCreated(); onClose(); }
+    try {
+      const res = await fetch("/api/admin/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: campaignName.trim() || "Nouveau message",
+          type: "ponctuelle",
+          objective: "promouvoir",
+          status: timing === "immediate" ? "active" : "draft",
+          segment_type: segmentType,
+          segment_rules: segmentRules,
+          offer,
+          channels,
+          timing: timing === "immediate" ? { immediate: true } : { scheduled_at: scheduledAt },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSendError(data?.error ?? `Erreur ${res.status}`);
+        setSaving(false);
+        return;
+      }
+      onCreated();
+      onClose();
+    } catch {
+      setSendError("Erreur réseau — veuillez réessayer.");
+      setSaving(false);
+    }
   };
 
   return (
@@ -676,6 +726,17 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
             : "Programmer"}
         </button>
       </div>
+
+      {/* Send error banner */}
+      {sendError && (
+        <div className="flex items-center justify-between gap-3 px-5 py-2.5 shrink-0"
+          style={{ background: "#FFE5E5", borderBottom: "1px solid #FECACA" }}>
+          <p className="text-sm font-medium" style={{ color: "#DC2626" }}>{sendError}</p>
+          <button onClick={() => setSendError(null)} style={{ color: "#DC2626" }}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* ── Mode toggle ── */}
       <div className="flex justify-center gap-2 px-5 py-2.5 shrink-0"
@@ -766,10 +827,10 @@ export function QuickCampaign({ visitTags, onClose, onCreated }: Props) {
             {/* Compound Segment */}
             <SegmentBuilder
               conditions={segmentConditions}
-              operator={operator}
+              operators={segmentOperators}
               visitTags={visitTags}
               onChange={handleConditionsChange}
-              onOperatorChange={handleOperatorChange}
+              onOperatorToggle={handleOperatorToggle}
               estimate={estimate}
               estimating={estimating}
             />

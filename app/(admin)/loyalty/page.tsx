@@ -3,6 +3,7 @@ import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Metadata } from "next";
 import { LoyaltyRewardsClient } from "./LoyaltyRewardsClient";
+import { LoyaltyModeToggle } from "./LoyaltyModeToggle";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Fidélité" };
@@ -16,21 +17,37 @@ export default async function LoyaltyPage() {
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-  const { data: rewards } = await (admin as any)
-    .from("loyalty_rewards")
-    .select("id, name, points_cost, sort_order")
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .order("sort_order", { ascending: true })
-    .order("points_cost", { ascending: true });
+  const [{ data: rewards }, { data: shopRow }] = await Promise.all([
+    (admin as any)
+      .from("loyalty_rewards")
+      .select("id, name, points_cost, sort_order")
+      .eq("shop_id", shopId)
+      .eq("active", true)
+      .order("sort_order", { ascending: true })
+      .order("points_cost", { ascending: true }),
+    admin
+      .from("shops")
+      .select("loyalty_mode")
+      .eq("id", shopId)
+      .single(),
+  ]);
+  const loyaltyMode: "visits" | "points" = ((shopRow as any)?.loyalty_mode === "points") ? "points" : "visits";
 
   return (
     <PageWrapper className="space-y-8 max-w-xl">
       <div>
         <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Fidélité</h1>
         <p className="mt-1 text-sm" style={{ color: "#8E8E93" }}>
-          Paliers de récompense basés sur les points
+          Programme de récompenses pour vos client(e)s
         </p>
+      </div>
+
+      {/* Mode fidélité */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest mb-4" style={{ color: "#AEAEB2" }}>
+          Mode du programme
+        </p>
+        <LoyaltyModeToggle initialMode={loyaltyMode} />
       </div>
 
       {/* Programme explainer */}

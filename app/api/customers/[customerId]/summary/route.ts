@@ -37,7 +37,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
   const [customerRes, visitsRes, vouchersRes, wheelPrizeRes] = await Promise.all([
     admin
       .from("customers")
-      .select("id, first_name, last_name, email, visit_count, opted_in, unsubscribed_at")
+      .select("id, first_name, last_name, email, visit_count, points_balance, opted_in, unsubscribed_at")
       .eq("id", customerId)
       .eq("shop_id", shopId)
       .single(),

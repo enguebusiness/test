@@ -16,8 +16,16 @@ interface Customer {
   last_name: string | null;
   email: string;
   visit_count: number;
+  points_balance: number | null;
   opted_in: boolean;
   unsubscribed_at: string | null;
+}
+
+interface LoyaltyReward {
+  id: string;
+  name: string;
+  points_cost: number;
+  sort_order: number;
 }
 
 interface Visit {
@@ -303,6 +311,7 @@ interface SellerSpeedBoardProps {
   rewardThreshold?: number;
   shopType?: string;
   hasPosConnection?: boolean;
+  loyaltyMode?: "visits" | "points";
 }
 
 type VisitState =
@@ -482,7 +491,7 @@ function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName }: {
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 
-export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10, shopType = "retail", hasPosConnection = false }: SellerSpeedBoardProps) {
+export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10, shopType = "retail", hasPosConnection = false, loyaltyMode = "visits" }: SellerSpeedBoardProps) {
   const [query, setQuery]                           = useState("");
   const [searchResults, setSearchResults]           = useState<Customer[]>([]);
   const [showDropdown, setShowDropdown]             = useState(false);
@@ -510,6 +519,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   const [proposeDone, setProposeDone]               = useState(false);
   const [isPending, startTransition]                = useTransition();
   const [showNewCustomer, setShowNewCustomer]       = useState(false);
+
+  // ── Points mode ───────────────────────────────────────────────────────────
+  const [loyaltyRewards, setLoyaltyRewards]             = useState<LoyaltyReward[]>([]);
+  const [confirmRedeemRewardId, setConfirmRedeemRewardId] = useState<string | null>(null);
+  const [redeemingRewardId, setRedeemingRewardId]       = useState<string | null>(null);
 
   // ── Undo, recent clients, spend toggle ───────────────────────────────────
   const [undoVisitId, setUndoVisitId]     = useState<string | null>(null);
@@ -816,6 +830,29 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
     if (res.ok) setSelectedSummary((prev) => prev ? { ...prev, activeWheelPrize: null } : prev);
   };
 
+  const handleRedeemLoyaltyReward = async (rewardId: string) => {
+    if (!selectedSummary) return;
+    setRedeemingRewardId(rewardId);
+    const res = await fetch("/api/admin/loyalty/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerId: selectedSummary.customer.id, rewardId }),
+    });
+    setRedeemingRewardId(null);
+    setConfirmRedeemRewardId(null);
+    if (res.ok) {
+      const data = await res.json();
+      setSelectedSummary(prev => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          customer: { ...prev.customer, points_balance: data.newBalance },
+          activeVouchers: data.voucher ? [...prev.activeVouchers, data.voucher] : prev.activeVouchers,
+        };
+      });
+    }
+  };
+
   // Fetch today's appointments for grooming right panel
   useEffect(() => {
     if (shopType !== "grooming") return;
@@ -828,6 +865,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       .catch(() => {})
       .finally(() => setLoadingTodayAppts(false));
   }, [shopType]);
+
+  // Charger le catalogue récompenses (mode points uniquement)
+  useEffect(() => {
+    if (loyaltyMode !== "points") return;
+    fetch("/api/admin/loyalty/rewards")
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setLoyaltyRewards(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, [loyaltyMode]);
 
   // Init badge depuis localStorage + clientes récentes depuis sessionStorage
   useEffect(() => {
@@ -1217,6 +1263,76 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               </div>
 
               {/* Cadeaux actifs (dark) — ou jauge points */}
+              {/* Mode points : solde + catalogue récompenses */}
+              {loyaltyMode === "points" && !hasGifts && (
+                <div className="flex flex-col rounded-[32px] p-4 min-[900px]:p-5 gap-3" style={{ background: "#0F172A" }}>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.35)" }}>
+                      Solde points
+                    </p>
+                    <span className="text-xl font-black" style={{ color: "#FBBF24" }}>
+                      {(customer?.points_balance ?? 0).toLocaleString("fr-FR")} pts
+                    </span>
+                  </div>
+                  {loyaltyRewards.length === 0 ? (
+                    <p className="text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>Aucune récompense configurée</p>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {loyaltyRewards.map(reward => {
+                        const canAfford = (customer?.points_balance ?? 0) >= reward.points_cost;
+                        const isConfirming = confirmRedeemRewardId === reward.id;
+                        const isRedeeming  = redeemingRewardId === reward.id;
+                        return (
+                          <div key={reward.id}>
+                            {isConfirming ? (
+                              <div className="rounded-2xl p-3 space-y-2" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}>
+                                <p className="text-xs font-bold text-white">{reward.name}</p>
+                                <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+                                  Utiliser {reward.points_cost} pts — Êtes-vous sûr(e) ?
+                                </p>
+                                <div className="flex gap-1.5">
+                                  <button
+                                    onClick={() => setConfirmRedeemRewardId(null)}
+                                    className="flex-1 rounded-full py-2 text-[11px] font-semibold"
+                                    style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}
+                                  >
+                                    Non
+                                  </button>
+                                  <button
+                                    onClick={() => handleRedeemLoyaltyReward(reward.id)}
+                                    disabled={!!isRedeeming}
+                                    className="flex-1 rounded-full py-2 text-[11px] font-black disabled:opacity-50"
+                                    style={{ background: "#FBBF24", color: "#0F172A" }}
+                                  >
+                                    {isRedeeming ? "…" : "Oui, offrir"}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => canAfford && setConfirmRedeemRewardId(reward.id)}
+                                disabled={!canAfford}
+                                className="flex w-full items-center justify-between rounded-2xl px-3 py-2.5 transition-all disabled:opacity-40"
+                                style={canAfford
+                                  ? { background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.25)" }
+                                  : { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
+                              >
+                                <span className="text-xs font-semibold text-left truncate pr-2" style={{ color: canAfford ? "#FBBF24" : "rgba(255,255,255,0.35)" }}>
+                                  {reward.name}
+                                </span>
+                                <span className="shrink-0 text-[10px] font-black tabular-nums" style={{ color: canAfford ? "#FBBF24" : "rgba(255,255,255,0.25)" }}>
+                                  {reward.points_cost} pts
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {hasGifts ? (() => {
                 const prize = selectedSummary.activeWheelPrize ?? null;
                 const prizeExpiry = prize
@@ -1285,7 +1401,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                     )}
                   </div>
                 );
-              })() : (
+              })() : loyaltyMode !== "points" ? (
                 <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
                   <p className="mb-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                     {shopType === "grooming" ? "SÉANCES" : "PASSAGES"}
@@ -1321,7 +1437,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                     })()}
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
 
