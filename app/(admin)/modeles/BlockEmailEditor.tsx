@@ -92,13 +92,17 @@ function BlockPreview({ block }: { block: Block }) {
       <div>
         <div style={{ position: "relative", paddingTop: ratioMap[block.ratio], background: "#F2F2F7", borderRadius: 8, overflow: "hidden" }}>
           {block.url ? (
-            <div style={{
-              position: "absolute", inset: 0,
-              backgroundImage: `url(${block.url})`,
-              backgroundSize: `${zoom * 100}%`,
-              backgroundPosition: `${ox}% ${oy}%`,
-              backgroundRepeat: "no-repeat",
-            }} />
+            <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+              <div style={{
+                position: "absolute", inset: 0,
+                backgroundImage: `url(${block.url})`,
+                backgroundSize: "cover",
+                backgroundPosition: `${ox}% ${oy}%`,
+                backgroundRepeat: "no-repeat",
+                transform: zoom !== 1 ? `scale(${zoom})` : undefined,
+                transformOrigin: `${ox}% ${oy}%`,
+              }} />
+            </div>
           ) : (
             <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <ImageIcon style={{ height: 28, width: 28, color: "#C7C7CC" }} />
@@ -221,18 +225,26 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
             onMouseMove={onMouseMove}
             onMouseUp={onMouseUp}
             onMouseLeave={onMouseUp}
-            className="rounded-xl overflow-hidden select-none"
+            className="rounded-xl select-none"
             style={{
               width: previewW,
               height: previewH,
-              backgroundImage: `url(${block.url})`,
-              backgroundSize: `${zoom * 100}%`,
-              backgroundPosition: `${offsetX}% ${offsetY}%`,
-              backgroundRepeat: "no-repeat",
+              overflow: "hidden",
               cursor: zoom > 1.01 ? "grab" : "default",
               border: "1px solid #E5E5EA",
+              position: "relative",
             }}
-          />
+          >
+            <div style={{
+              position: "absolute", inset: 0,
+              backgroundImage: `url(${block.url})`,
+              backgroundSize: "cover",
+              backgroundPosition: `${offsetX}% ${offsetY}%`,
+              backgroundRepeat: "no-repeat",
+              transform: zoom !== 1 ? `scale(${zoom})` : undefined,
+              transformOrigin: `${offsetX}% ${offsetY}%`,
+            }} />
+          </div>
           {/* Zoom slider */}
           <div className="flex items-center gap-2">
             <span className="text-sm">🔍</span>

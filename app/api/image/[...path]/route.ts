@@ -59,9 +59,11 @@ export async function GET(
       const zoomedW = Math.max(1, Math.round(cropW / zoom));
       const zoomedH = Math.max(1, Math.round(cropH / zoom));
 
-      // Offset: position of the crop window within the image
-      const left = Math.max(0, Math.min(origW - zoomedW, Math.round((origW - zoomedW) * ox)));
-      const top  = Math.max(0, Math.min(origH - zoomedH, Math.round((origH - zoomedH) * oy)));
+      // Position: center the zoom at (ox, oy) of the original image,
+      // matching CSS background-size:cover + transform:scale(zoom) + transformOrigin:ox% oy%
+      // The pixel at (ox*origW, oy*origH) is the fixed center — crop box is centered there.
+      const left = Math.max(0, Math.min(origW - zoomedW, Math.round(ox * origW - zoomedW / 2)));
+      const top  = Math.max(0, Math.min(origH - zoomedH, Math.round(oy * origH - zoomedH / 2)));
 
       // Output dimensions for email (600px wide standard)
       const outW = 600;

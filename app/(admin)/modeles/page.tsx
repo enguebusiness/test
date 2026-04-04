@@ -20,9 +20,16 @@ export default function ModelesPage() {
         if (data?.shopName) setShopName(data.shopName);
         if (data?.templateConfigs && typeof data.templateConfigs === "object") {
           const serverConfigs = data.templateConfigs as Record<string, Partial<TemplateConfig>>;
-          setTemplates(prev => prev.map(t =>
-            serverConfigs[t.id] ? { ...t, ...serverConfigs[t.id] } : t
-          ));
+          setTemplates(prev => prev.map(t => {
+            const cfg = serverConfigs[t.id];
+            if (!cfg) return t;
+            const merged = { ...t, ...cfg };
+            // Backward compat: infer emailMode from blocks presence if not explicitly saved
+            if (!merged.emailMode && Array.isArray((cfg as any).blocks) && (cfg as any).blocks.length > 0) {
+              merged.emailMode = "blocks";
+            }
+            return merged;
+          }));
         }
       })
       .catch(() => null);
