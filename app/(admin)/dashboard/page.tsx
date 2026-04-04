@@ -5,6 +5,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerSpeedBoard } from "./SellerSpeedBoard";
 import { AdminCockpit } from "./AdminCockpit";
 import { GroomingBoard } from "./GroomingBoard";
+import { RetailDashboard } from "./RetailDashboard";
 import type { UserRole } from "@/types/database";
 import type { GroomingKpis } from "./GroomingBoard";
 
@@ -169,7 +170,7 @@ export default async function DashboardPage() {
     );
   }
 
-  // Retail seller view
+  // Retail seller-only view (pas admin)
   if (effectiveRole === "seller") {
     const visitTags: string[] = shopData?.visit_tags ?? [];
     return (
@@ -182,10 +183,23 @@ export default async function DashboardPage() {
     );
   }
 
-  // Retail admin view
+  // Retail admin view — onglets Vue d'ensemble + Encaissement
+  const visitTags: string[] = shopData?.visit_tags ?? [];
   return (
-    <Suspense fallback={<AdminCockpitSkeleton />}>
-      <AdminCockpit />
-    </Suspense>
+    <RetailDashboard
+      cockpit={
+        <Suspense fallback={<AdminCockpitSkeleton />}>
+          <AdminCockpit />
+        </Suspense>
+      }
+      sellerBoard={
+        <SellerSpeedBoard
+          shopId={shopId}
+          visitTags={visitTags}
+          rewardThreshold={rewardThreshold}
+          shopType={shopType}
+        />
+      }
+    />
   );
 }
