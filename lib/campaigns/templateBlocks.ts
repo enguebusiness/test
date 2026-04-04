@@ -28,7 +28,9 @@ export async function renderTemplateBlockEmail(
 
   if (!shop) return null;
 
-  const configs = ((shop as unknown as Record<string, unknown>).template_configs ?? {}) as Record<string, Record<string, unknown>>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const s = shop as any;
+  const configs = (s.template_configs ?? {}) as Record<string, Record<string, unknown>>;
   const templateConfig = configs[templateId];
 
   if (!templateConfig || templateConfig.emailMode !== "blocks") return null;
@@ -36,7 +38,7 @@ export async function renderTemplateBlockEmail(
   const blocks = templateConfig.blocks as unknown[] | null;
   if (!blocks?.length) return null;
 
-  const shopName = (shop as Record<string, unknown>).name as string ?? vars.shopName;
+  const shopName = (s.name as string) ?? vars.shopName;
 
   const fullVars = {
     firstName: vars.firstName ?? "",
