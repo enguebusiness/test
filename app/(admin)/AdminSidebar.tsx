@@ -7,22 +7,17 @@ import { useState, useEffect } from "react";
 import {
   Home,
   Users,
-  Tag,
-  Megaphone,
   Settings,
   LogOut,
   Trash2,
   Store,
   ChevronDown,
-  Gift,
-  Share2,
-  Dices,
-  Bot,
-  Award,
   CalendarDays,
   PanelLeftClose,
   PanelLeftOpen,
-  Handshake,
+  BarChart3,
+  Send,
+  FileText,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -43,40 +38,14 @@ type NavItem = {
   icon: React.ComponentType<{ className?: string }>;
 };
 
-type NavGroup = {
-  section?: string;
-  items: NavItem[];
-};
-
-const navGroups: NavGroup[] = [
-  {
-    items: [
-      { href: "/admin/dashboard",   label: "Accueil",         icon: Home  },
-      { href: "/admin/customers",   label: "Mes client(e)s",  icon: Users },
-    ],
-  },
-  {
-    section: "Communiquer",
-    items: [
-      { href: "/admin/marketing",    label: "Campagnes",      icon: Megaphone },
-      { href: "/admin/automations",  label: "Messages auto",  icon: Bot       },
-    ],
-  },
-  {
-    section: "Récompenser",
-    items: [
-      { href: "/admin/loyalty",    label: "Programmes", icon: Award  },
-      { href: "/admin/vouchers",   label: "Remises",    icon: Tag   },
-      { href: "/admin/wheel",      label: "Roue",       icon: Dices },
-      { href: "/admin/referral",   label: "Parrainage", icon: Share2 },
-    ],
-  },
-  {
-    section: "Gérer",
-    items: [
-      { href: "/admin/settings", label: "Réglages", icon: Settings },
-    ],
-  },
+// ── Nav retail : 5 écrans + réglages ──────────────────────────────────────────
+const retailNav: NavItem[] = [
+  { href: "/admin/dashboard",  label: "Tableau de bord", icon: Home      },
+  { href: "/admin/customers",  label: "Clients",         icon: Users     },
+  { href: "/admin/segments",   label: "Segments",        icon: BarChart3 },
+  { href: "/admin/campagnes",  label: "Campagnes",       icon: Send      },
+  { href: "/admin/modeles",    label: "Modèles",         icon: FileText  },
+  { href: "/admin/settings",   label: "Réglages",        icon: Settings  },
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -281,47 +250,22 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
             <NavLink href="/admin/boutique"   label="Boutique"    icon={Store}       />
           </div>
         ) : (
-          /* ── Nav retail : tous les liens ── */
-          <>
-            {navGroups.map((group, gi) => (
-              <div key={gi}>
-                {group.section && !collapsed && (
-                  <div className="mt-3 mb-1 px-3">
-                    <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
-                      {group.section}
-                    </p>
-                  </div>
-                )}
-                {group.section && collapsed && <div className="my-1 mx-1.5 h-px" style={{ background: "#F2F2F7" }} />}
-                <div className="flex flex-col gap-0.5">
-                  {group.items.map((item) => (
-                    <NavLink key={item.href} {...item} />
-                  ))}
-                </div>
-              </div>
+          /* ── Nav retail : 5 écrans + réglages ── */
+          <div className="flex flex-col gap-0.5">
+            {retailNav.map((item) => (
+              <NavLink key={item.href} {...item} />
             ))}
-            <div className="mt-0.5 flex flex-col gap-0.5">
+            {pendingDeletions > 0 && (
               <BadgeLink
-                href="/admin/custom-promos"
-                label="Cadeaux sur-mesure"
-                icon={Gift}
-                count={pendingPromos}
-                badgeBg="#FFF3E0"
-                badgeColor="#FF9500"
+                href="/admin/deletion-requests"
+                label="Suppressions"
+                icon={Trash2}
+                count={pendingDeletions}
+                badgeBg="#FFE5E5"
+                badgeColor="#FF3B30"
               />
-              <NavLink href="/admin/referral" label="Recommander" icon={Handshake} />
-              {pendingDeletions > 0 && (
-                <BadgeLink
-                  href="/admin/deletion-requests"
-                  label="Suppressions"
-                  icon={Trash2}
-                  count={pendingDeletions}
-                  badgeBg="#FFE5E5"
-                  badgeColor="#FF3B30"
-                />
-              )}
-            </div>
-          </>
+            )}
+          </div>
         )}
       </nav>
 
