@@ -84,7 +84,7 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
   }
 }
 
-function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string): string {
+export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string): string {
   const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
   return `<!DOCTYPE html>
 <html lang="fr">

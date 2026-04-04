@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getResend } from "@/lib/email/resend-internal";
+import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
 
 // Types locaux — colonnes ajoutées par migration 044, pas encore dans les types générés
 type RewardConfig = {
@@ -78,11 +79,15 @@ export async function GET(request: import("next/server").NextRequest) {
       const rewardLabel = voucher.reward_label ?? (voucher.discount_pct ? `-${voucher.discount_pct}%` : "une récompense");
 
       try {
+        const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${config.shop_id}:${customer.email}`).toString("base64url")}`;
+        const blocksHtml = await renderTemplateBlockEmail(config.shop_id, "reward-unlocked", {
+          firstName, shopName, reward: rewardLabel, unsubscribeUrl,
+        });
         await resend.emails.send({
           from,
           to: customer.email,
           subject,
-          html: buildRewardHtml({ shopName, firstName, subject, message, rewardLabel, appUrl, email: customer.email, shopId: config.shop_id }),
+          html: blocksHtml ?? buildRewardHtml({ shopName, firstName, subject, message, rewardLabel, appUrl, email: customer.email, shopId: config.shop_id }),
         });
 
         await db.from("vouchers")

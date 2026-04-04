@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getResend } from "@/lib/email/resend-internal";
+import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
 
 // Types locaux — colonnes ajoutées par migration 044, pas encore dans les types générés
 type MilestoneConfig = {
@@ -74,11 +75,15 @@ export async function GET(request: import("next/server").NextRequest) {
         .replace("{shopName}", shopName);
 
       try {
+        const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${config.shop_id}:${customer.email}`).toString("base64url")}`;
+        const blocksHtml = await renderTemplateBlockEmail(config.shop_id, "welcome", {
+          firstName, shopName, visitCount: String(reachedVisits), unsubscribeUrl,
+        });
         await resend.emails.send({
           from,
           to: customer.email,
           subject,
-          html: buildMilestoneHtml({ shopName, firstName, subject, message, appUrl, email: customer.email, shopId: config.shop_id }),
+          html: blocksHtml ?? buildMilestoneHtml({ shopName, firstName, subject, message, appUrl, email: customer.email, shopId: config.shop_id }),
         });
 
         await db.from("customers")

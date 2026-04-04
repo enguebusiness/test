@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendGroomingReengagementEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
+import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
+import { Resend } from "resend";
 
 /**
  * GET /api/cron/grooming-reengagement
@@ -81,19 +83,34 @@ export async function GET(request: NextRequest) {
         const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
 
         try {
-          await sendGroomingReengagementEmail({
-            to:             customer.email,
-            firstName:      customer.first_name ?? "",
-            shopName:       shop.name,
-            petName:        (pet as any)?.name ?? null,
-            daysSinceLast:  window.days,
-            bookingUrl,
-            rebookingPhone: (shop as any).rebooking_phone ?? null,
+          const blocksHtml = await renderTemplateBlockEmail(shop.id, "reengagement", {
+            firstName: customer.first_name ?? "",
+            shopName: shop.name,
             unsubscribeUrl,
-            headerBgColor:  (shop as any).email_header_bg_color   ?? null,
-            headerLogoUrl:  (shop as any).email_header_logo_url   ?? null,
-            headerBannerUrl:(shop as any).email_header_banner_url ?? null,
           });
+          if (blocksHtml) {
+            const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
+            await new Resend(process.env.RESEND_API_KEY ?? "").emails.send({
+              from: `"${shop.name.replace(/"/g, "'")}" <${from}>`,
+              to: customer.email,
+              subject: `On ne vous a pas vu depuis un moment…`,
+              html: blocksHtml,
+            });
+          } else {
+            await sendGroomingReengagementEmail({
+              to:             customer.email,
+              firstName:      customer.first_name ?? "",
+              shopName:       shop.name,
+              petName:        (pet as any)?.name ?? null,
+              daysSinceLast:  window.days,
+              bookingUrl,
+              rebookingPhone: (shop as any).rebooking_phone ?? null,
+              unsubscribeUrl,
+              headerBgColor:  (shop as any).email_header_bg_color   ?? null,
+              headerLogoUrl:  (shop as any).email_header_logo_url   ?? null,
+              headerBannerUrl:(shop as any).email_header_banner_url ?? null,
+            });
+          }
           totalSent++;
         } catch (e) {
           errors.push(`${customer.id}: ${e}`);

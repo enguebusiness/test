@@ -6,6 +6,7 @@ import {
   Palette, AlignLeft, MousePointer, BarChart2,
   Layout, ImagePlus, Loader2,
 } from "lucide-react";
+import { BlockEmailEditor, BlockEmailPreview, BLOCK_DEFAULTS, genBlockId, type Block } from "./BlockEmailEditor";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -56,6 +57,9 @@ export interface TemplateConfig {
   bannerUrl?: string;  // Email bannière
   // Tiers
   tiersEnabled?: boolean;
+  // Block-based email builder
+  emailMode?: "classic" | "blocks";
+  blocks?: import("./BlockEmailEditor").Block[];
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -737,6 +741,46 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
               <SectionToggle id="body" open={openSection === "body"} icon={AlignLeft} label="Corps du message" onToggle={() => toggleSection("body")} />
               {openSection === "body" && (
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
+
+                  {/* Mode toggle email only */}
+                  {t.category === "email" && (
+                    <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: "#F2F2F7" }}>
+                      {(["classic", "blocks"] as const).map(mode => (
+                        <button
+                          key={mode}
+                          onClick={() => update({ emailMode: mode })}
+                          className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
+                          style={(t.emailMode ?? "classic") === mode
+                            ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }
+                            : { background: "transparent", color: "#8E8E93" }}
+                        >
+                          {mode === "classic" ? "Classique" : "✦ Blocs"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Blocks mode */}
+                  {t.category === "email" && (t.emailMode ?? "classic") === "blocks" && (
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Objet de l&apos;email</label>
+                        <input type="text" value={t.subject} onChange={e => update({ subject: e.target.value })}
+                          className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
+                      </div>
+                      <BlockEmailEditor
+                        blocks={t.blocks ?? [{ ...BLOCK_DEFAULTS.text, id: genBlockId() } as Block]}
+                        onChange={blocks => update({ blocks })}
+                      />
+                      <p className="text-[10px]" style={{ color: "#AEAEB2" }}>
+                        Variables : {"{firstName}"} {"{shopName}"} {"{points}"} {"{reward}"}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Classic mode */}
+                  {(t.category === "wallet" || (t.emailMode ?? "classic") === "classic") && (
+                    <>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher le corps</span>
                     <Toggle value={t.bodyEnabled ?? DEFAULTS.bodyEnabled} onChange={v => update({ bodyEnabled: v })} />
@@ -745,7 +789,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                     <>
                       {t.category === "email" && (
                         <div>
-                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Objet de l'email</label>
+                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Objet de l&apos;email</label>
                           <input type="text" value={t.subject} onChange={e => update({ subject: e.target.value })}
                             className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
                         </div>
@@ -793,6 +837,8 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                             className={inputCls} style={inputStyle} placeholder="30" />
                         </div>
                       </div>
+                    </>
+                  )}
                     </>
                   )}
                 </div>
@@ -944,7 +990,10 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                     minHeight: 520,
                   }}>
                   <div className="pt-2">
-                    {previewTab === "email" && <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />}
+                    {previewTab === "email" && (t.emailMode === "blocks" && (t.blocks?.length ?? 0) > 0
+                      ? <BlockEmailPreview blocks={t.blocks!} campaignName={t.subject || t.name} />
+                      : <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />
+                    )}
                     {previewTab === "apple" && <AppleWalletPreview t={t} shopName={shopName} shopTiers={shopTiers} />}
                     {previewTab === "google" && <GoogleWalletPreview t={t} shopName={shopName} shopTiers={shopTiers} />}
                   </div>

@@ -3,6 +3,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPetBirthdayEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 import { parisYMD } from "@/lib/paris-date";
+import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
+import { Resend } from "resend";
 
 /**
  * GET /api/cron/pet-birthday
@@ -89,20 +91,36 @@ export async function GET(request: NextRequest) {
       try {
         const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
         const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
-        await sendPetBirthdayEmail({
-          to:             customer.email,
-          firstName:      customer.first_name ?? "",
-          shopName:       shop.name,
-          petName:        p.name,
-          petAge,
-          customSubject:  c.pet_birthday_subject ?? null,
-          customMessage:  c.pet_birthday_message ?? null,
-          rebookingPhone: shop.rebooking_phone   ?? null,
-          unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
-          headerBgColor:  shop.email_header_bg_color   ?? null,
-          headerLogoUrl:  shop.email_header_logo_url   ?? null,
-          headerBannerUrl:shop.email_header_banner_url ?? null,
+        const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
+        const blocksHtml = await renderTemplateBlockEmail(c.shop_id, "birthday", {
+          firstName: customer.first_name ?? "",
+          shopName: shop.name,
+          unsubscribeUrl,
         });
+        if (blocksHtml) {
+          const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
+          await new Resend(process.env.RESEND_API_KEY ?? "").emails.send({
+            from: `"${shop.name.replace(/"/g, "'")}" <${from}>`,
+            to: customer.email,
+            subject: c.pet_birthday_subject ?? `🎂 Joyeux anniversaire ${p.name} !`,
+            html: blocksHtml,
+          });
+        } else {
+          await sendPetBirthdayEmail({
+            to:             customer.email,
+            firstName:      customer.first_name ?? "",
+            shopName:       shop.name,
+            petName:        p.name,
+            petAge,
+            customSubject:  c.pet_birthday_subject ?? null,
+            customMessage:  c.pet_birthday_message ?? null,
+            rebookingPhone: shop.rebooking_phone   ?? null,
+            unsubscribeUrl,
+            headerBgColor:  shop.email_header_bg_color   ?? null,
+            headerLogoUrl:  shop.email_header_logo_url   ?? null,
+            headerBannerUrl:shop.email_header_banner_url ?? null,
+          });
+        }
 
         // Marquer l'année d'envoi
         await admin
