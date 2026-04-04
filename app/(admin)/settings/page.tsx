@@ -4,11 +4,12 @@ import type { Metadata } from "next";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
-  Tag, Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare,
+  Tag, Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet,
 } from "lucide-react";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
 import { EmailTemplateSettings } from "./EmailTemplateSettings";
+import { WalletCardSettings } from "./WalletCardSettings";
 import { RebookingPhoneInput } from "./RebookingPhoneInput";
 import { TestEmailSender } from "./TestEmailSender";
 import { SmsOptinCard } from "./SmsOptinCard";
@@ -54,7 +55,7 @@ export default async function SettingsPage() {
   const admin = getSupabaseAdminClient();
 
   const [shopRes, deletionRes, sellersRes] = await Promise.all([
-    admin.from("shops").select("name, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone").eq("id", shopId).single(),
+    admin.from("shops").select("name, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, wallet_primary_color, wallet_logo_url, wallet_strip_url").eq("id", shopId).single(),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending"),
     admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
   ]);
@@ -64,6 +65,7 @@ export default async function SettingsPage() {
   const shopData = shopRes.data as {
     name?: string; shop_type?: string;
     email_header_bg_color?: string | null; email_header_logo_url?: string | null; email_header_banner_url?: string | null;
+    wallet_primary_color?: string | null; wallet_logo_url?: string | null; wallet_strip_url?: string | null;
     rebooking_phone?: string | null;
   } | null;
 
@@ -117,6 +119,14 @@ export default async function SettingsPage() {
         iconColor: "#5865F2",
         title: "Mon équipe",
         description: "Accès vendeur(euse)s et lien d'invitation.",
+      },
+      {
+        href: "/admin/settings/wallet",
+        icon: Wallet,
+        iconBg: "#FFF0F5",
+        iconColor: "#FF2D55",
+        title: "Wallet & Carte fidélité",
+        description: "Couleur, logo et bannière de votre carte Apple Wallet / Google Wallet.",
       },
       {
         href: "/admin/deletion-requests",
@@ -194,17 +204,29 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="2" title="Téléphone de contact" description="Le numéro affiché dans les emails pour reprendre rendez-vous (CTA « Appeler »).">
+      <SectionCard number="2" title="Wallet & Carte fidélité" description="Personnalisez l'apparence de votre carte Apple Wallet et Google Wallet.">
+        <WalletCardSettings
+          shopName={shopData?.name ?? ""}
+          initial={{
+            primaryColor: shopData?.wallet_primary_color ?? null,
+            logoUrl:      shopData?.wallet_logo_url      ?? null,
+            stripUrl:     shopData?.wallet_strip_url     ?? null,
+          }}
+        />
+      </SectionCard>
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
+
+      <SectionCard number="3" title="Téléphone de contact" description="Le numéro affiché dans les emails pour reprendre rendez-vous (CTA « Appeler »).">
         <RebookingPhoneInput initial={shopData?.rebooking_phone ?? ""} />
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="3" title="Tester les emails" description="Envoyez-vous chaque template pour vérifier le rendu dans votre boîte de réception.">
+      <SectionCard number="4" title="Tester les emails" description="Envoyez-vous chaque template pour vérifier le rendu dans votre boîte de réception.">
         <TestEmailSender />
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="4" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
+      <SectionCard number="5" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
         <div className="space-y-3">
           <SmsStatsCard />
           <SmsOptinCard />
@@ -212,7 +234,7 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="5" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number="6" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
           <div className="bento-card p-4">
@@ -225,7 +247,7 @@ export default async function SettingsPage() {
       </SectionCard>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
-      <SectionCard id="rgpd" number="6" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+      <SectionCard id="rgpd" number="7" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
         <div className="space-y-3">
           <a href="/admin/deletion-requests"
             className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"

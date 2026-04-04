@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest) {
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl, rebookingPhone, channelAutoEnabled, channelFallbackHours, frequencyCap7d, frequencyCap30d, stopOnPurchaseDays } = body as {
+    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl, walletPrimaryColor, walletLogoUrl, walletStripUrl, rebookingPhone, channelAutoEnabled, channelFallbackHours, frequencyCap7d, frequencyCap30d, stopOnPurchaseDays } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
@@ -35,6 +35,9 @@ export async function PATCH(request: NextRequest) {
       emailHeaderBgColor?: string | null;
       emailHeaderLogoUrl?: string | null;
       emailHeaderBannerUrl?: string | null;
+      walletPrimaryColor?: string | null;
+      walletLogoUrl?: string | null;
+      walletStripUrl?: string | null;
       rebookingPhone?: string | null;
       channelAutoEnabled?: boolean;
       channelFallbackHours?: number;
@@ -107,6 +110,9 @@ export async function PATCH(request: NextRequest) {
     if (emailHeaderBgColor   !== undefined) updates.email_header_bg_color   = emailHeaderBgColor?.trim()   || null;
     if (emailHeaderLogoUrl   !== undefined) updates.email_header_logo_url   = emailHeaderLogoUrl?.trim()   || null;
     if (emailHeaderBannerUrl !== undefined) updates.email_header_banner_url = emailHeaderBannerUrl?.trim() || null;
+    if (walletPrimaryColor   !== undefined) updates.wallet_primary_color    = walletPrimaryColor?.trim()   || null;
+    if (walletLogoUrl        !== undefined) updates.wallet_logo_url         = walletLogoUrl?.trim()        || null;
+    if (walletStripUrl       !== undefined) updates.wallet_strip_url        = walletStripUrl?.trim()       || null;
     if (rebookingPhone      !== undefined) updates.rebooking_phone        = rebookingPhone?.trim()      || null;
     if (channelAutoEnabled  !== undefined) updates.channel_auto_enabled   = channelAutoEnabled;
     if (channelFallbackHours !== undefined) updates.channel_fallback_hours = channelFallbackHours;
