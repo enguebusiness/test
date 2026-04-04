@@ -1,0 +1,302 @@
+import { Resend } from "resend";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Block {
+  type: "title" | "text" | "image" | "cta" | "spacer";
+  id: string;
+  [key: string]: unknown;
+}
+
+interface CustomerRow {
+  id: string;
+  email: string;
+  first_name: string | null;
+  visit_count: number;
+  points_balance: number | null;
+}
+
+interface SegmentCondition {
+  type: "rfm" | "tag";
+  value: string;
+}
+
+// ─── Resend ───────────────────────────────────────────────────────────────────
+
+function getResend() {
+  return new Resend(process.env.RESEND_API_KEY ?? "");
+}
+
+function buildFrom(shopName: string): string {
+  const email = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
+  const name = shopName.trim().replace(/"/g, "'");
+  return name ? `"${name}" <${email}>` : email;
+}
+
+// ─── Variable injection ───────────────────────────────────────────────────────
+
+function injectVars(text: string, vars: Record<string, string>): string {
+  return text
+    .replace(/\{firstName\}/g, vars.firstName ?? "")
+    .replace(/\{shopName\}/g,  vars.shopName  ?? "")
+    .replace(/\{points\}/g,    vars.points    ?? "0")
+    .replace(/\{visitCount\}/g, vars.visitCount ?? "0")
+    .replace(/\{reward\}/g,    vars.reward    ?? "");
+}
+
+// ─── Block → HTML ─────────────────────────────────────────────────────────────
+
+function blockToHtml(block: Block, vars: Record<string, string>): string {
+  switch (block.type) {
+    case "title": {
+      const b = block as { level: "h1" | "h2"; text: string; align: string; color: string };
+      const size = b.level === "h1" ? "22px" : "17px";
+      return `<tr><td style="padding:0 24px 16px;font-family:Arial,sans-serif;font-size:${size};font-weight:700;color:${b.color ?? "#1c1c1e"};text-align:${b.align ?? "left"};">${injectVars(b.text ?? "", vars)}</td></tr>`;
+    }
+    case "text": {
+      const b = block as { content: string };
+      const html = injectVars(b.content ?? "", vars).replace(/\n/g, "<br/>");
+      return `<tr><td style="padding:0 24px 16px;font-family:Arial,sans-serif;font-size:15px;color:#1c1c1e;line-height:1.6;">${html}</td></tr>`;
+    }
+    case "image": {
+      const b = block as { url: string; alt: string };
+      if (!b.url) return "";
+      return `<tr><td style="padding:0 0 16px;"><img src="${b.url}" alt="${b.alt ?? ""}" width="600" style="display:block;width:100%;max-height:300px;object-fit:cover;" /></td></tr>`;
+    }
+    case "cta": {
+      const b = block as { label: string; url: string; color: string; radius: number; align: string };
+      return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${b.url ?? "#"}" style="display:inline-block;background:${b.color ?? "#5865F2"};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${b.label ?? "Voir l'offre"}</a></td></tr>`;
+    }
+    case "spacer": {
+      const b = block as { height: number };
+      return `<tr><td style="height:${b.height ?? 16}px;line-height:${b.height ?? 16}px;font-size:1px;">&nbsp;</td></tr>`;
+    }
+    default:
+      return "";
+  }
+}
+
+function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>): string {
+  const rows = blocks.map(b => blockToHtml(b, vars)).join("");
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f5f5f5;">
+  <table cellpadding="0" cellspacing="0" width="100%" style="background:#f5f5f5;padding:20px 0;">
+    <tr><td align="center">
+      <table cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+        <tr><td style="padding:24px 24px 8px;">&nbsp;</td></tr>
+        ${rows}
+        <tr><td style="padding:20px 24px 28px;text-align:center;font-family:Arial,sans-serif;font-size:11px;color:#aeaeb2;">
+          Vous recevez ce message car vous êtes client(e) de ${shopName}.<br/>
+          <a href="{unsubscribeUrl}" style="color:#aeaeb2;">Se désabonner</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+// ─── Audience resolution ──────────────────────────────────────────────────────
+
+function dates() {
+  const now = Date.now();
+  return {
+    d30:  new Date(now - 30  * 86_400_000).toISOString(),
+    d45:  new Date(now - 45  * 86_400_000).toISOString(),
+    d60:  new Date(now - 60  * 86_400_000).toISOString(),
+    d90:  new Date(now - 90  * 86_400_000).toISOString(),
+    d120: new Date(now - 120 * 86_400_000).toISOString(),
+    d180: new Date(now - 180 * 86_400_000).toISOString(),
+  };
+}
+
+type AdminClient = ReturnType<typeof getSupabaseAdminClient>;
+
+async function idsForSegment(admin: AdminClient, shopId: string, segmentId: string): Promise<Set<string>> {
+  const d = dates();
+  const base = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
+
+  let res: { data: { id: string }[] | null };
+  switch (segmentId) {
+    case "champions":     res = await base().gte("last_visit_at", d.d30).gte("visit_count", 5); break;
+    case "actifs":        res = await base().gte("last_visit_at", d.d60).gte("visit_count", 3); break;
+    case "nouveaux":      res = await base().gte("created_at", d.d30); break;
+    case "a_risque":      res = await base().gte("visit_count", 3).lt("last_visit_at", d.d60).gte("last_visit_at", d.d90); break;
+    case "fantomes":      res = await base().eq("visit_count", 1).lt("last_visit_at", d.d180); break;
+    case "a_relancer":    res = await base().lt("last_visit_at", d.d45).gte("last_visit_at", d.d120); break;
+    case "perdus":
+    case "perdu":         res = await base().lt("last_visit_at", d.d120); break;
+    case "proches_graal": {
+      const { data: rw } = await (admin as any).from("loyalty_rewards").select("points_cost").eq("shop_id", shopId).eq("active", true).order("points_cost", { ascending: true }).limit(1);
+      const min: number = (rw?.[0] as any)?.points_cost ?? 0;
+      if (!min) return new Set();
+      res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).gte("points_balance", Math.floor(min * 0.8)).lt("points_balance", min);
+      break;
+    }
+    case "anniversaire_imminent": {
+      const days: string[] = [];
+      for (let i = 0; i < 7; i++) {
+        const d2 = new Date(Date.now() + i * 86_400_000);
+        days.push(`${String(d2.getMonth() + 1).padStart(2, "0")}-${String(d2.getDate()).padStart(2, "0")}`);
+      }
+      res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).in("birth_month_day", days);
+      break;
+    }
+    case "sans_wallet":
+      res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).is("apple_push_token", null).is("google_wallet_object_id", null);
+      break;
+    default:
+      res = await base(); break;
+  }
+  return new Set((res.data ?? []).map(r => r.id));
+}
+
+async function idsForTag(admin: AdminClient, shopId: string, tag: string): Promise<Set<string>> {
+  const { data } = await (admin as any).from("visits").select("customer_id").eq("shop_id", shopId).contains("tags", [tag]);
+  return new Set((data ?? []).map((r: { customer_id: string }) => r.customer_id));
+}
+
+function intersect(sets: Set<string>[]): Set<string> {
+  if (!sets.length) return new Set();
+  return sets.reduce((acc, s) => new Set([...acc].filter(id => s.has(id))));
+}
+function union(sets: Set<string>[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of sets) s.forEach(id => out.add(id));
+  return out;
+}
+
+async function resolveAudience(admin: AdminClient, shopId: string, campaign: {
+  segment_type: string | null;
+  segment_rules: { conditions?: SegmentCondition[]; operators?: ("and" | "or")[]; operator?: "and" | "or" } | null;
+}): Promise<string[]> {
+  const { segment_type, segment_rules } = campaign;
+
+  // Compound custom audience
+  if (segment_type === "custom" && segment_rules?.conditions?.length) {
+    const { conditions, operators, operator: globalOp } = segment_rules;
+    const sets = await Promise.all(conditions.map(c =>
+      c.type === "tag" ? idsForTag(admin, shopId, c.value) : idsForSegment(admin, shopId, c.value)
+    ));
+    // Per-gap operators: use OR between two conditions if the gap operator is "or"
+    if (operators && operators.length === sets.length - 1) {
+      let result = sets[0];
+      for (let i = 1; i < sets.length; i++) {
+        result = operators[i - 1] === "or" ? union([result, sets[i]]) : intersect([result, sets[i]]);
+      }
+      return [...result];
+    }
+    // Fallback: global operator
+    const op = globalOp === "or" ? "or" : "and";
+    return [...(op === "or" ? union(sets) : intersect(sets))];
+  }
+
+  // Single RFM segment
+  if (segment_type && segment_type !== "tous") {
+    return [...(await idsForSegment(admin, shopId, segment_type))];
+  }
+
+  // tous → all opted-in
+  const { data } = await (admin as any)
+    .from("customers").select("id")
+    .eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
+  return (data ?? []).map((r: { id: string }) => r.id);
+}
+
+// ─── Main dispatch ────────────────────────────────────────────────────────────
+
+const BATCH = 50;
+
+export async function dispatchCampaign(campaignId: string, shopId: string): Promise<{ sent: number; skipped: number }> {
+  const admin = getSupabaseAdminClient();
+
+  // Fetch campaign
+  const { data: campaign } = await (admin as any)
+    .from("campaigns")
+    .select("id, name, offer, channels, segment_type, segment_rules, sent_at")
+    .eq("id", campaignId)
+    .eq("shop_id", shopId)
+    .single();
+
+  if (!campaign) throw new Error("Campagne introuvable");
+  if (campaign.sent_at) return { sent: 0, skipped: 0 }; // already sent
+
+  const offer = (campaign.offer ?? {}) as { mode?: string; blocks?: Block[]; pushTitle?: string; pushBody?: string };
+  if (offer.mode !== "email") return { sent: 0, skipped: 0 }; // wallet push not handled here
+
+  const blocks: Block[] = offer.blocks ?? [];
+  if (!blocks.length) return { sent: 0, skipped: 0 };
+
+  // Fetch shop info
+  const { data: shop } = await admin.from("shops").select("name").eq("id", shopId).single();
+  const shopName = (shop as { name?: string } | null)?.name ?? "Ma Boutique";
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+
+  // Resolve audience
+  const audienceIds = await resolveAudience(admin, shopId, campaign);
+  if (!audienceIds.length) return { sent: 0, skipped: 0 };
+
+  // Fetch customer details in chunks to avoid URL limits
+  let customers: CustomerRow[] = [];
+  for (let i = 0; i < audienceIds.length; i += 500) {
+    const chunk = audienceIds.slice(i, i + 500);
+    const { data } = await (admin as any)
+      .from("customers")
+      .select("id, email, first_name, visit_count, points_balance")
+      .in("id", chunk)
+      .eq("shop_id", shopId)
+      .eq("opted_in", true)
+      .is("unsubscribed_at", null);
+    customers = customers.concat(data ?? []);
+  }
+
+  if (!customers.length) return { sent: 0, skipped: 0 };
+
+  const resend = getResend();
+  const from = buildFrom(shopName);
+  const subject = campaign.name as string;
+
+  let sent = 0;
+  for (let i = 0; i < customers.length; i += BATCH) {
+    const batch = customers.slice(i, i + BATCH);
+    const emails = batch.map(c => {
+      const vars = {
+        firstName:  c.first_name ?? "",
+        shopName,
+        points:     String(c.points_balance ?? 0),
+        visitCount: String(c.visit_count ?? 0),
+        reward:     "",
+        unsubscribeUrl: `${appUrl}/unsubscribe?cid=${c.id}`,
+      };
+      return {
+        from,
+        to: c.email,
+        subject,
+        html: buildEmailHtml(blocks, shopName, vars).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
+      };
+    });
+
+    try {
+      await resend.batch.send(emails);
+      sent += batch.length;
+    } catch (e) {
+      console.error("[dispatchCampaign] batch error", e);
+    }
+  }
+
+  // Mark campaign as sent
+  await (admin as any)
+    .from("campaigns")
+    .update({
+      sent_at: new Date().toISOString(),
+      status: "completed",
+      stats: { sent, opened: 0, clicked: 0, redeemed: 0, revenue_cents: 0 },
+    })
+    .eq("id", campaignId)
+    .eq("shop_id", shopId);
+
+  return { sent, skipped: customers.length - sent };
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { dispatchCampaign } from "@/lib/campaigns/dispatch";
 
 /**
  * GET /api/admin/campaigns — liste les campagnes de la boutique
@@ -59,5 +60,13 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Si envoi immédiat, déclencher le dispatch en arrière-plan (fire-and-forget)
+  if (status === "active" && timing?.immediate === true && data?.id) {
+    dispatchCampaign(data.id as string, shopId).catch(e =>
+      console.error("[campaigns POST] dispatch error", e)
+    );
+  }
+
   return NextResponse.json(data, { status: 201 });
 }
