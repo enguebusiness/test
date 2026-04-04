@@ -28,7 +28,7 @@ export async function renderTemplateBlockEmail(
 
   if (!shop) return null;
 
-  const configs = ((shop as Record<string, unknown>).template_configs ?? {}) as Record<string, Record<string, unknown>>;
+  const configs = ((shop as unknown as Record<string, unknown>).template_configs ?? {}) as Record<string, Record<string, unknown>>;
   const templateConfig = configs[templateId];
 
   if (!templateConfig || templateConfig.emailMode !== "blocks") return null;
