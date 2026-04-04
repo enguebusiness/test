@@ -55,9 +55,9 @@ export async function GET(
         cropH = Math.round(origW / targetRatio);
       }
 
-      // Zoom in: smaller crop box = more zoomed
-      const zoomedW = Math.max(1, Math.round(cropW / zoom));
-      const zoomedH = Math.max(1, Math.round(cropH / zoom));
+      // Zoom in/out: clamp to original dimensions so Sharp never overflows (no letterboxing)
+      const zoomedW = Math.max(1, Math.min(origW, Math.round(cropW / zoom)));
+      const zoomedH = Math.max(1, Math.min(origH, Math.round(cropH / zoom)));
 
       // Position: center the zoom at (ox, oy) of the original image,
       // matching CSS background-size:cover + transform:scale(zoom) + transformOrigin:ox% oy%

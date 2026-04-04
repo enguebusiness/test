@@ -244,7 +244,8 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
               backgroundSize: "cover",
               backgroundPosition: `${offsetX}% ${offsetY}%`,
               backgroundRepeat: "no-repeat",
-              transform: zoom !== 1 ? `scale(${zoom})` : undefined,
+              // For zoom < 1 keep cover (no whitespace in drag editor — Sharp handles the real crop)
+              transform: zoom > 1 ? `scale(${zoom})` : undefined,
               transformOrigin: `${offsetX}% ${offsetY}%`,
             }} />
           </div>
@@ -252,7 +253,7 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
           <div className="flex items-center gap-2">
             <span className="text-sm">🔍</span>
             <input
-              type="range" min={100} max={300} step={5}
+              type="range" min={25} max={300} step={5}
               value={Math.round(zoom * 100)}
               onChange={e => onChange({ ...block, zoom: Number(e.target.value) / 100 })}
               className="flex-1 accent-[#5865F2]"
