@@ -13,7 +13,7 @@ export type BlockType = "title" | "text" | "image" | "cta" | "spacer";
 
 export interface TitleBlock  { type: "title";  id: string; level: "h1" | "h2"; text: string; align: "left" | "center" | "right"; color: string; }
 export interface TextBlock   { type: "text";   id: string; content: string; }
-export interface ImageBlock  { type: "image";  id: string; url: string; alt: string; ratio: "16/9" | "4/3" | "1/1"; caption: string; }
+export interface ImageBlock  { type: "image";  id: string; url: string; alt: string; ratio: "16/9" | "4/3" | "1/1"; caption: string; zoom?: number; offsetX?: number; offsetY?: number; }
 export interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
 export interface SpacerBlock { type: "spacer"; id: string; height: number; }
 export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock;
@@ -30,7 +30,7 @@ const BLOCK_LABELS: Record<BlockType, string> = {
 export const BLOCK_DEFAULTS = {
   title:  { type: "title"  as const, level: "h1"    as const, text: "Votre titre", align: "left" as const, color: "#1C1C1E" },
   text:   { type: "text"   as const, content: "Bonjour {firstName},\n\nVotre message ici." },
-  image:  { type: "image"  as const, url: "", alt: "", ratio: "16/9" as const, caption: "" },
+  image:  { type: "image"  as const, url: "", alt: "", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
   cta:    { type: "cta"    as const, label: "Voir l'offre", url: "#", color: ACCENT, radius: 8, align: "center" as const },
   spacer: { type: "spacer" as const, height: 24 },
 };
@@ -82,12 +82,20 @@ function BlockPreview({ block }: { block: Block }) {
   }
   if (block.type === "image") {
     const ratioMap = { "16/9": "56.25%", "4/3": "75%", "1/1": "100%" };
+    const zoom = block.zoom ?? 1;
+    const ox = block.offsetX ?? 50;
+    const oy = block.offsetY ?? 50;
     return (
       <div>
         <div style={{ position: "relative", paddingTop: ratioMap[block.ratio], background: "#F2F2F7", borderRadius: 8, overflow: "hidden" }}>
           {block.url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={block.url} alt={block.alt} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+            <div style={{
+              position: "absolute", inset: 0,
+              backgroundImage: `url(${block.url})`,
+              backgroundSize: `${zoom * 100}%`,
+              backgroundPosition: `${ox}% ${oy}%`,
+              backgroundRepeat: "no-repeat",
+            }} />
           ) : (
             <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <ImageIcon style={{ height: 28, width: 28, color: "#C7C7CC" }} />
@@ -118,6 +126,7 @@ function BlockPreview({ block }: { block: Block }) {
 function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b: Block) => void }) {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dragRef = useRef<{ startX: number; startY: number; ox: number; oy: number } | null>(null);
 
   const upload = async (file: File) => {
     setUploading(true);
@@ -131,20 +140,42 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
     setUploading(false);
   };
 
+  const zoom = block.zoom ?? 1;
+  const offsetX = block.offsetX ?? 50;
+  const offsetY = block.offsetY ?? 50;
+
+  const ratioMap: Record<string, number> = { "16/9": 9 / 16, "4/3": 3 / 4, "1/1": 1 };
+  const previewW = 296;
+  const previewH = Math.round(previewW * (ratioMap[block.ratio] ?? 9 / 16));
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    dragRef.current = { startX: e.clientX, startY: e.clientY, ox: offsetX, oy: offsetY };
+  };
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!dragRef.current) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    const overflow = zoom - 1;
+    if (overflow < 0.01) return;
+    const newOx = Math.max(0, Math.min(100, dragRef.current.ox - (dx / (overflow * previewW)) * 100));
+    const newOy = Math.max(0, Math.min(100, dragRef.current.oy - (dy / (overflow * previewH)) * 100));
+    onChange({ ...block, offsetX: newOx, offsetY: newOy });
+  };
+  const onMouseUp = () => { dragRef.current = null; };
+
   return (
     <div className="space-y-2 pt-2">
+      {/* Upload zone */}
       <div onClick={() => fileRef.current?.click()}
         className="flex items-center justify-center rounded-xl cursor-pointer overflow-hidden"
-        style={{ height: 72, border: "2px dashed #C7C7CC", background: block.url ? "transparent" : "#FAFAFA" }}>
+        style={{ height: 60, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
         {uploading ? (
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
         ) : block.url ? (
-          <div className="relative w-full h-full">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={block.url} alt="" className="w-full h-full object-cover" />
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity" style={{ background: "rgba(0,0,0,0.4)" }}>
-              <Upload className="h-5 w-5 text-white" />
-            </div>
+          <div className="flex items-center gap-2">
+            <Upload style={{ height: 14, width: 14, color: "#8E8E93" }} />
+            <p className="text-[11px]" style={{ color: "#8E8E93" }}>Changer l&apos;image</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1">
@@ -155,6 +186,8 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
       </div>
       <input ref={fileRef} type="file" accept="image/*" className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+
+      {/* Ratio */}
       <div className="flex gap-1.5">
         {(["16/9", "4/3", "1/1"] as const).map(r => (
           <button key={r} onClick={() => onChange({ ...block, ratio: r })}
@@ -164,6 +197,45 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
           </button>
         ))}
       </div>
+
+      {/* Crop preview — only when image uploaded */}
+      {block.url && (
+        <div className="space-y-1.5">
+          <p className="text-[10px]" style={{ color: "#8E8E93" }}>
+            Cadrage <span style={{ color: "#AEAEB2" }}>· glisser pour déplacer</span>
+          </p>
+          <div
+            onMouseDown={onMouseDown}
+            onMouseMove={onMouseMove}
+            onMouseUp={onMouseUp}
+            onMouseLeave={onMouseUp}
+            className="rounded-xl overflow-hidden select-none"
+            style={{
+              width: previewW,
+              height: previewH,
+              backgroundImage: `url(${block.url})`,
+              backgroundSize: `${zoom * 100}%`,
+              backgroundPosition: `${offsetX}% ${offsetY}%`,
+              backgroundRepeat: "no-repeat",
+              cursor: zoom > 1.01 ? "grab" : "default",
+              border: "1px solid #E5E5EA",
+            }}
+          />
+          {/* Zoom slider */}
+          <div className="flex items-center gap-2">
+            <span className="text-sm">🔍</span>
+            <input
+              type="range" min={100} max={300} step={5}
+              value={Math.round(zoom * 100)}
+              onChange={e => onChange({ ...block, zoom: Number(e.target.value) / 100 })}
+              className="flex-1 accent-[#5865F2]"
+            />
+            <span className="text-[10px] w-9 text-right tabular-nums" style={{ color: T.textTer }}>
+              {Math.round(zoom * 100)}%
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

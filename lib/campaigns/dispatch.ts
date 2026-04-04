@@ -66,10 +66,21 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       return `<tr><td style="padding:0 24px 16px;font-family:Arial,sans-serif;font-size:15px;color:#1c1c1e;line-height:1.6;">${html}</td></tr>`;
     }
     case "image": {
-      const b = block as unknown as { url: string; alt: string };
+      const b = block as unknown as { url: string; alt: string; ratio?: "16/9" | "4/3" | "1/1"; zoom?: number; offsetX?: number; offsetY?: number };
       if (!b.url) return "";
-      const src = absoluteUrl(b.url, appUrl);
-      return `<tr><td style="padding:0 0 16px;"><img src="${src}" alt="${b.alt ?? ""}" width="600" height="auto" style="display:block;width:100%;border:0;" /></td></tr>`;
+      const ratioHeights: Record<string, number> = { "16/9": 338, "4/3": 450, "1/1": 600 };
+      const ratio = b.ratio ?? "16/9";
+      const height = ratioHeights[ratio] ?? 338;
+      const zoom = b.zoom ?? 1;
+      const ox = b.offsetX ?? 50;
+      const oy = b.offsetY ?? 50;
+      // Build crop URL for images served through our proxy
+      let src = absoluteUrl(b.url, appUrl);
+      if (src.includes("/api/image/")) {
+        const sep = src.includes("?") ? "&" : "?";
+        src = `${src}${sep}ratio=${ratio.replace("/", ":")}&zoom=${zoom}&ox=${ox}&oy=${oy}`;
+      }
+      return `<tr><td style="padding:0 0 16px;line-height:0;font-size:0;"><img src="${src}" alt="${b.alt ?? ""}" width="600" height="${height}" style="display:block;width:100%;height:${height}px;border:0;" /></td></tr>`;
     }
     case "cta": {
       const b = block as unknown as { label: string; url: string; color: string; radius: number; align: string };

@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
+import sharp from "sharp";
 import { s3, BUCKET } from "@/lib/minio";
 
 /**
  * GET /api/image/[...path]
  * Proxy qui sert les images stockées dans Minio.
- * Utilisé à la place d'une URL publique Minio.
+ *
+ * Params optionnels pour le cadrage email :
+ *   ratio=16:9|4:3|1:1   — ratio cible
+ *   zoom=1.5              — facteur de zoom (>1 = plus zoomé)
+ *   ox=50                 — position horizontale du cadrage (0-100)
+ *   oy=50                 — position verticale du cadrage (0-100)
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await params;
@@ -18,6 +24,62 @@ export async function GET(
     const res = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
     const bytes = await res.Body?.transformToByteArray();
     if (!bytes) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    const sp = req.nextUrl.searchParams;
+    const ratioParam = sp.get("ratio"); // "16:9" | "4:3" | "1:1"
+    const zoom = Math.max(1, Math.min(4, parseFloat(sp.get("zoom") ?? "1")));
+    const ox = Math.max(0, Math.min(100, parseFloat(sp.get("ox") ?? "50"))) / 100;
+    const oy = Math.max(0, Math.min(100, parseFloat(sp.get("oy") ?? "50"))) / 100;
+
+    // Only process if crop params are present
+    if (ratioParam || zoom > 1.01) {
+      const buf = Buffer.from(bytes);
+      const meta = await sharp(buf).metadata();
+      const origW = meta.width ?? 600;
+      const origH = meta.height ?? 400;
+
+      // Parse target ratio
+      let targetRatio = origW / origH;
+      if (ratioParam) {
+        const [rw, rh] = ratioParam.split(":").map(Number);
+        if (rw > 0 && rh > 0) targetRatio = rw / rh;
+      }
+
+      // Base crop box that fills the target ratio at zoom=1
+      let cropW: number, cropH: number;
+      if (origW / origH > targetRatio) {
+        cropH = origH;
+        cropW = Math.round(origH * targetRatio);
+      } else {
+        cropW = origW;
+        cropH = Math.round(origW / targetRatio);
+      }
+
+      // Zoom in: smaller crop box = more zoomed
+      const zoomedW = Math.max(1, Math.round(cropW / zoom));
+      const zoomedH = Math.max(1, Math.round(cropH / zoom));
+
+      // Offset: position of the crop window within the image
+      const left = Math.max(0, Math.min(origW - zoomedW, Math.round((origW - zoomedW) * ox)));
+      const top  = Math.max(0, Math.min(origH - zoomedH, Math.round((origH - zoomedH) * oy)));
+
+      // Output dimensions for email (600px wide standard)
+      const outW = 600;
+      const outH = Math.round(outW / targetRatio);
+
+      const cropped = await sharp(buf)
+        .extract({ left, top, width: zoomedW, height: zoomedH })
+        .resize(outW, outH, { fit: "fill" })
+        .webp({ quality: 85 })
+        .toBuffer();
+
+      return new NextResponse(cropped, {
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
 
     return new NextResponse(Buffer.from(bytes), {
       headers: {
