@@ -17,7 +17,6 @@ import {
   PanelLeftOpen,
   BarChart3,
   Send,
-  FileText,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -44,7 +43,6 @@ const retailNav: NavItem[] = [
   { href: "/admin/customers",  label: "Clients",         icon: Users     },
   { href: "/admin/segments",   label: "Segments",        icon: BarChart3 },
   { href: "/admin/campagnes",  label: "Campagnes",       icon: Send      },
-  { href: "/admin/modeles",    label: "Modèles",         icon: FileText  },
   { href: "/admin/settings",   label: "Réglages",        icon: Settings  },
 ];
 
