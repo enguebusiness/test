@@ -27,12 +27,12 @@ export async function GET(
 
     const sp = req.nextUrl.searchParams;
     const ratioParam = sp.get("ratio"); // "16:9" | "4:3" | "1:1"
-    const zoom = Math.max(1, Math.min(4, parseFloat(sp.get("zoom") ?? "1")));
+    const zoom = Math.max(0.1, Math.min(4, parseFloat(sp.get("zoom") ?? "1")));
     const ox = Math.max(0, Math.min(100, parseFloat(sp.get("ox") ?? "50"))) / 100;
     const oy = Math.max(0, Math.min(100, parseFloat(sp.get("oy") ?? "50"))) / 100;
 
     // Only process if crop params are present
-    if (ratioParam || zoom > 1.01) {
+    if (ratioParam || Math.abs(zoom - 1) > 0.01) {
       const buf = Buffer.from(bytes);
       const meta = await sharp(buf).metadata();
       const origW = meta.width ?? 600;
