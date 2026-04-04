@@ -94,7 +94,7 @@ const DEMO = {
   points: 120,
 };
 
-type PreviewTab = "email" | "apple" | "google";
+type PreviewTab = "email" | "notifications";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -576,6 +576,41 @@ function GoogleWalletPreview({ t, shopName, shopTiers }: { t: TemplateConfig; sh
   );
 }
 
+// ─── Notifications Preview ────────────────────────────────────────────────────
+
+function NotificationsPreview({ title, body, shopName }: { title: string; body: string; shopName: string }) {
+  const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const NOTIF_ACCENT = "#5865F2";
+  return (
+    <div style={{ width: "100%", background: "#1C1C1E", borderRadius: 28, overflow: "hidden", boxShadow: "0 8px 40px rgba(0,0,0,0.4)", padding: "36px 16px 24px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16, padding: "0 4px" }}>
+        <span style={{ color: "#fff", fontSize: 12, fontWeight: 600, fontFamily: "system-ui, sans-serif" }}>9:41</span>
+        <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 10, fontFamily: "system-ui, sans-serif" }}>●●● 100%</span>
+      </div>
+      <div style={{ textAlign: "center", marginBottom: 20 }}>
+        <p style={{ margin: 0, color: "#fff", fontSize: 52, fontWeight: 200, fontFamily: "system-ui, sans-serif", letterSpacing: -2, lineHeight: 1 }}>9:41</p>
+        <p style={{ margin: "4px 0 0", color: "rgba(255,255,255,0.55)", fontSize: 12, fontFamily: "system-ui, sans-serif" }}>{today}</p>
+      </div>
+      <div style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(20px)", borderRadius: 14, padding: "10px 12px", border: "1px solid rgba(255,255,255,0.18)" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: NOTIF_ACCENT, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 16 }}>🎁</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <p style={{ margin: 0, fontSize: 11, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif" }}>{shopName}</p>
+              <p style={{ margin: 0, fontSize: 9, color: "rgba(255,255,255,0.45)", fontFamily: "system-ui, sans-serif" }}>À l&apos;instant</p>
+            </div>
+            <p style={{ margin: "2px 0 0", fontSize: 12, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif", lineHeight: 1.3 }}>
+              {title || <span style={{ color: "rgba(255,255,255,0.35)" }}>Objet de l&apos;email</span>}
+            </p>
+            {body && <p style={{ margin: "2px 0 0", fontSize: 11, color: "rgba(255,255,255,0.72)", fontFamily: "system-ui, sans-serif", lineHeight: 1.4 }}>{body.slice(0, 80)}</p>}
+          </div>
+        </div>
+      </div>
+      <div style={{ width: 100, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.35)", margin: "20px auto 0" }} />
+    </div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
@@ -745,18 +780,34 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                   {/* Mode toggle email only */}
                   {t.category === "email" && (
                     <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: "#F2F2F7" }}>
-                      {(["classic", "blocks"] as const).map(mode => (
-                        <button
-                          key={mode}
-                          onClick={() => update({ emailMode: mode })}
-                          className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
-                          style={(t.emailMode ?? "classic") === mode
-                            ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }
-                            : { background: "transparent", color: "#8E8E93" }}
-                        >
-                          {mode === "classic" ? "Classique" : "✦ Blocs"}
-                        </button>
-                      ))}
+                      <button
+                        onClick={() => update({ emailMode: "classic" })}
+                        className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
+                        style={(t.emailMode ?? "classic") === "classic"
+                          ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }
+                          : { background: "transparent", color: "#8E8E93" }}
+                      >
+                        Classique
+                      </button>
+                      <button
+                        onClick={() => {
+                          if ((t.emailMode ?? "classic") === "blocks") return;
+                          const newBlocks = (t.blocks?.length) ? t.blocks : [
+                            { type: "image" as const, id: genBlockId(), url: t.bannerUrl ?? "", alt: "Bannière", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
+                            { type: "title" as const, id: genBlockId(), level: "h1" as const, text: "{shopName}", align: "center" as const, color: t.primaryColor ?? "#5865F2" },
+                            { type: "text" as const, id: genBlockId(), content: `Bonjour {firstName},\n\n${t.message || "Votre message ici."}` },
+                            { type: "reward_badge" as const, id: genBlockId(), text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
+                            { type: "cta" as const, id: genBlockId(), label: t.ctaLabel || "Voir mes avantages", url: t.ctaUrl || "#", color: t.primaryColor ?? "#5865F2", radius: 8, align: "center" as const },
+                          ];
+                          update({ emailMode: "blocks", blocks: newBlocks });
+                        }}
+                        className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
+                        style={(t.emailMode ?? "classic") === "blocks"
+                          ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }
+                          : { background: "transparent", color: "#8E8E93" }}
+                      >
+                        ✦ Blocs
+                      </button>
                     </div>
                   )}
 
@@ -956,11 +1007,10 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
             {/* Tab switcher */}
             <div className="sticky top-0 z-10 flex items-center justify-center gap-1 px-4 py-3"
               style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA" }}>
-              {(["email", "apple", "google"] as PreviewTab[]).map(tab => {
+              {(["email", "notifications"] as PreviewTab[]).map(tab => {
                 const labels: Record<PreviewTab, string> = {
                   email: "📧 Email",
-                  apple: " Apple Wallet",
-                  google: " Google Wallet",
+                  notifications: "🔔 Notifications",
                 };
                 const active = previewTab === tab;
                 return (
@@ -980,12 +1030,12 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
             <div className="flex-1 flex items-start justify-center py-6 px-4">
               <div className="w-full max-w-sm">
                 <div className="mx-auto w-64 h-5 rounded-t-3xl"
-                  style={{ background: previewTab === "apple" ? (t.primaryColor ?? "#5865F2") : "#FFFFFF", border: "2px solid #D1D1D6", borderBottom: "none" }} />
+                  style={{ background: previewTab === "notifications" ? "#1C1C1E" : "#FFFFFF", border: "2px solid #D1D1D6", borderBottom: "none" }} />
                 <div className="rounded-b-3xl overflow-hidden"
                   style={{
                     border: "2px solid #D1D1D6",
                     borderTop: "none",
-                    background: previewTab === "apple" ? "#111111" : "#F0F0F0",
+                    background: previewTab === "notifications" ? "#111111" : "#F0F0F0",
                     padding: "0 12px 16px",
                     minHeight: 520,
                   }}>
@@ -994,11 +1044,16 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                       ? <BlockEmailPreview blocks={t.blocks!} campaignName={t.subject || t.name} />
                       : <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />
                     )}
-                    {previewTab === "apple" && <AppleWalletPreview t={t} shopName={shopName} shopTiers={shopTiers} />}
-                    {previewTab === "google" && <GoogleWalletPreview t={t} shopName={shopName} shopTiers={shopTiers} />}
+                    {previewTab === "notifications" && (
+                      <NotificationsPreview
+                        title={t.subject || t.name}
+                        body={t.shortMessage || t.message?.slice(0, 100) || ""}
+                        shopName={shopName}
+                      />
+                    )}
                   </div>
                   <p className="mt-3 text-center text-[9px]"
-                    style={{ color: previewTab === "apple" ? "rgba(255,255,255,0.25)" : "#C7C7CC" }}>
+                    style={{ color: previewTab === "notifications" ? "rgba(255,255,255,0.25)" : "#C7C7CC" }}>
                     Aperçu simulé · iPhone 15
                   </p>
                 </div>

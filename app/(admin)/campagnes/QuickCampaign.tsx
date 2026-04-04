@@ -626,6 +626,7 @@ function SegmentBuilder({
 
 export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Props) {
   const [mode, setMode] = useState<"email" | "wallet">(initialData?.mode ?? "email");
+  const [previewTab, setPreviewTab] = useState<"email" | "apple" | "google">("email");
   const [campaignName, setCampaignName] = useState(initialData?.campaignName ?? "");
   const [blocks, setBlocks] = useState<Block[]>(
     initialData?.blocks?.length
@@ -726,14 +727,22 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
   const toggleChannel = (ch: string) =>
     setChannels(prev => prev.includes(ch) ? prev.filter(c => c !== ch) : [...prev, ch]);
 
-  const canSend = mode === "email" ? blocks.length > 0 : pushTitle.trim().length > 0;
+  const canSend =
+    (channels.includes("email") ? blocks.length > 0 : true) &&
+    (channels.some(c => c !== "email") ? pushTitle.trim().length > 0 : true) &&
+    channels.length > 0;
 
   const handleSend = async () => {
     setSaving(true);
     setSendError(null);
-    const offer = mode === "email"
-      ? { blocks, mode: "email" }
-      : { mode: "wallet", pushTitle, pushBody };
+    const offer = {
+      blocks,
+      pushTitle,
+      pushBody,
+      mode: channels.includes("email") && channels.some(c => c !== "email")
+        ? "both"
+        : channels.includes("email") ? "email" : "wallet",
+    };
 
     const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
     const segmentType = segmentConditions.length === 0
@@ -961,11 +970,26 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
         </div>
 
         {/* RIGHT: Live preview */}
-        <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
-          {mode === "email"
-            ? <EmailPreview blocks={blocks} campaignName={campaignName} />
-            : <WalletPushPreview pushTitle={pushTitle} pushBody={pushBody} />
-          }
+        <div className="flex-1 flex flex-col items-center justify-center p-8 overflow-y-auto">
+          {/* Preview tab selector */}
+          <div className="flex justify-center gap-1 mb-6">
+            {([
+              { id: "email" as const, label: "📧 Email" },
+              { id: "apple" as const, label: "🍎 Apple" },
+              { id: "google" as const, label: "🤖 Google" },
+            ]).map(tab => (
+              <button key={tab.id} onClick={() => setPreviewTab(tab.id)}
+                className="rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
+                style={previewTab === tab.id
+                  ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }
+                  : { background: "transparent", color: "#8E8E93" }
+                }>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {previewTab === "email" && <EmailPreview blocks={blocks} campaignName={campaignName} />}
+          {(previewTab === "apple" || previewTab === "google") && <WalletPushPreview pushTitle={pushTitle} pushBody={pushBody} />}
         </div>
       </div>
     </div>

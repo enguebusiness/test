@@ -4,7 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Block {
-  type: "title" | "text" | "image" | "cta" | "spacer";
+  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge";
   id: string;
   [key: string]: unknown;
 }
@@ -89,6 +89,11 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
     case "spacer": {
       const b = block as unknown as { height: number };
       return `<tr><td style="height:${b.height ?? 16}px;line-height:${b.height ?? 16}px;font-size:1px;">&nbsp;</td></tr>`;
+    }
+    case "reward_badge": {
+      const b = block as unknown as { text: string; bgColor: string; textColor: string };
+      const html = injectVars(b.text ?? "✅ Récompense disponible", vars);
+      return `<tr><td style="padding:0 24px 16px;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr><td style="background:${b.bgColor ?? "#F0FDF4"};border-radius:10px;padding:10px 14px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:${b.textColor ?? "#15803D"};">${html}</td></tr></table></td></tr>`;
     }
     default:
       return "";

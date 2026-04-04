@@ -9,14 +9,15 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type BlockType = "title" | "text" | "image" | "cta" | "spacer";
+export type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "reward_badge";
 
 export interface TitleBlock  { type: "title";  id: string; level: "h1" | "h2"; text: string; align: "left" | "center" | "right"; color: string; }
 export interface TextBlock   { type: "text";   id: string; content: string; }
 export interface ImageBlock  { type: "image";  id: string; url: string; alt: string; ratio: "16/9" | "4/3" | "1/1"; caption: string; zoom?: number; offsetX?: number; offsetY?: number; }
 export interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
 export interface SpacerBlock { type: "spacer"; id: string; height: number; }
-export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock;
+export interface RewardBadgeBlock { type: "reward_badge"; id: string; text: string; bgColor: string; textColor: string; }
+export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | RewardBadgeBlock;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -24,7 +25,7 @@ const ACCENT = "#5865F2";
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
 const BLOCK_LABELS: Record<BlockType, string> = {
-  title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur",
+  title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur", reward_badge: "Badge récompense",
 };
 
 export const BLOCK_DEFAULTS = {
@@ -33,14 +34,16 @@ export const BLOCK_DEFAULTS = {
   image:  { type: "image"  as const, url: "", alt: "", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
   cta:    { type: "cta"    as const, label: "Voir l'offre", url: "#", color: ACCENT, radius: 8, align: "center" as const },
   spacer: { type: "spacer" as const, height: 24 },
+  reward_badge: { type: "reward_badge" as const, text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
 };
 
 export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
-  { type: "title",  label: "Titre",      icon: "T" },
-  { type: "text",   label: "Texte",      icon: "¶" },
-  { type: "image",  label: "Image",      icon: "🖼" },
-  { type: "cta",    label: "Bouton CTA", icon: "→" },
-  { type: "spacer", label: "Espaceur",   icon: "—" },
+  { type: "title",        label: "Titre",           icon: "T" },
+  { type: "text",         label: "Texte",           icon: "¶" },
+  { type: "image",        label: "Image",           icon: "🖼" },
+  { type: "cta",          label: "Bouton CTA",      icon: "→" },
+  { type: "spacer",       label: "Espaceur",        icon: "—" },
+  { type: "reward_badge", label: "Badge récompense", icon: "✅" },
 ];
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -117,6 +120,15 @@ function BlockPreview({ block }: { block: Block }) {
   }
   if (block.type === "spacer") {
     return <div style={{ height: block.height }} />;
+  }
+  if (block.type === "reward_badge") {
+    return (
+      <div style={{ borderRadius: 10, padding: "8px 12px", background: block.bgColor, border: `1px solid rgba(0,0,0,0.08)` }}>
+        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: block.textColor, fontFamily: "Arial, sans-serif" }}>
+          {injectVars(block.text || "")}
+        </p>
+      </div>
+    );
   }
   return null;
 }
@@ -240,6 +252,32 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
   );
 }
 
+// ─── Internal: RewardBadgeEditor ─────────────────────────────────────────────
+
+function RewardBadgeEditor({ block, onChange }: { block: RewardBadgeBlock; onChange: (b: Block) => void }) {
+  const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" };
+  const inputClass = "w-full rounded-lg px-3 py-2 text-sm outline-none";
+  return (
+    <div className="space-y-2 pt-2">
+      <input type="text" value={block.text} onChange={e => onChange({ ...block, text: e.target.value })}
+        placeholder="✅ {reward} DISPONIBLE" className={inputClass} style={inputStyle} />
+      <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Variables : {"{reward}"} {"{firstName}"}</p>
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs" style={{ color: "#8E8E93" }}>Fond</span>
+          <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
+            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs" style={{ color: "#8E8E93" }}>Texte</span>
+          <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
+            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Internal: BlockEditor ────────────────────────────────────────────────────
 
 function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
@@ -293,6 +331,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
     );
   }
   if (block.type === "image") return <ImageBlockEditor block={block} onChange={onChange} />;
+  if (block.type === "reward_badge") return <RewardBadgeEditor block={block} onChange={onChange} />;
   if (block.type === "cta") {
     return (
       <div className="space-y-2 pt-2">
