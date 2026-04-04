@@ -18,7 +18,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const admin = getSupabaseAdminClient();
-  const { error } = await admin
+  const { error } = await (admin as any)
     .from("shops")
     .update({ loyalty_mode: loyaltyMode })
     .eq("id", shopId);
