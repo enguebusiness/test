@@ -146,7 +146,7 @@ export default async function DashboardPage() {
   if (!shopId) return null;
 
   const admin = getSupabaseAdminClient();
-  const [{ data: shop }, posRes] = await Promise.all([
+  const [{ data: shop }, posRes, rewardsRes] = await Promise.all([
     admin
       .from("shops")
       .select("visit_tags, visit_reward_threshold, shop_type, endowed_progress_bonus, loyalty_mode")
@@ -157,6 +157,12 @@ export default async function DashboardPage() {
       .select("id", { count: "exact", head: true })
       .eq("shop_id", shopId)
       .eq("active", true),
+    (admin as any)
+      .from("loyalty_rewards")
+      .select("id, name, points_cost")
+      .eq("shop_id", shopId)
+      .eq("active", true)
+      .order("points_cost", { ascending: true }),
   ]);
 
   const shopData = shop as { visit_tags?: string[]; visit_reward_threshold?: number; shop_type?: string; endowed_progress_bonus?: number; loyalty_mode?: string } | null;
@@ -165,6 +171,7 @@ export default async function DashboardPage() {
   const endowedBonus: number = shopData?.endowed_progress_bonus ?? 0;
   const loyaltyMode: "visits" | "points" = (shopData?.loyalty_mode === "points") ? "points" : "visits";
   const hasPosConnection: boolean = ((posRes as any).count ?? 0) > 0;
+  const loyaltyRewards: { id: string; name: string; points_cost: number }[] = (rewardsRes as any).data ?? [];
 
   // Grooming: always GroomingBoard for both admin and seller
   if (shopType === "grooming") {
@@ -190,6 +197,7 @@ export default async function DashboardPage() {
         rewardThreshold={rewardThreshold}
         hasPosConnection={hasPosConnection}
         loyaltyMode={loyaltyMode}
+        loyaltyRewards={loyaltyRewards}
       />
     );
   }
@@ -210,6 +218,7 @@ export default async function DashboardPage() {
           visitTags={visitTags}
           rewardThreshold={rewardThreshold}
           loyaltyMode={loyaltyMode}
+          loyaltyRewards={loyaltyRewards}
         />
       }
     />

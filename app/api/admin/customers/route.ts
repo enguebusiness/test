@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   if (id) {
     const { data } = await (admin as any)
       .from("customers")
-      .select("id, first_name, last_name, email")
+      .select("id, first_name, last_name, email, points_balance, visit_count")
       .eq("shop_id", shopId)
       .eq("id", id)
       .limit(1);
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
   const pattern = `%${q}%`;
   const { data } = await (admin as any)
     .from("customers")
-    .select("id, first_name, last_name, email")
+    .select("id, first_name, last_name, email, points_balance, visit_count")
     .eq("shop_id", shopId)
     .or(`first_name.ilike.${pattern},last_name.ilike.${pattern},email.ilike.${pattern}`)
     .order("last_visit_at", { ascending: false, nullsFirst: false })

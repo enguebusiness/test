@@ -29,12 +29,19 @@ const T = {
   surface: "#FFFFFF",
 };
 
+interface LoyaltyReward {
+  id: string;
+  name: string;
+  points_cost: number;
+}
+
 interface Props {
   hasPosConnection: boolean;
   shopId: string;
   visitTags: string[];
   rewardThreshold: number;
   loyaltyMode: "visits" | "points";
+  loyaltyRewards?: LoyaltyReward[];
 }
 
 interface PendingTransaction {
@@ -51,6 +58,8 @@ interface CustomerResult {
   first_name: string | null;
   last_name: string | null;
   email: string;
+  points_balance: number | null;
+  visit_count: number | null;
 }
 
 // ─── Sous-composant : carte transaction ──────────────────────────────────────
@@ -417,11 +426,13 @@ function SumUpMode({
   visitTags,
   rewardThreshold,
   loyaltyMode,
+  loyaltyRewards = [],
 }: {
   shopId: string;
   visitTags: string[];
   rewardThreshold: number;
   loyaltyMode: "visits" | "points";
+  loyaltyRewards: LoyaltyReward[];
 }) {
   const [transactions, setTransactions] = useState<PendingTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -433,6 +444,11 @@ function SumUpMode({
   const [preSelected, setPreSelected] = useState<CustomerResult | null>(null);
   const [autoAssigning, setAutoAssigning] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  // Rachat de points
+  const [redeemingId, setRedeemingId] = useState<string | null>(null);
+  const [confirmRedeemId, setConfirmRedeemId] = useState<string | null>(null);
+  const [customerBalance, setCustomerBalance] = useState<number | null>(null);
 
   // IDs déjà vus — pour détecter les nouvelles transactions
   const knownIdsRef = useRef<Set<string>>(new Set());
@@ -463,6 +479,36 @@ function SumUpMode({
       setLoading(false);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sync balance quand le client change
+  useEffect(() => {
+    if (!preSelected) { setCustomerBalance(null); setConfirmRedeemId(null); return; }
+    setCustomerBalance(preSelected.points_balance ?? 0);
+  }, [preSelected]);
+
+  async function handleRedeem(reward: LoyaltyReward) {
+    if (!preSelected) return;
+    setRedeemingId(reward.id);
+    try {
+      const res = await fetch("/api/admin/loyalty/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId: preSelected.id, rewardId: reward.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setCustomerBalance(data.newBalance);
+        setSuccessToast(`${reward.name} appliqué — nouveau solde : ${data.newBalance} pts`);
+        setTimeout(() => setSuccessToast(null), 4000);
+      } else {
+        setSuccessToast(data.error ?? "Erreur lors du rachat");
+        setTimeout(() => setSuccessToast(null), 3000);
+      }
+    } finally {
+      setRedeemingId(null);
+      setConfirmRedeemId(null);
+    }
+  }
 
   async function autoAssign(txs: PendingTransaction[], customer: CustomerResult) {
     setAutoAssigning(true);
@@ -573,11 +619,84 @@ function SumUpMode({
         )}
       </div>
 
+      {/* Étape 1b : rachat de points (mode points uniquement) */}
+      {preSelected && loyaltyMode === "points" && loyaltyRewards.length > 0 && (
+        <div className="rounded-xl p-4 space-y-3" style={{ background: T.surface, border: `1px solid ${T.border}` }}>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textTer }}>
+              Utiliser des points ?
+            </p>
+            <span className="text-xs font-bold tabular-nums" style={{ color: T.accent }}>
+              {customerBalance ?? 0} pts
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {loyaltyRewards.map((r) => {
+              const balance = customerBalance ?? 0;
+              const unlocked = balance >= r.points_cost;
+              const remaining = r.points_cost - balance;
+              const isConfirming = confirmRedeemId === r.id;
+              const isRedeeming = redeemingId === r.id;
+
+              return (
+                <div
+                  key={r.id}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5"
+                  style={{
+                    background: unlocked ? "#F0FDF4" : T.bg,
+                    border: `1px solid ${unlocked ? "#BBF7D0" : T.border}`,
+                    opacity: !unlocked ? 0.6 : 1,
+                  }}
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{r.name}</p>
+                    <p className="text-xs" style={{ color: T.textTer }}>
+                      {unlocked ? `${r.points_cost} pts` : `encore ${remaining} pts`}
+                    </p>
+                  </div>
+
+                  {unlocked && (
+                    isConfirming ? (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => setConfirmRedeemId(null)}
+                          className="rounded-lg px-2.5 py-1 text-xs font-semibold"
+                          style={{ background: T.bg, color: T.textSec }}
+                        >
+                          Non
+                        </button>
+                        <button
+                          onClick={() => handleRedeem(r)}
+                          disabled={!!isRedeeming}
+                          className="rounded-lg px-2.5 py-1 text-xs font-bold disabled:opacity-40"
+                          style={{ background: "#22C55E", color: "#fff" }}
+                        >
+                          {isRedeeming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Oui"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmRedeemId(r.id)}
+                        className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition-all"
+                        style={{ background: "#22C55E", color: "#fff" }}
+                      >
+                        Utiliser
+                      </button>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Étape 2 : encaisser sur SumUp */}
       {preSelected && (
         <div className="rounded-xl p-4" style={{ background: T.bg, border: `1px solid ${T.border}` }}>
           <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: T.textTer }}>
-            2 · Encaissez sur le terminal SumUp
+            {loyaltyMode === "points" ? "2" : "2"} · Encaissez sur le terminal SumUp
           </p>
           <p className="text-xs" style={{ color: T.textSec }}>
             Le paiement sera automatiquement attribué à {fullName(preSelected)} dès réception.
@@ -702,6 +821,7 @@ export function CheckoutBoard({
   visitTags,
   rewardThreshold,
   loyaltyMode,
+  loyaltyRewards = [],
 }: Props) {
   if (hasPosConnection) {
     return (
@@ -710,6 +830,7 @@ export function CheckoutBoard({
         visitTags={visitTags}
         rewardThreshold={rewardThreshold}
         loyaltyMode={loyaltyMode}
+        loyaltyRewards={loyaltyRewards}
       />
     );
   }
