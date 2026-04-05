@@ -294,7 +294,8 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (campaign.sent_at) return { sent: 0, skipped: 0 }; // already sent
 
   const offer = (campaign.offer ?? {}) as { mode?: string; blocks?: Block[]; pushTitle?: string; pushBody?: string };
-  if (offer.mode !== "email") return { sent: 0, skipped: 0 }; // wallet push not handled here
+  const hasEmailChannel = offer.mode === "email" || offer.mode === "both";
+  if (!hasEmailChannel) return { sent: 0, skipped: 0 }; // wallet-only not handled here
 
   const blocks: Block[] = offer.blocks ?? [];
   if (!blocks.length) return { sent: 0, skipped: 0 };

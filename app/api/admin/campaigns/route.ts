@@ -53,11 +53,14 @@ export async function POST(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // Si envoi immédiat, déclencher le dispatch en arrière-plan (fire-and-forget)
+  // Si envoi immédiat, exécuter le dispatch de manière synchrone
   if (status === "active" && timing?.immediate === true && data?.id) {
-    dispatchCampaign(data.id as string, shopId).catch(e =>
-      console.error("[campaigns POST] dispatch error", e)
-    );
+    try {
+      await dispatchCampaign(data.id as string, shopId);
+    } catch (e) {
+      console.error("[campaigns POST] dispatch error", e);
+      // La campagne est créée même si le dispatch échoue — le statut sera corrigé manuellement
+    }
   }
 
   return NextResponse.json(data, { status: 201 });
