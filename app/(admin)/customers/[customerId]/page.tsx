@@ -225,7 +225,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const role = (user?.app_metadata?.role ?? "seller") as string;
 
   const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes, firstPetRes, loyaltyRewardsRes] = await Promise.all([
+  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes, firstPetRes, loyaltyRewardsRes, refundsRes] = await Promise.all([
     (admin as any).from("customers").select("id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes").eq("id", customerId).eq("shop_id", shopId).single(),
     admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
@@ -236,6 +236,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     (admin as any).from("referral_codes").select("code").eq("customer_id", customerId).eq("shop_id", shopId).maybeSingle(),
     (admin as any).from("pets").select("name").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at").limit(1).maybeSingle(),
     (admin as any).from("loyalty_rewards").select("id, name, points_cost").eq("shop_id", shopId).eq("active", true).order("points_cost", { ascending: true }),
+    (admin as any).from("pos_transactions").select("id, amount_cents, currency, transacted_at, items, type").eq("customer_id", customerId).eq("shop_id", shopId).in("type", ["refund_full", "refund_partial"]).order("transacted_at", { ascending: false }).limit(20),
   ]);
 
   if (customerRes.error || !customerRes.data) notFound();
@@ -267,6 +268,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const referralCode = (referralRes.data as any)?.code as string | null ?? null;
   const firstPetName = (firstPetRes.data as any)?.name as string | null ?? null;
   const loyaltyRewards = ((loyaltyRewardsRes as any).data ?? []) as Array<{ id: string; name: string; points_cost: number }>;
+  const refunds = ((refundsRes as any).data ?? []) as Array<{ id: string; amount_cents: number; currency: string; transacted_at: string; items: { name: string }[]; type: string }>;
   const pointsBalance = (customer.points_balance ?? 0);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -680,6 +682,33 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 <span className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Remboursements POS */}
+      {refunds.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Remboursements</p>
+          <div className="bento-card overflow-hidden">
+            {refunds.map((r, idx) => {
+              const amount = (r.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: r.currency ?? "EUR" });
+              const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(r.transacted_at));
+              const label = r.items?.[0]?.name ?? "Remboursement";
+              const pointsDeducted = loyaltyMode === "points" ? Math.floor(r.amount_cents / 100) : null;
+              return (
+                <div key={r.id} className="flex items-center justify-between px-4 py-3" style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
+                  <div>
+                    <p className="text-sm font-medium" style={{ color: T.text }}>{label}</p>
+                    <p className="text-xs" style={{ color: T.textQ }}>{date}{pointsDeducted ? ` · -${pointsDeducted} pts` : ""}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold" style={{ color: "#FF3B30" }}>-{amount}</p>
+                    <span className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ background: "#FFF1F0", color: "#FF3B30" }}>Remboursé</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
