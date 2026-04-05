@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { SellerSpeedBoard } from "./SellerSpeedBoard";
 import { CheckoutBoard } from "./CheckoutBoard";
 import { AdminCockpit } from "./AdminCockpit";
 import { GroomingBoard } from "./GroomingBoard";
@@ -184,11 +183,10 @@ export default async function DashboardPage() {
   if (effectiveRole === "seller") {
     const visitTags: string[] = shopData?.visit_tags ?? [];
     return (
-      <SellerSpeedBoard
+      <CheckoutBoard
         shopId={shopId}
         visitTags={visitTags}
         rewardThreshold={rewardThreshold}
-        shopType={shopType}
         hasPosConnection={hasPosConnection}
         loyaltyMode={loyaltyMode}
       />
