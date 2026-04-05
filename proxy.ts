@@ -28,6 +28,16 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  // Défense en profondeur : bloquer /api/admin/* sans cookie de session
+  if (pathname.startsWith("/api/admin/")) {
+    const hasCookie = Array.from(request.cookies.getAll()).some(
+      (c) => c.name.includes("supabase") || c.name.startsWith("sb-")
+    );
+    if (!hasCookie) {
+      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+    }
+  }
+
   // Protection des routes admin (via rewrite, elles sont réellement à /dashboard etc.)
   const isAdminRoute = pathname.startsWith("/admin");
   if (isAdminRoute && !user) {
