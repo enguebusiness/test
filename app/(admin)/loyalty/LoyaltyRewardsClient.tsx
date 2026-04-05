@@ -166,15 +166,18 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
           );
         })}
 
-        {/* Add button */}
-        <motion.button
-          variants={listItem}
-          onClick={openCreate}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-sm font-semibold transition-all hover:opacity-80"
-          style={{ border: "1px dashed #C7CCFF", color: "#5865F2", background: "#FAFAFE" }}
-        >
-          <Plus className="h-4 w-4" /> Ajouter un palier
-        </motion.button>
+        {/* Add button — en mode visits, 1 seule récompense */}
+        {(loyaltyMode === "points" || rewards.length === 0) && (
+          <motion.button
+            variants={listItem}
+            onClick={openCreate}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-sm font-semibold transition-all hover:opacity-80"
+            style={{ border: "1px dashed #C7CCFF", color: "#5865F2", background: "#FAFAFE" }}
+          >
+            <Plus className="h-4 w-4" />
+            {loyaltyMode === "visits" ? "Définir la récompense" : "Ajouter un palier"}
+          </motion.button>
+        )}
 
       </motion.div>
 
@@ -253,7 +256,9 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
 
                 {/* Points / Visites */}
                 <div>
-                  <label className={labelClass} style={{ color: "#AEAEB2" }}>{loyaltyMode === "visits" ? "Visites nécessaires" : "Points nécessaires"}</label>
+                  <label className={labelClass} style={{ color: "#AEAEB2" }}>
+                    {loyaltyMode === "visits" ? "Offrir après combien de visites ?" : "Points nécessaires"}
+                  </label>
                   <div className="relative">
                     <input
                       type="number"
@@ -261,13 +266,18 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
                       value={draft.points_cost}
                       onChange={e => setDraft(prev => prev ? { ...prev, points_cost: Number(e.target.value) } : prev)}
                       className={inputClass}
-                      style={{ ...inputStyle, paddingRight: loyaltyMode === "visits" ? "48px" : "40px" }}
+                      style={{ ...inputStyle, paddingRight: loyaltyMode === "visits" ? "68px" : "40px" }}
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: "#AEAEB2" }}>{unitShort}</span>
                   </div>
                   {loyaltyMode === "points" && (
                     <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
                       Équivaut à {draft.points_cost}€ de dépenses cumulées
+                    </p>
+                  )}
+                  {loyaltyMode === "visits" && (
+                    <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
+                      La récompense sera déclenchée automatiquement tous les {draft.points_cost} passage{draft.points_cost > 1 ? "s" : ""}
                     </p>
                   )}
                 </div>

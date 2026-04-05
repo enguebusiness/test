@@ -10,6 +10,14 @@ function opaqueId() {
 
 const SUMUP_POLL_INTERVAL_MS = 6_000;
 
+interface SumUpTransactionProduct {
+  name: string;
+  quantity: number;
+  unit_price?: string | number;
+  total_price?: number;
+  price?: number;
+}
+
 interface SumUpTransaction {
   id: string;
   transaction_code?: string;
@@ -21,6 +29,7 @@ interface SumUpTransaction {
   type?: string;
   payment_type?: string;
   product_summary?: string;
+  products?: SumUpTransactionProduct[];
 }
 
 interface ConnRow {
@@ -161,7 +170,7 @@ async function syncFromSumUp(
       const retryJson = await retry.json();
       const retryItems: SumUpTransaction[] = retryJson.items ?? [];
       console.log(`[sumup-poll] ${retryItems.length} transaction(s) après refresh pour shop ${shopId}`);
-      for (const tx of retryItems) processTx(tx, liveConn, shopId, db);
+      for (const tx of retryItems) await processTx(tx, liveConn, shopId, db);
       return;
     }
 
@@ -173,13 +182,13 @@ async function syncFromSumUp(
     const json = await res.json();
     const items: SumUpTransaction[] = json.items ?? [];
     console.log(`[sumup-poll] ${items.length} transaction(s) depuis SumUp pour shop ${shopId}`);
-    for (const tx of items) processTx(tx, liveConn, shopId, db);
+    for (const tx of items) await processTx(tx, liveConn, shopId, db);
   } catch (err) {
     console.error("[sumup-poll] sync error:", err);
   }
 }
 
-function processTx(
+async function processTx(
   tx: SumUpTransaction,
   conn: { id: string; access_token: string },
   shopId: string,
@@ -198,9 +207,32 @@ function processTx(
     if (existing) return;
 
     const amountCents = Math.round((tx.amount ?? 0) * 100);
-    const items = tx.product_summary
-      ? [{ name: tx.product_summary, quantity: 1, price_cents: amountCents }]
-      : [];
+
+    // Récupérer les produits détaillés via l'API de détail si nécessaire
+    let products: SumUpTransactionProduct[] = tx.products ?? [];
+    if (products.length === 0 && tx.id) {
+      try {
+        const detailRes = await fetch(
+          `https://api.sumup.com/v0.1/me/transactions?id=${encodeURIComponent(tx.id)}`,
+          { headers: { Authorization: `Bearer ${conn.access_token}` } }
+        );
+        if (detailRes.ok) {
+          const detail = await detailRes.json();
+          products = detail.products ?? [];
+        }
+      } catch { /* non-fatal */ }
+    }
+
+    const items = products.length > 0
+      ? products.map(p => ({
+          name: p.name,
+          quantity: p.quantity ?? 1,
+          price_cents: Math.round(((p.total_price ?? p.price ?? 0) as number) * 100),
+        }))
+      : tx.product_summary
+        ? [{ name: tx.product_summary, quantity: 1, price_cents: amountCents }]
+        : [];
+
     const raw = JSON.stringify({
       external_id: tx.id,
       type: "sale",

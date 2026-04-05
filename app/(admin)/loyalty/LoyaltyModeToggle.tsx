@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
 interface Props {
@@ -11,6 +12,7 @@ export function LoyaltyModeToggle({ initialMode }: Props) {
   const [mode, setMode] = useState<"visits" | "points">(initialMode);
   const [isPending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
+  const router = useRouter();
 
   const handleChange = (next: "visits" | "points") => {
     if (next === mode) return;
@@ -24,6 +26,7 @@ export function LoyaltyModeToggle({ initialMode }: Props) {
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
+      router.refresh();
     });
   };
 
