@@ -40,6 +40,7 @@ function customerDisplayName(c: CustomerInfo): string {
 
 export interface QuickCampaignInitialData {
   campaignName?: string;
+  emailSubject?: string;
   emailBlocks?: Block[];          // null = canal email ignoré
   applePush?: { title: string; body: string } | null;
   webPush?: { title: string; body: string } | null;
@@ -780,6 +781,108 @@ function CustomerSelector({
   );
 }
 
+// ─── Layout Components (module-level to avoid focus loss on re-render) ────────
+
+function StepProgressBar({ current }: { current: 1 | 2 | 3 }) {
+  const steps = [
+    { n: 1, label: "Email" },
+    { n: 2, label: "Apple" },
+    { n: 3, label: "Web" },
+  ];
+  return (
+    <div className="flex items-center justify-center gap-2 mb-6">
+      {steps.map((s, i) => (
+        <span key={s.n} className="contents">
+          {i > 0 && (
+            <div className="h-px w-8" style={{ background: current > s.n - 1 ? ACCENT : "#E5E5EA" }} />
+          )}
+          <div
+            className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+            style={
+              s.n === current
+                ? { background: ACCENT, color: "#fff" }
+                : s.n < current
+                  ? { background: "#EEF0FF", color: ACCENT }
+                  : { background: "#F2F2F7", color: T.textTer }
+            }
+          >
+            {s.n < current && <Check className="h-3 w-3" />}
+            {s.label}
+          </div>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function FullScreenShell({ children, onClose, campaignName }: { children: React.ReactNode; onClose: () => void; campaignName: string }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
+      {/* Top bar */}
+      <div className="flex items-center gap-3 px-5 py-3 shrink-0"
+        style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
+        <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          style={{ background: "#F2F2F7" }}>
+          <X className="h-4 w-4" style={{ color: T.textTer }} />
+        </button>
+        <p className="flex-1 text-sm font-semibold truncate" style={{ color: T.text }}>
+          {campaignName.trim() || "Nouvelle campagne"}
+        </p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function CenteredBody({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-1 items-start justify-center overflow-y-auto py-10 px-4">
+      <div className="w-full max-w-2xl">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function BottomBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4"
+      style={{ background: "#FFFFFF", borderTop: "1px solid #E5E5EA" }}>
+      {children}
+    </div>
+  );
+}
+
+function BtnBack({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick}
+      className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
+      style={{ background: "#F2F2F7", color: T.text }}>
+      ← Retour
+    </button>
+  );
+}
+
+function BtnSkip({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick}
+      className="rounded-xl px-4 py-2 text-sm font-semibold"
+      style={{ color: T.textTer }}>
+      Passer cette étape
+    </button>
+  );
+}
+
+function BtnNext({ onClick, label = "Continuer →" }: { onClick: () => void; label?: string }) {
+  return (
+    <button onClick={onClick}
+      className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold text-white"
+      style={{ background: "#34C759" }}>
+      {label}
+    </button>
+  );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreated, initialData }: Props) {
@@ -787,6 +890,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [campaignName, setCampaignName] = useState(initialData?.campaignName ?? "");
 
   // Email
+  const [emailSubject, setEmailSubject] = useState(initialData?.emailSubject ?? "");
   const [emailBlocks, setEmailBlocks] = useState<Block[]>(
     initialData?.emailBlocks ?? initialData?.blocks ??
     [{ type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." }]
@@ -949,7 +1053,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     setSendError(null);
 
     const offer = {
-      ...(emailEnabled && emailBlocks.length > 0 ? { email: { blocks: emailBlocks } } : {}),
+      ...(emailEnabled && emailBlocks.length > 0 ? { email: { subject: emailSubject.trim() || undefined, blocks: emailBlocks } } : {}),
       ...(applePushEnabled && appleTitle.trim() ? { apple_push: { title: appleTitle.trim(), body: appleBody.trim() } } : {}),
       ...(webPushEnabled && webTitle.trim() ? { web_push: { title: webTitle.trim(), body: webBody.trim() } } : {}),
       // Legacy compat
@@ -1004,103 +1108,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     (applePushEnabled ? appleTitle.trim().length > 0 : true) &&
     (webPushEnabled ? webTitle.trim().length > 0 : true);
 
-  // ── Step progress bar (steps 1–3) ────────────────────────────────────────
-
-  const StepProgressBar = ({ current }: { current: 1 | 2 | 3 }) => {
-    const steps = [
-      { n: 1, label: "Email" },
-      { n: 2, label: "Apple" },
-      { n: 3, label: "Web" },
-    ];
-    return (
-      <div className="flex items-center justify-center gap-2 mb-6">
-        {steps.map((s, i) => (
-          <span key={s.n} className="contents">
-            {i > 0 && (
-              <div className="h-px w-8" style={{ background: current > s.n - 1 ? ACCENT : "#E5E5EA" }} />
-            )}
-            <div
-              className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
-              style={
-                s.n === current
-                  ? { background: ACCENT, color: "#fff" }
-                  : s.n < current
-                    ? { background: "#EEF0FF", color: ACCENT }
-                    : { background: "#F2F2F7", color: T.textTer }
-              }
-            >
-              {s.n < current && <Check className="h-3 w-3" />}
-              {s.label}
-            </div>
-          </span>
-        ))}
-      </div>
-    );
-  };
-
-  // ── Shared layout wrappers ────────────────────────────────────────────────
-
-  const FullScreenShell = ({ children }: { children: React.ReactNode }) => (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
-      {/* Top bar */}
-      <div className="flex items-center gap-3 px-5 py-3 shrink-0"
-        style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
-        <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-          style={{ background: "#F2F2F7" }}>
-          <X className="h-4 w-4" style={{ color: T.textTer }} />
-        </button>
-        <p className="flex-1 text-sm font-semibold truncate" style={{ color: T.text }}>
-          {campaignName.trim() || "Nouvelle campagne"}
-        </p>
-      </div>
-      {children}
-    </div>
-  );
-
-  const CenteredBody = ({ children }: { children: React.ReactNode }) => (
-    <div className="flex flex-1 items-start justify-center overflow-y-auto py-10 px-4">
-      <div className="w-full max-w-2xl">
-        {children}
-      </div>
-    </div>
-  );
-
-  const BottomBar = ({ children }: { children: React.ReactNode }) => (
-    <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4"
-      style={{ background: "#FFFFFF", borderTop: "1px solid #E5E5EA" }}>
-      {children}
-    </div>
-  );
-
-  const BtnBack = ({ onClick }: { onClick: () => void }) => (
-    <button onClick={onClick}
-      className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
-      style={{ background: "#F2F2F7", color: T.text }}>
-      ← Retour
-    </button>
-  );
-
-  const BtnSkip = ({ onClick }: { onClick: () => void }) => (
-    <button onClick={onClick}
-      className="rounded-xl px-4 py-2 text-sm font-semibold"
-      style={{ color: T.textTer }}>
-      Passer cette étape
-    </button>
-  );
-
-  const BtnNext = ({ onClick, label = "Continuer →" }: { onClick: () => void; label?: string }) => (
-    <button onClick={onClick}
-      className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold text-white"
-      style={{ background: "#34C759" }}>
-      {label}
-    </button>
-  );
-
   // ── Step 0 — Audience ─────────────────────────────────────────────────────
 
   if (step === 0) {
     return (
-      <FullScreenShell>
+      <FullScreenShell onClose={onClose} campaignName={campaignName}>
         <CenteredBody>
           <h2 className="text-2xl font-bold mb-1" style={{ color: T.text }}>À qui envoyer ?</h2>
           <p className="text-sm mb-6" style={{ color: T.textTer }}>Définissez le nom et l&apos;audience de votre campagne.</p>
@@ -1201,6 +1213,18 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           <div className="flex flex-col overflow-y-auto shrink-0"
             style={{ width: 360, borderRight: "1px solid #E5E5EA", background: "#FFFFFF" }}>
             <div className="flex-1 p-4 space-y-2.5">
+              {/* Email subject */}
+              <div className="pb-1">
+                <label className="text-xs font-semibold block mb-1" style={{ color: T.textTer }}>Objet de l&apos;email</label>
+                <input
+                  type="text"
+                  value={emailSubject}
+                  onChange={e => setEmailSubject(e.target.value)}
+                  placeholder="Ex : Votre récompense vous attend 🎁"
+                  className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
               {emailBlocks.map((block, idx) => (
                 <BlockRow
                   key={block.id} block={block}
@@ -1257,7 +1281,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   if (step === 2) {
     return (
-      <FullScreenShell>
+      <FullScreenShell onClose={onClose} campaignName={campaignName}>
         <CenteredBody>
           <div className="flex items-center gap-2 mb-4">
             <span className="rounded-full px-3 py-1 text-xs font-bold" style={{ background: "#EEF0FF", color: ACCENT }}>
@@ -1333,7 +1357,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   if (step === 3) {
     return (
-      <FullScreenShell>
+      <FullScreenShell onClose={onClose} campaignName={campaignName}>
         <CenteredBody>
           <div className="flex items-center gap-2 mb-4">
             <span className="rounded-full px-3 py-1 text-xs font-bold" style={{ background: "#EEF0FF", color: ACCENT }}>
@@ -1435,7 +1459,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   // ── Step 4 — Récapitulatif ────────────────────────────────────────────────
 
   return (
-    <FullScreenShell>
+    <FullScreenShell onClose={onClose} campaignName={campaignName}>
       <CenteredBody>
         <h2 className="text-2xl font-bold mb-1" style={{ color: T.text }}>Récapitulatif</h2>
         <p className="text-sm mb-6" style={{ color: T.textTer }}>Vérifiez avant d&apos;envoyer.</p>

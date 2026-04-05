@@ -14,7 +14,7 @@ import {
   Clock,
   Plus,
 } from "lucide-react";
-import { SellerSpeedBoard } from "./SellerSpeedBoard";
+import { SellerSpeedBoard, NewCustomerModal } from "./SellerSpeedBoard";
 
 const T = {
   text: "#1C1C1E",
@@ -439,6 +439,7 @@ function SumUpMode({
   const [assignTarget, setAssignTarget] = useState<PendingTransaction | null>(null);
   const [showManual, setShowManual] = useState(false);
   const [ignoring, setIgnoring] = useState<string | null>(null);
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
 
   // Client pré-sélectionné avant encaissement
   const [preSelected, setPreSelected] = useState<CustomerResult | null>(null);
@@ -614,7 +615,17 @@ function SumUpMode({
             </button>
           </div>
         ) : (
-          <CustomerSearch onSelect={setPreSelected} />
+          <>
+            <CustomerSearch onSelect={setPreSelected} />
+            <button
+              onClick={() => setShowNewCustomer(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium mt-2"
+              style={{ background: T.bg, color: T.textSec, border: `1px solid ${T.border}` }}
+            >
+              <Plus className="h-4 w-4" />
+              Créer un nouveau compte fidélité
+            </button>
+          </>
         )}
       </div>
 
@@ -817,6 +828,22 @@ function SumUpMode({
           tx={assignTarget}
           onClose={() => setAssignTarget(null)}
           onSuccess={handleAssignSuccess}
+        />
+      )}
+
+      {/* Créer un nouveau compte fidélité */}
+      {showNewCustomer && (
+        <NewCustomerModal
+          shopId={shopId}
+          onClose={() => setShowNewCustomer(false)}
+          onCreated={(id) => {
+            setShowNewCustomer(false);
+            // Fetch the newly created customer and pre-select them
+            fetch(`/api/admin/customers/${id}`)
+              .then(r => r.json())
+              .then(d => { if (d.customer) setPreSelected(d.customer); })
+              .catch(() => {});
+          }}
         />
       )}
     </div>

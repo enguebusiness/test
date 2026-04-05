@@ -359,7 +359,7 @@ function parseTagTree(tags: string[]): TagTreeNode[] {
 
 const MONTHS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 
-function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName }: {
+export function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName }: {
   shopId: string; onClose: () => void; onCreated: (id: string) => void; initialFirstName?: string;
 }) {
   const [firstName, setFirstName] = useState(initialFirstName ?? "");

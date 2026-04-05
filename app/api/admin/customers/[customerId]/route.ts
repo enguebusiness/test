@@ -10,6 +10,39 @@ interface Params {
   params: Promise<{ customerId: string }>;
 }
 
+/** GET /api/admin/customers/[customerId] — récupérer un client par son ID */
+export async function GET(_request: NextRequest, { params }: Params) {
+  try {
+    const { customerId } = await params;
+    const { error: authError, ctx } = await requireAdmin();
+    if (authError) return authError;
+    const { shopId } = ctx!;
+
+    const db = getDb(shopId);
+    const key = shopKey(shopId);
+
+    const row = db.prepare(
+      "SELECT id, email, first_name, last_name, points_balance, visit_count FROM customers WHERE id = ? AND shop_id = ?"
+    ).get(customerId, shopId) as any;
+
+    if (!row) return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
+
+    return NextResponse.json({
+      customer: {
+        id: row.id,
+        email: decrypt(row.email, key),
+        first_name: decrypt(row.first_name, key),
+        last_name: decrypt(row.last_name, key),
+        points_balance: row.points_balance,
+        visit_count: row.visit_count,
+      },
+    });
+  } catch (err) {
+    console.error("[GET /api/admin/customers/[customerId]]", err);
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
+}
+
 /** DELETE /api/admin/customers/[customerId] — suppression directe par l'admin */
 export async function DELETE(request: NextRequest, { params }: Params) {
   try {
