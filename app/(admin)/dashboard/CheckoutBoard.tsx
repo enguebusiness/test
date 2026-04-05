@@ -442,17 +442,21 @@ function SumUpMode({
 
   // Client pré-sélectionné avant encaissement
   const [preSelected, setPreSelected] = useState<CustomerResult | null>(null);
-  const [autoAssigning, setAutoAssigning] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  // Transaction à confirmer (pré-sélection + transaction arrivée)
+  const [pendingConfirm, setPendingConfirm] = useState<{ tx: PendingTransaction; customer: CustomerResult } | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   // Rachat de points
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId] = useState<string | null>(null);
   const [customerBalance, setCustomerBalance] = useState<number | null>(null);
 
-
   // IDs déjà vus — pour détecter les nouvelles transactions
   const knownIdsRef = useRef<Set<string>>(new Set());
+  const preSelectedRef = useRef<CustomerResult | null>(null);
+  useEffect(() => { preSelectedRef.current = preSelected; }, [preSelected]);
 
   const fetchPending = useCallback(async () => {
     try {
@@ -461,31 +465,51 @@ function SumUpMode({
       const json = await res.json();
       const incoming: PendingTransaction[] = json.transactions ?? [];
 
-      // Si un client est pré-sélectionné, auto-assigner les nouvelles transactions
-      setPreSelected((currentPreSelected) => {
-        if (currentPreSelected) {
-          const newTxs = incoming.filter((t) => !knownIdsRef.current.has(t.id));
-          if (newTxs.length > 0) {
-            // Lancer l'auto-assignation en dehors du setter
-            setTimeout(() => autoAssign(newTxs, currentPreSelected), 0);
-          }
-        }
-        // Mettre à jour les IDs connus
-        incoming.forEach((t) => knownIdsRef.current.add(t.id));
-        return currentPreSelected;
-      });
+      // Détecter les nouvelles transactions
+      const newTxs = incoming.filter((t) => !knownIdsRef.current.has(t.id));
+      incoming.forEach((t) => knownIdsRef.current.add(t.id));
+
+      // Si un client est pré-sélectionné et une nouvelle transaction arrive → demander confirmation
+      if (newTxs.length > 0 && preSelectedRef.current && !pendingConfirm) {
+        setPendingConfirm({ tx: newTxs[0], customer: preSelectedRef.current });
+      }
 
       setTransactions(incoming);
     } finally {
       setLoading(false);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pendingConfirm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync balance quand le client change
   useEffect(() => {
     if (!preSelected) { setCustomerBalance(null); setConfirmRedeemId(null); return; }
     setCustomerBalance(preSelected.points_balance ?? 0);
   }, [preSelected]);
+
+  async function handleConfirm() {
+    if (!pendingConfirm) return;
+    setConfirming(true);
+    try {
+      const res = await fetch("/api/admin/pos/assign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transactionId: pendingConfirm.tx.id, customerId: pendingConfirm.customer.id }),
+      });
+      if (res.ok) {
+        const name = fullName(pendingConfirm.customer);
+        const amount = (pendingConfirm.tx.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: pendingConfirm.tx.currency ?? "EUR" });
+        setSuccessToast(`${amount} attribué à ${name}`);
+        setTimeout(() => setSuccessToast(null), 4000);
+        setTransactions((prev) => prev.filter((t) => t.id !== pendingConfirm.tx.id));
+      }
+    } finally {
+      setPendingConfirm(null);
+      setPreSelected(null);
+      setConfirming(false);
+      const r = await fetch("/api/admin/pos/pending");
+      if (r.ok) { const j = await r.json(); setTransactions(j.transactions ?? []); }
+    }
+  }
 
   async function handleRedeem(reward: LoyaltyReward) {
     if (!preSelected) return;
@@ -509,27 +533,6 @@ function SumUpMode({
       setRedeemingId(null);
       setConfirmRedeemId(null);
     }
-  }
-
-  async function autoAssign(txs: PendingTransaction[], customer: CustomerResult) {
-    setAutoAssigning(true);
-    for (const tx of txs) {
-      await fetch("/api/admin/pos/assign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transactionId: tx.id, customerId: customer.id }),
-      });
-      knownIdsRef.current.add(tx.id);
-    }
-    const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ") || customer.email;
-    const amountEur = txs.map(t => (t.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: t.currency ?? "EUR" })).join(", ");
-    setSuccessToast(`${amountEur} attribué à ${name}`);
-    setPreSelected(null);
-    setAutoAssigning(false);
-    // Recharger la liste
-    const res = await fetch("/api/admin/pos/pending");
-    if (res.ok) { const json = await res.json(); setTransactions(json.transactions ?? []); }
-    setTimeout(() => setSuccessToast(null), 4000);
   }
 
   // Premier chargement (initialise knownIds, pas d'auto-assign) + polling toutes les 5s
@@ -604,16 +607,11 @@ function SumUpMode({
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold truncate" style={{ color: T.accent }}>{fullName(preSelected)}</p>
-              <p className="text-xs" style={{ color: T.accent, opacity: 0.7 }}>
-                {autoAssigning ? "Attribution en cours…" : "En attente du paiement SumUp"}
-              </p>
+              <p className="text-xs" style={{ color: T.accent, opacity: 0.7 }}>En attente du paiement SumUp</p>
             </div>
-            {!autoAssigning && (
-              <button onClick={() => setPreSelected(null)}>
-                <X className="h-4 w-4" style={{ color: T.accent }} />
-              </button>
-            )}
-            {autoAssigning && <Loader2 className="h-4 w-4 animate-spin" style={{ color: T.accent }} />}
+            <button onClick={() => setPreSelected(null)}>
+              <X className="h-4 w-4" style={{ color: T.accent }} />
+            </button>
           </div>
         ) : (
           <CustomerSearch onSelect={setPreSelected} />
@@ -693,14 +691,74 @@ function SumUpMode({
         </div>
       )}
 
-      {/* Étape 2 : encaisser sur SumUp */}
-      {preSelected && (
+      {/* Étape 2 : carte de confirmation quand la transaction arrive */}
+      {pendingConfirm ? (
+        <div className="rounded-xl overflow-hidden" style={{ border: `2px solid ${T.accent}` }}>
+          <div className="px-4 py-3" style={{ background: T.accentLight }}>
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.accent }}>
+              Paiement reçu — confirmer l'attribution ?
+            </p>
+          </div>
+          <div className="px-4 py-3 space-y-3" style={{ background: T.surface }}>
+            {/* Montant */}
+            <div className="flex items-center justify-between">
+              <span className="text-2xl font-black" style={{ color: T.text }}>
+                {(pendingConfirm.tx.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: pendingConfirm.tx.currency ?? "EUR" })}
+              </span>
+              <span className="text-xs" style={{ color: T.textTer }}>
+                {new Date(pendingConfirm.tx.transacted_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </div>
+            {/* Produits */}
+            {pendingConfirm.tx.items && pendingConfirm.tx.items.length > 0 && (
+              <ul className="space-y-0.5">
+                {pendingConfirm.tx.items.map((item, i) => (
+                  <li key={i} className="text-sm" style={{ color: T.textSec }}>
+                    {item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}
+                    {item.price_cents > 0 && (
+                      <span className="ml-1" style={{ color: T.textTer }}>
+                        — {(item.price_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {/* Cliente */}
+            <div className="flex items-center gap-2 rounded-lg px-3 py-2" style={{ background: T.bg }}>
+              <div className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold shrink-0" style={{ background: T.accent, color: "#fff" }}>
+                {(pendingConfirm.customer.first_name?.[0] ?? pendingConfirm.customer.email[0]).toUpperCase()}
+              </div>
+              <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{fullName(pendingConfirm.customer)}</p>
+            </div>
+            {/* Boutons */}
+            <div className="flex gap-2">
+              <button
+                onClick={() => { setPendingConfirm(null); setPreSelected(null); }}
+                className="flex-1 rounded-xl py-2.5 text-sm font-semibold"
+                style={{ background: T.bg, color: T.textSec, border: `1px solid ${T.border}` }}
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleConfirm}
+                disabled={confirming}
+                className="flex-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold disabled:opacity-50"
+                style={{ background: T.accent, color: "#fff" }}
+              >
+                {confirming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : preSelected && (
         <div className="rounded-xl p-4" style={{ background: T.bg, border: `1px solid ${T.border}` }}>
           <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: T.textTer }}>
-            {loyaltyMode === "points" ? "2" : "2"} · Encaissez sur le terminal SumUp
+            2 · Encaissez sur le terminal SumUp
           </p>
           <p className="text-xs" style={{ color: T.textSec }}>
-            Le paiement sera automatiquement attribué à {fullName(preSelected)} dès réception.
+            Une carte de confirmation apparaîtra ici dès que le paiement sera reçu.
           </p>
         </div>
       )}
