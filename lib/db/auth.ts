@@ -27,6 +27,25 @@ function opaqueSecret(bytes = 32): string {
   return createHash("md5").update(b64).digest("hex");
 }
 
+// ─── Validation mot de passe fort ────────────────────────────────────────────
+
+export interface PasswordStrengthResult {
+  ok:     boolean;
+  errors: string[];
+}
+
+export function validatePassword(password: string): PasswordStrengthResult {
+  const errors: string[] = [];
+  if (password.length < 12)                    errors.push("12 caractères minimum");
+  if (!/[a-z]/.test(password))                 errors.push("Au moins une minuscule");
+  if (!/[A-Z]/.test(password))                 errors.push("Au moins une majuscule");
+  if (!/[0-9]/.test(password))                 errors.push("Au moins un chiffre");
+  if (!/[^a-zA-Z0-9]/.test(password))          errors.push("Au moins un caractère spécial (!@#$%^&*…)");
+  if (/(.)\1{2,}/.test(password))              errors.push("Pas de caractères répétés 3 fois de suite");
+  if (/^(password|azerty|qwerty|123456)/i.test(password)) errors.push("Mot de passe trop commun");
+  return { ok: errors.length === 0, errors };
+}
+
 // ─── Mots de passe (PBKDF2-SHA256) ───────────────────────────────────────────
 
 async function hashPassword(password: string): Promise<string> {
@@ -136,6 +155,9 @@ export async function createAdminUser(
   email: string,
   password: string
 ): Promise<string> {
+  const strength = validatePassword(password);
+  if (!strength.ok) throw new Error(`Mot de passe insuffisant : ${strength.errors.join(" · ")}`);
+
   const key  = shopKey(shopId);
   const id   = opaqueSecret();
   const hash = await hashPassword(password);

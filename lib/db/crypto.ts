@@ -1,33 +1,20 @@
 /**
  * Chiffrement AES-256-GCM par shop.
  *
- * Principe : une clé maître (DB_MASTER_SECRET) + shop_id → clé unique par shop.
- * Les données sensibles (email, nom, téléphone) sont chiffrées colonne par colonne
- * avant d'être stockées dans SQLite.
- *
- * Si quelqu'un vole le fichier d'un shop, il ne peut déchiffrer qu'avec la clé
- * de CE shop — pas des autres.
- *
- * Variable d'environnement requise :
- *   DB_MASTER_SECRET  — chaîne aléatoire >= 32 chars (openssl rand -hex 32)
+ * La clé maître est lue depuis un fichier système (keystore.ts), jamais depuis
+ * process.env en production — protection contre les packages npm compromis.
  */
 
-import { createHmac, createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { deriveShopKey } from "./keystore";
 
 const ALGORITHM = "aes-256-gcm";
-const KEY_LEN   = 32; // 256 bits
 const IV_LEN    = 12; // 96 bits (recommandé GCM)
 const TAG_LEN   = 16;
 
-/** Dérive une clé 256 bits unique pour ce shop. */
+/** Dérive une clé 256 bits unique pour ce shop (via keystore). */
 export function shopKey(shopId: string): Buffer {
-  const master = process.env.DB_MASTER_SECRET;
-  if (!master || master.length < 32) {
-    throw new Error("DB_MASTER_SECRET manquant ou trop court (min 32 chars)");
-  }
-  return Buffer.from(
-    createHmac("sha256", master).update(shopId).digest()
-  ).subarray(0, KEY_LEN);
+  return deriveShopKey(shopId);
 }
 
 /**
