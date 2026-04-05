@@ -7,7 +7,7 @@ interface Params { params: Promise<{ shopId: string }> }
 
 // PATCH — modifier une boutique (active, setup_paid, notes, plan_price_cents)
 export async function PATCH(request: NextRequest, { params }: Params) {
-  const { user, response } = await requireSuperRole();
+  const { ctx, response } = await requireSuperRole();
   if (response) return response;
 
   const { shopId } = await params;
@@ -39,12 +39,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if ("active" in updates) {
     logAdminAction({
       shopId,
-      userId: user!.id,
+      userId: ctx!.userId,
       userRole: "system",
       action: updates.active ? "customer.register" : "customer.delete", // réutilise les actions proches
       resourceType: "shop",
       resourceId: shopId,
-      metadata: { action: updates.active ? "shop_reactivated" : "shop_suspended", by: user!.email },
+      metadata: { action: updates.active ? "shop_reactivated" : "shop_suspended", by: ctx!.userId },
       ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
     });
   }

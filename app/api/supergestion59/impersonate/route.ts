@@ -4,7 +4,7 @@ import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { logAdminAction } from "@/lib/audit";
 
 export async function POST(request: NextRequest) {
-  const { user, response } = await requireSuperRole();
+  const { ctx, response } = await requireSuperRole();
   if (response) return response;
 
   const { shopId } = await request.json();
@@ -43,14 +43,14 @@ export async function POST(request: NextRequest) {
   // Audit log — loggé dans le shop cible pour que l'admin puisse voir qui a accédé
   logAdminAction({
     shopId,
-    userId: user!.id,
+    userId: ctx!.userId,
     userRole: "system",
     action: "customer.register", // pas de type dédié → on documente via metadata
     resourceType: "shop",
     resourceId: shopId,
     metadata: {
       event: "supergestion59_impersonate",
-      impersonator_email: user!.email,
+      impersonator_email: ctx!.userId,
       target_shop: shop.name,
     },
     ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
