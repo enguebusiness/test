@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     const isGrooming = (shop as any)?.shop_type === "grooming";
     let unsubscribeUrl: string | null = null;
     if (isGrooming) {
-      const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "fallback-secret");
+      const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
       unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
     }

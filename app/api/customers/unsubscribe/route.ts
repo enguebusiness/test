@@ -1,18 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { verifyOptinToken } from "@/lib/utils";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 type Action = "email" | "data" | "both";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      request.headers.get("x-real-ip") ??
+      "unknown";
+    const rl = await checkRateLimit(`unsubscribe:${ip}`, 10, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Trop de requêtes" }, { status: 429 });
+    }
+
     const { token, action } = (await request.json()) as { token: string; action: Action };
 
     if (!token || !["email", "data", "both"].includes(action)) {
       return NextResponse.json({ error: "Paramètres invalides" }, { status: 400 });
     }
 
-    const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "fallback-secret");
+    const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
     if (!payload) {
       return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
     }

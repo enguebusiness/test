@@ -20,6 +20,11 @@ export async function GET(
   const { path } = await params;
   const key = path.join("/");
 
+  // Prévenir path traversal et caractères dangereux
+  if (/\.\./.test(key) || /[^a-zA-Z0-9/_.\-]/.test(key)) {
+    return NextResponse.json({ error: "Chemin invalide" }, { status: 400 });
+  }
+
   try {
     const res = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
     const bytes = await res.Body?.transformToByteArray();
@@ -27,9 +32,9 @@ export async function GET(
 
     const sp = req.nextUrl.searchParams;
     const ratioParam = sp.get("ratio"); // "16:9" | "4:3" | "1:1"
-    const zoom = Math.max(0.1, Math.min(4, parseFloat(sp.get("zoom") ?? "1")));
-    const ox = Math.max(0, Math.min(100, parseFloat(sp.get("ox") ?? "50"))) / 100;
-    const oy = Math.max(0, Math.min(100, parseFloat(sp.get("oy") ?? "50"))) / 100;
+    const zoom = Math.min(3, Math.max(0.1, parseFloat(sp.get("zoom") ?? "1")));
+    const ox = Math.min(100, Math.max(0, parseFloat(sp.get("ox") ?? "50"))) / 100;
+    const oy = Math.min(100, Math.max(0, parseFloat(sp.get("oy") ?? "50"))) / 100;
 
     // Only process if crop params are present
     if (ratioParam || Math.abs(zoom - 1) > 0.01) {

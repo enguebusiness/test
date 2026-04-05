@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { STANDARD_CATALOG } from "@/lib/grooming/catalog-templates";
+import { requireAdmin } from "@/lib/auth-guards";
 
 export async function POST() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const admin = getSupabaseAdminClient();
 

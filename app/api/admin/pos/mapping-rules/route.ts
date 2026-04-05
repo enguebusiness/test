@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth, requireAdmin } from "@/lib/auth-guards";
 
 /**
  * GET /api/admin/pos/mapping-rules — liste les règles de mapping produit → catégorie
- * PUT /api/admin/pos/mapping-rules — remplace toutes les règles (upsert batch)
+ * PUT /api/admin/pos/mapping-rules — remplace toutes les règles (upsert batch) — admin uniquement
  */
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await (admin as any)
@@ -26,14 +23,9 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { rules } = await request.json() as { rules: Array<{ category: string; keywords: string[] }> };
   if (!Array.isArray(rules)) return NextResponse.json({ error: "rules requis" }, { status: 400 });

@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
   if (!token) return NextResponse.json({ error: "Token manquant" }, { status: 400 });
 
-  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "fallback-secret");
+  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
   if (!payload) return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
 
   const admin = getSupabaseAdminClient();

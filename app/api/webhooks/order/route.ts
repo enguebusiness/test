@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
         if (voucher) {
           voucherCreated = true;
           // Envoyer l'email de récompense (toujours, quelle que soit sendWelcome)
-          const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+          const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "");
           sendVoucherEmail({
             to:            customer.email,
             firstName:     customer.first_name ?? "",
@@ -211,7 +211,7 @@ export async function POST(request: NextRequest) {
     // Envoyé UNIQUEMENT si sendWelcome: true pour éviter les doublons avec
     // les emails de la plateforme live shopping / e-commerce.
     if (sendWelcome && isNewCustomer) {
-      const optinToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+      const optinToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "");
       const defaultRule = rules.find((r: RewardRule) => (r as any).is_default) ?? rules[0];
       sendWelcomeEmail({
         to:            customer.email,

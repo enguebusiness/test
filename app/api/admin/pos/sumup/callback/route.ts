@@ -1,22 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
  * GET /api/admin/pos/sumup/callback
  * Callback OAuth SumUp. Échange le code contre un access_token + refresh_token.
  * Crée ou met à jour la pos_connection pour ce shop.
+ * Valide le nonce CSRF stocké en cookie pour prévenir les attaques CSRF.
  */
 export async function GET(request: NextRequest) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://hooklab.eu";
+
+  // Vérifier que l'utilisateur est authentifié
+  const supabase = await getSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || user.app_metadata?.role !== "admin") {
+    return NextResponse.redirect(`${appUrl}/admin/settings?pos_error=unauthorized`);
+  }
+
   const code = request.nextUrl.searchParams.get("code");
-  const shopId = request.nextUrl.searchParams.get("state");
+  const stateParam = request.nextUrl.searchParams.get("state") ?? "";
+  const [shopId, nonce] = stateParam.split("|");
+
+  // Valider le nonce CSRF
+  const cookieStore = await cookies();
+  const expectedNonce = cookieStore.get("sumup_oauth_nonce")?.value;
+  if (!expectedNonce || !nonce || expectedNonce !== nonce) {
+    return NextResponse.redirect(`${appUrl}/admin/settings?pos_error=csrf`);
+  }
+  cookieStore.delete("sumup_oauth_nonce");
 
   if (!code || !shopId) {
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/settings?pos_error=missing_params`);
+    return NextResponse.redirect(`${appUrl}/admin/settings?pos_error=missing_params`);
   }
 
   const clientId = process.env.SUMUP_CLIENT_ID!;
   const clientSecret = process.env.SUMUP_CLIENT_SECRET!;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://hooklab.eu";
   const redirectUri = `${appUrl}/api/admin/pos/sumup/callback`;
 
   try {

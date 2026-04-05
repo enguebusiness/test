@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
   const payload = await verifyOptinToken(
     token,
-    process.env.OPTIN_SECRET ?? "fallback-secret"
+    process.env.OPTIN_SECRET ?? ""
   );
 
   if (!payload) {

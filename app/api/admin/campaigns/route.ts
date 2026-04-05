@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { dispatchCampaign } from "@/lib/campaigns/dispatch";
+import { requireAdmin } from "@/lib/auth-guards";
 
 /**
  * GET /api/admin/campaigns — liste les campagnes de la boutique
  * POST /api/admin/campaigns — crée une nouvelle campagne
  */
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const admin = getSupabaseAdminClient();
   const { data, error } = await (admin as any)
@@ -27,14 +24,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
   const { name, type, objective, segment_type, segment_rules, offer, channels, timing, status } = body;

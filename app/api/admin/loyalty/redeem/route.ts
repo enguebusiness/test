@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  // Accessible aux sellers (validation récompenses en caisse) — shopId validé sur chaque requête DB
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { customerId, rewardId } = await request.json();
   if (!customerId || !rewardId) {

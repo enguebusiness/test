@@ -80,7 +80,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           let unsubscribeUrl: string | null = null;
           if (isGrooming) {
             const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-            const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "fallback-secret");
+            const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
             unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
           }
           const effectiveEndsAt = (data as any).ends_at ?? endsAt;
@@ -268,7 +268,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const petName       = (data as any).pet?.name ?? null;
 
         if (customerEmail) {
-          signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "fallback-secret")
+          signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "")
             .then((tok) => sendSubscriptionRebookEmail({
               to: customerEmail,
               firstName,

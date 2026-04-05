@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -9,9 +10,18 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  *   - Les insère dans pos_transactions (idempotent via external_id)
  *   - Gère les refunds en liant à la transaction originale
  */
+function timingSafeCompare(a: string, b: string): boolean {
+  try {
+    const ba = Buffer.from(a); const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return timingSafeEqual(ba, bb);
+  } catch { return false; }
+}
+
 export async function GET(request: NextRequest) {
-  const secret = request.headers.get("x-cron-secret");
-  if (secret !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET;
+  const incoming = request.headers.get("x-cron-secret") ?? "";
+  if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

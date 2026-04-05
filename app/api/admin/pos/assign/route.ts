@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { mapItemsToTags, generateDefaultRules, type CategoryRule } from "@/lib/campaigns/product-mapper";
+import { requireAuth } from "@/lib/auth-guards";
 
 /**
  * POST /api/admin/pos/assign
@@ -10,14 +10,14 @@ import { mapItemsToTags, generateDefaultRules, type CategoryRule } from "@/lib/c
  *
  * POST /api/admin/pos/assign { transactionId, action: "ignore" }
  * Ignore une transaction (ne la reproposer plus).
+ *
+ * Accessible aux sellers (pas uniquement aux admins) — leur rôle principal.
+ * La sécurité repose sur la validation shop_id à chaque requête DB.
  */
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { user, shopId } = ctx!;
 
   const { transactionId, customerId, action } = await request.json();
   if (!transactionId) return NextResponse.json({ error: "transactionId requis" }, { status: 400 });

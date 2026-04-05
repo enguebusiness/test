@@ -77,6 +77,7 @@ export async function signOptinToken(
   email: string,
   secret: string
 ): Promise<string> {
+  if (!secret) throw new Error("OPTIN_SECRET non configuré");
   const payload = `${shopId}:${email}:${Date.now()}`;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -100,6 +101,7 @@ export async function verifyOptinToken(
   token: string,
   secret: string
 ): Promise<{ shopId: string; email: string; timestamp: number } | null> {
+  if (!secret) throw new Error("OPTIN_SECRET non configuré");
   try {
     const decoded = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
     const parts = decoded.split(":");

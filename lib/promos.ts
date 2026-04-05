@@ -41,7 +41,7 @@ export async function issueVoucherForPromo(
     const unsubToken = await signOptinToken(
       promo.shop_id,
       customer.email,
-      process.env.OPTIN_SECRET ?? "fallback-secret"
+      process.env.OPTIN_SECRET ?? ""
     );
     sendVoucherEmail({
       to: customer.email,

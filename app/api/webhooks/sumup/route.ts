@@ -1,5 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual as cryptoSafeEqual } from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+
+function timingSafeEqual(a: string, b: string): boolean {
+  try {
+    const ba = Buffer.from(a);
+    const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return cryptoSafeEqual(ba, bb);
+  } catch { return false; }
+}
 
 /**
  * POST /api/webhooks/sumup
@@ -7,16 +17,17 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  * Upsert dans pos_transactions avec status = 'pending'.
  */
 export async function POST(request: NextRequest) {
-  const body = await request.json();
-
-  // Vérification optionnelle de la signature webhook
-  const secret = process.env.SUMUP_WEBHOOK_SECRET;
-  if (secret) {
-    const signature = request.headers.get("x-payload-signature");
-    if (!signature || signature !== secret) {
-      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-    }
+  const webhookSecret = process.env.SUMUP_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    console.error("[webhook/sumup] SUMUP_WEBHOOK_SECRET non configuré — webhook rejeté");
+    return NextResponse.json({ error: "Webhook non configuré" }, { status: 503 });
   }
+  const signature = request.headers.get("x-payload-signature") ?? request.headers.get("x-webhook-signature") ?? "";
+  if (!timingSafeEqual(signature, webhookSecret)) {
+    return NextResponse.json({ error: "Signature invalide" }, { status: 401 });
+  }
+
+  const body = await request.json();
 
   const { event_type, merchant_code, data } = body;
 

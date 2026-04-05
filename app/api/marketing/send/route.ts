@@ -12,7 +12,8 @@ import { sendSms } from "@/lib/sms/send";
  */
 export async function POST(request: NextRequest) {
   try {
-    const isCron = request.headers.get("x-cron-secret") === (process.env.CRON_SECRET ?? "__none__");
+    const cronSecret = process.env.CRON_SECRET;
+    const isCron = !!cronSecret && request.headers.get("x-cron-secret") === cronSecret;
 
     let shopId: string | null = null;
 

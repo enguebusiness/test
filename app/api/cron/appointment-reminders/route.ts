@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendAppointmentReminderEmail } from "@/lib/email/resend";
 import { sendSms } from "@/lib/sms/send";
@@ -10,9 +11,18 @@ import { parisYMD, parisMidnight, PARIS_TZ } from "@/lib/paris-date";
  * À appeler chaque soir (ex: 20h) via Vercel Cron ou cron externe.
  * Envoie un rappel email aux clientes qui ont un RDV demain.
  */
+function timingSafeCompare(a: string, b: string): boolean {
+  try {
+    const ba = Buffer.from(a); const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return timingSafeEqual(ba, bb);
+  } catch { return false; }
+}
+
 export async function GET(request: NextRequest) {
-  const secret = request.headers.get("x-cron-secret");
-  if (secret !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET;
+  const incoming = request.headers.get("x-cron-secret") ?? "";
+  if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -71,7 +81,7 @@ export async function GET(request: NextRequest) {
       // Email reminder (si non désabonné)
       if (customer?.email && !customer?.unsubscribed_at) {
         const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-        const optinToken = await signOptinToken(shop.id, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+        const optinToken = await signOptinToken(shop.id, customer.email, process.env.OPTIN_SECRET ?? "");
         await sendAppointmentReminderEmail({
           to:             customer.email,
           firstName:      customer.first_name ?? "",

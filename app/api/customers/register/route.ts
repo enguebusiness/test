@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     const optinToken = await signOptinToken(
       shopId,
       customer.email,
-      process.env.OPTIN_SECRET ?? "fallback-secret"
+      process.env.OPTIN_SECRET ?? ""
     );
 
     logAdminAction({

@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Date invalide" }, { status: 400 });
   }
 
-  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "fallback-secret");
+  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
   if (!payload) {
     return NextResponse.json({ error: "Lien expiré" }, { status: 401 });
   }

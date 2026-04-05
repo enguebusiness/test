@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -6,11 +7,20 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  * Déclenché toutes les heures par le scheduler externe (Dokploy/cron).
  * Envoie les campagnes planifiées dont la date est passée.
  */
+function timingSafeCompare(a: string, b: string): boolean {
+  try {
+    const ba = Buffer.from(a); const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return timingSafeEqual(ba, bb);
+  } catch { return false; }
+}
+
 export async function GET(request: import("next/server").NextRequest) {
-  if (request.headers.get("x-cron-secret") !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET;
+  const incoming = request.headers.get("x-cron-secret") ?? "";
+  if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const secret = process.env.CRON_SECRET;
   const admin = getSupabaseAdminClient();
 
   // Find all scheduled campaigns whose time has come
@@ -35,7 +45,7 @@ export async function GET(request: import("next/server").NextRequest) {
         headers: {
           "Content-Type": "application/json",
           // Pass a special header to bypass user auth check for scheduled sends
-          "x-cron-secret": secret ?? "",
+          "x-cron-secret": cronSecret,
         },
         body: JSON.stringify({ campaignId: campaign.id, shopId: campaign.shop_id }),
       });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendBreedReminderEmail } from "@/lib/email/resend";
 
@@ -18,9 +19,18 @@ function getIdealFrequencyDays(breed: string | null): number {
   return 56; // 8 semaines par défaut
 }
 
+function timingSafeCompare(a: string, b: string): boolean {
+  try {
+    const ba = Buffer.from(a); const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return timingSafeEqual(ba, bb);
+  } catch { return false; }
+}
+
 export async function GET(request: NextRequest) {
-  const secret = request.headers.get("x-cron-secret");
-  if (secret !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET;
+  const incoming = request.headers.get("x-cron-secret") ?? "";
+  if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

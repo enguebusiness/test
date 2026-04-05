@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getResend } from "@/lib/email/resend-internal";
 import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
@@ -18,8 +19,18 @@ type MilestoneCustomer = {
   loyalty_milestone_notified_count: number;
 };
 
+function timingSafeCompare(a: string, b: string): boolean {
+  try {
+    const ba = Buffer.from(a); const bb = Buffer.from(b);
+    if (ba.length !== bb.length) return false;
+    return timingSafeEqual(ba, bb);
+  } catch { return false; }
+}
+
 export async function GET(request: import("next/server").NextRequest) {
-  if (request.headers.get("x-cron-secret") !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET;
+  const incoming = request.headers.get("x-cron-secret") ?? "";
+  if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const admin = getSupabaseAdminClient();

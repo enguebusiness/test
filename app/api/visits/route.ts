@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
         }).select("*").single();
 
         if (voucher && customer.opted_in && !customer.unsubscribed_at) {
-          const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "fallback-secret");
+          const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "");
           const shopAny = shop as any;
           sendVoucherEmail({
             to: customer.email,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -181,17 +181,6 @@ function union(sets: Set<string>[]): Set<string> {
   return result;
 }
 
-// ─── Auth helper ──────────────────────────────────────────────────────────────
-
-async function authenticate(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  const shopId = await getShopId();
-  if (!shopId) return null;
-  return { user, shopId, admin: getSupabaseAdminClient() };
-}
-
 // ─── GET — simple single-segment or legacy category ──────────────────────────
 
 /**
@@ -199,10 +188,10 @@ async function authenticate(request: NextRequest) {
  *   OR ?category=Robes  (legacy)
  */
 export async function GET(request: NextRequest) {
-  const auth = await authenticate(request);
-  if (!auth) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-
-  const { shopId, admin } = auth;
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+  const admin = getSupabaseAdminClient();
   const { searchParams } = request.nextUrl;
   const segment  = searchParams.get("segment");
   const category = searchParams.get("category");
@@ -259,10 +248,10 @@ export async function GET(request: NextRequest) {
  * }
  */
 export async function POST(request: NextRequest) {
-  const auth = await authenticate(request);
-  if (!auth) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-
-  const { shopId, admin } = auth;
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+  const admin = getSupabaseAdminClient();
 
   const body = await request.json() as {
     conditions?: { type: "rfm" | "tag"; value: string }[];

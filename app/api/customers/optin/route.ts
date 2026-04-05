@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { verifyOptinToken } from "@/lib/utils";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 /**
  * GET /api/customers/optin?token=xxx
@@ -11,9 +12,6 @@ import { verifyOptinToken } from "@/lib/utils";
  * - Redirige vers la page de bienvenue avec les liens wallet
  */
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const token = searchParams.get("token");
-
   // Base URL fiable : priorité à l'en-tête forwarded par le proxy, puis APP_URL
   const forwarded = request.headers.get("x-forwarded-host");
   const proto = request.headers.get("x-forwarded-proto") ?? "https";
@@ -24,11 +22,23 @@ export async function GET(request: NextRequest) {
   const redirect = (path: string) =>
     NextResponse.redirect(`${baseUrl}${path}`);
 
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown";
+  const rl = await checkRateLimit(`optin:${ip}`, 20, 60 * 1000);
+  if (!rl.allowed) {
+    return redirect("/welcome?error=trop-de-requetes");
+  }
+
+  const { searchParams } = new URL(request.url);
+  const token = searchParams.get("token");
+
   if (!token) return redirect("/welcome?error=token-manquant");
 
   const payload = await verifyOptinToken(
     token,
-    process.env.OPTIN_SECRET ?? "fallback-secret"
+    process.env.OPTIN_SECRET ?? ""
   );
 
   if (!payload) return redirect("/welcome?error=lien-expire");

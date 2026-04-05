@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { verifyOptinToken, signOptinToken } from "@/lib/utils";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 interface Params {
   params: Promise<{ token: string }>;
@@ -19,6 +20,12 @@ interface Params {
  */
 export async function POST(request: NextRequest, { params }: Params) {
   const { token } = await params;
+
+  const rl = await checkRateLimit(`scan-claim:${token}`, 5, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Trop de requêtes" }, { status: 429 });
+  }
+
   const body = await request.json().catch(() => ({}));
 
   const admin = getSupabaseAdminClient();
@@ -43,7 +50,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (body.optinToken) {
     const payload = await verifyOptinToken(
       body.optinToken,
-      process.env.OPTIN_SECRET ?? "fallback-secret"
+      process.env.OPTIN_SECRET ?? ""
     );
     if (!payload || payload.shopId !== shopId) {
       return NextResponse.json({ error: "Token invalide" }, { status: 401 });
@@ -75,7 +82,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const freshToken = await signOptinToken(
     shopId,
     email!,
-    process.env.OPTIN_SECRET ?? "fallback-secret"
+    process.env.OPTIN_SECRET ?? ""
   );
 
   return NextResponse.json({ ok: true, freshToken });
