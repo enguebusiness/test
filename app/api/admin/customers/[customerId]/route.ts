@@ -47,7 +47,15 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
     }
 
-    // Suppression
+    // Suppression des enregistrements liés (FK sans CASCADE)
+    await Promise.all([
+      (admin as any).from("pos_transactions").delete().eq("customer_id", customerId),
+      admin.from("visits").delete().eq("customer_id", customerId).eq("shop_id", shopId),
+      admin.from("push_subscriptions").delete().eq("customer_id", customerId).eq("shop_id", shopId),
+      (admin as any).from("campaign_sends").delete().eq("customer_id", customerId),
+    ]);
+
+    // Suppression du client
     const { error: deleteError } = await admin
       .from("customers")
       .delete()
