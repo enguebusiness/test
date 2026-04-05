@@ -1,42 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+
+function parseProduct(row: any) {
+  return {
+    ...row,
+    trigger_needs:        JSON.parse(row.trigger_needs        || "null"),
+    coat_types:           JSON.parse(row.coat_types           || "null"),
+    related_product_ids:  JSON.parse(row.related_product_ids  || "null"),
+  };
+}
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+
+  const db   = getDb(shopId);
   const body = await request.json();
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (body.name                !== undefined) patch.name                 = body.name?.trim();
-  if (body.description         !== undefined) patch.description           = body.description || null;
-  if (body.price_cents         !== undefined) patch.price_cents           = body.price_cents || null;
-  if (body.trigger_needs       !== undefined) patch.trigger_needs         = body.trigger_needs ?? [];
-  if (body.active              !== undefined) patch.active                = body.active;
-  if (body.photo_url           !== undefined) patch.photo_url             = body.photo_url || null;
-  if (body.coat_types          !== undefined) patch.coat_types            = body.coat_types ?? [];
-  if (body.related_product_ids !== undefined) patch.related_product_ids   = body.related_product_ids ?? [];
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin.from("shop_products").update(patch).eq("id", id).eq("shop_id", shopId).select().single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const setClauses: string[] = ["updated_at = ?"];
+  const args: unknown[]      = [new Date().toISOString()];
+
+  if (body.name                !== undefined) { setClauses.push("name = ?");                args.push(body.name?.trim()); }
+  if (body.description         !== undefined) { setClauses.push("description = ?");         args.push(body.description || null); }
+  if (body.price_cents         !== undefined) { setClauses.push("price_cents = ?");         args.push(body.price_cents || null); }
+  if (body.trigger_needs       !== undefined) { setClauses.push("trigger_needs = ?");       args.push(JSON.stringify(body.trigger_needs ?? [])); }
+  if (body.active              !== undefined) { setClauses.push("active = ?");              args.push(body.active ? 1 : 0); }
+  if (body.photo_url           !== undefined) { setClauses.push("photo_url = ?");           args.push(body.photo_url || null); }
+  if (body.coat_types          !== undefined) { setClauses.push("coat_types = ?");          args.push(JSON.stringify(body.coat_types ?? [])); }
+  if (body.related_product_ids !== undefined) { setClauses.push("related_product_ids = ?"); args.push(JSON.stringify(body.related_product_ids ?? [])); }
+
+  args.push(id, shopId);
+  const result = db
+    .prepare(`UPDATE shop_products SET ${setClauses.join(", ")} WHERE id = ? AND shop_id = ?`)
+    .run(...args);
+
+  if (result.changes === 0) {
+    return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+  }
+
+  const row = db.prepare("SELECT * FROM shop_products WHERE id = ?").get(id) as any;
+  return NextResponse.json(parseProduct(row));
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await admin.from("shop_products").delete().eq("id", id).eq("shop_id", shopId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+
+  const db = getDb(shopId);
+  const result = db.prepare("DELETE FROM shop_products WHERE id = ? AND shop_id = ?").run(id, shopId);
+
+  if (result.changes === 0) {
+    return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+  }
   return NextResponse.json({ success: true });
 }

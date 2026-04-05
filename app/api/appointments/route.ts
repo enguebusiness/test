@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+import { randomBytes, createHash } from "crypto";
 import { sendAppointmentConfirmEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 const SERVICES: Record<string, string> = {
   toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
@@ -19,52 +25,97 @@ function fmtTime(iso: string) {
 function fmtDuration(startsAt: string, endsAt: string) {
   const min = Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000);
   const h = Math.floor(min / 60); const m = min % 60;
-  return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2,"0")}` : `${h}h`) : `${m} min`;
+  return h > 0 ? (m > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`) : `${m} min`;
+}
+
+function parseJsonField(val: unknown) {
+  if (val == null) return null;
+  if (typeof val === "string") return JSON.parse(val);
+  return val;
+}
+
+function enrichAppointment(
+  row: any,
+  customerRow: any | null,
+  petRow: any | null,
+  key: ReturnType<typeof shopKey>
+) {
+  const customer = customerRow
+    ? decryptRow(customerRow, key, ["first_name", "last_name", "email", "phone"])
+    : null;
+  const pet = petRow
+    ? decryptRow(petRow, key, ["name"])
+    : null;
+  return {
+    ...row,
+    recommended_product_ids: parseJsonField(row.recommended_product_ids),
+    customer,
+    pet,
+  };
 }
 
 /** GET /api/appointments?from=ISO&to=ISO */
 export async function GET(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const from   = request.nextUrl.searchParams.get("from");
-  const to     = request.nextUrl.searchParams.get("to");
-  const petId  = request.nextUrl.searchParams.get("petId");
-  const limit  = request.nextUrl.searchParams.get("limit");
+  const from  = request.nextUrl.searchParams.get("from");
+  const to    = request.nextUrl.searchParams.get("to");
+  const petId = request.nextUrl.searchParams.get("petId");
+  const limit = request.nextUrl.searchParams.get("limit");
 
-  const admin = getSupabaseAdminClient();
-  let query = admin
-    .from("appointments")
-    .select(`
-      *,
-      customer:customers(id, first_name, last_name, email, phone, visit_count, points_balance),
-      pet:pets(id, name, breed, coat_type, notes, photo_url)
-    `)
-    .eq("shop_id", shopId)
-    .order("starts_at");
+  let sql  = "SELECT * FROM appointments WHERE shop_id = ?";
+  const args: unknown[] = [shopId];
 
-  if (from)  query = query.gte("starts_at", from);
-  if (to)    query = query.lte("starts_at", to);
-  if (petId) query = query.eq("pet_id", petId);
-  if (limit) query = (query as any).limit(parseInt(limit, 10));
+  if (from)  { sql += " AND starts_at >= ?"; args.push(from); }
+  if (to)    { sql += " AND starts_at <= ?"; args.push(to); }
+  if (petId) { sql += " AND pet_id = ?";     args.push(petId); }
+  sql += " ORDER BY starts_at";
+  if (limit) { sql += " LIMIT ?"; args.push(parseInt(limit, 10)); }
 
-  const { data, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data ?? []);
+  const rows = db.prepare(sql).all(...args) as any[];
+
+  // Collect unique customer and pet IDs for batch lookup
+  const customerIds = [...new Set(rows.map((r) => r.customer_id).filter(Boolean))] as string[];
+  const petIds      = [...new Set(rows.map((r) => r.pet_id).filter(Boolean))]      as string[];
+
+  const customerMap: Record<string, any> = {};
+  if (customerIds.length > 0) {
+    const ph = customerIds.map(() => "?").join(",");
+    const custRows = db
+      .prepare(`SELECT id, first_name, last_name, email, phone, visit_count, points_balance FROM customers WHERE id IN (${ph}) AND shop_id = ?`)
+      .all(...customerIds, shopId) as any[];
+    for (const c of custRows) customerMap[c.id] = c;
+  }
+
+  const petMap: Record<string, any> = {};
+  if (petIds.length > 0) {
+    const ph = petIds.map(() => "?").join(",");
+    const petRows = db
+      .prepare(`SELECT id, name, breed, coat_type, notes, photo_url FROM pets WHERE id IN (${ph}) AND shop_id = ?`)
+      .all(...petIds, shopId) as any[];
+    for (const p of petRows) petMap[p.id] = p;
+  }
+
+  const data = rows.map((r) =>
+    enrichAppointment(r, r.customer_id ? customerMap[r.customer_id] ?? null : null, r.pet_id ? petMap[r.pet_id] ?? null : null, key)
+  );
+
+  return NextResponse.json(data);
 }
 
 /** POST /api/appointments */
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId, userId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   const body = await request.json();
   const { customerId, petId, service, startsAt, endsAt, notes, status = "scheduled", addedBy } = body;
@@ -76,51 +127,58 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "endsAt doit être après startsAt" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-
   // Anti-double booking: check for overlapping appointments (not cancelled/no_show)
-  const { data: conflicts } = await admin
-    .from("appointments")
-    .select("id")
-    .eq("shop_id", shopId)
-    .not("status", "in", '("cancelled","no_show")')
-    .lt("starts_at", endsAt)
-    .gt("ends_at", startsAt);
+  const conflict = db
+    .prepare(
+      "SELECT id FROM appointments WHERE shop_id = ? AND status NOT IN ('cancelled','no_show') AND starts_at < ? AND ends_at > ? LIMIT 1"
+    )
+    .get(shopId, endsAt, startsAt) as any;
 
-  if (conflicts && conflicts.length > 0) {
+  if (conflict) {
     return NextResponse.json({ error: "Ce créneau est déjà occupé." }, { status: 409 });
   }
 
-  const { data, error } = await admin
-    .from("appointments")
-    .insert({
-      shop_id:     shopId,
-      customer_id: customerId || null,
-      pet_id:      petId || null,
-      seller_id:   user.id,
-      service:     service || null,
-      starts_at:   startsAt,
-      ends_at:     endsAt,
-      notes:       notes?.trim() || null,
-      added_by:    addedBy || null,
-      status,
-    })
-    .select(`
-      *,
-      customer:customers(id, first_name, last_name, email, phone, visit_count, points_balance),
-      pet:pets(id, name, breed, coat_type, notes)
-    `)
-    .single();
+  const id  = opaqueId();
+  const now = new Date().toISOString();
+  const modToken = opaqueId();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  db.prepare(
+    `INSERT INTO appointments
+       (id, shop_id, customer_id, pet_id, seller_id, service, starts_at, ends_at, notes, added_by, status, modification_token, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    id, shopId,
+    customerId || null,
+    petId || null,
+    userId,
+    service || null,
+    startsAt, endsAt,
+    notes?.trim() || null,
+    addedBy || null,
+    status,
+    modToken,
+    now, now
+  );
+
+  const row = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id) as any;
+
+  // Fetch customer and pet for the response
+  const customerRow = row.customer_id
+    ? db.prepare("SELECT id, first_name, last_name, email, phone, visit_count, points_balance FROM customers WHERE id = ? AND shop_id = ? LIMIT 1").get(row.customer_id, shopId) as any
+    : null;
+  const petRow = row.pet_id
+    ? db.prepare("SELECT id, name, breed, coat_type, notes FROM pets WHERE id = ? AND shop_id = ? LIMIT 1").get(row.pet_id, shopId) as any
+    : null;
+
+  const data = enrichAppointment(row, customerRow, petRow, key);
 
   // Send confirmation email (non-blocking)
-  const customerEmail = (data as any)?.customer?.email;
-  console.log("[appointments POST] confirm email check — customerId:", (data as any)?.customer_id, "email:", customerEmail ?? "(none)");
+  const customerEmail = data.customer?.email;
+  console.log("[appointments POST] confirm email check — customerId:", data.customer_id, "email:", customerEmail ?? "(none)");
   if (customerEmail) {
-    const { data: shop, error: shopErr } = await admin.from("shops").select("name, address, slug, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url").eq("id", shopId).single();
-    console.log("[appointments POST] shop for email:", JSON.stringify(shop), shopErr?.message);
-    const isGrooming = (shop as any)?.shop_type === "grooming";
+    const shopRow = db.prepare("SELECT name, address, slug, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+    console.log("[appointments POST] shop for email:", JSON.stringify(shopRow));
+    const isGrooming = shopRow?.shop_type === "grooming";
     let unsubscribeUrl: string | null = null;
     if (isGrooming) {
       const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
@@ -129,19 +187,19 @@ export async function POST(request: NextRequest) {
     }
     sendAppointmentConfirmEmail({
       to:                customerEmail,
-      firstName:         (data as any)?.customer?.first_name ?? "",
-      shopName:          (shop as any)?.name ?? "",
-      petName:           (data as any)?.pet?.name ?? null,
+      firstName:         data.customer?.first_name ?? "",
+      shopName:          shopRow?.name ?? "",
+      petName:           data.pet ? decryptRow(petRow, key, ["name"]).name : null,
       service:           service ?? null,
       dateLabel:         `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
       durationLabel:     fmtDuration(startsAt, endsAt),
-      shopAddress:       (shop as any)?.address ?? null,
-      modificationToken: String((data as any)?.modification_token ?? ""),
-      shopSlug:          (shop as any)?.slug ?? "",
+      shopAddress:       shopRow?.address ?? null,
+      modificationToken: String(data.modification_token ?? ""),
+      shopSlug:          shopRow?.slug ?? "",
       unsubscribeUrl,
-      headerBgColor:     (shop as any)?.email_header_bg_color   ?? null,
-      headerLogoUrl:     (shop as any)?.email_header_logo_url   ?? null,
-      headerBannerUrl:   (shop as any)?.email_header_banner_url ?? null,
+      headerBgColor:     shopRow?.email_header_bg_color   ?? null,
+      headerLogoUrl:     shopRow?.email_header_logo_url   ?? null,
+      headerBannerUrl:   shopRow?.email_header_banner_url ?? null,
     })
       .then(r => {
         if ((r as any)?.error) console.error("[appointments POST] confirm email resend error:", JSON.stringify((r as any).error));

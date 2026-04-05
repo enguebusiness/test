@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
 
 interface SendSmsParams {
   shopId: string;
@@ -36,14 +36,14 @@ export async function sendSms(params: SendSmsParams): Promise<void> {
   const status = res.ok ? "sent" : "failed";
 
   // Log dans sms_logs (non-bloquant en cas d'échec du log)
-  const admin = getSupabaseAdminClient();
-  await (admin as any).from("sms_logs").insert({
-    shop_id:      params.shopId,
-    customer_id:  params.customerId ?? null,
-    message_type: params.messageType,
-    to_phone:     params.to,
-    status,
-  }).then(() => {}).catch(console.error);
+  try {
+    const db = getDb(params.shopId);
+    db.prepare(
+      "INSERT INTO sms_logs (shop_id, customer_id, message_type, to_phone, status) VALUES (?, ?, ?, ?, ?)"
+    ).run(params.shopId, params.customerId ?? null, params.messageType, params.to, status);
+  } catch (e) {
+    console.error(e);
+  }
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");

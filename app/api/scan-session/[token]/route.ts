@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { getShop } from "@/lib/db/superadmin";
 
 interface Params {
   params: Promise<{ token: string }>;
@@ -14,27 +15,39 @@ interface Params {
 export async function GET(_request: NextRequest, { params }: Params) {
   const { token } = await params;
 
-  const admin = getSupabaseAdminClient();
-  const { data: session, error } = await admin
-    .from("scan_sessions")
-    .select("customer_id, expires_at, claimed_at, shop_id, shops(name)")
-    .eq("session_token", token)
-    .single();
+  // Search across all shop DBs for this session token
+  for (const shopId of allShopIds()) {
+    try {
+      const db = getDb(shopId);
+      const session = db.prepare(`
+        SELECT customer_id, expires_at, claimed_at, shop_id
+        FROM scan_sessions
+        WHERE session_token = ?
+      `).get(token) as {
+        customer_id: string | null;
+        expires_at: string;
+        claimed_at: string | null;
+        shop_id: string;
+      } | undefined;
 
-  if (error || !session) {
-    return NextResponse.json({ error: "Session introuvable" }, { status: 404 });
+      if (!session) continue;
+
+      const now = new Date();
+
+      if (!session.claimed_at && new Date(session.expires_at) < now) {
+        return NextResponse.json({ status: "expired" });
+      }
+
+      if (session.claimed_at) {
+        return NextResponse.json({ status: "claimed", customerId: session.customer_id });
+      }
+
+      const shopRow = getShop(shopId);
+      return NextResponse.json({ status: "pending", shopName: shopRow?.name ?? null });
+    } catch {
+      // Continue to next shop if error
+    }
   }
 
-  const s = session as any;
-  const now = new Date();
-
-  if (!s.claimed_at && new Date(s.expires_at) < now) {
-    return NextResponse.json({ status: "expired" });
-  }
-
-  if (s.claimed_at) {
-    return NextResponse.json({ status: "claimed", customerId: s.customer_id });
-  }
-
-  return NextResponse.json({ status: "pending", shopName: s.shops?.name ?? null });
+  return NextResponse.json({ error: "Session introuvable" }, { status: 404 });
 }

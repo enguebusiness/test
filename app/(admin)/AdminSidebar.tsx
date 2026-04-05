@@ -18,7 +18,6 @@ import {
   BarChart3,
   Send,
 } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 interface AdminSidebarProps {
@@ -66,8 +65,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
   };
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" });
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/login");
   };

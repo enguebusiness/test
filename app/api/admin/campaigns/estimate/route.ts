@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import type { CustomSegmentDef, CustomCondition } from "@/app/(admin)/segments/segment-definitions";
+import type Database from "better-sqlite3";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -17,111 +19,85 @@ function dates() {
   };
 }
 
-async function resolveCustomSegmentIds(
-  admin: ReturnType<typeof getSupabaseAdminClient>,
-  shopId: string,
-  customSegId: string,
-): Promise<Set<string>> {
-  const { data: shopData } = await (admin as any).from("shops").select("custom_segments").eq("id", shopId).single();
-  const segs = (shopData?.custom_segments ?? []) as import("@/app/(admin)/segments/segment-definitions").CustomSegmentDef[];
+function daysAgo(n: number) {
+  return new Date(Date.now() - n * 86_400_000).toISOString();
+}
+
+function resolveCustomSegmentIds(db: Database.Database, shopId: string, customSegId: string): Set<string> {
+  const shopRow = db.prepare("SELECT custom_segments FROM shops WHERE id = ?").get(shopId) as { custom_segments: string | null } | undefined;
+  const segs = JSON.parse(shopRow?.custom_segments || "[]") as CustomSegmentDef[];
   const seg = segs.find(s => s.id === customSegId);
   if (!seg || seg.conditions.length === 0) return new Set();
 
-  function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000).toISOString(); }
-  function applyCondition(q: any, cond: import("@/app/(admin)/segments/segment-definitions").CustomCondition) {
+  function buildConditionWhere(cond: CustomCondition): { sql: string; value: unknown } {
     switch (cond.op) {
-      case "visit_count_gte":     return q.gte("visit_count", cond.value);
-      case "last_visit_lte_days": return q.gte("last_visit_at", daysAgo(cond.value));
-      case "last_visit_gte_days": return q.lt("last_visit_at", daysAgo(cond.value));
-      case "created_lte_days":    return q.gte("created_at", daysAgo(cond.value));
-      case "points_gte":          return q.gte("points_balance", cond.value);
-      case "points_lte":          return q.lte("points_balance", cond.value);
-      default: return q;
+      case "visit_count_gte":     return { sql: "visit_count >= ?",                     value: cond.value };
+      case "last_visit_lte_days": return { sql: "last_visit_at >= ?",                   value: daysAgo(cond.value) };
+      case "last_visit_gte_days": return { sql: "last_visit_at < ?",                    value: daysAgo(cond.value) };
+      case "created_lte_days":    return { sql: "created_at >= ?",                      value: daysAgo(cond.value) };
+      case "points_gte":          return { sql: "points_balance >= ?",                  value: cond.value };
+      case "points_lte":          return { sql: "points_balance <= ?",                  value: cond.value };
+      default:                    return { sql: "1=1",                                  value: null };
     }
   }
-  const baseQ = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
+
+  const baseWhere = "shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL";
 
   if (seg.operator === "and") {
-    let q = baseQ();
-    for (const cond of seg.conditions) q = applyCondition(q, cond);
-    const { data } = await q.limit(5000);
-    return new Set((data ?? []).map((r: { id: string }) => r.id));
+    const parts = seg.conditions.map(buildConditionWhere);
+    const extraWhere = parts.map(p => p.sql).join(" AND ");
+    const rows = db
+      .prepare(`SELECT id FROM customers WHERE ${baseWhere} AND ${extraWhere} LIMIT 5000`)
+      .all(shopId, ...parts.map(p => p.value).filter(v => v !== null)) as { id: string }[];
+    return new Set(rows.map(r => r.id));
   }
-  // OR
-  const sets = await Promise.all(seg.conditions.map(cond => {
-    let q = baseQ();
-    q = applyCondition(q, cond);
-    return q.limit(5000).then((r: { data: { id: string }[] }) => new Set((r.data ?? []).map(x => x.id)));
-  }));
+
+  // OR: union of each condition
   const result = new Set<string>();
-  for (const s of sets) s.forEach((id: string) => result.add(id));
+  for (const cond of seg.conditions) {
+    const { sql, value } = buildConditionWhere(cond);
+    const args: unknown[] = [shopId];
+    if (value !== null) args.push(value);
+    const rows = db
+      .prepare(`SELECT id FROM customers WHERE ${baseWhere} AND ${sql} LIMIT 5000`)
+      .all(...args) as { id: string }[];
+    for (const r of rows) result.add(r.id);
+  }
   return result;
 }
 
-async function getIdsForSegment(
-  admin: ReturnType<typeof getSupabaseAdminClient>,
-  shopId: string,
-  segmentId: string
-): Promise<Set<string>> {
-  // custom segment ?
+function getIdsForSegment(db: Database.Database, shopId: string, segmentId: string): Set<string> {
   if (segmentId.startsWith("custom_segment:")) {
-    return resolveCustomSegmentIds(admin, shopId, segmentId.slice("custom_segment:".length));
+    return resolveCustomSegmentIds(db, shopId, segmentId.slice("custom_segment:".length));
   }
 
   const d = dates();
+  const base = "shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL";
 
-  const base = () => (admin as any)
-    .from("customers")
-    .select("id")
-    .eq("shop_id", shopId)
-    .eq("opted_in", true)
-    .is("unsubscribed_at", null);
-
-  let res: { data: { id: string }[] | null };
+  type Row = { id: string };
 
   switch (segmentId) {
     case "champions":
-      res = await base().gte("last_visit_at", d.d30).gte("visit_count", 5);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at >= ? AND visit_count >= 5`).all(shopId, d.d30) as Row[]).map(r => r.id));
     case "actifs":
-      res = await base().gte("last_visit_at", d.d60).gte("visit_count", 3);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at >= ? AND visit_count >= 3`).all(shopId, d.d60) as Row[]).map(r => r.id));
     case "nouveaux":
-      res = await base().gte("created_at", d.d30);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND created_at >= ?`).all(shopId, d.d30) as Row[]).map(r => r.id));
     case "a_risque":
-      res = await base().gte("visit_count", 3).lt("last_visit_at", d.d60).gte("last_visit_at", d.d90);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND visit_count >= 3 AND last_visit_at < ? AND last_visit_at >= ?`).all(shopId, d.d60, d.d90) as Row[]).map(r => r.id));
     case "fantomes":
-      res = await base().eq("visit_count", 1).lt("last_visit_at", d.d180);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND visit_count = 1 AND last_visit_at < ?`).all(shopId, d.d180) as Row[]).map(r => r.id));
     case "a_relancer":
-      res = await base().lt("last_visit_at", d.d45).gte("last_visit_at", d.d120);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at < ? AND last_visit_at >= ?`).all(shopId, d.d45, d.d120) as Row[]).map(r => r.id));
     case "perdus":
     case "perdu":
-      res = await base().lt("last_visit_at", d.d120);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at < ?`).all(shopId, d.d120) as Row[]).map(r => r.id));
     case "proches_graal": {
-      const { data: rewards } = await (admin as any)
-        .from("loyalty_rewards")
-        .select("points_cost")
-        .eq("shop_id", shopId)
-        .eq("active", true)
-        .order("points_cost", { ascending: true })
-        .limit(1);
-      const minCost: number = (rewards?.[0] as any)?.points_cost ?? 0;
+      const reward = db.prepare("SELECT points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC LIMIT 1").get(shopId) as { points_cost: number } | undefined;
+      const minCost = reward?.points_cost ?? 0;
       if (!minCost) return new Set();
       const threshold = Math.floor(minCost * 0.8);
-      res = await (admin as any)
-        .from("customers")
-        .select("id")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .gte("points_balance", threshold)
-        .lt("points_balance", minCost);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND points_balance >= ? AND points_balance < ?`).all(shopId, threshold, minCost) as Row[]).map(r => r.id));
     }
     case "anniversaire_imminent": {
       const now = Date.now();
@@ -130,44 +106,23 @@ async function getIdsForSegment(
         const day = new Date(now + i * 86_400_000);
         days.push(`${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`);
       }
-      res = await (admin as any)
-        .from("customers")
-        .select("id")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .in("birth_month_day", days);
-      break;
+      const placeholders = days.map(() => "?").join(", ");
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND birth_month_day IN (${placeholders})`).all(shopId, ...days) as Row[]).map(r => r.id));
     }
     case "sans_wallet":
-      res = await (admin as any)
-        .from("customers")
-        .select("id")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .is("apple_push_token", null)
-        .is("google_wallet_object_id", null);
-      break;
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND apple_push_token IS NULL AND google_wallet_object_id IS NULL`).all(shopId) as Row[]).map(r => r.id));
     default:
       // "tous" or unknown → all opted-in
-      res = await base();
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base}`).all(shopId) as Row[]).map(r => r.id));
   }
-
-  return new Set((res.data ?? []).map(r => r.id));
 }
 
-async function getIdsForTag(
-  admin: ReturnType<typeof getSupabaseAdminClient>,
-  shopId: string,
-  tag: string
-): Promise<Set<string>> {
-  const { data } = await (admin as any)
-    .from("visits")
-    .select("customer_id")
-    .eq("shop_id", shopId)
-    .contains("tags", [tag]);
-  return new Set((data ?? []).map((r: { customer_id: string }) => r.customer_id));
+function getIdsForTag(db: Database.Database, shopId: string, tag: string): Set<string> {
+  // tags is stored as a JSON array — use LIKE for a simple membership check
+  const rows = db
+    .prepare(`SELECT DISTINCT customer_id FROM visits WHERE shop_id = ? AND tags LIKE ?`)
+    .all(shopId, `%${JSON.stringify(tag).replace(/"/g, '"')}%`) as { customer_id: string }[];
+  return new Set(rows.map(r => r.customer_id));
 }
 
 function intersect(sets: Set<string>[]): Set<string> {
@@ -191,13 +146,14 @@ export async function GET(request: NextRequest) {
   const { error: authError, ctx } = await requireAdmin();
   if (authError) return authError;
   const { shopId } = ctx!;
-  const admin = getSupabaseAdminClient();
+
+  const db = getDb(shopId);
   const { searchParams } = request.nextUrl;
   const segment  = searchParams.get("segment");
   const category = searchParams.get("category");
 
   if (segment) {
-    const ids = await getIdsForSegment(admin, shopId, segment);
+    const ids = getIdsForSegment(db, shopId, segment);
     return NextResponse.json({ count: ids.size, segment });
   }
 
@@ -205,37 +161,28 @@ export async function GET(request: NextRequest) {
   const d = dates();
 
   if (!category) {
-    const { count } = await (admin as any)
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .gte("last_visit_at", d.d120);
-    return NextResponse.json({ count: count ?? 0, category: null, label: "Tous les clients actifs" });
+    const row = db
+      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND last_visit_at >= ?")
+      .get(shopId, d.d120) as { cnt: number };
+    return NextResponse.json({ count: row.cnt ?? 0, category: null, label: "Tous les clients actifs" });
   }
 
-  const { data: matchingVisits } = await (admin as any)
-    .from("visits")
-    .select("customer_id")
-    .eq("shop_id", shopId)
-    .contains("tags", [category]);
+  // Customers who have a visit tagged with this category
+  const visitRows = db
+    .prepare("SELECT DISTINCT customer_id FROM visits WHERE shop_id = ? AND tags LIKE ?")
+    .all(shopId, `%${JSON.stringify(category)}%`) as { customer_id: string }[];
 
-  const customerIds = [...new Set((matchingVisits ?? []).map((v: { customer_id: string }) => v.customer_id))];
+  const customerIds = [...new Set(visitRows.map(v => v.customer_id))];
   if (!customerIds.length) {
     return NextResponse.json({ count: 0, category, label: `Clients "${category}"` });
   }
 
-  const { count } = await (admin as any)
-    .from("customers")
-    .select("id", { count: "exact", head: true })
-    .eq("shop_id", shopId)
-    .eq("opted_in", true)
-    .is("unsubscribed_at", null)
-    .gte("last_visit_at", d.d120)
-    .in("id", customerIds);
+  const placeholders = customerIds.map(() => "?").join(", ");
+  const countRow = db
+    .prepare(`SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND last_visit_at >= ? AND id IN (${placeholders})`)
+    .get(shopId, d.d120, ...customerIds) as { cnt: number };
 
-  return NextResponse.json({ count: count ?? 0, category, label: `Clients "${category}" actifs` });
+  return NextResponse.json({ count: countRow.cnt ?? 0, category, label: `Clients "${category}" actifs` });
 }
 
 // ─── POST — compound multi-condition query ────────────────────────────────────
@@ -251,7 +198,8 @@ export async function POST(request: NextRequest) {
   const { error: authError, ctx } = await requireAdmin();
   if (authError) return authError;
   const { shopId } = ctx!;
-  const admin = getSupabaseAdminClient();
+
+  const db = getDb(shopId);
 
   const body = await request.json() as {
     conditions?: { type: "rfm" | "tag"; value: string }[];
@@ -262,23 +210,16 @@ export async function POST(request: NextRequest) {
   const operator = body.operator === "or" ? "or" : "and";
 
   if (!conditions.length) {
-    // No conditions → all opted-in
-    const { count } = await (admin as any)
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null);
-    return NextResponse.json({ count: count ?? 0 });
+    const row = db
+      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL")
+      .get(shopId) as { cnt: number };
+    return NextResponse.json({ count: row.cnt ?? 0 });
   }
 
-  // Evaluate each condition in parallel
-  const sets = await Promise.all(
-    conditions.map(c =>
-      c.type === "tag"
-        ? getIdsForTag(admin, shopId, c.value)
-        : getIdsForSegment(admin, shopId, c.value)
-    )
+  const sets = conditions.map(c =>
+    c.type === "tag"
+      ? getIdsForTag(db, shopId, c.value)
+      : getIdsForSegment(db, shopId, c.value)
   );
 
   const result = operator === "or" ? union(sets) : intersect(sets);

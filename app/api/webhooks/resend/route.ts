@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual as cryptoSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
 
 function timingSafeEqual(a: string, b: string): boolean {
   try {
@@ -15,8 +15,7 @@ function timingSafeEqual(a: string, b: string): boolean {
  * POST /api/webhooks/resend
  *
  * Reçoit les événements Resend (email.opened, email.clicked).
- * Authentification via ?secret=RESEND_WEBHOOK_SECRET dans l'URL
- * (à configurer dans le dashboard Resend comme endpoint URL).
+ * Authentification via ?secret=RESEND_WEBHOOK_SECRET dans l'URL.
  *
  * Met à jour les stats de campagne en temps réel.
  */
@@ -39,42 +38,49 @@ export async function POST(req: NextRequest) {
   }
 
   const { type, data } = body;
-  if (!data?.email_id) return NextResponse.json({ ok: true }); // ignore unknown events
+  if (!data?.email_id) return NextResponse.json({ ok: true });
 
   if (type !== "email.opened" && type !== "email.clicked") {
-    return NextResponse.json({ ok: true }); // only track opens and clicks
+    return NextResponse.json({ ok: true });
   }
 
-  const admin = getSupabaseAdminClient();
+  // Chercher le campaign_send dans toutes les DBs shops
+  let shopId: string | null = null;
+  let sendRow: any = null;
 
-  // Find which campaign this email belongs to
-  const { data: send } = await (admin as any)
-    .from("campaign_sends")
-    .select("campaign_id, shop_id")
-    .eq("resend_id", data.email_id)
-    .single();
+  for (const sid of allShopIds()) {
+    const db = getDb(sid);
+    const row = db.prepare(
+      "SELECT campaign_id, shop_id FROM campaign_sends WHERE resend_id = ? LIMIT 1"
+    ).get(data.email_id) as any;
+    if (row) { shopId = sid; sendRow = row; break; }
+  }
 
-  if (!send) return NextResponse.json({ ok: true }); // unknown email, ignore
+  if (!sendRow || !shopId) return NextResponse.json({ ok: true });
 
-  // Fetch current stats
-  const { data: campaign } = await (admin as any)
-    .from("campaigns")
-    .select("stats")
-    .eq("id", send.campaign_id)
-    .eq("shop_id", send.shop_id)
-    .single();
+  const db = getDb(shopId);
+
+  // Récupérer les stats actuelles (stockées dans segment_rules.stats)
+  const campaign = db.prepare(
+    "SELECT segment_rules FROM campaigns WHERE id = ? AND shop_id = ? LIMIT 1"
+  ).get(sendRow.campaign_id, shopId) as any;
 
   if (!campaign) return NextResponse.json({ ok: true });
 
-  const stats = (campaign.stats ?? {}) as Record<string, number>;
-  const field = type === "email.opened" ? "opened" : "clicked";
-  const updated = { ...stats, [field]: (stats[field] ?? 0) + 1 };
+  let segRules: Record<string, any> = {};
+  try { segRules = JSON.parse(campaign.segment_rules || "{}"); } catch { /* empty */ }
 
-  await (admin as any)
-    .from("campaigns")
-    .update({ stats: updated })
-    .eq("id", send.campaign_id)
-    .eq("shop_id", send.shop_id);
+  const stats = (segRules.stats ?? {}) as Record<string, number>;
+  const field = type === "email.opened" ? "opened" : "clicked";
+  const updatedStats = { ...stats, [field]: (stats[field] ?? 0) + 1 };
+
+  db.prepare(
+    "UPDATE campaigns SET segment_rules = ? WHERE id = ? AND shop_id = ?"
+  ).run(
+    JSON.stringify({ ...segRules, stats: updatedStats }),
+    sendRow.campaign_id,
+    shopId,
+  );
 
   return NextResponse.json({ ok: true });
 }

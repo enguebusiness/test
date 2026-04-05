@@ -1,42 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 /**
  * GET /api/admin/visits-chart?period=7|30|90
  * Retourne visites + inscriptions par jour pour la période demandée.
  */
 export async function GET(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const period = Math.min(90, Math.max(7, parseInt(request.nextUrl.searchParams.get("period") ?? "30", 10)));
-  const admin = getSupabaseAdminClient();
   const since = new Date(Date.now() - period * 86_400_000).toISOString();
 
-  const [visitsRes, signupsRes] = await Promise.all([
-    (admin as any).from("visits").select("created_at").eq("shop_id", shopId).gte("created_at", since).limit(5000),
-    (admin as any).from("customers").select("created_at").eq("shop_id", shopId).gte("created_at", since).limit(5000),
-  ]);
+  const db = getDb(shopId);
 
-  // Group by date (YYYY-MM-DD)
-  function groupByDay(rows: { created_at: string }[]) {
-    const map: Record<string, number> = {};
-    for (const r of rows ?? []) {
-      const d = r.created_at.slice(0, 10);
-      map[d] = (map[d] ?? 0) + 1;
-    }
-    return map;
-  }
+  const visitRows = db
+    .prepare(
+      `SELECT strftime('%Y-%m-%d', created_at) as date, COUNT(*) as count
+       FROM visits WHERE shop_id = ? AND created_at >= ?
+       GROUP BY date ORDER BY date`
+    )
+    .all(shopId, since) as { date: string; count: number }[];
 
-  const visitsByDay = groupByDay(visitsRes.data ?? []);
-  const signupsByDay = groupByDay(signupsRes.data ?? []);
+  const signupRows = db
+    .prepare(
+      `SELECT strftime('%Y-%m-%d', created_at) as date, COUNT(*) as count
+       FROM customers WHERE shop_id = ? AND created_at >= ?
+       GROUP BY date ORDER BY date`
+    )
+    .all(shopId, since) as { date: string; count: number }[];
+
+  const visitsByDay: Record<string, number> = {};
+  for (const r of visitRows) visitsByDay[r.date] = r.count;
+
+  const signupsByDay: Record<string, number> = {};
+  for (const r of signupRows) signupsByDay[r.date] = r.count;
 
   // Build ordered date array
   const dates: string[] = [];
@@ -44,8 +44,8 @@ export async function GET(request: NextRequest) {
     dates.push(new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10));
   }
 
-  const visits = dates.map(d => ({ date: d, count: visitsByDay[d] ?? 0 }));
-  const signups = dates.map(d => ({ date: d, count: signupsByDay[d] ?? 0 }));
+  const visits = dates.map((d) => ({ date: d, count: visitsByDay[d] ?? 0 }));
+  const signups = dates.map((d) => ({ date: d, count: signupsByDay[d] ?? 0 }));
 
   return NextResponse.json({
     visits,

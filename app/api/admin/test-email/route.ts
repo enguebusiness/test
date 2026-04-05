@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { render } from "@react-email/render";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 
 import { AppointmentConfirmEmail } from "@/emails/AppointmentConfirmEmail";
 import { AppointmentRescheduledEmail } from "@/emails/AppointmentRescheduledEmail";
@@ -45,30 +46,30 @@ const TZ = "Europe/Paris";
  * Si customerId est fourni, utilise les vraies données du client.
  */
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId, userId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-
-  const { template, customerId, sendTo } = (await request.json()) as { template: string; customerId?: string; sendTo?: string };
+  const { template, customerId, sendTo } = (await request.json()) as {
+    template: string;
+    customerId?: string;
+    sendTo?: string;
+  };
   if (!TEMPLATES.includes(template as TemplateName)) {
     return NextResponse.json({ error: `Template inconnu : ${template}` }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
   // ── Shop branding ──────────────────────────────────────────────────────
-  const { data: shop, error: shopError } = await admin
-    .from("shops")
-    .select("name, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, referral_enabled, referral_referrer_reward")
-    .eq("id", shopId)
-    .single();
+  const shopRaw = db
+    .prepare(
+      "SELECT name, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, referral_enabled, referral_referrer_reward FROM shops WHERE id = ?"
+    )
+    .get(shopId) as any;
 
-  const s = shop as any;
+  const s = shopRaw;
   const shopName = s?.name ?? "Ma Boutique";
   const branding = {
     headerBgColor: s?.email_header_bg_color ?? null,
@@ -94,28 +95,26 @@ export async function POST(request: NextRequest) {
 
   if (customerId) {
     // Charger le client
-    const { data: customer } = await admin
-      .from("customers")
-      .select("first_name, last_name, points_balance")
-      .eq("id", customerId)
-      .eq("shop_id", shopId)
-      .single();
+    const customerRaw = db
+      .prepare(
+        "SELECT first_name, last_name, points_balance FROM customers WHERE id = ? AND shop_id = ?"
+      )
+      .get(customerId, shopId) as any;
 
-    if (customer) {
-      firstName = (customer as any).first_name ?? "Client";
-      lastName = (customer as any).last_name ?? null;
-      pointsBalance = (customer as any).points_balance ?? null;
+    if (customerRaw) {
+      const customer = decryptRow(customerRaw, key, ["first_name", "last_name"]);
+      firstName = customer.first_name ?? "Client";
+      lastName = customer.last_name ?? null;
+      pointsBalance = customer.points_balance ?? null;
     }
 
     // Charger le premier animal du client
-    const { data: pets } = await admin
-      .from("pets")
-      .select("name, breed, birth_date")
-      .eq("customer_id", customerId)
-      .limit(1);
+    const pets = db
+      .prepare("SELECT name, breed, birth_date FROM pets WHERE customer_id = ? LIMIT 1")
+      .all(customerId) as any[];
 
-    if (pets?.length) {
-      const pet = pets[0] as any;
+    if (pets.length) {
+      const pet = pets[0];
       petName = pet.name ?? "Animal";
       petBreed = pet.breed ?? null;
       if (pet.birth_date) {
@@ -124,36 +123,38 @@ export async function POST(request: NextRequest) {
     }
 
     // Charger le dernier RDV terminé
-    const { data: appts } = await (admin as any)
-      .from("appointments")
-      .select("starts_at, service, session_photo_url, session_photo_before_url, recommended_product_ids, sold_product_ids, price_cents")
-      .eq("shop_id", shopId)
-      .eq("customer_id", customerId)
-      .eq("status", "completed")
-      .order("completed_at", { ascending: false })
-      .limit(1);
+    const appts = db
+      .prepare(
+        `SELECT starts_at, service, session_photo_url, session_photo_before_url,
+                recommended_product_ids, sold_product_ids, price_cents
+         FROM appointments
+         WHERE shop_id = ? AND customer_id = ? AND status = 'completed'
+         ORDER BY completed_at DESC LIMIT 1`
+      )
+      .all(shopId, customerId) as any[];
 
-    if (appts?.length) {
-      const appt = appts[0] as any;
+    if (appts.length) {
+      const appt = appts[0];
       lastApptDate = new Date(appt.starts_at);
       lastApptService = appt.service;
       lastApptPhoto = appt.session_photo_url ?? null;
       lastApptPhotoBefore = appt.session_photo_before_url ?? null;
 
-      const soldIds: string[] = appt.sold_product_ids ?? [];
-      const recIds: string[] = appt.recommended_product_ids ?? [];
+      const soldIds: string[] = appt.sold_product_ids ? JSON.parse(appt.sold_product_ids) : [];
+      const recIds: string[] = appt.recommended_product_ids ? JSON.parse(appt.recommended_product_ids) : [];
       const soldSet = new Set(soldIds);
       const proposedOnlyIds = recIds.filter((id: string) => !soldSet.has(id));
       const allIds = [...new Set([...recIds, ...soldIds])];
 
       if (allIds.length > 0) {
-        const { data: prods } = await admin
-          .from("shop_products")
-          .select("id, name, photo_url, description")
-          .eq("shop_id", shopId)
-          .in("id", allIds);
+        const placeholders = allIds.map(() => "?").join(",");
+        const prods = db
+          .prepare(
+            `SELECT id, name, photo_url, description FROM shop_products WHERE shop_id = ? AND id IN (${placeholders})`
+          )
+          .all(shopId, ...allIds) as any[];
 
-        const prodMap = new Map((prods ?? []).map((p: any) => [p.id, p]));
+        const prodMap = new Map(prods.map((p: any) => [p.id, p]));
 
         soldProducts = soldIds
           .map((id: string) => prodMap.get(id))
@@ -184,23 +185,25 @@ export async function POST(request: NextRequest) {
     ? lastApptDate.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ })
     : "14h00";
 
-  const shopAddress = ""; // shops.address n'existe pas
+  const shopAddress = "";
   const unsubscribeUrl = "#unsubscribe-preview";
   const service = lastApptService ?? "toilettage_complet";
 
   // ── Loyalty rewards ────────────────────────────────────────────────────
-  let loyaltyRewards: Array<{ name: string; pointsCost: number }> = [];
-  const { data: rewardsData } = await (admin as any)
-    .from("loyalty_rewards")
-    .select("name, points_cost")
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .order("points_cost", { ascending: true });
+  const rewardsData = db
+    .prepare(
+      "SELECT name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
+    )
+    .all(shopId) as any[];
 
-  loyaltyRewards = (rewardsData ?? []).map((r: any) => ({ name: r.name, pointsCost: r.points_cost }));
+  const loyaltyRewards = rewardsData.map((r: any) => ({ name: r.name, pointsCost: r.points_cost }));
+  const pointsEarned = 45;
 
-  // Points earned = prix dernière séance / 100 (ou 45 par défaut)
-  const pointsEarned = customerId && (pointsBalance != null) ? 45 : 45;
+  // ── Récupérer l'email de l'admin pour l'envoi de test ─────────────────
+  const userRow = db
+    .prepare("SELECT email FROM users WHERE id = ?")
+    .get(userId) as any;
+  const adminEmail = userRow ? decryptRow(userRow, key, ["email"]).email : null;
 
   // ── Render le template ─────────────────────────────────────────────────
   let subject: string;
@@ -286,10 +289,16 @@ export async function POST(request: NextRequest) {
         notes: petBreed ? `Race : ${petBreed}` : null,
       }));
       break;
+
+    default:
+      return NextResponse.json({ error: "Template inconnu" }, { status: 400 });
   }
 
   try {
-    const recipient = sendTo?.trim() || user.email!;
+    const recipient = sendTo?.trim() || adminEmail || "";
+    if (!recipient) {
+      return NextResponse.json({ error: "Email destinataire introuvable" }, { status: 400 });
+    }
 
     await getResend().emails.send({
       from: buildFrom(shopName),
@@ -298,7 +307,12 @@ export async function POST(request: NextRequest) {
       html,
     });
 
-    return NextResponse.json({ sent: true, to: recipient, template, debug: { shopId, shopName, branding, shopError: shopError?.message ?? null } });
+    return NextResponse.json({
+      sent: true,
+      to: recipient,
+      template,
+      debug: { shopId, shopName, branding },
+    });
   } catch (e) {
     console.error("[test-email]", e);
     return NextResponse.json({ error: String(e) }, { status: 500 });

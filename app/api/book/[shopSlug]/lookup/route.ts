@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getShopBySlug } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -17,7 +19,6 @@ function maskPhone(phone: string): string {
 /**
  * GET /api/book/[shopSlug]/lookup?email=... ou ?phone=...
  * Recherche publique d'un client existant pour préremplir le formulaire.
- * Retourne les données réelles (pour le préremplissage) + versions masquées (pour l'affichage).
  */
 export async function GET(
   request: NextRequest,
@@ -32,17 +33,14 @@ export async function GET(
     return NextResponse.json({ found: false });
   }
 
-  const admin = getSupabaseAdminClient();
+  const shop = getShopBySlug(shopSlug);
+  if (!shop || !shop.active) return NextResponse.json({ found: false });
 
-  const { data: shop } = await admin
-    .from("shops")
-    .select("id")
-    .eq("slug", shopSlug)
-    .eq("active", true)
-    .single();
+  const db  = getDb(shop.id);
+  const key = shopKey(shop.id);
 
-  if (!shop) return NextResponse.json({ found: false });
-
+  // All customers are PII-encrypted — we must scan and decrypt to match
+  // For performance, we fetch all and compare in JS (acceptable for small shops)
   let customer: {
     id: string;
     first_name: string | null;
@@ -51,55 +49,61 @@ export async function GET(
     phone: string | null;
   } | null = null;
 
+  const allCustomers = db.prepare(
+    "SELECT id, first_name, last_name, email, phone FROM customers WHERE shop_id = ?"
+  ).all(shop.id) as any[];
+
   if (emailRaw) {
-    const { data } = await admin
-      .from("customers")
-      .select("id, first_name, last_name, email, phone")
-      .eq("shop_id", (shop as any).id)
-      .ilike("email", emailRaw)
-      .limit(1)
-      .maybeSingle();
-    customer = data as any;
+    for (const row of allCustomers) {
+      const dec = decrypt(row.email, key);
+      if (dec && dec.toLowerCase() === emailRaw) {
+        customer = {
+          id:         row.id,
+          first_name: decrypt(row.first_name, key),
+          last_name:  decrypt(row.last_name, key),
+          email:      dec,
+          phone:      decrypt(row.phone, key),
+        };
+        break;
+      }
+    }
   } else {
-    // Normalise : retire tout ce qui n'est pas chiffre, garde les 9 derniers
     const digits = phoneRaw.replace(/\D/g, "");
     if (digits.length < 6) return NextResponse.json({ found: false });
     const suffix = digits.slice(-9);
-    const { data } = await admin
-      .from("customers")
-      .select("id, first_name, last_name, email, phone")
-      .eq("shop_id", (shop as any).id)
-      .ilike("phone", `%${suffix}`)
-      .limit(1)
-      .maybeSingle();
-    customer = data as any;
+    for (const row of allCustomers) {
+      const decPhone = decrypt(row.phone, key);
+      if (decPhone && decPhone.replace(/\D/g, "").endsWith(suffix)) {
+        customer = {
+          id:         row.id,
+          first_name: decrypt(row.first_name, key),
+          last_name:  decrypt(row.last_name, key),
+          email:      decrypt(row.email, key) ?? "",
+          phone:      decPhone,
+        };
+        break;
+      }
+    }
   }
 
   if (!customer) return NextResponse.json({ found: false });
 
   // Dernier animal connu pour ce client
-  const { data: lastAppt } = await admin
-    .from("appointments")
-    .select("pet:pets(id, name)")
-    .eq("customer_id", customer.id)
-    .eq("shop_id", (shop as any).id)
-    .not("pet_id", "is", null)
-    .order("starts_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const pet = (lastAppt as any)?.pet as { name: string } | null;
+  const lastAppt = db.prepare(`
+    SELECT p.name FROM appointments a
+    LEFT JOIN pets p ON p.id = a.pet_id
+    WHERE a.customer_id = ? AND a.shop_id = ? AND a.pet_id IS NOT NULL
+    ORDER BY a.starts_at DESC LIMIT 1
+  `).get(customer.id, shop.id) as { name: string } | undefined;
 
   return NextResponse.json({
     found: true,
-    // Données réelles → préremplissage côté client (jamais affichées telles quelles)
-    firstName: customer.first_name,
-    lastName: customer.last_name,
-    email: customer.email,
-    phone: customer.phone,
-    petName: pet?.name ?? null,
-    // Données masquées → affichage dans la confirmation RGPD
-    maskedEmail: maskEmail(customer.email),
-    maskedPhone: customer.phone ? maskPhone(customer.phone) : null,
+    firstName:    customer.first_name,
+    lastName:     customer.last_name,
+    email:        customer.email,
+    phone:        customer.phone,
+    petName:      lastAppt?.name ?? null,
+    maskedEmail:  maskEmail(customer.email),
+    maskedPhone:  customer.phone ? maskPhone(customer.phone) : null,
   });
 }

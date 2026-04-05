@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 
 /**
  * Normalise un numéro de téléphone français vers le format E.164 (+33…).
@@ -20,28 +21,21 @@ function normalizeFrPhone(raw: string): string | null {
  * Requiert : admin authentifié.
  */
 export async function POST(_req: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-
-  const admin = getSupabaseAdminClient();
-  const db = admin as any;
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Récupérer tous les clients avec un numéro de téléphone non nul
-  const { data: customers, error } = await admin
-    .from("customers")
-    .select("id, phone")
-    .eq("shop_id", shopId)
-    .not("phone", "is", null);
+  const rawCustomers = db
+    .prepare("SELECT id, phone FROM customers WHERE shop_id = ? AND phone IS NOT NULL")
+    .all(shopId) as any[];
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const customers = rawCustomers.map((c) => decryptRow(c, key, ["phone"]));
 
-  const toUpdate = (customers ?? [])
+  const toUpdate = customers
     .map((c: any) => ({ id: c.id, normalized: normalizeFrPhone(c.phone ?? "") }))
     .filter((c: any) => c.normalized !== null);
 
@@ -49,15 +43,18 @@ export async function POST(_req: NextRequest) {
     return NextResponse.json({ updated: 0, message: "Aucun numéro valide trouvé" });
   }
 
-  // Update en batch
+  const updateStmt = db.prepare(
+    "UPDATE customers SET sms_opted_in = 1, phone_normalized = ? WHERE id = ? AND shop_id = ?"
+  );
+
   let updated = 0;
   for (const c of toUpdate) {
-    const { error: updateErr } = await db
-      .from("customers")
-      .update({ sms_opted_in: true, phone_normalized: c.normalized })
-      .eq("id", c.id)
-      .eq("shop_id", shopId);
-    if (!updateErr) updated++;
+    try {
+      const result = updateStmt.run(c.normalized, c.id, shopId);
+      if (result.changes > 0) updated++;
+    } catch {
+      // skip
+    }
   }
 
   return NextResponse.json({ updated, total: toUpdate.length });

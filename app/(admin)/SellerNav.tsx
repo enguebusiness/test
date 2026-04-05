@@ -4,7 +4,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut, LayoutDashboard } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useSeller } from "@/hooks/useSeller";
 
 interface SellerNavProps {
@@ -35,10 +34,9 @@ export function SellerNav({ shopName: _, shopId, isAdminOverride }: SellerNavPro
   }, [shopId]);
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    await supabase.auth.signOut();
     sessionStorage.removeItem("seller_name");
     sessionStorage.removeItem("seller_last_activity");
+    await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
   };
 

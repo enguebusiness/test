@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
 import { s3, BUCKET } from "@/lib/minio";
 
 /**
@@ -26,63 +26,56 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
   const twoYearsAgo = new Date(Date.now() - 2 * 365.25 * 86_400_000).toISOString();
-
-  // Trouver les RDV avec photos, terminés il y a plus de 2 ans
-  const { data: appointments, error } = await (admin as any)
-    .from("appointments")
-    .select("id, session_photo_url, session_photo_before_url")
-    .eq("status", "completed")
-    .lt("completed_at", twoYearsAgo)
-    .or("session_photo_url.not.is.null,session_photo_before_url.not.is.null")
-    .limit(100); // batch de 100 par exécution pour éviter les timeouts
-
-  if (error) {
-    console.error("[photo-cleanup] query error:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  if (!appointments?.length) {
-    return NextResponse.json({ deleted: 0 });
-  }
-
+  const shopIds = allShopIds();
   let deleted = 0;
+  let total   = 0;
   const errors: string[] = [];
 
-  for (const appt of appointments) {
-    const urls: string[] = [appt.session_photo_url, appt.session_photo_before_url].filter(Boolean);
+  for (const shopId of shopIds) {
+    const db = getDb(shopId);
 
-    // Supprimer chaque fichier de Minio
-    for (const url of urls) {
-      try {
-        // URL format: /api/image/products/1234567890.webp → key: products/1234567890.webp
-        const key = url.replace(/^\/api\/image\//, "");
-        if (key && key !== url) {
-          await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+    // batch de 100 par boutique par exécution
+    const appointments = db.prepare(`
+      SELECT id, session_photo_url, session_photo_before_url
+      FROM appointments
+      WHERE shop_id = ?
+        AND status = 'completed'
+        AND completed_at < ?
+        AND (session_photo_url IS NOT NULL OR session_photo_before_url IS NOT NULL)
+      LIMIT 100
+    `).all(shopId, twoYearsAgo) as any[];
+
+    total += appointments.length;
+
+    for (const appt of appointments) {
+      const urls: string[] = [appt.session_photo_url, appt.session_photo_before_url].filter(Boolean);
+
+      for (const url of urls) {
+        try {
+          const key = url.replace(/^\/api\/image\//, "");
+          if (key && key !== url) {
+            await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+          }
+        } catch (e) {
+          console.warn(`[photo-cleanup] delete failed for ${url}:`, e);
         }
-      } catch (e) {
-        // Ne pas bloquer si le fichier n'existe déjà plus
-        console.warn(`[photo-cleanup] delete failed for ${url}:`, e);
       }
-    }
 
-    // NULLifier les colonnes photo
-    const { error: updateErr } = await admin
-      .from("appointments")
-      .update({ session_photo_url: null, session_photo_before_url: null })
-      .eq("id", appt.id);
-
-    if (updateErr) {
-      errors.push(`appt ${appt.id}: ${updateErr.message}`);
-    } else {
-      deleted++;
+      try {
+        db.prepare(
+          "UPDATE appointments SET session_photo_url = NULL, session_photo_before_url = NULL WHERE id = ?"
+        ).run(appt.id);
+        deleted++;
+      } catch (e) {
+        errors.push(`appt ${appt.id}: ${e}`);
+      }
     }
   }
 
   return NextResponse.json({
     deleted,
-    total: appointments.length,
+    total,
     errors: errors.length ? errors : undefined,
   });
 }

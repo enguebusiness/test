@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { MarketingClient } from "./MarketingClient";
 import type { Metadata } from "next";
 import { PageWrapper } from "@/components/ui/PageWrapper";
@@ -17,22 +19,14 @@ interface TagInsight {
   tag: string; customerCount: number; avgVisits: number; avgDaysBetween: number | null;
 }
 
-async function computePredictions(shopId: string): Promise<TagInsight[]> {
-  const admin = getSupabaseAdminClient();
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-  const { data: visits } = await admin
-    .from("visits").select("customer_id, tags, created_at")
-    .eq("shop_id", shopId).gte("created_at", sixMonthsAgo.toISOString())
-    .order("created_at", { ascending: true }).limit(15000);
-
-  if (!visits || visits.length === 0) return [];
+function computePredictions(visitRows: any[]): TagInsight[] {
+  if (!visitRows || visitRows.length === 0) return [];
 
   const tagMap = new Map<string, Map<string, Date[]>>();
-  for (const v of visits) {
-    if (!v.tags?.length) continue;
-    for (const tag of v.tags) {
+  for (const v of visitRows) {
+    const tags: string[] = v.tags ? JSON.parse(v.tags) : [];
+    if (!tags.length) continue;
+    for (const tag of tags) {
       if (!tagMap.has(tag)) tagMap.set(tag, new Map());
       const cm = tagMap.get(tag)!;
       if (!cm.has(v.customer_id)) cm.set(v.customer_id, []);
@@ -68,63 +62,98 @@ export default async function MarketingPage({
 }) {
   const { segment: preSelectedSegment, tag: preSelectedTag } = await searchParams;
 
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
-
-  const admin = getSupabaseAdminClient();
   const sixtyDaysAgo = new Date();
   sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
-  const [campaignsRes, tagsRes, audienceRes, activeVisitorsRes, customersRes, cityVisitsRes, shopRes, predictions] =
-    await Promise.all([
-      admin.from("campaigns").select("id, title, message, status, sent_count, target_tags, channel, sent_at, created_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
-      admin.from("visits").select("tags").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(300),
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null),
-      admin.from("visits").select("customer_id").eq("shop_id", shopId).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
-      admin.from("customers").select("id, first_name, last_name, email, visit_count").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).order("last_name", { ascending: true }).limit(300),
-      admin.from("visits").select("customer_id, store_location").eq("shop_id", shopId).not("store_location", "is", null).gte("created_at", sixtyDaysAgo.toISOString()).limit(20000),
-      admin.from("shops").select("name").eq("id", shopId).single(),
-      computePredictions(shopId).catch(() => [] as TagInsight[]),
-    ]);
+  const shopRow = db.prepare("SELECT name FROM shops WHERE id = ?").get(shopId) as any;
+  const shopName = shopRow?.name as string | undefined;
+
+  // Campaigns
+  const campaignRows = db.prepare(
+    "SELECT id, name, offer, channels, segment_rules, timing, status, sent_at, created_at FROM campaigns WHERE shop_id = ? ORDER BY created_at DESC LIMIT 50"
+  ).all(shopId) as any[];
+
+  const campaigns = campaignRows.map((c) => {
+    const offer = c.offer ? JSON.parse(c.offer) : {};
+    const channels = c.channels ? JSON.parse(c.channels) : [];
+    const segmentRules = c.segment_rules ? JSON.parse(c.segment_rules) : {};
+    const timing = c.timing ? JSON.parse(c.timing) : {};
+    return {
+      id: c.id as string,
+      title: (c.name as string) ?? "",
+      message: (offer.message as string) ?? "",
+      status: c.status as string,
+      sent_count: null as number | null,
+      target_tags: (segmentRules.tags as string[] | null) ?? null,
+      channel: channels.length > 0 ? (channels[0] as string) : null,
+      sent_at: c.sent_at as string | null,
+      created_at: c.created_at as string,
+      open_count: 0,
+      scheduled_at: (timing.scheduled_at as string | null) ?? null,
+    };
+  });
+
+  // Tags for audience analysis (recent visits)
+  const recentVisitTagRows = db.prepare(
+    "SELECT tags FROM visits WHERE shop_id = ? ORDER BY created_at DESC LIMIT 300"
+  ).all(shopId) as any[];
 
   const allTags = new Set<string>();
-  tagsRes.data?.forEach((v) => v.tags?.forEach((t: string) => allTags.add(t)));
+  for (const v of recentVisitTagRows) {
+    const tags: string[] = v.tags ? JSON.parse(v.tags) : [];
+    tags.forEach((t) => allTags.add(t));
+  }
 
-  // Fetch new columns (open_count, scheduled_at) via raw cast — not yet in generated types
-  type CampaignExtra = { id: string; open_count: number; scheduled_at: string | null };
-  const { data: campaignExtras } = await (admin as any)
-    .from("campaigns")
-    .select("id, open_count, scheduled_at")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false })
-    .limit(50) as { data: CampaignExtra[] | null };
-  const extraMap = new Map((campaignExtras ?? []).map((e) => [e.id, e]));
+  // Total audience (opted in, not unsubscribed)
+  const totalAudience = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL"
+  ).get(shopId) as any)?.cnt ?? 0;
 
-  const campaigns = (campaignsRes.data ?? []).map((c) => ({
-    ...c,
-    open_count: extraMap.get(c.id)?.open_count ?? 0,
-    scheduled_at: extraMap.get(c.id)?.scheduled_at ?? null,
-  }));
-  const shopName = (shopRes.data as any)?.name as string | undefined;
-  const totalAudience = audienceRes.count ?? 0;
-  const recentVisitorIds = new Set((activeVisitorsRes.data ?? []).map((v) => v.customer_id));
-  const allCustomers = (customersRes.data ?? []) as { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number; }[];
+  // Active visitors (last 60 days)
+  const activeVisitorRows = db.prepare(
+    "SELECT DISTINCT customer_id FROM visits WHERE shop_id = ? AND created_at >= ? LIMIT 20000"
+  ).all(shopId, sixtyDaysAgo.toISOString()) as any[];
+  const recentVisitorIds = new Set(activeVisitorRows.map((v) => v.customer_id as string));
+
+  // All opted-in customers (for segments + city)
+  const customerRows = db.prepare(
+    "SELECT id, first_name, last_name, email, visit_count FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL ORDER BY last_name ASC LIMIT 300"
+  ).all(shopId) as any[];
+
+  const allCustomers = customerRows.map((r) =>
+    decryptRow(r, key, ["first_name", "last_name", "email"])
+  ) as { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number }[];
+
+  // City map (store_location from visits)
+  const cityVisitRows = db.prepare(
+    "SELECT customer_id, store_location FROM visits WHERE shop_id = ? AND store_location IS NOT NULL AND created_at >= ? LIMIT 20000"
+  ).all(shopId, sixtyDaysAgo.toISOString()) as any[];
 
   const allCustomerIdSet = new Set(allCustomers.map((c) => c.id));
   const cityMap = new Map<string, Set<string>>();
-  for (const v of cityVisitsRes.data ?? []) {
-    const loc = (v as { customer_id: string; store_location: string | null }).store_location;
+  for (const v of cityVisitRows) {
+    const loc = v.store_location as string;
     if (!loc) continue;
     if (!cityMap.has(loc)) cityMap.set(loc, new Set());
     if (allCustomerIdSet.has(v.customer_id)) cityMap.get(loc)!.add(v.customer_id);
   }
   const availableCities = Array.from(cityMap.entries())
-    .map(([city, ids]) => ({ city, count: ids.size })).filter((c) => c.count > 0).sort((a, b) => b.count - a.count);
+    .map(([city, ids]) => ({ city, count: ids.size }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count);
 
+  // Segments
   const sleepingCount = allCustomers.filter((c) => !recentVisitorIds.has(c.id)).length;
   const almostRewardCount = allCustomers.filter((c) => (c.visit_count % 10) === 9).length;
 
@@ -132,6 +161,12 @@ export default async function MarketingPage({
     { id: "sleeping", label: "Client(e)s endormi(e)s", description: "Aucune visite depuis +60 jours", count: sleepingCount, type: "sleeping" as const },
     { id: "almost_reward", label: "Presque récompensé(e)s", description: "À 1 visite d'obtenir leur bon de réduction", count: almostRewardCount, type: "almost_reward" as const },
   ];
+
+  // Predictions (visits from last 6 months)
+  const predictionVisitRows = db.prepare(
+    "SELECT customer_id, tags, created_at FROM visits WHERE shop_id = ? AND created_at >= ? ORDER BY created_at ASC LIMIT 15000"
+  ).all(shopId, sixMonthsAgo.toISOString()) as any[];
+  const predictions = computePredictions(predictionVisitRows);
 
   return (
     <PageWrapper className="space-y-10">

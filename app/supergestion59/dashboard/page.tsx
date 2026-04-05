@@ -1,4 +1,7 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { listShops } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
+import { redirect } from "next/navigation";
 import { formatDateShort } from "@/lib/utils";
 import { Store, TrendingUp, Users, AlertTriangle } from "lucide-react";
 
@@ -26,28 +29,41 @@ function KpiCard({ label, value, sub, icon, accent }: KpiCardProps) {
   );
 }
 
-async function getGlobalStats() {
-  const admin = getSupabaseAdminClient();
+function getGlobalStats() {
+  const shops = listShops();
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
+  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
 
-  const [shopsRes, activeRes, customersRes, visitsMonthRes, newShopsRes, massAlertsRes] = await Promise.all([
-    // Total boutiques
-    admin.from("shops").select("id, name, active, setup_paid, plan_start_at, plan_price_cents, created_at").order("created_at", { ascending: false }),
-    // Boutiques actives
-    admin.from("shops").select("id", { count: "exact", head: true }).eq("active", true),
-    // Total clients toutes boutiques
-    admin.from("customers").select("id", { count: "exact", head: true }),
-    // Visites ce mois
-    admin.from("visits").select("id", { count: "exact", head: true }).gte("created_at", startOfMonth),
-    // Nouvelles boutiques ce mois
-    admin.from("shops").select("id", { count: "exact", head: true }).gte("created_at", startOfMonth),
-    // Alertes de suppression en masse non vues
-    admin.from("audit_logs").select("id", { count: "exact", head: true }).eq("action", "alert.mass_delete").gte("created_at", lastMonth),
-  ]);
+  let totalCustomers = 0;
+  let visitsThisMonth = 0;
+  let massAlerts = 0;
 
-  const shops = shopsRes.data ?? [];
+  for (const shop of shops) {
+    try {
+      const db = getDb(shop.id);
+
+      const custRow = db.prepare("SELECT COUNT(*) as n FROM customers").get() as { n: number };
+      totalCustomers += custRow.n ?? 0;
+
+      const visitRow = db.prepare(
+        "SELECT COUNT(*) as n FROM visits WHERE created_at >= ?"
+      ).get(startOfMonth) as { n: number };
+      visitsThisMonth += visitRow.n ?? 0;
+
+      const alertRow = db.prepare(
+        "SELECT COUNT(*) as n FROM audit_logs WHERE action = 'alert.mass_delete' AND created_at >= ?"
+      ).get(lastMonthStart) as { n: number };
+      massAlerts += alertRow.n ?? 0;
+    } catch {
+      // Shop DB might not exist yet
+    }
+  }
+
+  const activeShops = shops.filter((s) => s.active).length;
+  const suspendedShops = shops.filter((s) => !s.active).length;
+  const newShopsThisMonth = shops.filter((s) => s.created_at >= startOfMonth).length;
+
   const mrr = shops
     .filter((s) => s.active && s.plan_start_at)
     .reduce((acc, s) => acc + s.plan_price_cents, 0) / 100;
@@ -58,17 +74,17 @@ async function getGlobalStats() {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const label = d.toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
     const count = shops.filter((s) => s.plan_start_at && new Date(s.plan_start_at) <= d && s.active).length;
-    mrrHistory.push({ month: label, mrr: (count * 89), count });
+    mrrHistory.push({ month: label, mrr: count * 89, count });
   }
 
   return {
     totalShops: shops.length,
-    activeShops: activeRes.count ?? 0,
-    suspendedShops: shops.filter((s) => !s.active).length,
-    totalCustomers: customersRes.count ?? 0,
-    visitsThisMonth: visitsMonthRes.count ?? 0,
-    newShopsThisMonth: newShopsRes.count ?? 0,
-    massAlerts: massAlertsRes.count ?? 0,
+    activeShops,
+    suspendedShops,
+    totalCustomers,
+    visitsThisMonth,
+    newShopsThisMonth,
+    massAlerts,
     mrr,
     mrrHistory,
     recentShops: shops.slice(0, 5),
@@ -76,7 +92,10 @@ async function getGlobalStats() {
 }
 
 export default async function SuperDashboardPage() {
-  const stats = await getGlobalStats();
+  const { response } = await requireSuperRole();
+  if (response) redirect("/supergestion59/login");
+
+  const stats = getGlobalStats();
   const maxMrr = Math.max(...stats.mrrHistory.map((m) => m.mrr), 1);
 
   return (

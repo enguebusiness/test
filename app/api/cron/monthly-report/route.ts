@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendMonthlyReport } from "@/lib/email/resend";
 import { parisYMD, parisMidnight, PARIS_TZ } from "@/lib/paris-date";
 
@@ -24,12 +25,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
-
   // Mois dernier (heure de Paris, DST-aware)
   const { year, month } = parisYMD();
-  // Dernier mois : on prend le 1er du mois précédent à minuit Paris
-  // Date.UTC avec month-2 (month est 1-indexé) gère le débordement vers décembre de l'année précédente
   const lmNoon   = new Date(Date.UTC(year, month - 2, 1, 12));
   const { year: lmY, month: lmM } = parisYMD(lmNoon);
   const startIso = parisMidnight(lmY, lmM, 1).toISOString();
@@ -38,52 +35,58 @@ export async function GET(request: NextRequest) {
     month: "long", year: "numeric", timeZone: PARIS_TZ,
   });
 
-  // Toutes les boutiques actives
-  const { data: shops } = await admin
-    .from("shops")
-    .select("id, name")
-    .eq("active", true);
-
-  if (!shops?.length) return NextResponse.json({ sent: 0 });
-
+  const shopIds = allShopIds();
   let totalSent = 0;
   const errors: string[] = [];
 
-  // Récupérer tous les admins en une seule fois
-  const { data: { users } } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  for (const shopId of shopIds) {
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
 
-  for (const shop of shops) {
-    const ownerEmail = users.find(
-      (u) => u.app_metadata?.shop_id === shop.id && u.app_metadata?.role === "admin"
-    )?.email ?? null;
+    const shop = db.prepare(
+      "SELECT id, name, active FROM shops WHERE id = ? LIMIT 1"
+    ).get(shopId) as any;
 
+    if (!shop || !shop.active) continue;
+
+    // Email admin depuis admin_users
+    const rawAdmin = db.prepare(
+      "SELECT email FROM admin_users WHERE shop_id = ? LIMIT 1"
+    ).get(shopId) as any;
+    if (!rawAdmin) continue;
+
+    const ownerEmail = decrypt(rawAdmin.email, key);
     if (!ownerEmail) continue;
 
-    const [newCustomersRes, totalVisitsRes, vouchersIssuedRes, vouchersRedeemedRes] = await Promise.all([
-      admin.from("customers").select("id", { count: "exact", head: true })
-        .eq("shop_id", shop.id).gte("created_at", startIso).lt("created_at", endIso),
-      admin.from("visits").select("id", { count: "exact", head: true })
-        .eq("shop_id", shop.id).gte("created_at", startIso).lt("created_at", endIso),
-      admin.from("vouchers").select("id", { count: "exact", head: true })
-        .eq("shop_id", shop.id).gte("created_at", startIso).lt("created_at", endIso),
-      admin.from("vouchers").select("id", { count: "exact", head: true })
-        .eq("shop_id", shop.id).not("redeemed_at", "is", null)
-        .gte("redeemed_at", startIso).lt("redeemed_at", endIso),
-    ]);
+    const newCustomers = (db.prepare(
+      "SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND created_at >= ? AND created_at < ?"
+    ).get(shopId, startIso, endIso) as any).n ?? 0;
+
+    const totalVisits = (db.prepare(
+      "SELECT COUNT(*) as n FROM visits WHERE shop_id = ? AND created_at >= ? AND created_at < ?"
+    ).get(shopId, startIso, endIso) as any).n ?? 0;
+
+    const vouchersIssued = (db.prepare(
+      "SELECT COUNT(*) as n FROM vouchers WHERE shop_id = ? AND created_at >= ? AND created_at < ?"
+    ).get(shopId, startIso, endIso) as any).n ?? 0;
+
+    const vouchersRedeemed = (db.prepare(
+      "SELECT COUNT(*) as n FROM vouchers WHERE shop_id = ? AND redeemed_at IS NOT NULL AND redeemed_at >= ? AND redeemed_at < ?"
+    ).get(shopId, startIso, endIso) as any).n ?? 0;
 
     try {
       await sendMonthlyReport({
         to:               ownerEmail,
         shopName:         shop.name,
         month:            monthLabel,
-        newCustomers:     newCustomersRes.count ?? 0,
-        totalVisits:      totalVisitsRes.count ?? 0,
-        vouchersIssued:   vouchersIssuedRes.count ?? 0,
-        vouchersRedeemed: vouchersRedeemedRes.count ?? 0,
+        newCustomers,
+        totalVisits,
+        vouchersIssued,
+        vouchersRedeemed,
       });
       totalSent++;
     } catch (e) {
-      errors.push(`${shop.id}: ${e}`);
+      errors.push(`${shopId}: ${e}`);
     }
   }
 

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getShopBySlug } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendAppointmentConfirmEmail } from "@/lib/email/resend";
 import { sendNewBookingEmail } from "@/lib/email/resend";
 
@@ -27,25 +29,26 @@ export async function GET(
   const token = request.nextUrl.searchParams.get("token");
   if (!token) return NextResponse.json({ error: "Token requis" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops").select("id, name, slug").eq("slug", shopSlug).single();
+  const shop = getShopBySlug(shopSlug);
   if (!shop) return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
 
-  const { data: appt } = await (admin as any)
-    .from("appointments")
-    .select(`
-      id, service, starts_at, ends_at, status, modification_token,
-      customer:customers(first_name, last_name, email),
-      pet:pets(name)
-    `)
-    .eq("shop_id", (shop as any).id)
-    .eq("modification_token", token)
-    .not("status", "in", '("cancelled","no_show","done","completed")')
-    .maybeSingle();
+  const db  = getDb(shop.id);
+  const key = shopKey(shop.id);
+
+  const appt = db.prepare(`
+    SELECT a.id, a.service, a.starts_at, a.ends_at, a.status, a.modification_token,
+           c.first_name as c_first_name, c.last_name as c_last_name, c.email as c_email,
+           p.name as p_name
+    FROM appointments a
+    LEFT JOIN customers c ON c.id = a.customer_id
+    LEFT JOIN pets p ON p.id = a.pet_id
+    WHERE a.shop_id = ? AND a.modification_token = ?
+      AND a.status NOT IN ('cancelled','no_show','done','completed')
+    LIMIT 1
+  `).get(shop.id, token) as any;
 
   if (!appt) return NextResponse.json({ error: "Rendez-vous introuvable ou déjà passé." }, { status: 404 });
 
-  // Vérifier que le RDV est dans le futur + 48h avant
   const startsAt = new Date(appt.starts_at);
   const now = new Date();
   if (startsAt <= new Date(now.getTime() + 2 * 60 * 60 * 1000)) {
@@ -53,16 +56,16 @@ export async function GET(
   }
 
   return NextResponse.json({
-    appointmentId:  appt.id,
-    service:        appt.service,
-    starts_at:      appt.starts_at,
-    ends_at:        appt.ends_at,
-    firstName:      appt.customer?.first_name ?? null,
-    lastName:       appt.customer?.last_name  ?? null,
-    email:          appt.customer?.email      ?? null,
-    petName:        appt.pet?.name            ?? null,
-    shopName:       (shop as any).name,
-    shopSlug:       (shop as any).slug,
+    appointmentId: appt.id,
+    service:       appt.service,
+    starts_at:     appt.starts_at,
+    ends_at:       appt.ends_at,
+    firstName:     appt.c_first_name ? decrypt(appt.c_first_name, key) : null,
+    lastName:      appt.c_last_name  ? decrypt(appt.c_last_name,  key) : null,
+    email:         appt.c_email      ? decrypt(appt.c_email,      key) : null,
+    petName:       appt.p_name ?? null,
+    shopName:      shop.name,
+    shopSlug:      shop.slug,
   });
 }
 
@@ -80,24 +83,24 @@ export async function PATCH(
 
   if (!token || !newStartsAt) return NextResponse.json({ error: "Données manquantes" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops").select("id, name, address, slug, email_header_bg_color, email_header_logo_url, email_header_banner_url").eq("slug", shopSlug).single();
+  const shop = getShopBySlug(shopSlug);
   if (!shop) return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
 
-  const shopId = (shop as any).id;
+  const db     = getDb(shop.id);
+  const key    = shopKey(shop.id);
+  const shopId = shop.id;
 
-  // Trouver le RDV
-  const { data: appt } = await (admin as any)
-    .from("appointments")
-    .select(`
-      id, service, starts_at, ends_at, status, modification_token,
-      customer:customers(first_name, last_name, email),
-      pet:pets(name)
-    `)
-    .eq("shop_id", shopId)
-    .eq("modification_token", token)
-    .not("status", "in", '("cancelled","no_show","done","completed")')
-    .maybeSingle();
+  const appt = db.prepare(`
+    SELECT a.id, a.service, a.starts_at, a.ends_at, a.status, a.modification_token, a.customer_id,
+           c.first_name as c_first_name, c.last_name as c_last_name, c.email as c_email,
+           p.name as p_name
+    FROM appointments a
+    LEFT JOIN customers c ON c.id = a.customer_id
+    LEFT JOIN pets p ON p.id = a.pet_id
+    WHERE a.shop_id = ? AND a.modification_token = ?
+      AND a.status NOT IN ('cancelled','no_show','done','completed')
+    LIMIT 1
+  `).get(shopId, token) as any;
 
   if (!appt) return NextResponse.json({ error: "Rendez-vous introuvable." }, { status: 404 });
 
@@ -106,72 +109,74 @@ export async function PATCH(
     return NextResponse.json({ error: "Modification impossible moins de 2h avant le RDV." }, { status: 403 });
   }
 
-  // Calculer la durée (keep existing or use provided)
   const durationMin = duration ?? Math.round((new Date(appt.ends_at).getTime() - new Date(appt.starts_at).getTime()) / 60000);
   const newEndsAt   = new Date(new Date(newStartsAt).getTime() + durationMin * 60000).toISOString();
 
   // Vérifier disponibilité du nouveau créneau
-  const { data: conflicts } = await admin
-    .from("appointments")
-    .select("id")
-    .eq("shop_id", shopId)
-    .neq("id", appt.id)
-    .not("status", "in", '("cancelled","no_show","pending_payment")')
-    .lt("starts_at", newEndsAt)
-    .gt("ends_at", newStartsAt);
+  const conflict = db.prepare(`
+    SELECT id FROM appointments
+    WHERE shop_id = ? AND id != ?
+      AND status NOT IN ('cancelled','no_show','pending_payment')
+      AND starts_at < ? AND ends_at > ?
+    LIMIT 1
+  `).get(shopId, appt.id, newEndsAt, newStartsAt);
 
-  if (conflicts && conflicts.length > 0) {
+  if (conflict) {
     return NextResponse.json({ error: "Ce créneau n'est plus disponible. Choisissez-en un autre." }, { status: 409 });
   }
 
   // Mettre à jour le RDV
-  await admin
-    .from("appointments")
-    .update({ starts_at: newStartsAt, ends_at: newEndsAt })
-    .eq("id", appt.id);
+  db.prepare("UPDATE appointments SET starts_at = ?, ends_at = ? WHERE id = ?")
+    .run(newStartsAt, newEndsAt, appt.id);
 
-  const customerEmail = appt.customer?.email;
-  const firstName     = appt.customer?.first_name ?? "";
-  const lastName      = appt.customer?.last_name  ?? null;
-  const petName       = appt.pet?.name            ?? null;
+  const customerEmail = appt.c_email      ? decrypt(appt.c_email,      key) : null;
+  const firstName     = appt.c_first_name ? decrypt(appt.c_first_name, key) : "";
+  const lastName      = appt.c_last_name  ? decrypt(appt.c_last_name,  key) : null;
+  const petName       = appt.p_name ?? null;
 
   // Email de confirmation au client
+  const shopRow = db.prepare(
+    "SELECT address, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ?"
+  ).get(shopId) as any;
+
   if (customerEmail) {
     sendAppointmentConfirmEmail({
       to:                customerEmail,
-      firstName,
-      shopName:          (shop as any).name,
+      firstName:         firstName ?? "",
+      shopName:          shop.name,
       petName,
       service:           appt.service ?? null,
       dateLabel:         `${fmtDate(newStartsAt)} à ${fmtTime(newStartsAt)}`,
       durationLabel:     fmtDuration(newStartsAt, newEndsAt),
-      shopAddress:       (shop as any).address ?? null,
+      shopAddress:       shopRow?.address ?? null,
       modificationToken: String(token),
       shopSlug,
-      headerBgColor:     (shop as any).email_header_bg_color   ?? null,
-      headerLogoUrl:     (shop as any).email_header_logo_url   ?? null,
-      headerBannerUrl:   (shop as any).email_header_banner_url ?? null,
+      headerBgColor:     shopRow?.email_header_bg_color   ?? null,
+      headerLogoUrl:     shopRow?.email_header_logo_url   ?? null,
+      headerBannerUrl:   shopRow?.email_header_banner_url ?? null,
     }).catch(console.error);
   }
 
   // Email de notification à la gérante
   try {
-    const { data: { users } } = await admin.auth.admin.listUsers({ perPage: 1000 });
-    const ownerUser = users.find(
-      (u) => u.app_metadata?.shop_id === shopId && u.app_metadata?.role === "admin"
-    );
-    if (ownerUser?.email) {
-      sendNewBookingEmail({
-        to:            ownerUser.email,
-        shopName:      (shop as any).name,
-        firstName,
-        lastName,
-        petName,
-        service:       appt.service ?? null,
-        dateLabel:     `${fmtDate(newStartsAt)} à ${fmtTime(newStartsAt)} (modifié par le client)`,
-        durationLabel: fmtDuration(newStartsAt, newEndsAt),
-        notes:         `Ancien créneau : ${fmtDate(appt.starts_at)} à ${fmtTime(appt.starts_at)}`,
-      }).catch(console.error);
+    const ownerRow = db.prepare(
+      "SELECT email FROM admin_users WHERE shop_id = ? LIMIT 1"
+    ).get(shopId) as { email: string } | undefined;
+    if (ownerRow?.email) {
+      const ownerEmail = decrypt(ownerRow.email, key);
+      if (ownerEmail) {
+        sendNewBookingEmail({
+          to:            ownerEmail,
+          shopName:      shop.name,
+          firstName:     firstName ?? "",
+          lastName,
+          petName,
+          service:       appt.service ?? null,
+          dateLabel:     `${fmtDate(newStartsAt)} à ${fmtTime(newStartsAt)} (modifié par le client)`,
+          durationLabel: fmtDuration(newStartsAt, newEndsAt),
+          notes:         `Ancien créneau : ${fmtDate(appt.starts_at)} à ${fmtTime(appt.starts_at)}`,
+        }).catch(console.error);
+      }
     }
   } catch { /* silently ignore */ }
 

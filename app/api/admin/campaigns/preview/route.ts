@@ -22,8 +22,10 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import type { CustomSegmentDef, CustomCondition } from "@/app/(admin)/segments/segment-definitions";
+import type Database from "better-sqlite3";
 
 // ─── Audience resolution (copie allégée de dispatch.ts) ─────────────────────
 
@@ -39,61 +41,82 @@ function dates() {
   };
 }
 
-type AdminClient = ReturnType<typeof getSupabaseAdminClient>;
+function daysAgo(n: number) {
+  return new Date(Date.now() - n * 86_400_000).toISOString();
+}
 
-async function resolveCustomSegmentIds(admin: AdminClient, shopId: string, customSegId: string): Promise<Set<string>> {
-  const { data: shopData } = await (admin as any).from("shops").select("custom_segments").eq("id", shopId).single();
-  const segs = (shopData?.custom_segments ?? []) as import("@/app/(admin)/segments/segment-definitions").CustomSegmentDef[];
+function resolveCustomSegmentIds(db: Database.Database, shopId: string, customSegId: string): Set<string> {
+  const shopRow = db.prepare("SELECT custom_segments FROM shops WHERE id = ?").get(shopId) as { custom_segments: string | null } | undefined;
+  const segs = JSON.parse(shopRow?.custom_segments || "[]") as CustomSegmentDef[];
   const seg = segs.find(s => s.id === customSegId);
   if (!seg || seg.conditions.length === 0) return new Set();
 
-  function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000).toISOString(); }
-  function applyCondition(q: any, cond: import("@/app/(admin)/segments/segment-definitions").CustomCondition) {
+  function buildConditionWhere(cond: CustomCondition): { sql: string; value: unknown } {
     switch (cond.op) {
-      case "visit_count_gte":     return q.gte("visit_count", cond.value);
-      case "last_visit_lte_days": return q.gte("last_visit_at", daysAgo(cond.value));
-      case "last_visit_gte_days": return q.lt("last_visit_at", daysAgo(cond.value));
-      case "created_lte_days":    return q.gte("created_at", daysAgo(cond.value));
-      case "points_gte":          return q.gte("points_balance", cond.value);
-      case "points_lte":          return q.lte("points_balance", cond.value);
-      default: return q;
+      case "visit_count_gte":     return { sql: "visit_count >= ?",    value: cond.value };
+      case "last_visit_lte_days": return { sql: "last_visit_at >= ?",  value: daysAgo(cond.value) };
+      case "last_visit_gte_days": return { sql: "last_visit_at < ?",   value: daysAgo(cond.value) };
+      case "created_lte_days":    return { sql: "created_at >= ?",     value: daysAgo(cond.value) };
+      case "points_gte":          return { sql: "points_balance >= ?", value: cond.value };
+      case "points_lte":          return { sql: "points_balance <= ?", value: cond.value };
+      default:                    return { sql: "1=1",                 value: null };
     }
   }
-  const baseQ = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
+
+  const baseWhere = "shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL";
+
   if (seg.operator === "and") {
-    let q = baseQ(); for (const cond of seg.conditions) q = applyCondition(q, cond);
-    const { data } = await q.limit(5000);
-    return new Set((data ?? []).map((r: { id: string }) => r.id));
+    const parts = seg.conditions.map(buildConditionWhere);
+    const extraWhere = parts.map(p => p.sql).join(" AND ");
+    const rows = db
+      .prepare(`SELECT id FROM customers WHERE ${baseWhere} AND ${extraWhere} LIMIT 5000`)
+      .all(shopId, ...parts.map(p => p.value).filter(v => v !== null)) as { id: string }[];
+    return new Set(rows.map(r => r.id));
   }
-  const sets = await Promise.all(seg.conditions.map(cond => {
-    let q = baseQ(); q = applyCondition(q, cond);
-    return q.limit(5000).then((r: { data: { id: string }[] }) => new Set((r.data ?? []).map(x => x.id)));
-  }));
+
   const result = new Set<string>();
-  for (const s of sets) s.forEach((id: string) => result.add(id));
+  for (const cond of seg.conditions) {
+    const { sql, value } = buildConditionWhere(cond);
+    const args: unknown[] = [shopId];
+    if (value !== null) args.push(value);
+    const rows = db
+      .prepare(`SELECT id FROM customers WHERE ${baseWhere} AND ${sql} LIMIT 5000`)
+      .all(...args) as { id: string }[];
+    for (const r of rows) result.add(r.id);
+  }
   return result;
 }
 
-async function idsForSegment(admin: AdminClient, shopId: string, segId: string): Promise<Set<string>> {
+function idsForSegment(db: Database.Database, shopId: string, segId: string): Set<string> {
   if (segId.startsWith("custom_segment:")) {
-    return resolveCustomSegmentIds(admin, shopId, segId.slice("custom_segment:".length));
+    return resolveCustomSegmentIds(db, shopId, segId.slice("custom_segment:".length));
   }
+
   const d = dates();
-  const base = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
-  let res: { data: { id: string }[] | null };
+  const base = "shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL";
+  type Row = { id: string };
+
   switch (segId) {
-    case "champions":    res = await base().gte("last_visit_at", d.d30).gte("visit_count", 5); break;
-    case "actifs":       res = await base().gte("last_visit_at", d.d60).gte("visit_count", 3); break;
-    case "nouveaux":     res = await base().gte("created_at", d.d30); break;
-    case "a_risque":     res = await base().gte("visit_count", 3).lt("last_visit_at", d.d60).gte("last_visit_at", d.d90); break;
-    case "fantomes":     res = await base().eq("visit_count", 1).lt("last_visit_at", d.d180); break;
-    case "a_relancer":   res = await base().lt("last_visit_at", d.d45).gte("last_visit_at", d.d120); break;
+    case "champions":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at >= ? AND visit_count >= 5`).all(shopId, d.d30) as Row[]).map(r => r.id));
+    case "actifs":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at >= ? AND visit_count >= 3`).all(shopId, d.d60) as Row[]).map(r => r.id));
+    case "nouveaux":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND created_at >= ?`).all(shopId, d.d30) as Row[]).map(r => r.id));
+    case "a_risque":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND visit_count >= 3 AND last_visit_at < ? AND last_visit_at >= ?`).all(shopId, d.d60, d.d90) as Row[]).map(r => r.id));
+    case "fantomes":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND visit_count = 1 AND last_visit_at < ?`).all(shopId, d.d180) as Row[]).map(r => r.id));
+    case "a_relancer":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at < ? AND last_visit_at >= ?`).all(shopId, d.d45, d.d120) as Row[]).map(r => r.id));
     case "perdus":
-    case "perdu":        res = await base().lt("last_visit_at", d.d120); break;
-    case "sans_wallet":  res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).is("apple_push_token", null).is("google_wallet_object_id", null); break;
-    default:             res = await base();
+    case "perdu":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND last_visit_at < ?`).all(shopId, d.d120) as Row[]).map(r => r.id));
+    case "sans_wallet":
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base} AND apple_push_token IS NULL AND google_wallet_object_id IS NULL`).all(shopId) as Row[]).map(r => r.id));
+    default:
+      return new Set((db.prepare(`SELECT id FROM customers WHERE ${base}`).all(shopId) as Row[]).map(r => r.id));
   }
-  return new Set((res.data ?? []).map(r => r.id));
 }
 
 function intersect(sets: Set<string>[]): Set<string> {
@@ -101,20 +124,24 @@ function intersect(sets: Set<string>[]): Set<string> {
   return sets.reduce((acc, s) => new Set([...acc].filter(id => s.has(id))));
 }
 function union(sets: Set<string>[]): Set<string> {
-  const out = new Set<string>(); for (const s of sets) s.forEach(id => out.add(id)); return out;
+  const out = new Set<string>();
+  for (const s of sets) s.forEach(id => out.add(id));
+  return out;
 }
 
-async function resolveAudienceIds(admin: AdminClient, shopId: string, segmentType: string | null, segmentRules: any): Promise<string[]> {
+function resolveAudienceIds(db: Database.Database, shopId: string, segmentType: string | null, segmentRules: any): string[] {
   if (segmentType === "specific" && segmentRules?.customer_ids?.length) {
     return segmentRules.customer_ids as string[];
   }
   if (segmentType === "custom" && segmentRules?.conditions?.length) {
     const { conditions, operators, operator: globalOp } = segmentRules;
-    const sets = await Promise.all(conditions.map((c: { type: string; value: string }) =>
-      c.type === "tag"
-        ? (admin as any).from("visits").select("customer_id").eq("shop_id", shopId).contains("tags", [c.value]).then((r: { data: { customer_id: string }[] }) => new Set((r.data ?? []).map(x => x.customer_id)))
-        : idsForSegment(admin, shopId, c.value)
-    ));
+    const sets = (conditions as { type: string; value: string }[]).map(c => {
+      if (c.type === "tag") {
+        const rows = db.prepare("SELECT DISTINCT customer_id FROM visits WHERE shop_id = ? AND tags LIKE ?").all(shopId, `%${JSON.stringify(c.value)}%`) as { customer_id: string }[];
+        return new Set(rows.map(r => r.customer_id));
+      }
+      return idsForSegment(db, shopId, c.value);
+    });
     if (operators && operators.length === sets.length - 1) {
       let result = sets[0];
       for (let i = 1; i < sets.length; i++) {
@@ -125,10 +152,10 @@ async function resolveAudienceIds(admin: AdminClient, shopId: string, segmentTyp
     return [...(globalOp === "or" ? union(sets) : intersect(sets))];
   }
   if (segmentType && segmentType !== "tous") {
-    return [...(await idsForSegment(admin, shopId, segmentType))];
+    return [...idsForSegment(db, shopId, segmentType)];
   }
-  const { data } = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
-  return (data ?? []).map((r: { id: string }) => r.id);
+  const rows = db.prepare("SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL").all(shopId) as { id: string }[];
+  return rows.map(r => r.id);
 }
 
 // ─── Route ───────────────────────────────────────────────────────────────────
@@ -137,7 +164,8 @@ export async function POST(request: NextRequest) {
   const { error: authError, ctx } = await requireAdmin();
   if (authError) return authError;
   const { shopId } = ctx!;
-  const admin = getSupabaseAdminClient();
+
+  const db = getDb(shopId);
 
   const body = await request.json() as {
     segment_type?: string | null;
@@ -152,22 +180,21 @@ export async function POST(request: NextRequest) {
   const hasWeb   = body.has_web   ?? false;
 
   // Résoudre l'audience
-  const audienceIds = await resolveAudienceIds(admin, shopId, body.segment_type ?? null, body.segment_rules ?? null);
+  const audienceIds = resolveAudienceIds(db, shopId, body.segment_type ?? null, body.segment_rules ?? null);
   if (!audienceIds.length) {
     return NextResponse.json({ total: 0, email: 0, apple: 0, web: 0, none: 0 });
   }
 
   // Charger les colonnes pertinentes pour tous les clients de l'audience (par chunks de 500)
-  type CustomerRow = { id: string; email: string | null; opted_in: boolean; unsubscribed_at: string | null; apple_push_token: string | null };
+  type CustomerRow = { id: string; email: string | null; opted_in: number; unsubscribed_at: string | null; apple_push_token: string | null };
   let customers: CustomerRow[] = [];
   for (let i = 0; i < audienceIds.length; i += 500) {
     const chunk = audienceIds.slice(i, i + 500);
-    const { data } = await (admin as any)
-      .from("customers")
-      .select("id, email, opted_in, unsubscribed_at, apple_push_token")
-      .in("id", chunk)
-      .eq("shop_id", shopId);
-    customers = customers.concat(data ?? []);
+    const placeholders = chunk.map(() => "?").join(", ");
+    const rows = db
+      .prepare(`SELECT id, email, opted_in, unsubscribed_at, apple_push_token FROM customers WHERE shop_id = ? AND id IN (${placeholders})`)
+      .all(shopId, ...chunk) as CustomerRow[];
+    customers = customers.concat(rows);
   }
 
   // Clients avec web push subscription
@@ -175,19 +202,18 @@ export async function POST(request: NextRequest) {
   if (hasWeb && customers.length > 0) {
     for (let i = 0; i < customers.length; i += 500) {
       const chunk = customers.slice(i, i + 500).map(c => c.id);
-      const { data } = await (admin as any)
-        .from("push_subscriptions")
-        .select("customer_id")
-        .in("customer_id", chunk)
-        .eq("shop_id", shopId);
-      for (const row of (data ?? [])) webPushIds.add(row.customer_id);
+      const placeholders = chunk.map(() => "?").join(", ");
+      const rows = db
+        .prepare(`SELECT DISTINCT customer_id FROM push_subscriptions WHERE shop_id = ? AND customer_id IN (${placeholders})`)
+        .all(shopId, ...chunk) as { customer_id: string }[];
+      for (const row of rows) webPushIds.add(row.customer_id);
     }
   }
 
   let emailCount = 0, appleCount = 0, webCount = 0, noneCount = 0;
 
   for (const c of customers) {
-    const canEmail = hasEmail && !!c.email && c.opted_in && !c.unsubscribed_at;
+    const canEmail = hasEmail && !!c.email && !!c.opted_in && !c.unsubscribed_at;
     const canApple = hasApple && !!c.apple_push_token;
     const canWeb   = hasWeb   && webPushIds.has(c.id);
 

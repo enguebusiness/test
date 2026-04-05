@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { sendPostSessionEmail } from "@/lib/email/resend";
 
 /**
@@ -9,14 +10,9 @@ import { sendPostSessionEmail } from "@/lib/email/resend";
  * Body: { productIds: string[], customSubject?: string, customMessage?: string, minVisits?: number }
  */
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { productIds = [], customSubject, customMessage, minVisits = 1 } = await request.json() as {
     productIds?: string[];
@@ -29,16 +25,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Sélectionnez au moins un produit" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Récupérer les produits sélectionnés
-  const { data: products } = await (admin as any)
-    .from("shop_products")
-    .select("id, name, photo_url, description")
-    .eq("shop_id", shopId)
-    .in("id", productIds);
+  const placeholders = productIds.map(() => "?").join(",");
+  const products = db
+    .prepare(
+      `SELECT id, name, photo_url, description FROM shop_products WHERE shop_id = ? AND id IN (${placeholders})`
+    )
+    .all(shopId, ...productIds) as any[];
 
-  if (!products?.length) {
+  if (!products.length) {
     return NextResponse.json({ error: "Produits introuvables" }, { status: 404 });
   }
 
@@ -49,20 +47,25 @@ export async function POST(request: NextRequest) {
   }));
 
   // Boutique info
-  const { data: shop } = await admin.from("shops").select("name, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone").eq("id", shopId).single();
-  const shopName = (shop as any)?.name ?? "";
+  const shop = db
+    .prepare(
+      "SELECT name, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone FROM shops WHERE id = ?"
+    )
+    .get(shopId) as any;
+  const shopName = shop?.name ?? "";
 
   // Clientes éligibles
-  const { data: customers } = await admin
-    .from("customers")
-    .select("id, first_name, email")
-    .eq("shop_id", shopId)
-    .eq("opted_in", true)
-    .is("unsubscribed_at", null)
-    .not("email", "is", null)
-    .gte("visit_count", minVisits);
+  const rawCustomers = db
+    .prepare(
+      `SELECT id, first_name, email FROM customers
+       WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+       AND email IS NOT NULL AND visit_count >= ?`
+    )
+    .all(shopId, minVisits) as any[];
 
-  if (!customers?.length) {
+  const customers = rawCustomers.map((c) => decryptRow(c, key, ["first_name", "email"]));
+
+  if (!customers.length) {
     return NextResponse.json({ sent: 0, message: "Aucune cliente éligible" });
   }
 
@@ -80,10 +83,10 @@ export async function POST(request: NextRequest) {
         recommendedProducts,
         customSubject:       customSubject?.trim() || null,
         customMessage:       customMessage?.trim() || null,
-        rebookingPhone:      (shop as any)?.rebooking_phone          ?? null,
-        headerBgColor:       (shop as any)?.email_header_bg_color   ?? null,
-        headerLogoUrl:       (shop as any)?.email_header_logo_url   ?? null,
-        headerBannerUrl:     (shop as any)?.email_header_banner_url ?? null,
+        rebookingPhone:      shop?.rebooking_phone          ?? null,
+        headerBgColor:       shop?.email_header_bg_color   ?? null,
+        headerLogoUrl:       shop?.email_header_logo_url   ?? null,
+        headerBannerUrl:     shop?.email_header_banner_url ?? null,
       });
       sent++;
     } catch (e) {

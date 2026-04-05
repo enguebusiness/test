@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
 
 // 1×1 transparent GIF
 const PIXEL = Buffer.from(
@@ -18,9 +18,20 @@ export async function GET(
     const campaignId = Buffer.from(token, "base64url").toString("utf8");
 
     if (campaignId && UUID_RE.test(campaignId)) {
-      const admin = getSupabaseAdminClient();
-      // Fire and forget — don't block the response
-      (admin as any).rpc("increment_campaign_open", { campaign_id: campaignId }).then(() => {});
+      // Fire and forget — find the campaign across shops and increment open count
+      setImmediate(() => {
+        try {
+          for (const shopId of allShopIds()) {
+            const db = getDb(shopId);
+            const info = db.prepare(
+              "UPDATE campaigns SET open_count = COALESCE(open_count, 0) + 1 WHERE id = ? AND shop_id = ?"
+            ).run(campaignId, shopId);
+            if (info.changes > 0) break;
+          }
+        } catch {
+          // Ignore errors — tracking must never break delivery
+        }
+      });
     }
   } catch {
     // Ignore errors — always return the pixel

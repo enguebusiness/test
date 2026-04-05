@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { logAdminAction } from "@/lib/audit";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+import { randomBytes, createHash } from "crypto";
 import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail, sendAppointmentRescheduledEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 const TZ = "Europe/Paris";
 function fmtDate(iso: string) {
@@ -20,83 +25,109 @@ function fmtDuration(s: string, e: string) {
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId, userId } = ctx!;
+
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   const body = await request.json();
-  const { customerId, petId, service, startsAt, endsAt, notes, status, sessionPhotoUrl, sessionPhotoBeforeUrl, recommendedProductIds, soldProductIds, priceCents, sessionNotes } = body;
+  const {
+    customerId, petId, service, startsAt, endsAt, notes, status,
+    sessionPhotoUrl, sessionPhotoBeforeUrl, recommendedProductIds,
+    soldProductIds, priceCents, sessionNotes,
+  } = body;
 
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (customerId               !== undefined) patch.customer_id                = customerId || null;
-  if (petId                    !== undefined) patch.pet_id                     = petId || null;
-  if (service                  !== undefined) patch.service                    = service || null;
-  if (startsAt                 !== undefined) patch.starts_at                  = startsAt;
-  if (endsAt                   !== undefined) patch.ends_at                    = endsAt;
-  if (notes                    !== undefined) patch.notes                      = notes?.trim() || null;
-  if (status                   !== undefined) patch.status                     = status;
-  if (status === "completed" || status === "done") patch.completed_at = new Date().toISOString();
-  if (sessionPhotoUrl          !== undefined) patch.session_photo_url          = sessionPhotoUrl || null;
-  if (sessionPhotoBeforeUrl    !== undefined) patch.session_photo_before_url   = sessionPhotoBeforeUrl || null;
-  if (recommendedProductIds    !== undefined) patch.recommended_product_ids    = recommendedProductIds ?? [];
-  if (soldProductIds           !== undefined) patch.sold_product_ids           = soldProductIds ?? [];
-  if (priceCents               !== undefined) patch.price_cents                = priceCents ?? null;
-  if (sessionNotes             !== undefined) patch.session_notes              = sessionNotes?.trim() || null;
+  const now = new Date().toISOString();
 
-  if (patch.starts_at && patch.ends_at && new Date(patch.ends_at as string) <= new Date(patch.starts_at as string)) {
+  const setClauses: string[] = ["updated_at = ?"];
+  const args: unknown[]      = [now];
+
+  if (customerId            !== undefined) { setClauses.push("customer_id = ?");              args.push(customerId || null); }
+  if (petId                 !== undefined) { setClauses.push("pet_id = ?");                   args.push(petId || null); }
+  if (service               !== undefined) { setClauses.push("service = ?");                  args.push(service || null); }
+  if (startsAt              !== undefined) { setClauses.push("starts_at = ?");                args.push(startsAt); }
+  if (endsAt                !== undefined) { setClauses.push("ends_at = ?");                  args.push(endsAt); }
+  if (notes                 !== undefined) { setClauses.push("notes = ?");                    args.push(notes?.trim() || null); }
+  if (status                !== undefined) { setClauses.push("status = ?");                   args.push(status); }
+  if (status === "completed" || status === "done") {
+    setClauses.push("completed_at = ?");
+    args.push(now);
+  }
+  if (sessionPhotoUrl       !== undefined) { setClauses.push("session_photo_url = ?");        args.push(sessionPhotoUrl || null); }
+  if (sessionPhotoBeforeUrl !== undefined) { setClauses.push("session_photo_before_url = ?"); args.push(sessionPhotoBeforeUrl || null); }
+  if (recommendedProductIds !== undefined) { setClauses.push("recommended_product_ids = ?");  args.push(JSON.stringify(recommendedProductIds ?? [])); }
+  if (soldProductIds        !== undefined) { setClauses.push("sold_product_ids = ?");         args.push(JSON.stringify(soldProductIds ?? [])); }
+  if (priceCents            !== undefined) { setClauses.push("price_cents = ?");              args.push(priceCents ?? null); }
+  if (sessionNotes          !== undefined) { setClauses.push("session_notes = ?");            args.push(sessionNotes?.trim() || null); }
+
+  const effectiveStartsAt = startsAt ?? (db.prepare("SELECT starts_at FROM appointments WHERE id = ? LIMIT 1").get(id) as any)?.starts_at;
+  const effectiveEndsAt   = endsAt   ?? (db.prepare("SELECT ends_at   FROM appointments WHERE id = ? LIMIT 1").get(id) as any)?.ends_at;
+  if (effectiveStartsAt && effectiveEndsAt && new Date(effectiveEndsAt) <= new Date(effectiveStartsAt)) {
     return NextResponse.json({ error: "endsAt doit être après startsAt" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("appointments")
-    .update(patch)
-    .eq("id", id)
-    .eq("shop_id", shopId)
-    .select(`
-      *,
-      customer:customers(id, first_name, last_name, email, visit_count),
-      pet:pets(id, name, breed, coat_type, notes)
-    `)
-    .single();
+  args.push(id, shopId);
+  const result = db
+    .prepare(`UPDATE appointments SET ${setClauses.join(", ")} WHERE id = ? AND shop_id = ?`)
+    .run(...args);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (result.changes === 0) {
+    return NextResponse.json({ error: "Rendez-vous introuvable" }, { status: 404 });
+  }
+
+  const row = db.prepare("SELECT * FROM appointments WHERE id = ?").get(id) as any;
+
+  const customerRow = row.customer_id
+    ? db.prepare("SELECT id, first_name, last_name, email, visit_count FROM customers WHERE id = ? AND shop_id = ? LIMIT 1").get(row.customer_id, shopId) as any
+    : null;
+  const petRow = row.pet_id
+    ? db.prepare("SELECT id, name, breed, coat_type, notes FROM pets WHERE id = ? AND shop_id = ? LIMIT 1").get(row.pet_id, shopId) as any
+    : null;
+
+  const decryptedCustomer = customerRow
+    ? decryptRow(customerRow, key, ["first_name", "last_name", "email"])
+    : null;
+  const decryptedPet = petRow
+    ? decryptRow(petRow, key, ["name"])
+    : null;
+
+  const data = {
+    ...row,
+    recommended_product_ids: row.recommended_product_ids ? JSON.parse(row.recommended_product_ids) : null,
+    customer: decryptedCustomer,
+    pet: decryptedPet,
+  };
 
   // ─── Email de confirmation si la date/heure du RDV a changé ──────────────
   if (startsAt !== undefined && data) {
-    const customerEmail = (data as any).customer?.email;
+    const customerEmail = decryptedCustomer?.email;
     if (customerEmail) {
       (async () => {
         try {
-          const { data: shop } = await admin
-            .from("shops")
-            .select("name, address, slug, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url")
-            .eq("id", shopId)
-            .single();
-          const isGrooming = (shop as any)?.shop_type === "grooming";
+          const shopRow = db.prepare("SELECT name, address, slug, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+          const isGrooming = shopRow?.shop_type === "grooming";
           let unsubscribeUrl: string | null = null;
           if (isGrooming) {
             const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-            const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
+            const token  = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
             unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
           }
-          const effectiveEndsAt = (data as any).ends_at ?? endsAt;
           const r = await sendAppointmentRescheduledEmail({
             to:            customerEmail,
-            firstName:     (data as any).customer?.first_name ?? "",
-            shopName:      (shop as any)?.name ?? "",
-            petName:       (data as any).pet?.name ?? null,
-            service:       (data as any).service ?? null,
+            firstName:     decryptedCustomer?.first_name ?? "",
+            shopName:      shopRow?.name ?? "",
+            petName:       decryptedPet?.name ?? null,
+            service:       data.service ?? null,
             dateLabel:     `${fmtDate(startsAt)} à ${fmtTime(startsAt)}`,
-            durationLabel: fmtDuration(startsAt, effectiveEndsAt),
-            shopAddress:   (shop as any)?.address ?? null,
+            durationLabel: fmtDuration(startsAt, data.ends_at ?? endsAt),
+            shopAddress:   shopRow?.address ?? null,
             unsubscribeUrl,
-            headerBgColor:   (shop as any)?.email_header_bg_color   ?? null,
-            headerLogoUrl:   (shop as any)?.email_header_logo_url   ?? null,
-            headerBannerUrl: (shop as any)?.email_header_banner_url ?? null,
+            headerBgColor:   shopRow?.email_header_bg_color   ?? null,
+            headerLogoUrl:   shopRow?.email_header_logo_url   ?? null,
+            headerBannerUrl: shopRow?.email_header_banner_url ?? null,
           });
           if ((r as any)?.error) console.error("[appointments PATCH] confirm email error:", JSON.stringify((r as any).error));
         } catch (e) {
@@ -107,73 +138,39 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   // RDV marqué comme terminé → créer une visite automatiquement
-  if ((status === "completed" || status === "done") && data && !data.visit_id) {
+  if ((status === "completed" || status === "done") && data && !data.visit_id && data.customer_id) {
     try {
-      const addedBy = user.email ?? undefined;
-      // Fetch next visit_count for this customer
-      const { count } = await admin
-        .from("visits")
-        .select("id", { count: "exact", head: true })
-        .eq("customer_id", data.customer_id!)
-        .eq("shop_id", shopId);
-      const nextCount = (count ?? 0) + 1;
+      const addedBy = userId;
+      const nextCount = (
+        db.prepare("SELECT COUNT(*) as cnt FROM visits WHERE customer_id = ? AND shop_id = ?").get(data.customer_id, shopId) as any
+      ).cnt + 1;
 
-      const { data: visit } = await admin
-        .from("visits")
-        .insert({
-          shop_id:     shopId,
-          customer_id: data.customer_id as string,
-          pet_id:      data.pet_id ?? null,
-          visit_count: nextCount,
-          added_by:    addedBy,
-        })
-        .select("id")
-        .single();
+      const visitId = opaqueId();
+      db.prepare(
+        "INSERT INTO visits (id, shop_id, customer_id, pet_id, visit_count, added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).run(visitId, shopId, data.customer_id, data.pet_id ?? null, nextCount, addedBy, now);
 
-      if (visit) {
-        // Link visit back to appointment
-        await admin.from("appointments").update({ visit_id: visit.id }).eq("id", id);
-        // Increment customer visit_count
-        try {
-          await (admin as any).rpc("increment_visit_count", { cid: data.customer_id, sid: shopId });
-        } catch {
-          await admin.from("customers")
-            .update({ visit_count: nextCount })
-            .eq("id", data.customer_id as string).eq("shop_id", shopId);
-        }
-      }
+      // Link visit back to appointment
+      db.prepare("UPDATE appointments SET visit_id = ? WHERE id = ?").run(visitId, id);
+
+      // Increment customer visit_count
+      db.prepare("UPDATE customers SET visit_count = ? WHERE id = ? AND shop_id = ?").run(nextCount, data.customer_id, shopId);
     } catch (e) {
       console.error("[appointments PATCH] auto-visit error:", e);
     }
   }
 
   // ─── Pack séances : si RDV terminé et client a un pack actif → débit ────
-  if ((status === "completed" || status === "done") && data?.customer_id && !(data as any).pack_id) {
+  if ((status === "completed" || status === "done") && data?.customer_id && !data.pack_id) {
     try {
-      const packDb = admin as any;
-      const { data: allPacks } = await packDb
-        .from("customer_packs")
-        .select("id, sessions_total, sessions_used")
-        .eq("shop_id", shopId)
-        .eq("customer_id", data.customer_id as string)
-        .order("created_at", { ascending: true })
-        .limit(20);
+      const allPacks = db
+        .prepare("SELECT id, sessions_total, sessions_used FROM customer_packs WHERE shop_id = ? AND customer_id = ? ORDER BY created_at ASC LIMIT 20")
+        .all(shopId, data.customer_id) as any[];
 
-      const packToDebit = ((allPacks ?? []) as any[]).find(
-        (p: any) => p.sessions_used < p.sessions_total
-      );
-
+      const packToDebit = allPacks.find((p) => p.sessions_used < p.sessions_total);
       if (packToDebit) {
-        await packDb
-          .from("customer_packs")
-          .update({ sessions_used: packToDebit.sessions_used + 1 })
-          .eq("id", packToDebit.id)
-          .eq("shop_id", shopId);
-
-        await admin
-          .from("appointments")
-          .update({ pack_id: packToDebit.id } as any)
-          .eq("id", id);
+        db.prepare("UPDATE customer_packs SET sessions_used = ? WHERE id = ? AND shop_id = ?").run(packToDebit.sessions_used + 1, packToDebit.id, shopId);
+        db.prepare("UPDATE appointments SET pack_id = ? WHERE id = ?").run(packToDebit.id, id);
       }
     } catch (e) {
       console.error("[appointments PATCH] pack debit error:", e);
@@ -181,43 +178,23 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   // ─── Points fidélité : 1 € = 1 point, crédité à la fin de séance ─────────
-  if ((status === "completed" || status === "done") && data?.customer_id && (data as any).price_cents) {
+  if ((status === "completed" || status === "done") && data?.customer_id && data.price_cents) {
     try {
-      const priceCentsVal = (data as any).price_cents as number;
-      const pointsEarned = Math.floor(priceCentsVal / 100);
+      const pointsEarned = Math.floor(data.price_cents as number / 100);
       if (pointsEarned > 0) {
-        const ptDb = admin as any;
-
-        // Éviter le double-crédit si déjà traité
-        const { data: existing } = await ptDb
-          .from("points_transactions")
-          .select("id")
-          .eq("appointment_id", id)
-          .eq("type", "earn")
-          .maybeSingle();
+        const existing = db
+          .prepare("SELECT id FROM points_transactions WHERE appointment_id = ? AND type = 'earn' LIMIT 1")
+          .get(id) as any;
 
         if (!existing) {
-          await ptDb.from("points_transactions").insert({
-            shop_id:        shopId,
-            customer_id:    data.customer_id,
-            appointment_id: id,
-            type:           "earn",
-            points:         pointsEarned,
-            label:          `Séance ${Math.floor(priceCentsVal / 100)} €`,
-          });
+          const ptId = opaqueId();
+          db.prepare(
+            "INSERT INTO points_transactions (id, shop_id, customer_id, appointment_id, type, points, label, created_at) VALUES (?, ?, ?, ?, 'earn', ?, ?, ?)"
+          ).run(ptId, shopId, data.customer_id, id, pointsEarned, `Séance ${Math.floor(data.price_cents / 100)} €`, now);
 
-          // Incrémenter le solde
-          const { data: cust } = await ptDb
-            .from("customers")
-            .select("points_balance")
-            .eq("id", data.customer_id)
-            .single();
-          const newBalance = ((cust as any)?.points_balance ?? 0) + pointsEarned;
-          await ptDb
-            .from("customers")
-            .update({ points_balance: newBalance })
-            .eq("id", data.customer_id)
-            .eq("shop_id", shopId);
+          const cust = db.prepare("SELECT points_balance FROM customers WHERE id = ? LIMIT 1").get(data.customer_id) as any;
+          const newBalance = ((cust?.points_balance ?? 0) as number) + pointsEarned;
+          db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(newBalance, data.customer_id, shopId);
         }
       }
     } catch (e) {
@@ -229,43 +206,31 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if ((status === "completed" || status === "done") && data?.customer_id) {
     (async () => {
       try {
-        const subDb = getSupabaseAdminClient() as any;
-        const { data: sub } = await subDb
-          .from("customer_subscriptions")
-          .select("id, sessions_remaining, plan_id, stripe_subscription_id")
-          .eq("shop_id", shopId)
-          .eq("customer_id", data.customer_id as string)
-          .eq("status", "active")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        const sub = db
+          .prepare(
+            "SELECT id, sessions_remaining, plan_id, stripe_subscription_id FROM customer_subscriptions WHERE shop_id = ? AND customer_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1"
+          )
+          .get(shopId, data.customer_id) as any;
 
         if (!sub) return;
 
-        // Décrémenter les sessions restantes
         const newRemaining = Math.max(0, sub.sessions_remaining - 1);
-        await subDb
-          .from("customer_subscriptions")
-          .update({ sessions_remaining: newRemaining, last_rebook_email_at: new Date().toISOString() })
-          .eq("id", sub.id);
+        db.prepare("UPDATE customer_subscriptions SET sessions_remaining = ?, last_rebook_email_at = ? WHERE id = ?").run(newRemaining, now, sub.id);
 
-        // Récupérer infos plan + boutique
-        const [planRes, shopRes] = await Promise.all([
-          sub.plan_id
-            ? subDb.from("subscription_plans").select("interval_weeks").eq("id", sub.plan_id).single()
-            : Promise.resolve({ data: null }),
-          subDb.from("shops").select("name, slug").eq("id", shopId).single(),
-        ]);
+        const planRow = sub.plan_id
+          ? db.prepare("SELECT interval_weeks FROM subscription_plans WHERE id = ? LIMIT 1").get(sub.plan_id) as any
+          : null;
+        const shopRow = db.prepare("SELECT name, slug FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
 
-        const intervalWeeks: number = planRes?.data?.interval_weeks ?? 6;
-        const shopName: string = shopRes?.data?.name ?? "";
-        const shopSlug: string = shopRes?.data?.slug ?? "";
+        const intervalWeeks: number = planRow?.interval_weeks ?? 6;
+        const shopName:      string = shopRow?.name ?? "";
+        const shopSlug:      string = shopRow?.slug ?? "";
         const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
         const bookingUrl = `${appUrl}/book/${shopSlug}`;
 
-        const customerEmail = (data as any).customer?.email;
-        const firstName     = (data as any).customer?.first_name ?? "";
-        const petName       = (data as any).pet?.name ?? null;
+        const customerEmail = decryptedCustomer?.email;
+        const firstName     = decryptedCustomer?.first_name ?? "";
+        const petName       = decryptedPet?.name ?? null;
 
         if (customerEmail) {
           signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "")
@@ -288,54 +253,44 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   // ─── Parrainage : si RDV terminé et referral_code présent → récompense ───
   if ((status === "completed" || status === "done") && data) {
-    const apptReferralCode = (data as any).referral_code as string | null;
+    const apptReferralCode = data.referral_code as string | null;
     if (apptReferralCode) {
-      // Lancer en non-bloquant
       (async () => {
         try {
-          const admin2 = getSupabaseAdminClient() as any;
-          // Trouver le referral_code row
-          const { data: refRow } = await admin2
-            .from("referral_codes")
-            .select("id, customer_id, customer:customers(first_name, last_name, email)")
-            .eq("code", apptReferralCode)
-            .eq("shop_id", shopId)
-            .maybeSingle();
+          const refRow = db
+            .prepare(
+              "SELECT id, customer_id FROM referral_codes WHERE code = ? AND shop_id = ? LIMIT 1"
+            )
+            .get(apptReferralCode, shopId) as any;
 
           if (!refRow) return;
-          const referrer = refRow.customer;
+
+          // Fetch referrer customer (PII)
+          const referrerRaw = db
+            .prepare("SELECT first_name, last_name, email FROM customers WHERE id = ? AND shop_id = ? LIMIT 1")
+            .get(refRow.customer_id, shopId) as any;
+          if (!referrerRaw) return;
+          const referrer = decryptRow(referrerRaw, key, ["first_name", "last_name", "email"]);
           if (!referrer?.email) return;
 
           // Vérifier si déjà converti pour cet appointment
-          const { data: existing } = await admin2
-            .from("referral_conversions")
-            .select("id")
-            .eq("appointment_id", id)
-            .maybeSingle();
-          if (existing) return; // déjà traité
+          const existing = db
+            .prepare("SELECT id FROM referral_conversions WHERE appointment_id = ? LIMIT 1")
+            .get(id) as any;
+          if (existing) return;
 
           // Enregistrer la conversion
-          await admin2.from("referral_conversions").insert({
-            shop_id:          shopId,
-            referral_code_id: refRow.id,
-            appointment_id:   id,
-            new_customer_id:  (data as any).customer_id ?? null,
-            reward_sent_at:   new Date().toISOString(),
-          });
+          const convId = opaqueId();
+          db.prepare(
+            "INSERT INTO referral_conversions (id, shop_id, referral_code_id, appointment_id, new_customer_id, reward_sent_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          ).run(convId, shopId, refRow.id, id, data.customer_id ?? null, now, now);
 
-          // Récupérer le nom de la boutique + récompenses configurées
-          const { data: shopRow } = await admin2
-            .from("shops")
-            .select("name, referral_referrer_reward, referral_referee_reward")
-            .eq("id", shopId).single();
-          const shopName             = (shopRow as any)?.name ?? "";
-          const referrerReward       = (shopRow as any)?.referral_referrer_reward ?? "la récompense convenue avec votre toiletteuse";
-          const refereeReward        = (shopRow as any)?.referral_referee_reward  ?? null;
+          const shopRow = db.prepare("SELECT name, referral_referrer_reward, referral_referee_reward FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+          const shopName             = shopRow?.name ?? "";
+          const referrerReward       = shopRow?.referral_referrer_reward ?? "la récompense convenue avec votre toiletteuse";
+          const refereeReward        = shopRow?.referral_referee_reward  ?? null;
+          const newClientFirst = decryptedCustomer?.first_name ?? "une amie";
 
-          // Nom du nouveau client (celui qui vient d'être servi)
-          const newClientFirst = (data as any).customer?.first_name ?? "une amie";
-
-          // Email de récompense pour la marraine
           sendReferralRewardEmail({
             to:                referrer.email,
             firstName:         referrer.first_name ?? "",
@@ -344,8 +299,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             referredFirstName: newClientFirst,
           }).catch(console.error);
 
-          // Email de bienvenue pour la filleule (si récompense configurée)
-          const filleuleEmail = (data as any).customer?.email;
+          const filleuleEmail = decryptedCustomer?.email;
           if (filleuleEmail && refereeReward) {
             sendReferralWelcomeEmail({
               to:                filleuleEmail,
@@ -367,20 +321,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await admin
-    .from("appointments")
-    .delete()
-    .eq("id", id)
-    .eq("shop_id", shopId);
+  const db = getDb(shopId);
+  const result = db
+    .prepare("DELETE FROM appointments WHERE id = ? AND shop_id = ?")
+    .run(id, shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (result.changes === 0) {
+    return NextResponse.json({ error: "Rendez-vous introuvable" }, { status: 404 });
+  }
   return NextResponse.json({ success: true });
 }

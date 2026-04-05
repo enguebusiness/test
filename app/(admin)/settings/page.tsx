@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import {
   Tag, Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet,
 } from "lucide-react";
@@ -45,29 +46,38 @@ function SectionCard({ number, title, description, children, id }: {
 }
 
 export default async function SettingsPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  // Admin-only
+  const db = getDb(shopId);
+  const adminUser = db.prepare("SELECT id FROM admin_users WHERE id=? AND shop_id=?").get(session.userId, shopId);
+  if (!adminUser) redirect("/admin/dashboard");
 
-  const admin = getSupabaseAdminClient();
-
-  const [shopRes, deletionRes, sellersRes] = await Promise.all([
-    admin.from("shops").select("name, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, wallet_primary_color, wallet_logo_url, wallet_strip_url").eq("id", shopId).single(),
-    admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending"),
-    admin.from("sellers").select("*").eq("shop_id", shopId).order("name"),
-  ]);
-
-  const isGrooming = (shopRes.data as any)?.shop_type === "grooming";
-  const pendingDeletionsCount = deletionRes.count ?? 0;
-  const shopData = shopRes.data as {
+  const shopRow = db.prepare(
+    "SELECT name, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url, rebooking_phone, wallet_primary_color, wallet_logo_url, wallet_strip_url FROM shops WHERE id=?"
+  ).get(shopId) as {
     name?: string; shop_type?: string;
     email_header_bg_color?: string | null; email_header_logo_url?: string | null; email_header_banner_url?: string | null;
     wallet_primary_color?: string | null; wallet_logo_url?: string | null; wallet_strip_url?: string | null;
     rebooking_phone?: string | null;
   } | null;
+
+  const pendingDeletionsRow = db.prepare(
+    "SELECT COUNT(*) as cnt FROM deletion_requests WHERE shop_id=? AND status='pending'"
+  ).get(shopId) as { cnt: number };
+  const pendingDeletionsCount = pendingDeletionsRow?.cnt ?? 0;
+
+  const sellers = db.prepare(
+    "SELECT * FROM sellers WHERE shop_id=? ORDER BY name ASC"
+  ).all(shopId) as any[];
+
+  const isGrooming = shopRow?.shop_type === "grooming";
+  const shopData = shopRow;
 
   // ── Retail hub ────────────────────────────────────────────────────────────────
   if (!isGrooming) {
@@ -180,7 +190,7 @@ export default async function SettingsPage() {
     );
   }
 
-  // ── Grooming : sections numérotées (inchangé) ─────────────────────────────────
+  // ── Grooming : sections numérotées ─────────────────────────────────────────────
   return (
     <PageWrapper className="max-w-2xl space-y-12">
       <div>
@@ -236,7 +246,7 @@ export default async function SettingsPage() {
 
       <SectionCard number="6" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
-          <SellerManager shopId={shopId} sellers={sellersRes.data ?? []} />
+          <SellerManager shopId={shopId} sellers={sellers} />
           <div className="bento-card p-4">
             <p className="mb-3 text-xs font-medium" style={{ color: T.textTer }}>
               Envoyez ce lien à un(e) nouveau(elle) vendeur(euse) pour qu'il(elle) puisse se connecter

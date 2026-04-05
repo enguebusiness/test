@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ shopId: string }> }) {
@@ -7,26 +8,39 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ sho
   if (response) return response;
 
   const { shopId } = await params;
-  const admin = getSupabaseAdminClient();
 
-  const { data: customers, error } = await admin
-    .from("customers")
-    .select("first_name, last_name, email, phone, visit_count, opted_in, unsubscribed_at, created_at")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false });
+  let customers: {
+    first_name: string | null;
+    last_name: string | null;
+    email: string | null;
+    phone: string | null;
+    visit_count: number;
+    opted_in: number;
+    unsubscribed_at: string | null;
+    created_at: string;
+  }[];
 
-  if (error) return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  try {
+    const db = getDb(shopId);
+    customers = db.prepare(
+      "SELECT first_name, last_name, email, phone, visit_count, opted_in, unsubscribed_at, created_at FROM customers ORDER BY created_at DESC"
+    ).all() as typeof customers;
+  } catch {
+    return NextResponse.json({ error: "Boutique introuvable ou base inaccessible" }, { status: 404 });
+  }
+
+  const key = shopKey(shopId);
 
   const header = "Prénom,Nom,Email,Téléphone,Visites,Opt-in confirmé,Désinscrit le,Date d'inscription\n";
-  const rows = (customers ?? []).map((c) => {
+  const rows = customers.map((c) => {
     const unsubDate = c.unsubscribed_at
       ? new Date(c.unsubscribed_at).toLocaleDateString("fr-FR")
       : "";
     return [
-      c.first_name ?? "",
-      (c as any).last_name ?? "",
-      c.email,
-      (c as any).phone ?? "",
+      decrypt(c.first_name, key) ?? "",
+      decrypt(c.last_name, key) ?? "",
+      decrypt(c.email, key) ?? "",
+      decrypt(c.phone, key) ?? "",
       c.visit_count ?? 0,
       c.opted_in ? "Oui" : "Non",
       unsubDate,

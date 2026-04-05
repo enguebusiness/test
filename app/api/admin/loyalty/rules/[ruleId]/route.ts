@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 interface Params { params: Promise<{ ruleId: string }> }
 
 export async function PATCH(request: NextRequest, { params }: Params) {
   const { ruleId } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  }
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
   const allowed = [
@@ -20,50 +16,52 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     "visit_threshold", "reward_type", "reward_pct", "reward_amount_euros",
     "reward_min_purchase_euros", "reward_label",
   ] as const;
-  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+
+  const sets: string[] = ["updated_at = ?"];
+  const values: unknown[] = [new Date().toISOString()];
+
   for (const k of allowed) {
-    if (k in body) updates[k] = body[k] ?? null;
+    if (k in body) {
+      sets.push(`${k} = ?`);
+      values.push(body[k] ?? null);
+    }
   }
 
-  const admin = getSupabaseAdminClient();
-  const { data: rule, error } = await admin
-    .from("reward_rules")
-    .update(updates)
-    .eq("id", ruleId)
-    .eq("shop_id", shopId)
-    .select("*")
-    .single();
+  if (sets.length === 1) return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
 
-  if (error || !rule) return NextResponse.json({ error: error?.message ?? "Règle introuvable" }, { status: 404 });
+  const db = getDb(shopId);
+  db.prepare(`UPDATE reward_rules SET ${sets.join(", ")} WHERE id = ? AND shop_id = ?`)
+    .run(...values, ruleId, shopId);
 
-  await admin.from("reward_rules_history").insert({
-    rule_id: rule.id, shop_id: shopId, action: "updated", snapshot: rule,
-  });
+  const rule = db.prepare("SELECT * FROM reward_rules WHERE id = ? AND shop_id = ?").get(ruleId, shopId) as Record<string, unknown> | undefined;
+  if (!rule) return NextResponse.json({ error: "Règle introuvable" }, { status: 404 });
+
+  db.prepare("INSERT INTO reward_rules_history (rule_id, shop_id, action, snapshot) VALUES (?, ?, ?, ?)").run(
+    ruleId, shopId, "updated", JSON.stringify(rule),
+  );
 
   return NextResponse.json({ rule });
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   const { ruleId } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  }
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
   // Snapshot before deactivating
-  const { data: rule } = await admin.from("reward_rules").select("*").eq("id", ruleId).eq("shop_id", shopId).single();
+  const rule = db.prepare("SELECT * FROM reward_rules WHERE id = ? AND shop_id = ?").get(ruleId, shopId) as Record<string, unknown> | undefined;
   if (!rule) return NextResponse.json({ error: "Règle introuvable" }, { status: 404 });
 
-  // Soft delete: set active = false
-  await admin.from("reward_rules").update({ active: false, updated_at: new Date().toISOString() }).eq("id", ruleId);
-  await admin.from("reward_rules_history").insert({
-    rule_id: ruleId, shop_id: shopId, action: "deleted", snapshot: rule,
-  });
+  // Soft delete: set active = 0
+  db.prepare("UPDATE reward_rules SET active = 0, updated_at = ? WHERE id = ?")
+    .run(new Date().toISOString(), ruleId);
+
+  db.prepare("INSERT INTO reward_rules_history (rule_id, shop_id, action, snapshot) VALUES (?, ?, ?, ?)").run(
+    ruleId, shopId, "deleted", JSON.stringify(rule),
+  );
 
   return NextResponse.json({ success: true });
 }

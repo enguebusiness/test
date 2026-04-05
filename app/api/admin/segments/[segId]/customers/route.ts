@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import type { CustomSegmentDef, CustomCondition } from "@/app/(admin)/segments/segment-definitions";
 
 interface Params { params: Promise<{ segId: string }> }
 
-function daysAgo(n: number) {
+const PII = ["email", "first_name", "last_name"] as const;
+
+function daysAgo(n: number): string {
   return new Date(Date.now() - n * 86_400_000).toISOString();
 }
 
-/** Résout une liste d'IDs pour un segment built-in */
-async function resolveBuiltin(admin: ReturnType<typeof getSupabaseAdminClient>, shopId: string, segId: string): Promise<string[] | null> {
+type Db = ReturnType<typeof getDb>;
+
+/** Résout une liste de clients pour un segment built-in */
+function resolveBuiltin(db: Db, shopId: string, segId: string): any[] | null {
   const now = Date.now();
   const d = {
     d7:   new Date(now - 7   * 86_400_000).toISOString(),
@@ -21,118 +26,145 @@ async function resolveBuiltin(admin: ReturnType<typeof getSupabaseAdminClient>, 
     d120: new Date(now - 120 * 86_400_000).toISOString(),
     d180: new Date(now - 180 * 86_400_000).toISOString(),
   };
-  const base = () => (admin as any).from("customers").select("id, first_name, last_name, email, visit_count, last_visit_at")
-    .eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
 
-  let q;
+  const baseWhere = "shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL";
+  const baseOrder = "ORDER BY last_visit_at DESC LIMIT 200";
+  const select    = "SELECT id, first_name, last_name, email, visit_count, last_visit_at FROM customers";
+
   switch (segId) {
-    case "champions":  q = base().gte("last_visit_at", d.d30).gte("visit_count", 5); break;
-    case "actifs":     q = base().gte("last_visit_at", d.d60).gte("visit_count", 3); break;
-    case "nouveaux":   q = base().gte("created_at", d.d30); break;
-    case "a_risque":   q = base().gte("visit_count", 3).lt("last_visit_at", d.d60).gte("last_visit_at", d.d90); break;
-    case "fantomes":   q = base().eq("visit_count", 1).lt("last_visit_at", d.d180); break;
-    case "a_relancer": q = base().lt("last_visit_at", d.d45).gte("last_visit_at", d.d120); break;
-    case "perdus":     q = base().lt("last_visit_at", d.d120); break;
+    case "champions":
+      return db.prepare(`${select} WHERE ${baseWhere} AND last_visit_at >= ? AND visit_count >= 5 ${baseOrder}`)
+        .all(shopId, d.d30) as any[];
+
+    case "actifs":
+      return db.prepare(`${select} WHERE ${baseWhere} AND last_visit_at >= ? AND visit_count >= 3 ${baseOrder}`)
+        .all(shopId, d.d60) as any[];
+
+    case "nouveaux":
+      return db.prepare(`${select} WHERE ${baseWhere} AND created_at >= ? ${baseOrder}`)
+        .all(shopId, d.d30) as any[];
+
+    case "a_risque":
+      return db.prepare(`${select} WHERE ${baseWhere} AND visit_count >= 3 AND last_visit_at < ? AND last_visit_at >= ? ${baseOrder}`)
+        .all(shopId, d.d60, d.d90) as any[];
+
+    case "fantomes":
+      return db.prepare(`${select} WHERE ${baseWhere} AND visit_count = 1 AND last_visit_at < ? ${baseOrder}`)
+        .all(shopId, d.d180) as any[];
+
+    case "a_relancer":
+      return db.prepare(`${select} WHERE ${baseWhere} AND last_visit_at < ? AND last_visit_at >= ? ${baseOrder}`)
+        .all(shopId, d.d45, d.d120) as any[];
+
+    case "perdus":
+      return db.prepare(`${select} WHERE ${baseWhere} AND last_visit_at < ? ${baseOrder}`)
+        .all(shopId, d.d120) as any[];
+
     case "sans_wallet":
-      q = (admin as any).from("customers").select("id, first_name, last_name, email, visit_count, last_visit_at")
-        .eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null)
-        .is("apple_push_token", null).is("google_wallet_object_id", null);
-      break;
+      return db.prepare(`${select} WHERE ${baseWhere} AND apple_push_token IS NULL AND google_wallet_object_id IS NULL ${baseOrder}`)
+        .all(shopId) as any[];
+
     case "anniversaire_imminent": {
       const upcoming: string[] = [];
       for (let i = 0; i < 7; i++) {
         const day = new Date(now + i * 86_400_000);
         upcoming.push(`${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`);
       }
-      q = base().in("birth_month_day", upcoming);
-      break;
+      const placeholders = upcoming.map(() => "?").join(", ");
+      return db.prepare(`${select} WHERE ${baseWhere} AND birth_month_day IN (${placeholders}) ${baseOrder}`)
+        .all(shopId, ...upcoming) as any[];
     }
-    case "proches_graal": {
-      const { data: rewards } = await (admin as any).from("loyalty_rewards").select("points_cost")
-        .eq("shop_id", shopId).eq("active", true).order("points_cost", { ascending: true }).limit(1);
-      const minCost = (rewards?.[0] as any)?.points_cost ?? 0;
-      if (!minCost) return [];
-      q = base().gte("points_balance", Math.floor(minCost * 0.8)).lt("points_balance", minCost);
-      break;
-    }
-    default: return null;
-  }
 
-  const { data } = await q.limit(200).order("last_visit_at", { ascending: false, nullsFirst: false });
-  return data ?? [];
+    case "proches_graal": {
+      const reward = db.prepare(
+        "SELECT points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC LIMIT 1"
+      ).get(shopId) as any;
+      const minCost = reward?.points_cost ?? 0;
+      if (!minCost) return [];
+      const threshold = Math.floor(minCost * 0.8);
+      return db.prepare(`${select} WHERE ${baseWhere} AND points_balance >= ? AND points_balance < ? ${baseOrder}`)
+        .all(shopId, threshold, minCost) as any[];
+    }
+
+    default:
+      return null;
+  }
 }
 
-/** Applique une condition à une query Supabase */
-function applyCondition(q: any, cond: CustomCondition): any {
+/** Applique une condition custom à un client (filtrage en mémoire) */
+function matchCondition(c: any, cond: CustomCondition): boolean {
   switch (cond.op) {
-    case "visit_count_gte":     return q.gte("visit_count", cond.value);
-    case "last_visit_lte_days": return q.gte("last_visit_at", daysAgo(cond.value));
-    case "last_visit_gte_days": return q.lt("last_visit_at", daysAgo(cond.value));
-    case "created_lte_days":    return q.gte("created_at", daysAgo(cond.value));
-    case "points_gte":          return q.gte("points_balance", cond.value);
-    case "points_lte":          return q.lte("points_balance", cond.value);
-    default: return q;
+    case "visit_count_gte":     return (c.visit_count ?? 0) >= cond.value;
+    case "last_visit_lte_days": return c.last_visit_at != null && c.last_visit_at >= daysAgo(cond.value);
+    case "last_visit_gte_days": return c.last_visit_at == null || c.last_visit_at < daysAgo(cond.value);
+    case "created_lte_days":    return c.created_at != null && c.created_at >= daysAgo(cond.value);
+    case "points_gte":          return (c.points_balance ?? 0) >= cond.value;
+    case "points_lte":          return (c.points_balance ?? 0) <= cond.value;
+    default: return true;
   }
 }
 
 /** Résout un segment custom en liste de clients */
-async function resolveCustom(admin: ReturnType<typeof getSupabaseAdminClient>, shopId: string, seg: CustomSegmentDef) {
+function resolveCustom(db: Db, shopId: string, seg: CustomSegmentDef): any[] {
   if (seg.conditions.length === 0) return [];
 
-  if (seg.operator === "and") {
-    // Toutes les conditions sur la même query
-    let q = (admin as any).from("customers")
-      .select("id, first_name, last_name, email, visit_count, last_visit_at")
-      .eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
-    for (const cond of seg.conditions) q = applyCondition(q, cond);
-    const { data } = await q.limit(200).order("last_visit_at", { ascending: false, nullsFirst: false });
-    return data ?? [];
-  }
+  // Load subscribed customers (need all fields for condition matching)
+  const all = db.prepare(`
+    SELECT id, first_name, last_name, email, visit_count, last_visit_at, created_at, points_balance
+    FROM customers
+    WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+    ORDER BY last_visit_at DESC
+    LIMIT 200
+  `).all(shopId) as any[];
 
-  // OR : union des résultats de chaque condition
-  const results = await Promise.all(
-    seg.conditions.map(cond => {
-      let q = (admin as any).from("customers")
-        .select("id, first_name, last_name, email, visit_count, last_visit_at")
-        .eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
-      q = applyCondition(q, cond);
-      return q.limit(200).order("last_visit_at", { ascending: false, nullsFirst: false })
-        .then((r: { data: any[] }) => r.data ?? []);
-    })
-  );
-  const seen = new Set<string>();
-  const merged: any[] = [];
-  for (const arr of results) {
-    for (const c of arr) {
-      if (!seen.has(c.id)) { seen.add(c.id); merged.push(c); }
+  let result: any[];
+
+  if (seg.operator === "and") {
+    result = all.filter(c => seg.conditions.every(cond => matchCondition(c, cond)));
+  } else {
+    // OR: union with dedup
+    const seen = new Set<string>();
+    result = [];
+    for (const cond of seg.conditions) {
+      for (const c of all) {
+        if (!seen.has(c.id) && matchCondition(c, cond)) {
+          seen.add(c.id);
+          result.push(c);
+        }
+      }
     }
   }
-  return merged;
+
+  return result;
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
   const { segId } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-  const admin = getSupabaseAdminClient();
+
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Tenter builtin d'abord
-  const builtin = await resolveBuiltin(admin, shopId, segId);
+  const builtin = resolveBuiltin(db, shopId, segId);
   if (builtin !== null) {
-    return NextResponse.json({ customers: builtin, total: builtin.length });
+    const customers = builtin.map(r => decryptRow(r, key, PII));
+    return NextResponse.json({ customers, total: customers.length });
   }
 
   // Sinon, chercher dans les custom segments
-  const { data: shopData } = await (admin as any).from("shops").select("custom_segments").eq("id", shopId).single();
-  const customSegs: CustomSegmentDef[] = shopData?.custom_segments ?? [];
+  const shopRow = db.prepare("SELECT custom_segments FROM shops WHERE id = ?").get(shopId) as any;
+  const customSegs: CustomSegmentDef[] = shopRow?.custom_segments
+    ? (() => { try { return JSON.parse(shopRow.custom_segments); } catch { return []; } })()
+    : [];
+
   const seg = customSegs.find(s => s.id === segId);
   if (!seg) return NextResponse.json({ error: "Segment introuvable" }, { status: 404 });
 
-  const customers = await resolveCustom(admin, shopId, seg);
+  const rawCustomers = resolveCustom(db, shopId, seg);
+  const customers = rawCustomers.map(r => decryptRow(r, key, PII));
   return NextResponse.json({ customers, total: customers.length });
 }

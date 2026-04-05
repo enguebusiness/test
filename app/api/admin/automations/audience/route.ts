@@ -1,102 +1,96 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 
-type Customer = { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number };
+type CustomerRow = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  visit_count: number;
+};
+
+type CustomerOut = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  visit_count: number;
+};
+
+function decryptCustomer(row: CustomerRow, key: Buffer): CustomerOut {
+  return {
+    id:          row.id,
+    first_name:  decrypt(row.first_name, key),
+    last_name:   decrypt(row.last_name, key),
+    email:       decrypt(row.email, key),
+    visit_count: row.visit_count,
+  };
+}
 
 export async function GET(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type") ?? "";
   const days = parseInt(searchParams.get("days") ?? "30");
 
-  const admin = getSupabaseAdminClient();
-  let customers: Customer[] = [];
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
+
+  let customers: CustomerOut[] = [];
 
   if (type === "reengagement") {
     const threshold = new Date();
     threshold.setDate(threshold.getDate() - days);
 
-    const { data: recentVisits } = await admin
-      .from("visits")
-      .select("customer_id")
-      .eq("shop_id", shopId)
-      .gte("created_at", threshold.toISOString())
-      .limit(50000);
+    // IDs des clients actifs récemment
+    const activeVisits = db.prepare(
+      "SELECT DISTINCT customer_id FROM visits WHERE shop_id = ? AND created_at >= ? LIMIT 50000"
+    ).all(shopId, threshold.toISOString()) as Array<{ customer_id: string }>;
+    const activeIds = new Set(activeVisits.map(v => v.customer_id));
 
-    const activeIds = new Set((recentVisits ?? []).map((v) => v.customer_id));
+    const rows = db.prepare(
+      "SELECT id, first_name, last_name, email, visit_count FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND email IS NOT NULL ORDER BY last_name ASC LIMIT 1000"
+    ).all(shopId) as CustomerRow[];
 
-    const { data } = await admin
-      .from("customers")
-      .select("id, first_name, last_name, email, visit_count")
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .not("email", "is", null)
-      .order("last_name", { ascending: true })
-      .limit(1000);
-
-    customers = ((data ?? []) as Customer[]).filter((c) => !activeIds.has(c.id));
+    customers = rows
+      .map(r => decryptCustomer(r, key))
+      .filter(c => c.email && !activeIds.has(c.id));
 
   } else if (type === "birthday") {
-    const { data } = await admin
-      .from("customers")
-      .select("id, first_name, last_name, email, visit_count")
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .not("email", "is", null)
-      .not("birth_date", "is", null)
-      .order("last_name", { ascending: true })
-      .limit(500);
-    customers = (data ?? []) as Customer[];
+    const rows = db.prepare(
+      "SELECT id, first_name, last_name, email, visit_count FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND email IS NOT NULL AND birth_month_day IS NOT NULL ORDER BY last_name ASC LIMIT 500"
+    ).all(shopId) as CustomerRow[];
+    customers = rows.map(r => decryptCustomer(r, key)).filter(c => c.email);
 
   } else if (type === "pet_birthday") {
-    const { data: pets } = await admin
-      .from("pets")
-      .select("customer_id")
-      .eq("shop_id", shopId)
-      .not("birth_date", "is", null)
-      .limit(5000);
-
-    const petOwnerIds = [...new Set((pets ?? []).map((p) => p.customer_id))];
+    const petOwnerRows = db.prepare(
+      "SELECT DISTINCT customer_id FROM pets WHERE shop_id = ? AND birth_date IS NOT NULL LIMIT 5000"
+    ).all(shopId) as Array<{ customer_id: string }>;
+    const petOwnerIds = [...new Set(petOwnerRows.map(p => p.customer_id))];
     if (petOwnerIds.length === 0) return NextResponse.json({ customers: [], total: 0 });
 
-    // Fetch in batches of 100
-    const batches: Customer[][] = [];
+    const batches: CustomerOut[][] = [];
     for (let i = 0; i < Math.min(petOwnerIds.length, 300); i += 100) {
-      const { data } = await admin
-        .from("customers")
-        .select("id, first_name, last_name, email, visit_count")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .not("email", "is", null)
-        .in("id", petOwnerIds.slice(i, i + 100));
-      batches.push((data ?? []) as Customer[]);
+      const batch = petOwnerIds.slice(i, i + 100);
+      const placeholders = batch.map(() => "?").join(", ");
+      const rows = db.prepare(
+        `SELECT id, first_name, last_name, email, visit_count FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND email IS NOT NULL AND id IN (${placeholders})`
+      ).all(shopId, ...batch) as CustomerRow[];
+      batches.push(rows.map(r => decryptCustomer(r, key)).filter(c => c.email));
     }
     customers = batches.flat().sort((a, b) => (a.last_name ?? "").localeCompare(b.last_name ?? ""));
 
   } else {
-    // All opted-in customers (loyalty_milestone, reward_unlocked, post_session, consumable)
-    const { data } = await admin
-      .from("customers")
-      .select("id, first_name, last_name, email, visit_count")
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .not("email", "is", null)
-      .order("last_name", { ascending: true })
-      .limit(500);
-    customers = (data ?? []) as Customer[];
+    // All opted-in customers
+    const rows = db.prepare(
+      "SELECT id, first_name, last_name, email, visit_count FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND email IS NOT NULL ORDER BY last_name ASC LIMIT 500"
+    ).all(shopId) as CustomerRow[];
+    customers = rows.map(r => decryptCustomer(r, key)).filter(c => c.email);
   }
 
   return NextResponse.json({ customers: customers.slice(0, 200), total: customers.length });

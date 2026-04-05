@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendPetBirthdayEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 import { parisYMD } from "@/lib/paris-date";
@@ -31,116 +32,104 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const shopIds = allShopIds();
   let totalSent = 0;
   const errors: string[] = [];
 
-  // Utilise l'heure de Paris (DST-aware) pour le jour/mois/année courants
   const { year: thisYear, month: todayMonth, day: todayDay } = parisYMD();
-  const maxAge = 11; // au-delà, on n'envoie pas (risque que l'animal soit décédé)
+  const maxAge     = 11;
+  const minBirthYear = thisYear - maxAge;
 
-  // Récupérer toutes les boutiques grooming actives avec birthday activé
-  const { data: configs } = await admin
-    .from("automation_configs")
-    .select(`
-      shop_id,
-      pet_birthday_subject,
-      pet_birthday_message,
-      shops!inner(id, name, shop_type, active, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
-    `)
-    .eq("pet_birthday_enabled", true)
-    .eq("shops.shop_type", "grooming")
-    .eq("shops.active", true);
+  for (const shopId of shopIds) {
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
 
-  if (!configs?.length) return NextResponse.json({ sent: 0 });
+    const shop = db.prepare(
+      "SELECT id, name, shop_type, active, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ? LIMIT 1"
+    ).get(shopId) as any;
 
-  for (const config of configs) {
-    const c = config as any;
-    const shop = c.shops as { id: string; name: string; rebooking_phone: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
+    if (!shop || shop.shop_type !== "grooming" || !shop.active) continue;
 
-    // Trouver les animaux nés aujourd'hui (même jour/mois) et âge < 11 ans
-    // On filtre en JS car EXTRACT n'est pas facilement disponible via client
-    const minBirthYear = thisYear - maxAge; // né après cette année → âge < maxAge
+    const config = db.prepare(
+      "SELECT pet_birthday_enabled, pet_birthday_subject, pet_birthday_message FROM automation_configs WHERE shop_id = ? LIMIT 1"
+    ).get(shopId) as any;
 
-    const { data: pets } = await admin
-      .from("pets")
-      .select(`
-        id,
-        name,
-        birth_date,
-        pet_birthday_email_sent_year,
-        customer:customers(id, first_name, email, opted_in, unsubscribed_at)
-      `)
-      .eq("shop_id", c.shop_id)
-      .not("birth_date", "is", null)
-      .gt("birth_date", `${minBirthYear}-01-01`); // né après minBirthYear → moins de maxAge ans
+    if (!config || !config.pet_birthday_enabled) continue;
 
-    if (!pets?.length) continue;
+    // Animaux avec date de naissance après l'année minimale
+    const pets = db.prepare(`
+      SELECT p.id, p.name, p.birth_date, p.customer_id, p.pet_birthday_email_sent_year
+      FROM pets p
+      WHERE p.shop_id = ?
+        AND p.birth_date IS NOT NULL
+        AND p.birth_date > ?
+    `).all(shopId, `${minBirthYear}-01-01`) as any[];
 
     for (const pet of pets) {
-      const p = pet as any;
-      if (!p.birth_date) continue;
+      if (!pet.birth_date) continue;
 
-      // Vérifier jour/mois
-      const bdate = new Date(p.birth_date);
+      const bdate = new Date(pet.birth_date);
       if (bdate.getMonth() + 1 !== todayMonth || bdate.getDate() !== todayDay) continue;
+      if (pet.pet_birthday_email_sent_year === thisYear) continue;
 
-      // Déjà envoyé cette année ?
-      if (p.pet_birthday_email_sent_year === thisYear) continue;
+      if (!pet.customer_id) continue;
+      const rawCustomer = db.prepare(
+        "SELECT id, email, first_name, opted_in, unsubscribed_at FROM customers WHERE id = ? AND shop_id = ? LIMIT 1"
+      ).get(pet.customer_id, shopId) as any;
 
-      const customer = p.customer as {
-        id: string; first_name: string | null; email: string;
-        opted_in: boolean; unsubscribed_at: string | null;
-      } | null;
+      if (!rawCustomer) continue;
 
-      if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
+      const customerEmail     = decrypt(rawCustomer.email, key);
+      const customerFirstName = decrypt(rawCustomer.first_name, key);
 
-      // Calculer l'âge
-      const petAge = thisYear - bdate.getFullYear();
+      if (!customerEmail || !rawCustomer.opted_in || rawCustomer.unsubscribed_at) continue;
+
+      const petName = decrypt(pet.name, key) ?? "";
+      const petAge  = thisYear - bdate.getFullYear();
 
       try {
         const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-        const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "");
+        const optinToken = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
         const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
-        const blocksHtml = await renderTemplateBlockEmail(c.shop_id, "birthday", {
-          firstName: customer.first_name ?? "",
+
+        const blocksHtml = await renderTemplateBlockEmail(shopId, "birthday", {
+          firstName: customerFirstName ?? "",
           shopName: shop.name,
           unsubscribeUrl,
         });
+
         if (blocksHtml) {
           const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
           await new Resend(process.env.RESEND_API_KEY ?? "").emails.send({
             from: `"${shop.name.replace(/"/g, "'")}" <${from}>`,
-            to: customer.email,
-            subject: c.pet_birthday_subject ?? `🎂 Joyeux anniversaire ${p.name} !`,
+            to: customerEmail,
+            subject: config.pet_birthday_subject ?? `🎂 Joyeux anniversaire ${petName} !`,
             html: blocksHtml,
           });
         } else {
           await sendPetBirthdayEmail({
-            to:             customer.email,
-            firstName:      customer.first_name ?? "",
+            to:             customerEmail,
+            firstName:      customerFirstName ?? "",
             shopName:       shop.name,
-            petName:        p.name,
+            petName,
             petAge,
-            customSubject:  c.pet_birthday_subject ?? null,
-            customMessage:  c.pet_birthday_message ?? null,
+            customSubject:  config.pet_birthday_subject ?? null,
+            customMessage:  config.pet_birthday_message ?? null,
             rebookingPhone: shop.rebooking_phone   ?? null,
             unsubscribeUrl,
             headerBgColor:  shop.email_header_bg_color   ?? null,
             headerLogoUrl:  shop.email_header_logo_url   ?? null,
-            headerBannerUrl:shop.email_header_banner_url ?? null,
+            headerBannerUrl: shop.email_header_banner_url ?? null,
           });
         }
 
-        // Marquer l'année d'envoi
-        await admin
-          .from("pets")
-          .update({ pet_birthday_email_sent_year: thisYear } as any)
-          .eq("id", p.id);
+        db.prepare(
+          "UPDATE pets SET pet_birthday_email_sent_year = ? WHERE id = ?"
+        ).run(thisYear, pet.id);
 
         totalSent++;
       } catch (e) {
-        errors.push(`pet ${p.id}: ${e}`);
+        errors.push(`pet ${pet.id}: ${e}`);
       }
     }
   }

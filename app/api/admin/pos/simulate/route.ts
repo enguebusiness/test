@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
 
 /**
  * POST /api/admin/pos/simulate
@@ -8,15 +9,15 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  * Simule une transaction POS pour tester le pipeline complet :
  * produit → mapping catégorie → transaction pending → confirmation vendeuse.
  */
-export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
+
+export async function POST(request: NextRequest) {
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { items, total_cents } = await request.json() as {
     items: Array<{ name: string; price_cents: number; quantity: number }>;
@@ -25,48 +26,46 @@ export async function POST(request: NextRequest) {
 
   if (!items?.length) return NextResponse.json({ error: "Au moins 1 article requis" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
   // Upsert une connexion "test" si elle n'existe pas
-  const { data: conn } = await (admin as any)
-    .from("pos_connections")
-    .upsert({
-      shop_id: shopId,
-      provider: "test",
-      active: true,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "shop_id,provider" })
-    .select("id")
-    .single();
+  let conn = db.prepare(
+    "SELECT id FROM pos_connections WHERE shop_id = ? AND provider = 'test' LIMIT 1"
+  ).get(shopId) as { id: string } | undefined;
 
-  if (!conn) return NextResponse.json({ error: "Erreur connexion test" }, { status: 500 });
+  if (!conn) {
+    const connId = opaqueId();
+    db.prepare(
+      "INSERT INTO pos_connections (id, shop_id, provider, active) VALUES (?, ?, 'test', 1)"
+    ).run(connId, shopId);
+    conn = { id: connId };
+  } else {
+    db.prepare("UPDATE pos_connections SET active = 1 WHERE id = ?").run(conn.id);
+  }
 
   const amountCents = total_cents ?? items.reduce((sum, i) => sum + (i.price_cents * (i.quantity ?? 1)), 0);
-  const externalId = `test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const externalId  = `test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const transactedAt = new Date().toISOString();
 
-  // Insérer la transaction simulée
-  const { data: tx, error } = await (admin as any)
-    .from("pos_transactions")
-    .insert({
-      shop_id: shopId,
-      pos_connection_id: conn.id,
-      external_id: externalId,
-      type: "sale",
-      status: "pending",
-      amount_cents: amountCents,
-      items,
-      payment_method: "test",
-      transacted_at: new Date().toISOString(),
-      raw_payload: { simulated: true, items, total_cents: amountCents },
-    })
-    .select("id, amount_cents, items, transacted_at")
-    .single();
+  const raw = JSON.stringify({
+    external_id: externalId,
+    type: "sale",
+    amount_cents: amountCents,
+    currency: "EUR",
+    payment_method: "test",
+    items,
+    transacted_at: transactedAt,
+    simulated: true,
+  });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const txId = opaqueId();
+  db.prepare(
+    "INSERT INTO pos_transactions (id, shop_id, pos_connection_id, amount, status, raw) VALUES (?, ?, ?, ?, 'pending', ?)"
+  ).run(txId, shopId, conn.id, amountCents / 100, raw);
 
   return NextResponse.json({
     success: true,
-    transaction: tx,
+    transaction: { id: txId, amount_cents: amountCents, items, transacted_at: transactedAt },
     message: "Transaction simulée créée. Allez dans l'écran vendeuse pour l'attribuer à un client.",
   });
 }

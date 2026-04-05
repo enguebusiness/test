@@ -1,8 +1,10 @@
 import { Resend } from "resend";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 import { signOptinToken } from "@/lib/utils";
+import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -77,7 +79,6 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       const zoom = b.zoom ?? 1;
       const ox = b.offsetX ?? 50;
       const oy = b.offsetY ?? 50;
-      // Build crop URL for images served through our proxy
       let src = absoluteUrl(b.url, appUrl);
       if (src.includes("/api/image/")) {
         const sep = src.includes("?") ? "&" : "?";
@@ -162,69 +163,93 @@ function dates() {
   };
 }
 
-type AdminClient = ReturnType<typeof getSupabaseAdminClient>;
+function daysAgo(n: number): string {
+  return new Date(Date.now() - n * 86_400_000).toISOString();
+}
 
-async function resolveCustomSegmentIds(admin: AdminClient, shopId: string, customSegId: string): Promise<Set<string>> {
-  const { data: shopData } = await (admin as any).from("shops").select("custom_segments").eq("id", shopId).single();
-  const segs = (shopData?.custom_segments ?? []) as import("@/app/(admin)/segments/segment-definitions").CustomSegmentDef[];
+/** Translates a single CustomCondition into a SQL fragment (no placeholders — values are numbers). */
+function conditionToSql(cond: CustomCondition): string {
+  switch (cond.op) {
+    case "visit_count_gte":     return `visit_count >= ${cond.value}`;
+    case "last_visit_lte_days": return `last_visit_at >= '${daysAgo(cond.value)}'`;
+    case "last_visit_gte_days": return `last_visit_at < '${daysAgo(cond.value)}'`;
+    case "created_lte_days":    return `created_at >= '${daysAgo(cond.value)}'`;
+    case "points_gte":          return `points_balance >= ${cond.value}`;
+    case "points_lte":          return `points_balance <= ${cond.value}`;
+    default: return "1=1";
+  }
+}
+
+const BASE_OPTED_IN = "shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL";
+
+function resolveCustomSegmentIds(
+  db: ReturnType<typeof getDb>,
+  shopId: string,
+  customSegId: string
+): Set<string> {
+  const shop = db.prepare("SELECT custom_segments FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+  const segs = (JSON.parse(shop?.custom_segments || "null") ?? []) as CustomSegmentDef[];
   const seg = segs.find(s => s.id === customSegId);
   if (!seg || seg.conditions.length === 0) return new Set();
 
-  function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000).toISOString(); }
-  function applyCondition(q: any, cond: import("@/app/(admin)/segments/segment-definitions").CustomCondition) {
-    switch (cond.op) {
-      case "visit_count_gte":     return q.gte("visit_count", cond.value);
-      case "last_visit_lte_days": return q.gte("last_visit_at", daysAgo(cond.value));
-      case "last_visit_gte_days": return q.lt("last_visit_at", daysAgo(cond.value));
-      case "created_lte_days":    return q.gte("created_at", daysAgo(cond.value));
-      case "points_gte":          return q.gte("points_balance", cond.value);
-      case "points_lte":          return q.lte("points_balance", cond.value);
-      default: return q;
-    }
-  }
-  const baseQ = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
-
   if (seg.operator === "and") {
-    let q = baseQ();
-    for (const cond of seg.conditions) q = applyCondition(q, cond);
-    const { data } = await q.limit(5000);
-    return new Set((data ?? []).map((r: { id: string }) => r.id));
+    const whereParts = seg.conditions.map(conditionToSql);
+    const sql = `SELECT id FROM customers WHERE ${BASE_OPTED_IN} AND ${whereParts.join(" AND ")} LIMIT 5000`;
+    const rows = db.prepare(sql).all(shopId) as { id: string }[];
+    return new Set(rows.map(r => r.id));
   }
-  // OR
-  const sets = await Promise.all(seg.conditions.map(cond => {
-    let q = baseQ();
-    q = applyCondition(q, cond);
-    return q.limit(5000).then((r: { data: { id: string }[] }) => new Set((r.data ?? []).map(x => x.id)));
-  }));
+
+  // OR — union of individual condition result sets
   const result = new Set<string>();
-  for (const s of sets) s.forEach((id: string) => result.add(id));
+  for (const cond of seg.conditions) {
+    const sql = `SELECT id FROM customers WHERE ${BASE_OPTED_IN} AND ${conditionToSql(cond)} LIMIT 5000`;
+    const rows = db.prepare(sql).all(shopId) as { id: string }[];
+    rows.forEach(r => result.add(r.id));
+  }
   return result;
 }
 
-async function idsForSegment(admin: AdminClient, shopId: string, segmentId: string): Promise<Set<string>> {
+function idsForSegment(
+  db: ReturnType<typeof getDb>,
+  shopId: string,
+  segmentId: string
+): Set<string> {
   if (segmentId.startsWith("custom_segment:")) {
-    return resolveCustomSegmentIds(admin, shopId, segmentId.slice("custom_segment:".length));
+    return resolveCustomSegmentIds(db, shopId, segmentId.slice("custom_segment:".length));
   }
 
   const d = dates();
-  const base = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
 
-  let res: { data: { id: string }[] | null };
+  function query(extra: string, params: unknown[] = []): Set<string> {
+    const sql = `SELECT id FROM customers WHERE ${BASE_OPTED_IN}${extra ? " AND " + extra : ""}`;
+    const rows = db.prepare(sql).all(shopId, ...params) as { id: string }[];
+    return new Set(rows.map(r => r.id));
+  }
+
   switch (segmentId) {
-    case "champions":     res = await base().gte("last_visit_at", d.d30).gte("visit_count", 5); break;
-    case "actifs":        res = await base().gte("last_visit_at", d.d60).gte("visit_count", 3); break;
-    case "nouveaux":      res = await base().gte("created_at", d.d30); break;
-    case "a_risque":      res = await base().gte("visit_count", 3).lt("last_visit_at", d.d60).gte("last_visit_at", d.d90); break;
-    case "fantomes":      res = await base().eq("visit_count", 1).lt("last_visit_at", d.d180); break;
-    case "a_relancer":    res = await base().lt("last_visit_at", d.d45).gte("last_visit_at", d.d120); break;
+    case "champions":
+      return query(`last_visit_at >= '${d.d30}' AND visit_count >= 5`);
+    case "actifs":
+      return query(`last_visit_at >= '${d.d60}' AND visit_count >= 3`);
+    case "nouveaux":
+      return query(`created_at >= '${d.d30}'`);
+    case "a_risque":
+      return query(`visit_count >= 3 AND last_visit_at < '${d.d60}' AND last_visit_at >= '${d.d90}'`);
+    case "fantomes":
+      return query(`visit_count = 1 AND last_visit_at < '${d.d180}'`);
+    case "a_relancer":
+      return query(`last_visit_at < '${d.d45}' AND last_visit_at >= '${d.d120}'`);
     case "perdus":
-    case "perdu":         res = await base().lt("last_visit_at", d.d120); break;
+    case "perdu":
+      return query(`last_visit_at < '${d.d120}'`);
     case "proches_graal": {
-      const { data: rw } = await (admin as any).from("loyalty_rewards").select("points_cost").eq("shop_id", shopId).eq("active", true).order("points_cost", { ascending: true }).limit(1);
-      const min: number = (rw?.[0] as any)?.points_cost ?? 0;
+      const reward = db.prepare(
+        "SELECT points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC LIMIT 1"
+      ).get(shopId) as { points_cost: number } | undefined;
+      const min = reward?.points_cost ?? 0;
       if (!min) return new Set();
-      res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).gte("points_balance", Math.floor(min * 0.8)).lt("points_balance", min);
-      break;
+      const floor = Math.floor(min * 0.8);
+      return query(`points_balance >= ${floor} AND points_balance < ${min}`);
     }
     case "anniversaire_imminent": {
       const days: string[] = [];
@@ -232,21 +257,33 @@ async function idsForSegment(admin: AdminClient, shopId: string, segmentId: stri
         const d2 = new Date(Date.now() + i * 86_400_000);
         days.push(`${String(d2.getMonth() + 1).padStart(2, "0")}-${String(d2.getDate()).padStart(2, "0")}`);
       }
-      res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).in("birth_month_day", days);
-      break;
+      const placeholders = days.map(() => "?").join(", ");
+      const sql = `SELECT id FROM customers WHERE ${BASE_OPTED_IN} AND birth_month_day IN (${placeholders})`;
+      const rows = db.prepare(sql).all(shopId, ...days) as { id: string }[];
+      return new Set(rows.map(r => r.id));
     }
-    case "sans_wallet":
-      res = await (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).is("apple_push_token", null).is("google_wallet_object_id", null);
-      break;
+    case "sans_wallet": {
+      const sql = `SELECT id FROM customers WHERE ${BASE_OPTED_IN} AND apple_push_token IS NULL AND google_wallet_object_id IS NULL`;
+      const rows = db.prepare(sql).all(shopId) as { id: string }[];
+      return new Set(rows.map(r => r.id));
+    }
     default:
-      res = await base(); break;
+      return query("");
   }
-  return new Set((res.data ?? []).map(r => r.id));
 }
 
-async function idsForTag(admin: AdminClient, shopId: string, tag: string): Promise<Set<string>> {
-  const { data } = await (admin as any).from("visits").select("customer_id").eq("shop_id", shopId).contains("tags", [tag]);
-  return new Set((data ?? []).map((r: { customer_id: string }) => r.customer_id));
+function idsForTag(
+  db: ReturnType<typeof getDb>,
+  shopId: string,
+  tag: string
+): Set<string> {
+  // tags is stored as a JSON array in visits; use json_each to match
+  const rows = db.prepare(
+    `SELECT DISTINCT v.customer_id
+     FROM visits v, json_each(v.tags) je
+     WHERE v.shop_id = ? AND je.value = ?`
+  ).all(shopId, tag) as { customer_id: string }[];
+  return new Set(rows.map(r => r.customer_id));
 }
 
 function intersect(sets: Set<string>[]): Set<string> {
@@ -259,10 +296,14 @@ function union(sets: Set<string>[]): Set<string> {
   return out;
 }
 
-async function resolveAudience(admin: AdminClient, shopId: string, campaign: {
-  segment_type: string | null;
-  segment_rules: { conditions?: SegmentCondition[]; operators?: ("and" | "or")[]; operator?: "and" | "or" } | null;
-}): Promise<string[]> {
+function resolveAudience(
+  db: ReturnType<typeof getDb>,
+  shopId: string,
+  campaign: {
+    segment_type: string | null;
+    segment_rules: { conditions?: SegmentCondition[]; operators?: ("and" | "or")[]; operator?: "and" | "or" } | null;
+  }
+): string[] {
   const { segment_type, segment_rules } = campaign;
 
   // Ciblage de clients spécifiques (IDs directs)
@@ -273,10 +314,9 @@ async function resolveAudience(admin: AdminClient, shopId: string, campaign: {
   // Compound custom audience
   if (segment_type === "custom" && segment_rules?.conditions?.length) {
     const { conditions, operators, operator: globalOp } = segment_rules;
-    const sets = await Promise.all(conditions.map(c =>
-      c.type === "tag" ? idsForTag(admin, shopId, c.value) : idsForSegment(admin, shopId, c.value)
-    ));
-    // Per-gap operators: use OR between two conditions if the gap operator is "or"
+    const sets = conditions.map(c =>
+      c.type === "tag" ? idsForTag(db, shopId, c.value) : idsForSegment(db, shopId, c.value)
+    );
     if (operators && operators.length === sets.length - 1) {
       let result = sets[0];
       for (let i = 1; i < sets.length; i++) {
@@ -284,43 +324,48 @@ async function resolveAudience(admin: AdminClient, shopId: string, campaign: {
       }
       return [...result];
     }
-    // Fallback: global operator
     const op = globalOp === "or" ? "or" : "and";
     return [...(op === "or" ? union(sets) : intersect(sets))];
   }
 
   // Single RFM segment
   if (segment_type && segment_type !== "tous") {
-    return [...(await idsForSegment(admin, shopId, segment_type))];
+    return [...idsForSegment(db, shopId, segment_type)];
   }
 
   // tous → all opted-in
-  const { data } = await (admin as any)
-    .from("customers").select("id")
-    .eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
-  return (data ?? []).map((r: { id: string }) => r.id);
+  const rows = db.prepare(
+    "SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL"
+  ).all(shopId) as { id: string }[];
+  return rows.map(r => r.id);
 }
 
 // ─── Main dispatch ────────────────────────────────────────────────────────────
 
 const BATCH = 50;
+const PII_FIELDS = ["email", "first_name", "last_name", "phone"] as const;
 
 export async function dispatchCampaign(campaignId: string, shopId: string): Promise<{ sent: number; skipped: number }> {
-  const admin = getSupabaseAdminClient();
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Fetch campaign
-  const { data: campaign } = await (admin as any)
-    .from("campaigns")
-    .select("id, name, offer, channels, segment_type, segment_rules, sent_at")
-    .eq("id", campaignId)
-    .eq("shop_id", shopId)
-    .single();
+  const campaignRow = db.prepare(
+    "SELECT * FROM campaigns WHERE id = ? AND shop_id = ? LIMIT 1"
+  ).get(campaignId, shopId) as any;
 
-  if (!campaign) throw new Error("Campagne introuvable");
-  if (campaign.sent_at) return { sent: 0, skipped: 0 }; // already sent
+  if (!campaignRow) throw new Error("Campagne introuvable");
+  if (campaignRow.sent_at) return { sent: 0, skipped: 0 }; // already sent
+
+  const campaign = {
+    ...campaignRow,
+    offer:         JSON.parse(campaignRow.offer         || "null"),
+    channels:      JSON.parse(campaignRow.channels      || "null"),
+    segment_rules: JSON.parse(campaignRow.segment_rules || "null"),
+    timing:        JSON.parse(campaignRow.timing        || "null"),
+  };
 
   const offer = (campaign.offer ?? {}) as {
-    // Nouveau format
     email?: { blocks?: Block[] };
     apple_push?: { title: string; body: string };
     web_push?: { title: string; body: string };
@@ -331,7 +376,6 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
     pushBody?: string;
   };
 
-  // Normaliser vers le nouveau format
   const emailContent: Block[] | null = (() => {
     if (offer.email?.blocks?.length) return offer.email.blocks;
     if ((offer.mode === "email" || offer.mode === "both") && offer.blocks?.length) return offer.blocks;
@@ -343,44 +387,45 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (!emailContent && !applePushContent && !webPushContent) return { sent: 0, skipped: 0 };
 
   // Fetch shop info
-  const { data: shop } = await admin.from("shops").select("name, loyalty_mode").eq("id", shopId).single();
-  const shopName = (shop as { name?: string } | null)?.name ?? "Ma Boutique";
-  const loyaltyMode: "visits" | "points" = (shop as any)?.loyalty_mode === "points" ? "points" : "visits";
+  const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+  const shopName: string = shop?.name ?? "Ma Boutique";
+  const loyaltyMode: "visits" | "points" = shop?.loyalty_mode === "points" ? "points" : "visits";
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 
   // Resolve audience
-  const audienceIds = await resolveAudience(admin, shopId, campaign);
+  const audienceIds = resolveAudience(db, shopId, campaign);
   if (!audienceIds.length) return { sent: 0, skipped: 0 };
 
-  // Fetch customer details in chunks to avoid URL limits
+  // Fetch & decrypt customer details in chunks
   type FullCustomerRow = CustomerRow & { apple_push_token: string | null };
   let customers: FullCustomerRow[] = [];
   for (let i = 0; i < audienceIds.length; i += 500) {
     const chunk = audienceIds.slice(i, i + 500);
-    const { data } = await (admin as any)
-      .from("customers")
-      .select("id, email, first_name, visit_count, points_balance, apple_push_token")
-      .in("id", chunk)
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null);
-    customers = customers.concat(data ?? []);
+    const placeholders = chunk.map(() => "?").join(", ");
+    const rows = db.prepare(
+      `SELECT id, email, first_name, visit_count, points_balance, apple_push_token
+       FROM customers
+       WHERE id IN (${placeholders}) AND shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL`
+    ).all(...chunk, shopId) as any[];
+    const decrypted = rows.map(r => decryptRow(r, key, ["email", "first_name"])) as FullCustomerRow[];
+    customers = customers.concat(decrypted);
   }
 
   if (!customers.length) return { sent: 0, skipped: 0 };
 
-  // Web push: récupérer les subscriptions pour tous les clients de l'audience
+  // Web push: load subscriptions for audience customers
   type PushSub = { customer_id: string; endpoint: string; p256dh: string; auth: string };
   const webPushSubMap = new Map<string, PushSub[]>();
   if (webPushContent) {
     for (let i = 0; i < customers.length; i += 500) {
       const chunk = customers.slice(i, i + 500).map(c => c.id);
-      const { data } = await (admin as any)
-        .from("push_subscriptions")
-        .select("customer_id, endpoint, p256dh, auth")
-        .in("customer_id", chunk)
-        .eq("shop_id", shopId);
-      for (const sub of (data ?? []) as PushSub[]) {
+      const placeholders = chunk.map(() => "?").join(", ");
+      const rows = db.prepare(
+        `SELECT customer_id, endpoint, p256dh, auth
+         FROM push_subscriptions
+         WHERE customer_id IN (${placeholders}) AND shop_id = ?`
+      ).all(...chunk, shopId) as PushSub[];
+      for (const sub of rows) {
         if (!webPushSubMap.has(sub.customer_id)) webPushSubMap.set(sub.customer_id, []);
         webPushSubMap.get(sub.customer_id)!.push(sub);
       }
@@ -397,13 +442,16 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (emailContent) {
     const emailCustomers = customers.filter(c => !!c.email);
 
-    // Pré-générer les tokens opt-in par client (nécessaires pour les smart_cta blocks)
     const optinSecret = process.env.OPTIN_SECRET ?? "";
     const optinTokenMap = new Map<string, string>();
     await Promise.all(emailCustomers.map(async c => {
       const token = await signOptinToken(shopId, c.email, optinSecret).catch(() => "");
       optinTokenMap.set(c.id, token);
     }));
+
+    const insertSend = db.prepare(
+      "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
+    );
 
     for (let i = 0; i < emailCustomers.length; i += BATCH) {
       const batch = emailCustomers.slice(i, i + BATCH);
@@ -433,15 +481,11 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
         const resultData = (result as unknown as { data?: { id: string }[] }).data;
         if (resultData) {
           sent += resultData.length;
-          const sends = resultData
-            .map((r: { id: string }, idx: number) => ({
-              campaign_id: campaignId,
-              shop_id:     shopId,
-              customer_id: batch[idx].id,
-              resend_id:   r.id,
-            }))
-            .filter((s: { resend_id: string }) => s.resend_id);
-          if (sends.length) await (admin as any).from("campaign_sends").insert(sends);
+          db.transaction(() => {
+            resultData.forEach((r: { id: string }, idx: number) => {
+              if (r.id) insertSend.run(campaignId, shopId, batch[idx].id, r.id);
+            });
+          })();
         } else {
           sent += batch.length;
         }
@@ -465,17 +509,13 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
   // ── Web push ──────────────────────────────────────────────────────────────
   if (webPushContent && webPushSubMap.size > 0) {
-    const title = injectVars(webPushContent.title, { firstName: "", shopName, points: "0", visitCount: "0", reward: "", unsubscribeUrl: "" });
-    const body  = injectVars(webPushContent.body,  { firstName: "", shopName, points: "0", visitCount: "0", reward: "", unsubscribeUrl: "" });
     const expiredEndpoints: string[] = [];
 
     for (const c of customers) {
       const subs = webPushSubMap.get(c.id);
       if (!subs?.length) continue;
-      // Priorité : si ce client a déjà reçu Apple push, passer (éviter double notification push)
       if (applePushContent && !!c.apple_push_token) continue;
 
-      // Injecter les variables perso
       const personalVars = {
         firstName: c.first_name ?? "",
         shopName,
@@ -509,24 +549,17 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
     // Nettoyer les subscriptions expirées (410/404 de web-push)
     if (expiredEndpoints.length > 0) {
-      await (admin as any)
-        .from("push_subscriptions")
-        .delete()
-        .in("endpoint", expiredEndpoints)
-        .eq("shop_id", shopId);
+      const placeholders = expiredEndpoints.map(() => "?").join(", ");
+      db.prepare(
+        `DELETE FROM push_subscriptions WHERE shop_id = ? AND endpoint IN (${placeholders})`
+      ).run(shopId, ...expiredEndpoints);
     }
   }
 
   // Mark campaign as sent
-  await (admin as any)
-    .from("campaigns")
-    .update({
-      sent_at: new Date().toISOString(),
-      status: "completed",
-      stats: { sent, opened: 0, clicked: 0, redeemed: 0, revenue_cents: 0 },
-    })
-    .eq("id", campaignId)
-    .eq("shop_id", shopId);
+  db.prepare(
+    "UPDATE campaigns SET sent_at = ?, status = 'completed' WHERE id = ? AND shop_id = ?"
+  ).run(new Date().toISOString(), campaignId, shopId);
 
   return { sent, skipped: customers.length - sent };
 }

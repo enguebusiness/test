@@ -1,52 +1,63 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { listShops } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Tendances — SG59" };
 
 const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
-async function getCrossShopInsights() {
-  const admin = getSupabaseAdminClient();
+function getCrossShopInsights() {
+  const shops = listShops();
   const sixMonthsAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
 
-  const { data: visits } = await admin
-    .from("visits")
-    .select("created_at, tags")
-    .gte("created_at", sixMonthsAgo);
-
-  const rows = visits ?? [];
-
-  // Visites par jour de la semaine (0=dim, 6=sam)
   const byDay: number[] = Array(7).fill(0);
-  for (const v of rows) {
-    byDay[new Date(v.created_at).getDay()]++;
-  }
-
-  // Top tags
+  const byHour: number[] = Array(24).fill(0);
   const tagCount: Record<string, number> = {};
-  for (const v of rows) {
-    for (const t of (v.tags ?? [])) {
-      tagCount[t] = (tagCount[t] ?? 0) + 1;
+  let total = 0;
+
+  for (const shop of shops) {
+    try {
+      const db = getDb(shop.id);
+      const visits = db.prepare(
+        "SELECT created_at, tags FROM visits WHERE created_at >= ?"
+      ).all(sixMonthsAgo) as { created_at: string; tags: string | null }[];
+
+      for (const v of visits) {
+        total++;
+        const d = new Date(v.created_at);
+        byDay[d.getDay()]++;
+        byHour[d.getHours()]++;
+
+        if (v.tags) {
+          let tags: string[] = [];
+          try { tags = JSON.parse(v.tags); } catch { /* ignore */ }
+          for (const t of tags) {
+            tagCount[t] = (tagCount[t] ?? 0) + 1;
+          }
+        }
+      }
+    } catch {
+      // Shop DB might not exist yet
     }
   }
+
   const topTags = Object.entries(tagCount)
     .sort(([, a], [, b]) => b - a)
     .slice(0, 10);
 
-  // Heure pic (0-23)
-  const byHour: number[] = Array(24).fill(0);
-  for (const v of rows) {
-    byHour[new Date(v.created_at).getHours()]++;
-  }
   const peakHour = byHour.indexOf(Math.max(...byHour));
-
   const maxDay = Math.max(...byDay, 1);
   const maxTag = topTags[0]?.[1] ?? 1;
 
-  return { byDay, topTags, peakHour, total: rows.length, maxDay, maxTag };
+  return { byDay, topTags, peakHour, total, maxDay, maxTag };
 }
 
 export default async function InsightsPage() {
-  const data = await getCrossShopInsights();
+  const { response } = await requireSuperRole();
+  if (response) redirect("/supergestion59/login");
+
+  const data = getCrossShopInsights();
   const quietDay = DAYS[data.byDay.indexOf(Math.min(...data.byDay))];
   const busiestDay = DAYS[data.byDay.indexOf(Math.max(...data.byDay))];
 
@@ -66,7 +77,7 @@ export default async function InsightsPage() {
           Le <span className="text-indigo-300">{quietDay}</span> est le jour le plus calme.
         </p>
         <p className="mt-1 text-sm text-indigo-300">
-          Conseil à partager avec tes boutiques : envoyer une notification "{quietDay} : offre flash" pour relancer le trafic.
+          Conseil à partager avec tes boutiques : envoyer une notification &quot;{quietDay} : offre flash&quot; pour relancer le trafic.
           Le créneau de pointe global est <span className="font-semibold">{data.peakHour}h</span>.
         </p>
       </div>

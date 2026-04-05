@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { timingSafeEqual, randomBytes, createHash } from "crypto";
+import { getDb, allShopIds } from "@/lib/db/client";
 
 /**
  * GET /api/cron/pos-sync
@@ -18,6 +18,10 @@ function timingSafeCompare(a: string, b: string): boolean {
   } catch { return false; }
 }
 
+function opaqueId(): string {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
+
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const incoming = request.headers.get("x-cron-secret") ?? "";
@@ -25,28 +29,31 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
-
-  // Récupérer toutes les connexions POS actives
-  const { data: connections } = await (admin as any)
-    .from("pos_connections")
-    .select("*")
-    .eq("active", true);
-
-  if (!connections?.length) return NextResponse.json({ synced: 0 });
-
   let totalInserted = 0;
   const errors: string[] = [];
 
-  for (const conn of connections) {
+  const shopIds = allShopIds();
+  for (const shopId of shopIds) {
     try {
-      if (conn.provider === "sumup") {
-        const inserted = await syncSumUp(admin, conn);
-        totalInserted += inserted;
+      const db = getDb(shopId);
+
+      const connections = db.prepare(`
+        SELECT * FROM pos_connections WHERE shop_id = ? AND active = 1
+      `).all(shopId) as any[];
+
+      for (const conn of connections) {
+        try {
+          if (conn.provider === "sumup") {
+            const inserted = await syncSumUp(db, shopId, conn, opaqueId);
+            totalInserted += inserted;
+          }
+          // Future: else if (conn.provider === "zettle") { ... }
+        } catch (e) {
+          errors.push(`${conn.provider}/${shopId}: ${e}`);
+        }
       }
-      // Future: else if (conn.provider === "zettle") { ... }
-    } catch (e) {
-      errors.push(`${conn.provider}/${conn.shop_id}: ${e}`);
+    } catch (err) {
+      errors.push(`shopId=${shopId}: ${err}`);
     }
   }
 
@@ -55,15 +62,19 @@ export async function GET(request: NextRequest) {
 
 // ── SumUp adapter ─────────────────────────────────────────────────────────────
 
-async function syncSumUp(admin: any, conn: any): Promise<number> {
+async function syncSumUp(
+  db: import("better-sqlite3").Database,
+  shopId: string,
+  conn: any,
+  opaqueId: () => string
+): Promise<number> {
   // Refresh token si expiré
   let accessToken = conn.access_token;
   if (conn.token_expires_at && new Date(conn.token_expires_at) < new Date()) {
-    accessToken = await refreshSumUpToken(admin, conn);
+    accessToken = await refreshSumUpToken(db, conn);
     if (!accessToken) return 0;
   }
 
-  // Récupérer les transactions depuis la dernière sync (ou 24h par défaut)
   const since = conn.last_synced_at
     ? new Date(conn.last_synced_at)
     : new Date(Date.now() - 24 * 3_600_000);
@@ -71,7 +82,6 @@ async function syncSumUp(admin: any, conn: any): Promise<number> {
   const merchantCode = conn.merchant_id;
   if (!merchantCode) return 0;
 
-  // SumUp API: GET /v2.1/me/transactions/history
   const params = new URLSearchParams({
     oldest_time: since.toISOString(),
     newest_time: new Date().toISOString(),
@@ -93,10 +103,8 @@ async function syncSumUp(admin: any, conn: any): Promise<number> {
   const data = await res.json();
   const transactions: any[] = data.items ?? data ?? [];
   if (!Array.isArray(transactions) || transactions.length === 0) {
-    // Mettre à jour last_synced_at même sans nouvelles transactions
-    await admin.from("pos_connections")
-      .update({ last_synced_at: new Date().toISOString() })
-      .eq("id", conn.id);
+    db.prepare("UPDATE pos_connections SET last_synced_at = ? WHERE id = ?")
+      .run(new Date().toISOString(), conn.id);
     return 0;
   }
 
@@ -109,66 +117,67 @@ async function syncSumUp(admin: any, conn: any): Promise<number> {
     const isRefund = tx.type === "REFUND" || (tx.amount != null && tx.amount < 0);
     const amountCents = Math.round(Math.abs(tx.amount ?? 0) * 100);
 
-    // Extraire les produits (si disponibles)
     const items = (tx.products ?? []).map((p: any) => ({
       name: p.name ?? "Article",
       quantity: p.quantity ?? 1,
       price_cents: Math.round((p.total_price ?? p.price ?? 0) * 100),
     }));
 
-    // Déterminer le type de transaction
     let type = "sale";
     if (isRefund) {
       type = amountCents === 0 ? "void" : "refund_full";
     }
 
-    // Pour les refunds, essayer de trouver la transaction originale
     let originalTxId: string | null = null;
     if (isRefund && tx.original_transaction_code) {
-      const { data: origTx } = await admin
-        .from("pos_transactions")
-        .select("id")
-        .eq("shop_id", conn.shop_id)
-        .eq("external_id", String(tx.original_transaction_code))
-        .maybeSingle();
+      const origTx = db.prepare(`
+        SELECT id FROM pos_transactions
+        WHERE shop_id = ? AND external_id = ?
+      `).get(shopId, String(tx.original_transaction_code)) as { id: string } | undefined;
       originalTxId = origTx?.id ?? null;
     }
 
-    // Upsert (idempotent via external_id unique par shop)
-    const { error } = await admin
-      .from("pos_transactions")
-      .upsert({
-        shop_id: conn.shop_id,
-        pos_connection_id: conn.id,
-        external_id: externalId,
-        type,
-        status: isRefund && originalTxId ? "auto_processed" : "pending",
-        amount_cents: isRefund ? -amountCents : amountCents,
-        currency: tx.currency ?? "EUR",
-        items,
-        payment_method: tx.payment_type?.toLowerCase() ?? "card",
-        original_tx_id: originalTxId,
-        transacted_at: tx.timestamp ?? new Date().toISOString(),
-        raw_payload: tx,
-      }, { onConflict: "shop_id,external_id", ignoreDuplicates: true });
+    // Check if already exists (idempotent)
+    const existing = db.prepare(
+      "SELECT id FROM pos_transactions WHERE shop_id = ? AND external_id = ?"
+    ).get(shopId, externalId);
+    if (existing) continue;
 
-    if (!error) inserted++;
+    db.prepare(`
+      INSERT INTO pos_transactions
+        (id, shop_id, pos_connection_id, external_id, type, status, amount_cents, currency,
+         items, payment_method, original_tx_id, transacted_at, raw_payload, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+    `).run(
+      opaqueId(),
+      shopId,
+      conn.id,
+      externalId,
+      type,
+      isRefund && originalTxId ? "auto_processed" : "pending",
+      isRefund ? -amountCents : amountCents,
+      tx.currency ?? "EUR",
+      JSON.stringify(items),
+      tx.payment_type?.toLowerCase() ?? "card",
+      originalTxId,
+      tx.timestamp ?? new Date().toISOString(),
+      JSON.stringify(tx),
+    );
+
+    inserted++;
   }
 
-  // Mettre à jour le curseur de sync
-  await admin.from("pos_connections")
-    .update({ last_synced_at: new Date().toISOString() })
-    .eq("id", conn.id);
+  db.prepare("UPDATE pos_connections SET last_synced_at = ? WHERE id = ?")
+    .run(new Date().toISOString(), conn.id);
 
-  // Auto-traiter les refunds liés à des transactions déjà matchées
-  await autoProcessRefunds(admin, conn.shop_id);
+  autoProcessRefunds(db, shopId);
 
   return inserted;
 }
 
 // ── Refresh token SumUp ───────────────────────────────────────────────────────
 
-async function refreshSumUpToken(admin: any, conn: any): Promise<string | null> {
+async function refreshSumUpToken(db: import("better-sqlite3").Database, conn: any): Promise<string | null> {
   if (!conn.refresh_token) return null;
 
   const res = await fetch("https://api.sumup.com/token", {
@@ -184,46 +193,42 @@ async function refreshSumUpToken(admin: any, conn: any): Promise<string | null> 
 
   if (!res.ok) {
     console.error("[pos-sync] SumUp token refresh failed:", await res.text());
-    // Désactiver la connexion si le refresh échoue
-    await admin.from("pos_connections")
-      .update({ active: false, updated_at: new Date().toISOString() })
-      .eq("id", conn.id);
+    db.prepare("UPDATE pos_connections SET active = 0, updated_at = ? WHERE id = ?")
+      .run(new Date().toISOString(), conn.id);
     return null;
   }
 
   const tokens = await res.json();
-  await admin.from("pos_connections")
-    .update({
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token ?? conn.refresh_token,
-      token_expires_at: new Date(Date.now() + (tokens.expires_in ?? 3600) * 1000).toISOString(),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", conn.id);
+  db.prepare(`
+    UPDATE pos_connections
+    SET access_token = ?, refresh_token = ?, token_expires_at = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    tokens.access_token,
+    tokens.refresh_token ?? conn.refresh_token,
+    new Date(Date.now() + (tokens.expires_in ?? 3600) * 1000).toISOString(),
+    new Date().toISOString(),
+    conn.id,
+  );
 
   return tokens.access_token;
 }
 
 // ── Auto-traitement des refunds ───────────────────────────────────────────────
 
-async function autoProcessRefunds(admin: any, shopId: string) {
-  // Trouver les refunds auto_processed dont la transaction originale a une visite
-  const { data: refunds } = await admin
-    .from("pos_transactions")
-    .select("id, amount_cents, original_tx_id")
-    .eq("shop_id", shopId)
-    .eq("status", "auto_processed")
-    .not("original_tx_id", "is", null);
-
-  if (!refunds?.length) return;
+function autoProcessRefunds(db: import("better-sqlite3").Database, shopId: string) {
+  const refunds = db.prepare(`
+    SELECT id, amount_cents, original_tx_id FROM pos_transactions
+    WHERE shop_id = ? AND status = 'auto_processed' AND original_tx_id IS NOT NULL
+  `).all(shopId) as { id: string; amount_cents: number; original_tx_id: string }[];
 
   for (const refund of refunds) {
-    // Trouver la transaction originale et sa visite
-    const { data: origTx } = await admin
-      .from("pos_transactions")
-      .select("id, visit_id, customer_id, amount_cents")
-      .eq("id", refund.original_tx_id)
-      .maybeSingle();
+    const origTx = db.prepare(`
+      SELECT id, visit_id, customer_id, amount_cents FROM pos_transactions
+      WHERE id = ?
+    `).get(refund.original_tx_id) as {
+      id: string; visit_id: string | null; customer_id: string | null; amount_cents: number;
+    } | undefined;
 
     if (!origTx?.visit_id) continue;
 
@@ -231,24 +236,16 @@ async function autoProcessRefunds(admin: any, shopId: string) {
     const isFullRefund = refundAmount >= origTx.amount_cents;
 
     if (isFullRefund) {
-      // Remboursement total → supprimer la visite
-      await admin.from("visits").delete().eq("id", origTx.visit_id);
-      // visit_count sera décrémenté par le trigger DB
+      db.prepare("DELETE FROM visits WHERE id = ?").run(origTx.visit_id);
     } else {
-      // Remboursement partiel → ajuster le montant
       const newAmount = origTx.amount_cents - refundAmount;
-      await admin.from("visits")
-        .update({ amount_cents: newAmount })
-        .eq("id", origTx.visit_id);
+      db.prepare("UPDATE visits SET amount_cents = ? WHERE id = ?").run(newAmount, origTx.visit_id);
     }
 
-    // Marquer le refund comme traité
-    await admin.from("pos_transactions")
-      .update({
-        status: "matched",
-        customer_id: origTx.customer_id,
-        matched_at: new Date().toISOString(),
-      })
-      .eq("id", refund.id);
+    db.prepare(`
+      UPDATE pos_transactions
+      SET status = 'matched', customer_id = ?, matched_at = ?
+      WHERE id = ?
+    `).run(origTx.customer_id, new Date().toISOString(), refund.id);
   }
 }

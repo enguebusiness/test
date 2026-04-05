@@ -1,39 +1,22 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-
 /**
- * Vérifie si un feature flag est activé pour une boutique.
- * Priorité : flag shop-specific > flag global.
- * Renvoie false si le flag n'existe pas.
+ * Feature flags — stockés dans la DB SQLite du shop.
+ * Priorité : flag shop-specific > flag global (shop_id IS NULL non supporté en SQLite per-shop).
+ * Pour un flag global, l'ajouter dans toutes les DBs via migrate-all.ts.
  */
-export async function isFeatureEnabled(flagName: string, shopId: string): Promise<boolean> {
-  const admin = getSupabaseAdminClient();
 
-  const { data } = await admin
-    .from("feature_flags")
-    .select("enabled, shop_id")
-    .eq("flag_name", flagName)
-    .or(`shop_id.eq.${shopId},shop_id.is.null`)
-    .order("shop_id", { ascending: false, nullsFirst: false }); // shop-specific first
+import { getDb } from "@/lib/db/client";
 
-  if (!data || data.length === 0) return false;
-
-  // Un override shop-specific (shop_id non null) a priorité sur le global
-  const shopSpecific = data.find((f) => f.shop_id !== null);
-  if (shopSpecific) return shopSpecific.enabled;
-
-  return data[0].enabled;
+export function isFeatureEnabled(flagName: string, shopId: string): boolean {
+  const db  = getDb(shopId);
+  const row = db.prepare(
+    "SELECT enabled FROM feature_flags WHERE shop_id = ? AND flag_name = ? LIMIT 1"
+  ).get(shopId, flagName) as { enabled: number } | undefined;
+  return row ? row.enabled === 1 : false;
 }
 
-/**
- * Récupère tous les feature flags (pour la page supergestion59).
- * Renvoie les flags globaux + les overrides par boutique.
- */
-export async function getAllFlags() {
-  const admin = getSupabaseAdminClient();
-  const { data } = await admin
-    .from("feature_flags")
-    .select("*")
-    .order("flag_name")
-    .order("shop_id", { ascending: true, nullsFirst: true });
-  return data ?? [];
+export function getAllFlags(shopId: string) {
+  const db = getDb(shopId);
+  return db.prepare(
+    "SELECT * FROM feature_flags WHERE shop_id = ? ORDER BY flag_name"
+  ).all(shopId) as { id: string; flag_name: string; enabled: number; description: string | null }[];
 }

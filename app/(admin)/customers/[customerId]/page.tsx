@@ -1,6 +1,8 @@
-import { notFound } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { VisitCountBadge } from "@/components/admin/VisitCountBadge";
 import { DeletionRequestButton } from "@/components/admin/DeletionRequestButton";
 import { VoucherRedeemButton } from "./VoucherRedeemButton";
@@ -217,59 +219,117 @@ function parseSpendVal(range: string): number {
 
 export default async function CustomerDetailPage({ params }: PageProps) {
   const { customerId } = await params;
-  const shopId = await getShopId();
-  if (!shopId) return null;
 
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const role = (user?.app_metadata?.role ?? "seller") as string;
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const admin = getSupabaseAdminClient();
-  const [customerRes, visitsRes, vouchersRes, wheelSpinsRes, pendingReqRes, shopRes, nextApptRes, referralRes, firstPetRes, loyaltyRewardsRes, refundsRes] = await Promise.all([
-    (admin as any).from("customers").select("id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes").eq("id", customerId).eq("shop_id", shopId).single(),
-    admin.from("visits").select("id, created_at, visit_count, tags, spend_range, added_by, store_location").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(50),
-    admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
-    admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
-    admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
-    admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type, loyalty_mode").eq("id", shopId).single(),
-    (admin as any).from("appointments").select("id, starts_at, ends_at, service, pet:pets(name)").eq("customer_id", customerId).eq("shop_id", shopId).gte("starts_at", new Date().toISOString()).not("status", "in", '("cancelled","no_show")').order("starts_at").limit(1).maybeSingle(),
-    (admin as any).from("referral_codes").select("code").eq("customer_id", customerId).eq("shop_id", shopId).maybeSingle(),
-    (admin as any).from("pets").select("name").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at").limit(1).maybeSingle(),
-    (admin as any).from("loyalty_rewards").select("id, name, points_cost").eq("shop_id", shopId).eq("active", true).order("points_cost", { ascending: true }),
-    (admin as any).from("pos_transactions").select("id, amount_cents, currency, transacted_at, items, type").eq("customer_id", customerId).eq("shop_id", shopId).in("type", ["refund_full", "refund_partial"]).order("transacted_at", { ascending: false }).limit(20),
-  ]);
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  if (customerRes.error || !customerRes.data) notFound();
+  // Determine role
+  const adminUser = db.prepare("SELECT id FROM admin_users WHERE id=? AND shop_id=?").get(session.userId, shopId);
+  const role: string = adminUser ? "admin" : "seller";
 
-  const customer = customerRes.data as {
+  // Customer
+  const customerRaw = db.prepare(
+    "SELECT id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes FROM customers WHERE id=? AND shop_id=?"
+  ).get(customerId, shopId) as any;
+  if (!customerRaw) notFound();
+  const customer = decryptRow(customerRaw, key, ["first_name", "last_name", "email", "phone"]) as {
     id: string; first_name: string | null; last_name: string | null; email: string;
     phone: string | null; visit_count: number | null; points_balance: number | null; opted_in: boolean | null;
     created_at: string; last_visit_at: string | null; unsubscribed_at: string | null;
     birth_month_day: string | null; apple_push_token: string | null;
     google_wallet_object_id: string | null; notes: string | null;
   };
-  const shopData = shopRes.data as {
-    visit_tags?: string[];
-    visit_reward_threshold?: number;
-    reward_type?: "voucher_pct" | "gift";
-    reward_label?: string | null;
-    shop_type?: string;
-    loyalty_mode?: string;
+
+  // Shop
+  const shopRow = db.prepare(
+    "SELECT visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type, loyalty_mode FROM shops WHERE id=?"
+  ).get(shopId) as any;
+  const shopData = shopRow as {
+    visit_tags?: string | null; visit_reward_threshold?: number;
+    reward_type?: "voucher_pct" | "gift"; reward_label?: string | null;
+    shop_type?: string; loyalty_mode?: string;
   } | null;
   const isGrooming = shopData?.shop_type === "grooming";
   const loyaltyMode: "visits" | "points" = shopData?.loyalty_mode === "points" ? "points" : "visits";
   const rewardType = shopData?.reward_type ?? "voucher_pct";
   const rewardLabel = shopData?.reward_label ?? null;
   const rewardThreshold = shopData?.visit_reward_threshold ?? 10;
-  const visits = visitsRes.data ?? [];
-  const vouchers = vouchersRes.data ?? [];
-  const wheelSpins = wheelSpinsRes.data ?? [];
-  const nextAppt = nextApptRes.data as { id: string; starts_at: string; ends_at: string; service: string | null; pet: { name: string } | null } | null;
-  const referralCode = (referralRes.data as any)?.code as string | null ?? null;
-  const firstPetName = (firstPetRes.data as any)?.name as string | null ?? null;
-  const loyaltyRewards = ((loyaltyRewardsRes as any).data ?? []) as Array<{ id: string; name: string; points_cost: number }>;
-  const refunds = ((refundsRes as any).data ?? []) as Array<{ id: string; amount_cents: number; currency: string; transacted_at: string; items: { name: string }[]; type: string }>;
-  const pointsBalance = (customer.points_balance ?? 0);
+
+  // Visits
+  const visitsRaw = db.prepare(
+    "SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location FROM visits WHERE customer_id=? AND shop_id=? ORDER BY created_at DESC LIMIT 50"
+  ).all(customerId, shopId) as any[];
+  const visits = visitsRaw.map(v => ({
+    ...v,
+    tags: v.tags ? JSON.parse(v.tags) : null,
+  }));
+
+  // Vouchers
+  const vouchers = db.prepare(
+    "SELECT id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label FROM vouchers WHERE customer_id=? AND shop_id=? ORDER BY issued_at DESC LIMIT 50"
+  ).all(customerId, shopId) as any[];
+
+  // Wheel spins
+  const wheelSpins = db.prepare(
+    "SELECT id, prize_label, prize_description, spun_at, redeemed_at, campaign_id FROM wheel_spins WHERE customer_id=? AND shop_id=? AND spun_at IS NOT NULL ORDER BY spun_at DESC LIMIT 50"
+  ).all(customerId, shopId) as any[];
+
+  // Pending deletion request
+  const pendingReqRow = db.prepare(
+    "SELECT COUNT(*) as cnt FROM deletion_requests WHERE customer_id=? AND shop_id=? AND status='pending'"
+  ).get(customerId, shopId) as { cnt: number };
+  const hasPendingDeletionRequest = (pendingReqRow?.cnt ?? 0) > 0;
+
+  // Next appointment (grooming)
+  const nextApptRaw = db.prepare(
+    `SELECT a.id, a.starts_at, a.ends_at, a.service, p.name AS pet_name
+     FROM appointments a
+     LEFT JOIN pets p ON p.id = a.pet_id
+     WHERE a.customer_id=? AND a.shop_id=? AND a.starts_at>=? AND a.status NOT IN ('cancelled','no_show')
+     ORDER BY a.starts_at ASC LIMIT 1`
+  ).get(customerId, shopId, new Date().toISOString()) as any;
+  const nextAppt = nextApptRaw ? {
+    id: nextApptRaw.id as string,
+    starts_at: nextApptRaw.starts_at as string,
+    ends_at: nextApptRaw.ends_at as string,
+    service: nextApptRaw.service as string | null,
+    pet: nextApptRaw.pet_name ? { name: nextApptRaw.pet_name as string } : null,
+  } : null;
+
+  // Referral code
+  const referralRow = db.prepare(
+    "SELECT code FROM referral_codes WHERE customer_id=? AND shop_id=? LIMIT 1"
+  ).get(customerId, shopId) as { code: string } | undefined;
+  const referralCode: string | null = referralRow?.code ?? null;
+
+  // First pet name (grooming)
+  const firstPetRow = db.prepare(
+    "SELECT name FROM pets WHERE customer_id=? AND shop_id=? ORDER BY created_at ASC LIMIT 1"
+  ).get(customerId, shopId) as { name: string } | undefined;
+  const firstPetName: string | null = firstPetRow?.name ?? null;
+
+  // Loyalty rewards
+  const loyaltyRewards = db.prepare(
+    "SELECT id, name, points_cost FROM loyalty_rewards WHERE shop_id=? AND active=1 ORDER BY points_cost ASC"
+  ).all(shopId) as Array<{ id: string; name: string; points_cost: number }>;
+
+  // POS refunds
+  const refundsRaw = db.prepare(
+    "SELECT id, amount_cents, currency, transacted_at, items, type FROM pos_transactions WHERE customer_id=? AND shop_id=? AND type IN ('refund_full','refund_partial') ORDER BY transacted_at DESC LIMIT 20"
+  ).all(customerId, shopId) as any[];
+  const refunds = refundsRaw.map(r => ({
+    ...r,
+    items: r.items ? JSON.parse(r.items) : [],
+  })) as Array<{ id: string; amount_cents: number; currency: string; transacted_at: string; items: { name: string }[]; type: string }>;
+
+  const pointsBalance = customer.points_balance ?? 0;
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : (customer.visit_count ?? 0);
@@ -277,7 +337,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const activeWheelPrizes = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
   const usedWheelPrizes = wheelSpins.filter((s) => s.redeemed_at);
-  const hasPendingDeletionRequest = (pendingReqRes.count ?? 0) > 0;
   const isPrestige = (customer.visit_count ?? 0) >= 8;
 
   const absentDays = daysSince(customer.last_visit_at);
@@ -373,7 +432,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 Confirmation en attente
               </span>
             )}
-            {/* Canal de contact */}
             {customer.apple_push_token && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>
                 <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Apple Wallet
@@ -747,7 +805,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Suppression directe (admin, retail uniquement — grooming utilise le menu ···) */}
+      {/* Suppression directe (admin, retail uniquement) */}
       {role === "admin" && !isGrooming && (
         <div className="pt-2" style={{ borderTop: "1px solid #F2F2F7" }}>
           <CustomerDeleteButton

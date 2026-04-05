@@ -1,15 +1,13 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
 
-export default async function HomePage() {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (user) {
-    redirect("/admin/dashboard");
-  } else {
-    redirect("/login");
+export default async function RootPage() {
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (token) {
+    const session = verifySession(token);
+    if (session) redirect("/admin/dashboard");
   }
+  redirect("/login");
 }

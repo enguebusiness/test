@@ -1,5 +1,8 @@
-import { getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { CustomerSearchBar } from "@/components/admin/CustomerSearchBar";
 import { CustomerRegisterForm } from "./CustomerRegisterForm";
 import { CustomersListWithFilter } from "./CustomersListWithFilter";
@@ -11,24 +14,23 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Clients" };
 
 export default async function CustomersPage() {
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const { data: shopData } = await admin
-    .from("shops")
-    .select("shop_type")
-    .eq("id", shopId)
-    .single();
-  const isGrooming = (shopData as any)?.shop_type === "grooming";
+  const shopRow = db.prepare("SELECT shop_type FROM shops WHERE id=?").get(shopId) as { shop_type?: string } | null;
+  const isGrooming = shopRow?.shop_type === "grooming";
 
-  const { data: customers } = await admin
-    .from("customers")
-    .select("id, first_name, last_name, email, visit_count, opted_in, created_at, unsubscribed_at, last_visit_at")
-    .eq("shop_id", shopId)
-    .order("last_visit_at", { ascending: false, nullsFirst: false })
-    .limit(200);
+  const customerRaws = db.prepare(
+    "SELECT id, first_name, last_name, email, visit_count, opted_in, created_at, unsubscribed_at, last_visit_at FROM customers WHERE shop_id=? ORDER BY last_visit_at DESC NULLS LAST LIMIT 200"
+  ).all(shopId) as any[];
+  const customers = customerRaws.map(r => decryptRow(r, key, ["first_name", "last_name", "email"]));
 
   if (!isGrooming) {
     return (
@@ -38,7 +40,7 @@ export default async function CustomersPage() {
           <CustomerRegisterForm shopId={shopId} />
         </div>
         <CustomerSearchBar shopId={shopId} />
-        <CustomersListWithFilter customers={customers ?? []} />
+        <CustomersListWithFilter customers={customers} />
       </PageWrapper>
     );
   }
@@ -59,50 +61,51 @@ export default async function CustomersPage() {
     next7Days.push(`${mm}-${dd}`);
   }
 
-  const [todayApptsRes, recallApptsRes, birthdayPetsRes] = await Promise.all([
-    // RDV aujourd'hui
-    admin
-      .from("appointments")
-      .select("id, starts_at, status, customer_id, customer:customers(first_name, last_name), pet:pets(name)")
-      .eq("shop_id", shopId)
-      .not("status", "in", '("cancelled","no_show")')
-      .gte("starts_at", todayStart)
-      .lte("starts_at", todayEnd)
-      .order("starts_at"),
-    // Clients à rappeler (sans RDV depuis 8+ semaines)
-    admin
-      .from("appointments")
-      .select("customer_id, starts_at, customer:customers(first_name, last_name), pet:pets(name)")
-      .eq("shop_id", shopId)
-      .not("status", "in", '("cancelled","no_show","pending_payment")')
-      .order("starts_at", { ascending: false })
-      .limit(3000),
-    // Animaux avec anniversaire dans les 7 prochains jours
-    admin
-      .from("pets")
-      .select("id, name, birth_month_day, customer_id, customer:customers(first_name, last_name)")
-      .eq("shop_id", shopId)
-      .not("birth_month_day", "is", null)
-      .in("birth_month_day", next7Days),
-  ]);
+  // RDV aujourd'hui
+  const todayApptsRaw = db.prepare(
+    `SELECT a.id, a.starts_at, a.status, a.customer_id,
+            c.first_name AS cust_first_name, c.last_name AS cust_last_name,
+            p.name AS pet_name
+     FROM appointments a
+     LEFT JOIN customers c ON c.id = a.customer_id
+     LEFT JOIN pets p ON p.id = a.pet_id
+     WHERE a.shop_id=? AND a.status NOT IN ('cancelled','no_show')
+       AND a.starts_at>=? AND a.starts_at<=?
+     ORDER BY a.starts_at`
+  ).all(shopId, todayStart, todayEnd) as any[];
 
-  // Build today's appointments
-  const todayAppts = ((todayApptsRes.data ?? []) as any[]).map((a) => ({
-    customerId: a.customer_id,
-    customerName: [a.customer?.first_name, a.customer?.last_name].filter(Boolean).join(" ") || "Client",
-    petName: a.pet?.name ?? null,
-    time: new Date(a.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-    status: a.status,
-    appointmentId: a.id,
-  }));
+  const todayAppts = todayApptsRaw.map(a => {
+    const dec = decryptRow(a, key, ["cust_first_name", "cust_last_name"]);
+    return {
+      customerId: a.customer_id as string,
+      customerName: [dec.cust_first_name, dec.cust_last_name].filter(Boolean).join(" ") || "Client",
+      petName: (a.pet_name as string | null) ?? null,
+      time: new Date(a.starts_at as string).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+      status: a.status as string,
+      appointmentId: a.id as string,
+    };
+  });
 
-  // Build recall customers (latest appt per customer, filter < 8 weeks)
+  // Clients à rappeler
+  const recallApptsRaw = db.prepare(
+    `SELECT a.customer_id, a.starts_at,
+            c.first_name AS cust_first_name, c.last_name AS cust_last_name,
+            p.name AS pet_name
+     FROM appointments a
+     LEFT JOIN customers c ON c.id = a.customer_id
+     LEFT JOIN pets p ON p.id = a.pet_id
+     WHERE a.shop_id=? AND a.status NOT IN ('cancelled','no_show','pending_payment')
+     ORDER BY a.starts_at DESC
+     LIMIT 3000`
+  ).all(shopId) as any[];
+
   const latestByCustomer = new Map<string, { name: string; petName: string | null; lastAppt: string }>();
-  for (const appt of (recallApptsRes.data ?? []) as any[]) {
+  for (const appt of recallApptsRaw) {
     if (!appt.customer_id) continue;
     if (!latestByCustomer.has(appt.customer_id)) {
-      const name = [appt.customer?.first_name, appt.customer?.last_name].filter(Boolean).join(" ") || "Cliente";
-      latestByCustomer.set(appt.customer_id, { name, petName: appt.pet?.name ?? null, lastAppt: appt.starts_at });
+      const dec = decryptRow(appt, key, ["cust_first_name", "cust_last_name"]);
+      const name = [dec.cust_first_name, dec.cust_last_name].filter(Boolean).join(" ") || "Cliente";
+      latestByCustomer.set(appt.customer_id, { name, petName: appt.pet_name ?? null, lastAppt: appt.starts_at });
     }
   }
   const recallCustomers: { customerId: string; customerName: string; petName: string | null; lastAppt: string; weeksAgo: number }[] = [];
@@ -114,14 +117,25 @@ export default async function CustomersPage() {
   }
   recallCustomers.sort((a, b) => new Date(a.lastAppt).getTime() - new Date(b.lastAppt).getTime());
 
-  // Build birthday pets
-  const birthdayPets = ((birthdayPetsRes.data ?? []) as any[]).map((p) => {
+  // Animaux avec anniversaire dans les 7 prochains jours
+  const placeholders = next7Days.map(() => "?").join(",");
+  const birthdayPetsRaw = db.prepare(
+    `SELECT p.id, p.name, p.birth_month_day, p.customer_id,
+            c.first_name AS cust_first_name, c.last_name AS cust_last_name
+     FROM pets p
+     LEFT JOIN customers c ON c.id = p.customer_id
+     WHERE p.shop_id=? AND p.birth_month_day IS NOT NULL
+       AND p.birth_month_day IN (${placeholders})`
+  ).all(shopId, ...next7Days) as any[];
+
+  const birthdayPets = birthdayPetsRaw.map(p => {
+    const dec = decryptRow(p, key, ["cust_first_name", "cust_last_name"]);
     const [bMm, bDd] = (p.birth_month_day as string).split("-").map(Number);
     const thisYear = new Date(now.getFullYear(), bMm - 1, bDd);
     const daysUntil = Math.round((thisYear.getTime() - now.getTime()) / 86_400_000);
     return {
-      customerId: p.customer_id,
-      customerName: [p.customer?.first_name, p.customer?.last_name].filter(Boolean).join(" ") || "Cliente",
+      customerId: p.customer_id as string,
+      customerName: [dec.cust_first_name, dec.cust_last_name].filter(Boolean).join(" ") || "Cliente",
       petName: p.name as string,
       birthDate: p.birth_month_day as string,
       daysUntil: Math.max(0, daysUntil),
@@ -141,7 +155,7 @@ export default async function CustomersPage() {
         todayAppts={todayAppts}
         recallCustomers={recallCustomers}
         birthdayPets={birthdayPets}
-        allCustomers={customers ?? []}
+        allCustomers={customers}
       />
     </PageWrapper>
   );

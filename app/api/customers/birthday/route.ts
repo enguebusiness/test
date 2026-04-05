@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
 
 /**
@@ -32,13 +33,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Lien expiré" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await admin
-    .from("customers")
-    .update({ birth_month_day: birthMonthDay })
-    .eq("shop_id", payload.shopId)
-    .eq("email", payload.email);
+  const { shopId, email } = payload;
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // Find customer by decrypted email
+  const customers = db.prepare(
+    "SELECT id, email FROM customers WHERE shop_id = ?"
+  ).all(shopId) as { id: string; email: string }[];
+
+  const customer = customers.find((c) => {
+    try { return decrypt(c.email, key) === email; } catch { return false; }
+  });
+
+  if (!customer) {
+    return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
+  }
+
+  db.prepare(
+    "UPDATE customers SET birth_month_day = ? WHERE id = ? AND shop_id = ?"
+  ).run(birthMonthDay, customer.id, shopId);
+
   return NextResponse.json({ success: true });
 }

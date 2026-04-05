@@ -11,7 +11,6 @@ import {
   LogOut,
   ShieldCheck,
 } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -27,8 +26,7 @@ export function SuperSidebar() {
   const router = useRouter();
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
   };
 

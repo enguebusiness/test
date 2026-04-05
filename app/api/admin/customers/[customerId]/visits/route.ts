@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 const PAGE_SIZE = 50;
 
@@ -9,42 +9,37 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ customerId: string }> }
 ) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-
-  const role = user.app_metadata?.role as string | undefined;
-  if (role !== "admin" && role !== "seller") {
-    return NextResponse.json({ error: "Accès réservé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { customerId } = await params;
   const offset = Math.max(0, parseInt(request.nextUrl.searchParams.get("offset") ?? "0", 10));
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
-  const [visitsRes, totalRes] = await Promise.all([
-    admin
-      .from("visits")
-      .select("id, created_at, visit_count, tags, spend_range, added_by, store_location")
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false })
-      .range(offset, offset + PAGE_SIZE - 1),
-    admin
-      .from("visits")
-      .select("id", { count: "exact", head: true })
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId),
-  ]);
+  const visits = db.prepare(`
+    SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location
+    FROM visits
+    WHERE customer_id = ? AND shop_id = ?
+    ORDER BY created_at DESC
+    LIMIT ? OFFSET ?
+  `).all(customerId, shopId, PAGE_SIZE, offset) as any[];
 
-  const total = totalRes.count ?? 0;
+  const totalRow = db.prepare(
+    "SELECT COUNT(*) as cnt FROM visits WHERE customer_id = ? AND shop_id = ?"
+  ).get(customerId, shopId) as { cnt: number };
+
+  const total = totalRow?.cnt ?? 0;
+
+  // Parse JSON columns
+  const parsed = visits.map(v => ({
+    ...v,
+    tags: v.tags ? JSON.parse(v.tags) : null,
+  }));
 
   return NextResponse.json({
-    visits: visitsRes.data ?? [],
+    visits: parsed,
     pagination: {
       offset,
       pageSize: PAGE_SIZE,

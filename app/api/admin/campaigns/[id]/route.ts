@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+
+function parseCampaign(row: Record<string, unknown>) {
+  return {
+    ...row,
+    offer:         JSON.parse((row.offer as string) || "null"),
+    channels:      JSON.parse((row.channels as string) || "null"),
+    segment_rules: JSON.parse((row.segment_rules as string) || "null"),
+    timing:        JSON.parse((row.timing as string) || "null"),
+  };
+}
 
 /**
  * PATCH /api/admin/campaigns/[id] — met à jour une campagne
@@ -8,59 +18,45 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
-  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
-  if (body.name !== undefined) patch.name = body.name.trim();
-  if (body.type !== undefined) patch.type = body.type;
-  if (body.objective !== undefined) patch.objective = body.objective;
-  if (body.status !== undefined) patch.status = body.status;
-  if (body.segment_type !== undefined) patch.segment_type = body.segment_type;
-  if (body.segment_rules !== undefined) patch.segment_rules = body.segment_rules;
-  if (body.offer !== undefined) patch.offer = body.offer;
-  if (body.channels !== undefined) patch.channels = body.channels;
-  if (body.timing !== undefined) patch.timing = body.timing;
+  const sets: string[] = [];
+  const values: unknown[] = [];
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await (admin as any)
-    .from("campaigns")
-    .update(patch)
-    .eq("id", id)
-    .eq("shop_id", shopId)
-    .select("*")
-    .single();
+  if (body.name !== undefined)          { sets.push("name = ?");          values.push(body.name.trim()); }
+  if (body.type !== undefined)          { sets.push("type = ?");          values.push(body.type); }
+  if (body.objective !== undefined)     { sets.push("objective = ?");     values.push(body.objective); }
+  if (body.status !== undefined)        { sets.push("status = ?");        values.push(body.status); }
+  if (body.segment_type !== undefined)  { sets.push("segment_type = ?");  values.push(body.segment_type); }
+  if (body.segment_rules !== undefined) { sets.push("segment_rules = ?"); values.push(JSON.stringify(body.segment_rules)); }
+  if (body.offer !== undefined)         { sets.push("offer = ?");         values.push(JSON.stringify(body.offer)); }
+  if (body.channels !== undefined)      { sets.push("channels = ?");      values.push(JSON.stringify(body.channels)); }
+  if (body.timing !== undefined)        { sets.push("timing = ?");        values.push(JSON.stringify(body.timing)); }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  if (!sets.length) return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
+
+  const db = getDb(shopId);
+  db.prepare(`UPDATE campaigns SET ${sets.join(", ")} WHERE id = ? AND shop_id = ?`)
+    .run(...values, id, shopId);
+
+  const row = db.prepare("SELECT * FROM campaigns WHERE id = ? AND shop_id = ?").get(id, shopId) as Record<string, unknown> | undefined;
+  if (!row) return NextResponse.json({ error: "Campagne introuvable" }, { status: 404 });
+
+  return NextResponse.json(parseCampaign(row));
 }
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const db = getDb(shopId);
+  db.prepare("DELETE FROM campaigns WHERE id = ? AND shop_id = ?").run(id, shopId);
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await (admin as any)
-    .from("campaigns")
-    .delete()
-    .eq("id", id)
-    .eq("shop_id", shopId);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }

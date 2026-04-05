@@ -1,36 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 /**
  * GET /api/admin/template-configs
  * Retourne les configurations sauvegardées des templates + thème boutique.
  */
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+
+  const db   = getDb(shopId);
+  const shop = db.prepare(
+    "SELECT name, email_header_bg_color, email_header_logo_url, theme FROM shops WHERE id = ? LIMIT 1"
+  ).get(shopId) as {
+    name: string | null;
+    email_header_bg_color: string | null;
+    email_header_logo_url: string | null;
+    theme: string | null;
+  } | undefined;
+
+  let templateConfigs: Record<string, unknown> = {};
+  let visitTags: string[] = [];
+
+  if (shop?.theme) {
+    try {
+      const theme = JSON.parse(shop.theme);
+      if (theme.template_configs) templateConfigs = theme.template_configs as Record<string, unknown>;
+      if (Array.isArray(theme.visit_tags)) visitTags = theme.visit_tags as string[];
+    } catch { /* ignore */ }
   }
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin
-    .from("shops")
-    .select("template_configs, email_header_bg_color, email_header_logo_url, name, visit_tags")
-    .eq("id", shopId)
-    .single();
-
-  const s = shop as Record<string, unknown> | null;
-
   return NextResponse.json({
-    templateConfigs: (s?.template_configs as Record<string, unknown>) ?? {},
-    primaryColor: (s?.email_header_bg_color as string | null) ?? null,
-    logoUrl: (s?.email_header_logo_url as string | null) ?? null,
-    shopName: (s?.name as string | null) ?? "",
-    visitTags: (s?.visit_tags as string[] | null) ?? [],
+    templateConfigs,
+    primaryColor: shop?.email_header_bg_color ?? null,
+    logoUrl:      shop?.email_header_logo_url ?? null,
+    shopName:     shop?.name ?? "",
+    visitTags,
   });
 }
 
@@ -40,14 +47,9 @@ export async function GET() {
  * Body: { templateId, config, primaryColor?, logoUrl? }
  */
 export async function PATCH(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json() as {
     templateId: string;
@@ -60,24 +62,27 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "templateId et config requis" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const db   = getDb(shopId);
+  const shop = db.prepare("SELECT theme, email_header_bg_color, email_header_logo_url FROM shops WHERE id = ? LIMIT 1").get(shopId) as {
+    theme: string | null;
+    email_header_bg_color: string | null;
+    email_header_logo_url: string | null;
+  } | undefined;
 
-  // Charger les configs existantes
-  const { data: shop } = await admin
-    .from("shops")
-    .select("template_configs")
-    .eq("id", shopId)
-    .single();
+  let theme: Record<string, unknown> = {};
+  try { if (shop?.theme) theme = JSON.parse(shop.theme); } catch { /* ignore */ }
 
-  const current = ((shop as Record<string, unknown> | null)?.template_configs as Record<string, unknown>) ?? {};
-  const updated = { ...current, [body.templateId]: body.config };
+  const current = (theme.template_configs as Record<string, unknown>) ?? {};
+  theme.template_configs = { ...current, [body.templateId]: body.config };
 
-  const shopUpdates: Record<string, unknown> = { template_configs: updated };
-  if (body.primaryColor !== undefined) shopUpdates.email_header_bg_color = body.primaryColor;
-  if (body.logoUrl !== undefined) shopUpdates.email_header_logo_url = body.logoUrl;
+  const setCols: string[] = ["theme = ?"];
+  const params: unknown[] = [JSON.stringify(theme)];
 
-  const { error } = await admin.from("shops").update(shopUpdates).eq("id", shopId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (body.primaryColor !== undefined) { setCols.push("email_header_bg_color = ?"); params.push(body.primaryColor); }
+  if (body.logoUrl      !== undefined) { setCols.push("email_header_logo_url = ?"); params.push(body.logoUrl); }
+
+  params.push(shopId);
+  db.prepare(`UPDATE shops SET ${setCols.join(", ")} WHERE id = ?`).run(...params);
 
   return NextResponse.json({ ok: true });
 }

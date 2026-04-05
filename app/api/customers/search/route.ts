@@ -1,29 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+
+const PII = ["email", "first_name", "last_name", "phone"] as const;
 
 export async function GET(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const q = request.nextUrl.searchParams.get("q") ?? "";
   if (q.length < 2) return NextResponse.json([]);
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("customers")
-    .select("id, first_name, last_name, email, visit_count, points_balance, opted_in")
-    .eq("shop_id", shopId)
-    .or(`email.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`)
-    .order("last_name", { ascending: true })
-    .limit(6);
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const rows = db.prepare(
+    "SELECT id, first_name, last_name, email, visit_count, points_balance, opted_in FROM customers WHERE shop_id = ?"
+  ).all(shopId) as any[];
 
-  return NextResponse.json(data ?? []);
+  const all = rows.map(r => decryptRow(r, key, PII as unknown as (keyof typeof r)[]));
+
+  const ql = q.toLowerCase();
+  const matches = all
+    .filter(c =>
+      c.email?.toLowerCase().includes(ql) ||
+      c.first_name?.toLowerCase().includes(ql) ||
+      c.last_name?.toLowerCase().includes(ql)
+    )
+    .sort((a, b) => (a.last_name ?? "").localeCompare(b.last_name ?? ""))
+    .slice(0, 6);
+
+  return NextResponse.json(matches);
 }

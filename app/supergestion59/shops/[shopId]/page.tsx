@@ -1,5 +1,7 @@
-import { notFound } from "next/navigation";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { notFound, redirect } from "next/navigation";
+import { getShop } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { formatDateShort } from "@/lib/utils";
 import Link from "next/link";
 import { ShopDetailActions } from "./ShopDetailActions";
@@ -12,30 +14,27 @@ interface PageProps {
 }
 
 export default async function ShopDetailPage({ params }: PageProps) {
+  const { response } = await requireSuperRole();
+  if (response) redirect("/supergestion59/login");
+
   const { shopId } = await params;
-  const admin = getSupabaseAdminClient();
+  const shop = getShop(shopId);
+  if (!shop) notFound();
 
-  const [shopRes, tokenRes] = await Promise.all([
-    admin
-      .from("shops")
-      .select("*")
-      .eq("id", shopId)
-      .single(),
-    admin
-      .from("registration_tokens")
-      .select("token, role, used_at, expires_at, created_at")
-      .eq("shop_id", shopId)
-      .order("created_at", { ascending: false })
-      .limit(5),
-  ]);
+  // Registration tokens from the shop's own SQLite DB
+  let tokens: { token: string; role: string; used_at: string | null; expires_at: string | null; created_at: string }[] = [];
+  try {
+    const db = getDb(shopId);
+    tokens = db.prepare(
+      "SELECT token, role, used_at, expires_at, created_at FROM registration_tokens ORDER BY created_at DESC LIMIT 5"
+    ).all() as typeof tokens;
+  } catch {
+    // Shop DB might not exist yet
+  }
 
-  if (!shopRes.data) notFound();
-  const shop = shopRes.data;
-  const tokens = tokenRes.data ?? [];
-
-  // Dernier token admin non utilisé = lien d'inscription encore valide
+  // Last active admin token (not used and not expired)
   const pendingAdminToken = tokens.find(
-    (t) => t.role === "admin" && !t.used_at && new Date(t.expires_at) > new Date()
+    (t) => t.role === "admin" && !t.used_at && t.expires_at && new Date(t.expires_at) > new Date()
   );
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   const registrationUrl = pendingAdminToken
@@ -124,14 +123,14 @@ export default async function ShopDetailPage({ params }: PageProps) {
           shopId={shopId}
           shopName={shop.name}
           initial={{
-            bgColor: (shop as any).wallet_bg_color ?? "#1a1a2e",
-            fgColor: (shop as any).wallet_fg_color ?? "#ffffff",
-            labelColor: (shop as any).wallet_label_color ?? "#e8c547",
-            logoUrl: (shop as any).wallet_logo_url ?? null,
-            stripUrl: (shop as any).wallet_strip_url ?? null,
-            logoText: (shop as any).wallet_logo_text ?? shop.name,
-            tagline: (shop as any).wallet_tagline ?? null,
-            programName: (shop as any).wallet_program_name ?? null,
+            bgColor: shop.wallet_bg_color ?? "#1a1a2e",
+            fgColor: shop.wallet_fg_color ?? "#ffffff",
+            labelColor: shop.wallet_label_color ?? "#e8c547",
+            logoUrl: shop.wallet_logo_url ?? null,
+            stripUrl: shop.wallet_strip_url ?? null,
+            logoText: shop.wallet_logo_text ?? shop.name,
+            tagline: shop.wallet_tagline ?? null,
+            programName: shop.wallet_program_name ?? null,
           }}
         />
       </div>
@@ -147,8 +146,8 @@ export default async function ShopDetailPage({ params }: PageProps) {
           shopId={shopId}
           shopName={shop.name}
           initial={{
-            headerBgColor: (shop as any).email_header_bg_color ?? (shop as any).wallet_bg_color ?? "#1a1a2e",
-            headerLogoUrl: (shop as any).email_header_logo_url ?? (shop as any).wallet_logo_url ?? null,
+            headerBgColor: shop.email_header_bg_color ?? shop.wallet_bg_color ?? "#1a1a2e",
+            headerLogoUrl: shop.email_header_logo_url ?? shop.wallet_logo_url ?? null,
           }}
         />
       </div>
@@ -166,7 +165,7 @@ export default async function ShopDetailPage({ params }: PageProps) {
                 </div>
                 {t.used_at ? (
                   <span className="text-green-500">Utilisé</span>
-                ) : new Date(t.expires_at) < new Date() ? (
+                ) : t.expires_at && new Date(t.expires_at) < new Date() ? (
                   <span className="text-gray-600">Expiré</span>
                 ) : (
                   <span className="text-amber-400">En attente</span>

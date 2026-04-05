@@ -1,27 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 import { getResend } from "@/lib/email/resend-internal";
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId, userId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const db = getDb(shopId);
 
-  const adminEmail = user.email;
-  if (!adminEmail) return NextResponse.json({ error: "Email introuvable" }, { status: 400 });
-
+  // Retrieve admin email from admin_users (email is encrypted, but we need it for sending)
+  // Use userId to find the admin's email — not needed here as we accept toEmail in body
   const { type, subject, message, visits, toEmail, firstName: cfn, petName: cpn, petAge: cpa } = await request.json();
-  const emailTarget = (typeof toEmail === "string" && toEmail.trim()) ? toEmail.trim() : adminEmail;
 
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops").select("name").eq("id", shopId).single();
-  const shopName = (shop as any)?.name ?? "Votre boutique";
+  // Fallback: if toEmail not provided, we'd need to look up the admin's email
+  // But since email is encrypted and we may not have it, require toEmail
+  const emailTarget = (typeof toEmail === "string" && toEmail.trim()) ? toEmail.trim() : null;
+  if (!emailTarget) return NextResponse.json({ error: "toEmail requis" }, { status: 400 });
+
+  const shop = db.prepare("SELECT name FROM shops WHERE id = ? LIMIT 1").get(shopId) as { name: string | null } | undefined;
+  const shopName = shop?.name ?? "Votre boutique";
 
   const firstName = (typeof cfn === "string" && cfn.trim()) ? cfn.trim() : "Marie";
   const petName   = (typeof cpn === "string" && cpn.trim()) ? cpn.trim() : "Luna";
@@ -41,7 +40,7 @@ export async function POST(request: NextRequest) {
   const html = buildTestEmailHtml({ type, shopName, firstName, subject: resolvedSubject, message: resolvedMessage });
 
   const resend = getResend();
-  const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
+  const from   = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
 
   try {
     await resend.emails.send({

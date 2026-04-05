@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getShopBySlug } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, encrypt } from "@/lib/db/crypto";
 import { getStripeForShop } from "@/lib/stripe";
 
 const SERVICES: Record<string, string> = {
@@ -25,18 +27,22 @@ export async function POST(
   { params }: { params: Promise<{ shopSlug: string }> }
 ) {
   const { shopSlug } = await params;
-  const admin = getSupabaseAdminClient() as any;
 
-  const { data: shop } = await admin
-    .from("shops")
-    .select("id, name, shop_type, active, slug, stripe_secret_key, stripe_publishable_key")
-    .eq("slug", shopSlug)
-    .single();
-
+  const shop = getShopBySlug(shopSlug);
   if (!shop?.active) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
-  if (!shop.stripe_secret_key) {
+
+  const db     = getDb(shop.id);
+  const key    = shopKey(shop.id);
+  const shopId = shop.id;
+
+  // Lire la clé Stripe depuis la DB du shop
+  const shopSettings = db.prepare(
+    "SELECT stripe_secret_key FROM shops WHERE id = ? LIMIT 1"
+  ).get(shopId) as { stripe_secret_key: string | null } | undefined;
+
+  if (!shopSettings?.stripe_secret_key) {
     return NextResponse.json({ error: "Paiement en ligne non configuré" }, { status: 400 });
   }
 
@@ -47,67 +53,64 @@ export async function POST(
     return NextResponse.json({ error: "Données manquantes" }, { status: 400 });
   }
 
-  const shopId = shop.id;
   const endsAt = new Date(new Date(startsAt).getTime() + duration * 60000).toISOString();
 
   // Vérifier le créneau
-  const { data: conflicts } = await (getSupabaseAdminClient())
-    .from("appointments")
-    .select("id")
-    .eq("shop_id", shopId)
-    .not("status", "in", '("cancelled","no_show","pending_payment")')
-    .lt("starts_at", endsAt)
-    .gt("ends_at", startsAt);
+  const conflict = db.prepare(`
+    SELECT id FROM appointments
+    WHERE shop_id = ? AND status NOT IN ('cancelled','no_show','pending_payment')
+      AND starts_at < ? AND ends_at > ?
+    LIMIT 1
+  `).get(shopId, endsAt, startsAt);
 
-  if (conflicts && conflicts.length > 0) {
+  if (conflict) {
     return NextResponse.json({ error: "Ce créneau n'est plus disponible." }, { status: 409 });
   }
 
   // Récupérer le prix
-  const { data: priceRow } = await admin
-    .from("booking_prices")
-    .select("price_cents")
-    .eq("shop_id", shopId)
-    .eq("service", service)
-    .maybeSingle();
+  const priceRow = db.prepare(
+    "SELECT price_cents FROM booking_prices WHERE shop_id = ? AND service = ? LIMIT 1"
+  ).get(shopId, service) as { price_cents: number } | undefined;
 
   const priceCents: number = priceRow?.price_cents ?? 0;
   if (priceCents <= 0) {
     return NextResponse.json({ error: "Prix non configuré pour cette prestation" }, { status: 400 });
   }
 
-  // Upsert client
-  const { data: customer } = await (getSupabaseAdminClient())
-    .from("customers")
-    .upsert(
-      { shop_id: shopId, email: email.toLowerCase().trim(), first_name: firstName?.trim() || null, last_name: lastName?.trim() || null },
-      { onConflict: "shop_id,email", ignoreDuplicates: false }
-    )
-    .select("id")
-    .single();
+  // Upsert customer
+  const emailLower = email.toLowerCase().trim();
+  const emailEnc   = encrypt(emailLower, key);
+  const firstEnc   = firstName?.trim() ? encrypt(firstName.trim(), key) : null;
+  const lastEnc    = lastName?.trim()  ? encrypt(lastName.trim(), key)  : null;
+
+  let customerId: string | null = null;
+  const existingCustomer = db.prepare(
+    "SELECT id FROM customers WHERE shop_id = ? AND email = ? LIMIT 1"
+  ).get(shopId, emailEnc) as { id: string } | undefined;
+
+  if (existingCustomer) {
+    customerId = existingCustomer.id;
+    db.prepare("UPDATE customers SET first_name = COALESCE(?, first_name), last_name = COALESCE(?, last_name) WHERE id = ?")
+      .run(firstEnc, lastEnc, customerId);
+  } else {
+    customerId = require("crypto").randomUUID().replace(/-/g, "");
+    db.prepare("INSERT INTO customers (id, shop_id, email, first_name, last_name) VALUES (?, ?, ?, ?, ?)")
+      .run(customerId, shopId, emailEnc, firstEnc, lastEnc);
+  }
 
   // Créer le RDV en status "pending_payment"
-  const { data: appt } = await (getSupabaseAdminClient() as any)
-    .from("appointments")
-    .insert({
-      shop_id:       shopId,
-      customer_id:   customer?.id ?? null,
-      service:       service || null,
-      starts_at:     startsAt,
-      ends_at:       endsAt,
-      status:        "pending_payment",
-      payment_status: "pending",
-      referral_code: referralCode || null,
-    })
-    .select("id, modification_token")
-    .single();
+  const apptId = require("crypto").randomUUID().replace(/-/g, "");
+  db.prepare(`
+    INSERT INTO appointments (id, shop_id, customer_id, service, starts_at, ends_at, status, payment_status, referral_code)
+    VALUES (?, ?, ?, ?, ?, ?, 'pending_payment', 'pending', ?)
+  `).run(apptId, shopId, customerId, service || null, startsAt, endsAt, referralCode || null);
 
-  if (!appt) return NextResponse.json({ error: "Erreur création RDV" }, { status: 500 });
+  const modificationToken = (db.prepare("SELECT modification_token FROM appointments WHERE id = ?").get(apptId) as any)?.modification_token ?? "";
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL
     ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://app.hooklab.fr");
 
-  const stripe = getStripeForShop(shop.stripe_secret_key);
+  const stripe  = getStripeForShop(shopSettings.stripe_secret_key);
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -124,7 +127,7 @@ export async function POST(
       },
     }],
     metadata: {
-      appointmentId:      appt.id,
+      appointmentId:      apptId,
       shopId,
       shopSlug,
       firstName:          firstName ?? "",
@@ -134,18 +137,16 @@ export async function POST(
       startsAt,
       endsAt,
       referralCode:       referralCode ?? "",
-      modificationToken:  String(appt.modification_token ?? ""),
+      modificationToken:  String(modificationToken),
     },
     success_url: `${appUrl}/book/${shopSlug}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url:  `${appUrl}/book/${shopSlug}`,
     expires_at:  Math.floor(Date.now() / 1000) + 30 * 60, // 30 min
   });
 
-  // Stocker l'ID de session
-  await (getSupabaseAdminClient())
-    .from("appointments")
-    .update({ stripe_checkout_session_id: session.id } as any)
-    .eq("id", appt.id);
+  // Stocker l'ID de session Stripe
+  db.prepare("UPDATE appointments SET stripe_checkout_session_id = ? WHERE id = ?")
+    .run(session.id, apptId);
 
   return NextResponse.json({ url: session.url });
 }

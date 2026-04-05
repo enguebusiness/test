@@ -1,6 +1,7 @@
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { DeletionCertButton } from "./DeletionCertButton";
 import type { Metadata } from "next";
 import { PageWrapper } from "@/components/ui/PageWrapper";
@@ -29,20 +30,28 @@ function relativeTime(iso: string): string {
 }
 
 export default async function DeletionRequestsPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  if ((user.app_metadata?.role ?? "seller") !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login?error=no-shop");
+  // Admin-only
+  const db = getDb(shopId);
+  const adminUser = db.prepare("SELECT id FROM admin_users WHERE id=? AND shop_id=?").get(session.userId, shopId);
+  if (!adminUser) redirect("/admin/dashboard");
 
-  const admin = getSupabaseAdminClient();
-  const { data: requests } = await admin
-    .from("deletion_requests").select("id, status, customer_id, customer_name, customer_email, requested_by_name, reason, created_at, reviewed_at").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(200);
+  const requests = db.prepare(
+    "SELECT id, status, customer_id, customer_name, customer_email, requested_by_name, reason, created_at, reviewed_at FROM deletion_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 200"
+  ).all(shopId) as {
+    id: string; status: string; customer_id: string; customer_name: string | null;
+    customer_email: string | null; requested_by_name: string | null; reason: string | null;
+    created_at: string; reviewed_at: string | null;
+  }[];
 
-  const pending = (requests ?? []).filter((r) => r.status === "pending");
-  const processed = (requests ?? []).filter((r) => r.status !== "pending");
+  const pending = requests.filter((r) => r.status === "pending");
+  const processed = requests.filter((r) => r.status !== "pending");
 
   return (
     <PageWrapper className="space-y-10">

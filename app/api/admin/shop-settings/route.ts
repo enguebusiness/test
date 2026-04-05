@@ -1,26 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 /**
  * PATCH /api/admin/shop-settings
  * Mise à jour des paramètres configurables de la boutique.
- * Champs acceptés : visitTags, rewardThreshold, rewardDiscountPct
  */
 export async function PATCH(request: NextRequest) {
   try {
-    const supabase = await getSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user || user.app_metadata?.role !== "admin") {
-      return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
-    }
-
-    const shopId = await getShopId();
-    if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+    const { error: authError, ctx } = await requireAdmin();
+    if (authError) return authError;
+    const { shopId } = ctx!;
 
     const body = await request.json();
-    const { visitTags, rewardThreshold, rewardDiscountPct, rewardType, rewardLabel, rewardAmountEuros, rewardMinPurchaseEuros, endowedProgressBonus, referralEnabled, referralReferrerReward, referralRefereeReward, emailHeaderBgColor, emailHeaderLogoUrl, emailHeaderBannerUrl, walletPrimaryColor, walletLogoUrl, walletStripUrl, rebookingPhone, channelAutoEnabled, channelFallbackHours, frequencyCap7d, frequencyCap30d, stopOnPurchaseDays } = body as {
+    const {
+      visitTags,
+      rewardThreshold,
+      rewardDiscountPct,
+      rewardType,
+      rewardLabel,
+      rewardAmountEuros,
+      rewardMinPurchaseEuros,
+      endowedProgressBonus,
+      referralEnabled,
+      referralReferrerReward,
+      referralRefereeReward,
+      emailHeaderBgColor,
+      emailHeaderLogoUrl,
+      emailHeaderBannerUrl,
+      walletPrimaryColor,
+      walletLogoUrl,
+      walletStripUrl,
+      rebookingPhone,
+      channelAutoEnabled,
+      channelFallbackHours,
+      frequencyCap7d,
+      frequencyCap30d,
+      stopOnPurchaseDays,
+    } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
       rewardDiscountPct?: number;
@@ -46,24 +63,56 @@ export async function PATCH(request: NextRequest) {
       stopOnPurchaseDays?: number;
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const updates: Record<string, any> = {};
+    const db = getDb(shopId);
 
+    // Load current JSON blobs once to allow safe patching
+    const shopRow = db.prepare("SELECT theme, sms_settings FROM shops WHERE id = ? LIMIT 1").get(shopId) as {
+      theme: string | null;
+      sms_settings: string | null;
+    } | undefined;
+
+    let theme: Record<string, unknown> = {};
+    let sms:   Record<string, unknown> = {};
+    try { if (shopRow?.theme)        theme = JSON.parse(shopRow.theme); }        catch { /* ignore */ }
+    try { if (shopRow?.sms_settings) sms   = JSON.parse(shopRow.sms_settings); } catch { /* ignore */ }
+
+    let themeModified = false;
+    let smsModified   = false;
+
+    const setCols: string[] = [];
+    const params: unknown[] = [];
+
+    function set(col: string, value: unknown) {
+      setCols.push(`${col} = ?`);
+      params.push(value);
+    }
+
+    // ── visitTags → stored in theme.visit_tags ──
     if (Array.isArray(visitTags)) {
-      // Dédupliquer et nettoyer les tags
       const cleaned = [...new Set(visitTags.map((t) => t.trim()).filter(Boolean))];
       if (cleaned.length === 0) {
         return NextResponse.json({ error: "Au moins un tag est requis" }, { status: 400 });
       }
-      updates.visit_tags = cleaned;
+      theme.visit_tags = cleaned;
+      themeModified = true;
     }
 
+    // ── rewardThreshold → flat column ──
     if (rewardThreshold !== undefined) {
       const n = Number(rewardThreshold);
       if (!Number.isInteger(n) || n < 2 || n > 100) {
         return NextResponse.json({ error: "Seuil entre 2 et 100" }, { status: 400 });
       }
-      updates.visit_reward_threshold = n;
+      set("visit_reward_threshold", n);
+    }
+
+    // ── rewardType + related reward fields → stored in theme ──
+    if (rewardType !== undefined) {
+      if (!["voucher_pct", "gift", "voucher_fixed"].includes(rewardType)) {
+        return NextResponse.json({ error: "Type invalide" }, { status: 400 });
+      }
+      theme.reward_type = rewardType;
+      themeModified = true;
     }
 
     if (rewardDiscountPct !== undefined) {
@@ -71,65 +120,63 @@ export async function PATCH(request: NextRequest) {
       if (!Number.isInteger(n) || n < 5 || n > 80) {
         return NextResponse.json({ error: "Remise entre 5% et 80%" }, { status: 400 });
       }
-      updates.visit_reward_discount_pct = n;
-    }
-
-    if (rewardType !== undefined) {
-      if (!["voucher_pct", "gift", "voucher_fixed"].includes(rewardType)) {
-        return NextResponse.json({ error: "Type invalide" }, { status: 400 });
-      }
-      updates.reward_type = rewardType;
-      if (rewardType === "gift" || rewardType === "voucher_fixed") {
-        updates.visit_reward_discount_pct = 0;
-      }
+      theme.reward_discount_pct = n;
+      themeModified = true;
     }
 
     if (rewardLabel !== undefined) {
-      updates.reward_label = rewardLabel ? rewardLabel.trim().slice(0, 200) : null;
+      theme.reward_label = rewardLabel ? rewardLabel.trim().slice(0, 200) : null;
+      themeModified = true;
     }
 
     if (rewardAmountEuros !== undefined) {
-      updates.reward_amount_euros = rewardAmountEuros ?? null;
+      theme.reward_amount_euros = rewardAmountEuros ?? null;
+      themeModified = true;
     }
 
     if (rewardMinPurchaseEuros !== undefined) {
-      updates.reward_min_purchase_euros = rewardMinPurchaseEuros ?? null;
+      theme.reward_min_purchase_euros = rewardMinPurchaseEuros ?? null;
+      themeModified = true;
     }
 
+    // ── endowedProgressBonus → flat column ──
     if (endowedProgressBonus !== undefined) {
       const n = Number(endowedProgressBonus);
       if (!Number.isInteger(n) || n < 0 || n > 5) {
         return NextResponse.json({ error: "Bonus entre 0 et 5" }, { status: 400 });
       }
-      updates.endowed_progress_bonus = n;
+      set("endowed_progress_bonus", n);
     }
 
-    if (referralEnabled !== undefined) updates.referral_enabled = referralEnabled;
-    if (referralReferrerReward !== undefined) updates.referral_referrer_reward = referralReferrerReward?.trim() || null;
-    if (referralRefereeReward  !== undefined) updates.referral_referee_reward  = referralRefereeReward?.trim()  || null;
-    if (emailHeaderBgColor   !== undefined) updates.email_header_bg_color   = emailHeaderBgColor?.trim()   || null;
-    if (emailHeaderLogoUrl   !== undefined) updates.email_header_logo_url   = emailHeaderLogoUrl?.trim()   || null;
-    if (emailHeaderBannerUrl !== undefined) updates.email_header_banner_url = emailHeaderBannerUrl?.trim() || null;
-    if (walletPrimaryColor   !== undefined) updates.wallet_primary_color    = walletPrimaryColor?.trim()   || null;
-    if (walletLogoUrl        !== undefined) updates.wallet_logo_url         = walletLogoUrl?.trim()        || null;
-    if (walletStripUrl       !== undefined) updates.wallet_strip_url        = walletStripUrl?.trim()       || null;
-    if (rebookingPhone      !== undefined) updates.rebooking_phone        = rebookingPhone?.trim()      || null;
-    if (channelAutoEnabled  !== undefined) updates.channel_auto_enabled   = channelAutoEnabled;
-    if (channelFallbackHours !== undefined) updates.channel_fallback_hours = channelFallbackHours;
-    if (frequencyCap7d      !== undefined) updates.frequency_cap_7d       = frequencyCap7d;
-    if (frequencyCap30d     !== undefined) updates.frequency_cap_30d      = frequencyCap30d;
-    if (stopOnPurchaseDays  !== undefined) updates.stop_on_purchase_days  = stopOnPurchaseDays;
+    // ── Flat columns ──
+    if (referralEnabled        !== undefined) set("referral_enabled",          referralEnabled ? 1 : 0);
+    if (referralReferrerReward !== undefined) set("referral_referrer_reward",   referralReferrerReward?.trim() || null);
+    if (referralRefereeReward  !== undefined) set("referral_referee_reward",    referralRefereeReward?.trim()  || null);
+    if (emailHeaderBgColor     !== undefined) set("email_header_bg_color",      emailHeaderBgColor?.trim()     || null);
+    if (emailHeaderLogoUrl     !== undefined) set("email_header_logo_url",      emailHeaderLogoUrl?.trim()     || null);
+    if (walletLogoUrl          !== undefined) set("wallet_logo_url",            walletLogoUrl?.trim()          || null);
+    if (walletStripUrl         !== undefined) set("wallet_strip_url",           walletStripUrl?.trim()         || null);
 
-    if (Object.keys(updates).length === 0) {
+    // ── Fields not in schema → stored in sms_settings JSON ──
+    if (emailHeaderBannerUrl !== undefined) { sms.email_header_banner_url = emailHeaderBannerUrl?.trim() || null; smsModified = true; }
+    if (walletPrimaryColor   !== undefined) { sms.wallet_primary_color    = walletPrimaryColor?.trim()   || null; smsModified = true; }
+    if (rebookingPhone       !== undefined) { sms.rebooking_phone         = rebookingPhone?.trim()       || null; smsModified = true; }
+    if (channelAutoEnabled   !== undefined) { sms.channel_auto_enabled    = channelAutoEnabled;                   smsModified = true; }
+    if (channelFallbackHours !== undefined) { sms.channel_fallback_hours  = channelFallbackHours;                 smsModified = true; }
+    if (frequencyCap7d       !== undefined) { sms.frequency_cap_7d        = frequencyCap7d;                       smsModified = true; }
+    if (frequencyCap30d      !== undefined) { sms.frequency_cap_30d       = frequencyCap30d;                      smsModified = true; }
+    if (stopOnPurchaseDays   !== undefined) { sms.stop_on_purchase_days   = stopOnPurchaseDays;                   smsModified = true; }
+
+    // Flush JSON blobs into SET list
+    if (themeModified) set("theme",        JSON.stringify(theme));
+    if (smsModified)   set("sms_settings", JSON.stringify(sms));
+
+    if (setCols.length === 0) {
       return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
     }
 
-    const admin = getSupabaseAdminClient();
-    const { error } = await admin.from("shops").update(updates).eq("id", shopId);
-
-    if (error) {
-      return NextResponse.json({ error: "Erreur mise à jour" }, { status: 500 });
-    }
+    params.push(shopId);
+    db.prepare(`UPDATE shops SET ${setCols.join(", ")} WHERE id = ?`).run(...params);
 
     return NextResponse.json({ success: true });
   } catch (err) {

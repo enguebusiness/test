@@ -1,116 +1,90 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-
-async function requireAdmin() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") return null;
-  const shopId = await getShopId();
-  return shopId ? { shopId } : null;
-}
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 /** GET /api/admin/automations — retourne la config + stats basiques */
 export async function GET() {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
-  const shopRes = await admin.from("shops").select("name, shop_type, referral_enabled, referral_referrer_reward, referral_referee_reward").eq("id", ctx.shopId).single();
+  const shop = db.prepare(
+    "SELECT name, shop_type, referral_enabled, referral_referrer_reward, referral_referee_reward FROM shops WHERE id = ? LIMIT 1"
+  ).get(shopId) as {
+    name: string | null;
+    shop_type: string | null;
+    referral_enabled: number;
+    referral_referrer_reward: string | null;
+    referral_referee_reward: string | null;
+  } | undefined;
+
+  const config = db.prepare("SELECT * FROM automation_configs WHERE shop_id = ? LIMIT 1").get(shopId);
 
   const startOfMonth = new Date();
   startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0);
   const currentYear = new Date().getFullYear();
-
-  const [configRes, inactiveRes, birthdayRes, pushSubsRes, reengagementRes, birthdayYearRes] = await Promise.all([
-    admin.from("automation_configs").select("*").eq("shop_id", ctx.shopId).maybeSingle(),
-    // Clientes avec last_visit_at > 30 jours et visit_count > 0
-    admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", ctx.shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .gt("visit_count", 0)
-      .lt("last_visit_at", new Date(Date.now() - 30 * 864e5).toISOString()),
-    // Clientes avec date d'anniversaire (jour + mois uniquement)
-    admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", ctx.shopId)
-      .not("birth_month_day", "is", null),
-    // Clientes avec au moins un canal push actif (wallet Apple, Google ou push web)
-    admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", ctx.shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null"),
-    // Réactivation envoyée ce mois
-    admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", ctx.shopId)
-      .gte("reengagement_sent_at", startOfMonth.toISOString()),
-    // Anniversaires envoyés cette année
-    admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", ctx.shopId)
-      .eq("birthday_sent_year", currentYear),
-  ]);
-
-  // Clientes avec push web (push_subscriptions) — count distinct via count head
-  const { count: pushWebCount } = await admin
-    .from("push_subscriptions")
-    .select("customer_id", { count: "exact", head: true })
-    .eq("shop_id", ctx.shopId);
-
-  // Récompenses envoyées ce mois (nouvelle colonne → as any)
-  const { count: rewardSentCount } = await (admin as any)
-    .from("vouchers")
-    .select("id", { count: "exact", head: true })
-    .eq("shop_id", ctx.shopId)
-    .gte("reward_email_sent_at", startOfMonth.toISOString());
-
-  // Retours clients via relance : envoi dans les 44 derniers jours → retour dans les 14j suivants
+  const inactiveCutoff = new Date(Date.now() - 30 * 864e5).toISOString();
   const reengagementWindowStart = new Date(startOfMonth.getTime() - 14 * 864e5).toISOString();
-  const { data: reengagedCustomers } = await admin
-    .from("customers")
-    .select("reengagement_sent_at, last_visit_at")
-    .eq("shop_id", ctx.shopId)
-    .gte("reengagement_sent_at", reengagementWindowStart)
-    .not("last_visit_at", "is", null);
 
-  const reengagementReturnedMonth = (reengagedCustomers ?? []).filter((c: any) => {
-    if (!c.reengagement_sent_at || !c.last_visit_at) return false;
-    const sentAt = new Date(c.reengagement_sent_at).getTime();
+  // Inactive customers (opted-in, visited at least once, last visit > 30 days ago)
+  const inactiveCount = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND visit_count > 0 AND last_visit_at < ?"
+  ).get(shopId, inactiveCutoff) as { cnt: number }).cnt;
+
+  // Customers with birthdate stored as birth_month_day
+  const withBirthdateCount = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND birth_month_day IS NOT NULL"
+  ).get(shopId) as { cnt: number }).cnt;
+
+  // Customers with Apple or Google wallet push
+  const pushSegmentCount = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND (apple_push_token IS NOT NULL OR google_wallet_object_id IS NOT NULL)"
+  ).get(shopId) as { cnt: number }).cnt;
+
+  // Reengagement sent this month
+  const reengagementSentMonth = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND reengagement_sent_at >= ?"
+  ).get(shopId, startOfMonth.toISOString()) as { cnt: number }).cnt;
+
+  // Birthdays sent this year
+  const birthdaySentYear = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND birthday_sent_year = ?"
+  ).get(shopId, currentYear) as { cnt: number }).cnt;
+
+  // Reward sent this month (vouchers with reward_email_sent_at — check via issued_at as fallback)
+  const rewardUnlockedSentMonth = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM vouchers WHERE shop_id = ? AND issued_at >= ?"
+  ).get(shopId, startOfMonth.toISOString()) as { cnt: number }).cnt;
+
+  // Reengagement return rate
+  const reengagedCustomers = db.prepare(
+    "SELECT reengagement_sent_at, last_visit_at FROM customers WHERE shop_id = ? AND reengagement_sent_at >= ? AND last_visit_at IS NOT NULL"
+  ).all(shopId, reengagementWindowStart) as Array<{ reengagement_sent_at: string; last_visit_at: string }>;
+
+  const reengagementReturnedMonth = reengagedCustomers.filter((c) => {
+    const sentAt  = new Date(c.reengagement_sent_at).getTime();
     const visitAt = new Date(c.last_visit_at).getTime();
     return visitAt >= sentAt && visitAt <= sentAt + 14 * 864e5;
   }).length;
 
-  const walletPushCount = pushSubsRes.count ?? 0;
-
-  const shopData = shopRes.data as any;
   return NextResponse.json({
-    config: configRes.data,
-    shopName: shopData?.name ?? "",
-    shopType: shopData?.shop_type ?? "retail",
+    config: config ?? null,
+    shopName: shop?.name ?? "",
+    shopType: shop?.shop_type ?? "retail",
     referral: {
-      referral_enabled:         shopData?.referral_enabled ?? false,
-      referral_referrer_reward: shopData?.referral_referrer_reward ?? "",
-      referral_referee_reward:  shopData?.referral_referee_reward ?? "",
+      referral_enabled:         shop?.referral_enabled === 1,
+      referral_referrer_reward: shop?.referral_referrer_reward ?? "",
+      referral_referee_reward:  shop?.referral_referee_reward  ?? "",
     },
     stats: {
-      inactiveCount: inactiveRes.count ?? 0,
-      withBirthdateCount: birthdayRes.count ?? 0,
-      // Segment push = wallet (Apple/Google) + push web (dédupliqué, approximatif)
-      pushSegmentCount: Math.max(walletPushCount, pushWebCount ?? 0),
-      reengagementSentMonth: reengagementRes.count ?? 0,
-      birthdaySentYear: birthdayYearRes.count ?? 0,
-      rewardUnlockedSentMonth: rewardSentCount ?? 0,
+      inactiveCount,
+      withBirthdateCount,
+      pushSegmentCount,
+      reengagementSentMonth,
+      birthdaySentYear,
+      rewardUnlockedSentMonth,
       reengagementReturnedMonth,
     },
   });
@@ -118,18 +92,51 @@ export async function GET() {
 
 /** PUT /api/admin/automations — upsert config */
 export async function PUT(request: NextRequest) {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const body = await request.json();
-  const admin = getSupabaseAdminClient();
+  const body = await request.json() as {
+    reengagement_enabled?: boolean | number;
+    reengagement_days?: number;
+    reengagement_channel?: string;
+    reengagement_subject?: string;
+    reengagement_message?: string;
+    birthday_enabled?: boolean | number;
+    birthday_channel?: string;
+    birthday_subject?: string;
+    birthday_message?: string;
+  };
 
-  const { data, error } = await admin
-    .from("automation_configs")
-    .upsert({ shop_id: ctx.shopId, ...body, updated_at: new Date().toISOString() })
-    .select()
-    .single();
+  const db  = getDb(shopId);
+  const now = new Date().toISOString();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  db.prepare(`
+    INSERT OR REPLACE INTO automation_configs (
+      shop_id,
+      reengagement_enabled, reengagement_days, reengagement_channel, reengagement_subject, reengagement_message,
+      birthday_enabled, birthday_channel, birthday_subject, birthday_message,
+      updated_at
+    ) VALUES (
+      ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?
+    )
+  `).run(
+    shopId,
+    body.reengagement_enabled ? 1 : 0,
+    body.reengagement_days ?? 60,
+    body.reengagement_channel ?? "email",
+    body.reengagement_subject ?? "Vous nous manquez !",
+    body.reengagement_message ?? "Cela fait un moment que nous ne vous avons pas vu(e).",
+    body.birthday_enabled ? 1 : 0,
+    body.birthday_channel ?? "email",
+    body.birthday_subject ?? "Joyeux anniversaire !",
+    body.birthday_message ?? "Nous vous souhaitons un merveilleux anniversaire.",
+    now
+  );
+
+  const saved = db.prepare("SELECT * FROM automation_configs WHERE shop_id = ? LIMIT 1").get(shopId);
+  return NextResponse.json(saved);
 }

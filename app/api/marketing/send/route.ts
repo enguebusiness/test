@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { getResend } from "@/lib/email/resend-internal";
 import { sendSms } from "@/lib/sms/send";
@@ -18,89 +19,91 @@ export async function POST(request: NextRequest) {
     let shopId: string | null = null;
 
     if (!isCron) {
-      const supabase = await getSupabaseServerClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-      if (user.app_metadata?.role !== "admin") {
-        return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
-      }
-      shopId = await getShopId();
+      const { error: authError, ctx } = await requireAdmin();
+      if (authError) return authError;
+      shopId = ctx!.shopId;
     }
 
     const body = await request.json();
     const { campaignId } = body as { campaignId: string; shopId?: string };
 
-    const admin = getSupabaseAdminClient();
-
-    // For cron, get shopId from the campaign itself
+    // Pour le cron, récupérer le shopId depuis la campagne dans chaque DB connue
     if (isCron && !shopId) {
-      const { data: row } = await admin.from("campaigns").select("shop_id").eq("id", campaignId).single();
-      shopId = (row as any)?.shop_id ?? null;
+      for (const sid of allShopIds()) {
+        const db = getDb(sid);
+        const row = db.prepare("SELECT id FROM campaigns WHERE id = ? AND shop_id = ? LIMIT 1").get(campaignId, sid) as any;
+        if (row) { shopId = sid; break; }
+      }
     }
 
     if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
+
     // Récupération de la campagne (draft ou scheduled)
-    const { data: campaign } = await admin
-      .from("campaigns")
-      .select("*")
-      .eq("id", campaignId)
-      .eq("shop_id", shopId)
-      .in("status", ["draft", "scheduled"])
-      .single();
+    const campaign = db.prepare(
+      "SELECT * FROM campaigns WHERE id = ? AND shop_id = ? AND status IN ('draft','scheduled') LIMIT 1"
+    ).get(campaignId, shopId) as any;
 
     if (!campaign) {
       return NextResponse.json({ error: "Campagne introuvable ou déjà envoyée" }, { status: 404 });
     }
 
-    const c = campaign as typeof campaign & {
-      target_customer_ids: string[] | null;
-      target_city: string | null;
-      image_url: string | null;
-    };
+    // Décoder les champs stockés dans segment_rules et offer
+    let segRules: Record<string, any> = {};
+    let offerData: Record<string, any> = {};
+    try { segRules  = JSON.parse(campaign.segment_rules || "{}"); } catch { /* empty */ }
+    try { offerData = JSON.parse(campaign.offer         || "{}"); } catch { /* empty */ }
 
-    const { data: shop } = await admin.from("shops").select("name, admin_email").eq("id", shopId).single();
+    const channels: string[] = (() => {
+      try { return JSON.parse(campaign.channels || '["email"]'); } catch { return ["email"]; }
+    })();
 
-    // ─── Déterminer les clients ciblés ────────────────────────────────────────
+    const channel        = channels[0] ?? "email";
+    const title          = campaign.name;
+    const message        = segRules.message ?? offerData.message ?? "";
+    const imageUrl       = segRules.imageUrl ?? offerData.imageUrl ?? null;
+    const targetTags: string[]   = segRules.targetTags          ?? [];
+    const targetCustomerIds: string[] = segRules.targetCustomerIds ?? [];
+    const targetCity: string | null   = segRules.targetCity         ?? null;
+
+    const shop = db.prepare("SELECT name FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+
+    // ─── Déterminer les clients ciblés ────────────────────────────────────────────
     let customerIds: string[];
 
-    if (c.target_customer_ids && c.target_customer_ids.length > 0) {
-      const { data: customers } = await admin
-        .from("customers")
-        .select("id")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .in("id", c.target_customer_ids);
-      customerIds = customers?.map((c) => c.id) ?? [];
-    } else if (campaign.target_tags && campaign.target_tags.length > 0) {
-      const { data: visits } = await admin
-        .from("visits")
-        .select("customer_id")
-        .eq("shop_id", shopId)
-        .overlaps("tags", campaign.target_tags)
-        .limit(30000);
-      customerIds = [...new Set(visits?.map((v) => v.customer_id) ?? [])];
+    if (targetCustomerIds.length > 0) {
+      const rows = db.prepare(
+        `SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND id IN (${targetCustomerIds.map(() => "?").join(",")})`
+      ).all(shopId, ...targetCustomerIds) as any[];
+      customerIds = rows.map((c) => c.id);
+    } else if (targetTags.length > 0) {
+      const visitRows = db.prepare(
+        "SELECT customer_id, tags FROM visits WHERE shop_id = ? AND tags IS NOT NULL LIMIT 30000"
+      ).all(shopId) as any[];
+
+      const matchingIds = new Set<string>();
+      for (const v of visitRows) {
+        try {
+          const tags: string[] = JSON.parse(v.tags || "[]");
+          if (targetTags.some(t => tags.includes(t))) matchingIds.add(v.customer_id);
+        } catch { /* skip */ }
+      }
+      customerIds = [...matchingIds];
     } else {
-      const { data: customers } = await admin
-        .from("customers")
-        .select("id")
-        .eq("shop_id", shopId)
-        .eq("opted_in", true)
-        .is("unsubscribed_at", null)
-        .limit(10000);
-      customerIds = customers?.map((c) => c.id) ?? [];
+      const rows = db.prepare(
+        "SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL LIMIT 10000"
+      ).all(shopId) as any[];
+      customerIds = rows.map((c) => c.id);
     }
 
-    // ─── Filtre ville ─────────────────────────────────────────────────────────
-    if (c.target_city && customerIds.length > 0) {
-      const { data: cityVisits } = await admin
-        .from("visits")
-        .select("customer_id")
-        .eq("shop_id", shopId)
-        .eq("store_location", c.target_city)
-        .limit(20000);
-      const citySet = new Set((cityVisits ?? []).map((v) => v.customer_id));
+    // ─── Filtre ville ─────────────────────────────────────────────────────────────
+    if (targetCity && customerIds.length > 0) {
+      const cityRows = db.prepare(
+        "SELECT customer_id FROM visits WHERE shop_id = ? AND store_location = ? LIMIT 20000"
+      ).all(shopId, targetCity) as any[];
+      const citySet = new Set(cityRows.map((v) => v.customer_id));
       customerIds = customerIds.filter((id) => citySet.has(id));
     }
 
@@ -110,89 +113,85 @@ export async function POST(request: NextRequest) {
 
     let sentCount = 0;
 
-    // ─── Canal EMAIL ─────────────────────────────────────────────────────────
-    if (campaign.channel === "email" || campaign.channel === "both") {
-      const { data: customers } = await admin
-        .from("customers")
-        .select("email, first_name")
-        .in("id", customerIds);
+    // ─── Canal EMAIL ─────────────────────────────────────────────────────────────
+    if (channel === "email" || channel === "both") {
+      const customerRows = db.prepare(
+        `SELECT email, first_name FROM customers WHERE shop_id = ? AND id IN (${customerIds.map(() => "?").join(",")})`
+      ).all(shopId, ...customerIds) as any[];
 
-      const resend = getResend();
-      const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-
-      // Open tracking token = base64url(campaignId)
+      const resend   = getResend();
+      const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
       const openToken = Buffer.from(campaignId).toString("base64url");
+      const appUrl    = process.env.NEXT_PUBLIC_APP_URL ?? "";
 
       const emailResults = await Promise.allSettled(
-        (customers ?? []).map((customer) =>
-          resend.emails.send({
+        customerRows.map((raw) => {
+          const email     = decrypt(raw.email, key);
+          const firstName = decrypt(raw.first_name, key);
+          if (!email) return Promise.resolve(null);
+          return resend.emails.send({
             from,
-            to: customer.email,
-            subject: campaign.title,
+            to: email,
+            subject: title,
             html: buildCampaignHtml({
               shopName: shop?.name ?? "",
-              firstName: customer.first_name ?? "",
-              title: campaign.title,
-              message: campaign.message,
-              imageUrl: c.image_url ?? null,
+              firstName: firstName ?? "",
+              title,
+              message,
+              imageUrl,
               appUrl,
-              email: customer.email,
+              email,
               shopId,
               openToken,
             }),
-          })
-        )
+          });
+        })
       );
 
-      sentCount = emailResults.filter((r) => r.status === "fulfilled").length;
+      sentCount = emailResults.filter((r) => r.status === "fulfilled" && r.value !== null).length;
     }
 
-    // ─── Canal SMS ───────────────────────────────────────────────────────────
-    if (campaign.channel === "sms") {
-      const { data: customers } = await (admin as any)
-        .from("customers")
-        .select("id, phone_normalized, first_name")
-        .in("id", customerIds)
-        .not("phone_normalized", "is", null);
+    // ─── Canal SMS ───────────────────────────────────────────────────────────────
+    if (channel === "sms") {
+      const customerRows = db.prepare(
+        `SELECT id, phone, first_name FROM customers WHERE shop_id = ? AND id IN (${customerIds.map(() => "?").join(",")}) AND phone IS NOT NULL`
+      ).all(shopId, ...customerIds) as any[];
 
       const smsResults = await Promise.allSettled(
-        (customers ?? [])
-          .filter((cu: any) => cu.phone_normalized)
-          .map((cu: any) =>
-            sendSms({
-              shopId: shopId!,
-              customerId: cu.id,
-              to: (cu as any).phone_normalized as string,
-              message: campaign.message,
-              messageType: "marketing",
-              senderName: (shop?.name ?? "Recurrence").slice(0, 11),
-            })
-          )
+        customerRows.map((raw) => {
+          const phone = decrypt(raw.phone, key);
+          if (!phone) return Promise.resolve(null);
+          return sendSms({
+            shopId: shopId!,
+            customerId: raw.id,
+            to: phone,
+            message,
+            messageType: "marketing",
+            senderName: (shop?.name ?? "Recurrence").slice(0, 11),
+          });
+        })
       );
 
-      sentCount = smsResults.filter((r) => r.status === "fulfilled").length;
+      sentCount = smsResults.filter((r) => r.status === "fulfilled" && r.value !== null).length;
     }
 
-    // ─── Canal PUSH ──────────────────────────────────────────────────────────
-    if (campaign.channel === "push" || campaign.channel === "both") {
-      const { data: subscriptions } = await admin
-        .from("push_subscriptions")
-        .select("*")
-        .in("customer_id", customerIds)
-        .eq("shop_id", shopId);
-
+    // ─── Canal PUSH ──────────────────────────────────────────────────────────────
+    if (channel === "push" || channel === "both") {
       const staleEndpoints: string[] = [];
 
+      const subRows = db.prepare(
+        `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE shop_id = ? AND customer_id IN (${customerIds.map(() => "?").join(",")})`
+      ).all(shopId, ...customerIds) as any[];
+
       const pushResults = await Promise.allSettled(
-        (subscriptions ?? []).map(async (sub) => {
+        subRows.map(async (sub) => {
           const pushSub: WebPushSubscription = {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           };
           const ok = await sendPushNotification(pushSub, {
-            title: campaign.title,
-            body: campaign.message,
+            title,
+            body: message,
             icon: "/icons/icon-192x192.png",
             url: "/welcome",
           });
@@ -201,24 +200,31 @@ export async function POST(request: NextRequest) {
       );
 
       if (staleEndpoints.length > 0) {
-        await admin.from("push_subscriptions").delete().in("endpoint", staleEndpoints);
+        const placeholders = staleEndpoints.map(() => "?").join(",");
+        db.prepare(`DELETE FROM push_subscriptions WHERE endpoint IN (${placeholders})`).run(...staleEndpoints);
       }
 
-      if (campaign.channel === "push") {
+      if (channel === "push") {
         sentCount = pushResults.filter((r) => r.status === "fulfilled").length;
       }
     }
 
-    // ─── Marquer la campagne comme envoyée ────────────────────────────────────
-    await (admin as any)
-      .from("campaigns")
-      .update({
-        status: "sent",
-        sent_at: new Date().toISOString(),
-        sent_count: sentCount,
-        recipient_ids: customerIds,
-      })
-      .eq("id", campaignId);
+    // ─── Marquer la campagne comme envoyée ────────────────────────────────────────
+    // Persister les recipient IDs dans segment_rules pour l'endpoint /recipients
+    let updatedSegRules: Record<string, any> = segRules;
+    try {
+      updatedSegRules = { ...segRules, recipientIds: customerIds };
+    } catch { /* keep original */ }
+
+    db.prepare(
+      "UPDATE campaigns SET status = 'sent', sent_at = ?, sent_count = ?, segment_rules = ? WHERE id = ? AND shop_id = ?"
+    ).run(
+      new Date().toISOString(),
+      sentCount,
+      JSON.stringify(updatedSegRules),
+      campaignId,
+      shopId,
+    );
 
     return NextResponse.json({ success: true, sentCount });
   } catch (error) {
@@ -250,7 +256,6 @@ function buildCampaignHtml(params: {
   const unsubUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
   const pixelUrl = `${appUrl}/api/track/open/${openToken}`;
 
-  // Convert relative image URL to absolute
   const absoluteImageUrl = imageUrl
     ? (imageUrl.startsWith("http") ? imageUrl : `${appUrl}${imageUrl}`)
     : null;

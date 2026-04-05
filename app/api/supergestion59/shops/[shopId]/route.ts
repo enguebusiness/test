@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { updateShop } from "@/lib/db/superadmin";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { logAdminAction } from "@/lib/audit";
 
 interface Params { params: Promise<{ shopId: string }> }
 
-// PATCH — modifier une boutique (active, setup_paid, notes, plan_price_cents)
+// PATCH — modifier une boutique (active, setup_paid, notes, plan_price_cents, branding…)
 export async function PATCH(request: NextRequest, { params }: Params) {
-  const { ctx, response } = await requireSuperRole();
+  const { ctx, response } = await requireSuperRole(request);
   if (response) return response;
 
   const { shopId } = await params;
@@ -21,7 +21,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     "wallet_tagline", "wallet_program_name",
     "email_header_bg_color", "email_header_logo_url",
   ] as const;
-  const updates: Record<string, unknown> = {};
+
+  type AllowedKey = (typeof allowed)[number];
+  const updates: Partial<Record<AllowedKey, unknown>> = {};
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
   }
@@ -30,10 +32,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Aucun champ modifiable fourni" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await admin.from("shops").update(updates).eq("id", shopId);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  try {
+    updateShop(shopId, updates as Parameters<typeof updateShop>[1]);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
 
   // Audit log si c'est un kill switch
   if ("active" in updates) {
@@ -41,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       shopId,
       userId: ctx!.userId,
       userRole: "system",
-      action: updates.active ? "customer.register" : "customer.delete", // réutilise les actions proches
+      action: updates.active ? "customer.register" : "customer.delete",
       resourceType: "shop",
       resourceId: shopId,
       metadata: { action: updates.active ? "shop_reactivated" : "shop_suspended", by: ctx!.userId },

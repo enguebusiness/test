@@ -1,52 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt, encrypt } from "@/lib/db/crypto";
 import { getStripeForShop } from "@/lib/stripe";
 
 /** GET — retourne les clés Stripe et les prix par prestation */
 export async function GET(_req: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const db = getSupabaseAdminClient() as any;
+  const shop = db
+    .prepare("SELECT stripe_publishable_key, stripe_secret_key FROM shops WHERE id = ?")
+    .get(shopId) as any;
 
-  const [shopRes, pricesRes] = await Promise.all([
-    db.from("shops").select("stripe_publishable_key, stripe_secret_key").eq("id", shopId).single(),
-    db.from("booking_prices").select("*").eq("shop_id", shopId),
-  ]);
+  const prices = db
+    .prepare("SELECT * FROM booking_prices WHERE shop_id = ?")
+    .all(shopId) as any[];
 
   return NextResponse.json({
-    stripePublishableKey: shopRes.data?.stripe_publishable_key ?? null,
+    stripePublishableKey: shop?.stripe_publishable_key ?? null,
     // On ne renvoie PAS la clé secrète — juste un masque
-    stripeSecretKeySet:   !!(shopRes.data?.stripe_secret_key),
-    prices:               pricesRes.data ?? [],
+    stripeSecretKeySet: !!(shop?.stripe_secret_key
+      ? decrypt(shop.stripe_secret_key, key)
+      : null),
+    prices,
   });
 }
 
 /** PATCH — met à jour les clés Stripe + prix */
 export async function PATCH(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json() as {
     stripePublishableKey?: string;
-    stripeSecretKey?:      string;
+    stripeSecretKey?: string;
     prices?: Array<{ service: string; price_cents: number; require_payment: boolean }>;
   };
 
-  const db = getSupabaseAdminClient() as any;
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Valider la clé secrète si fournie
   if (body.stripeSecretKey?.trim()) {
@@ -59,23 +57,35 @@ export async function PATCH(request: NextRequest) {
   }
 
   // Mettre à jour les clés shop
-  const shopPatch: Record<string, string | null> = {};
-  if (body.stripePublishableKey !== undefined)
-    shopPatch.stripe_publishable_key = body.stripePublishableKey?.trim() || null;
-  if (body.stripeSecretKey !== undefined)
-    shopPatch.stripe_secret_key = body.stripeSecretKey?.trim() || null;
+  const setClauses: string[] = [];
+  const args: unknown[] = [];
 
-  if (Object.keys(shopPatch).length > 0) {
-    await db.from("shops").update(shopPatch).eq("id", shopId);
+  if (body.stripePublishableKey !== undefined) {
+    setClauses.push("stripe_publishable_key = ?");
+    args.push(body.stripePublishableKey?.trim() || null);
+  }
+  if (body.stripeSecretKey !== undefined) {
+    const rawKey = body.stripeSecretKey?.trim() || null;
+    setClauses.push("stripe_secret_key = ?");
+    args.push(rawKey ? encrypt(rawKey, key) : null);
+  }
+
+  if (setClauses.length > 0) {
+    args.push(shopId);
+    db.prepare(`UPDATE shops SET ${setClauses.join(", ")} WHERE id = ?`).run(...args);
   }
 
   // Upsert des prix par prestation
   if (body.prices?.length) {
+    const upsert = db.prepare(`
+      INSERT INTO booking_prices (shop_id, service, price_cents, require_payment)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(shop_id, service) DO UPDATE SET
+        price_cents = excluded.price_cents,
+        require_payment = excluded.require_payment
+    `);
     for (const p of body.prices) {
-      await db.from("booking_prices").upsert(
-        { shop_id: shopId, service: p.service, price_cents: p.price_cents, require_payment: p.require_payment },
-        { onConflict: "shop_id,service" }
-      );
+      upsert.run(shopId, p.service, p.price_cents, p.require_payment ? 1 : 0);
     }
   }
 

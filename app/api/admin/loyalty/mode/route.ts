@@ -1,42 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-
-  const admin = getSupabaseAdminClient();
-  const { data } = await admin.from("shops").select("loyalty_mode").eq("id", shopId).single();
-  const loyaltyMode: "visits" | "points" = (data as any)?.loyalty_mode === "points" ? "points" : "visits";
+  const db = getDb(shopId);
+  const row = db.prepare("SELECT loyalty_mode FROM shops WHERE id = ?").get(shopId) as { loyalty_mode: string } | undefined;
+  const loyaltyMode: "visits" | "points" = row?.loyalty_mode === "points" ? "points" : "visits";
   return NextResponse.json({ loyaltyMode });
 }
 
 export async function PATCH(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { loyaltyMode } = await request.json();
   if (loyaltyMode !== "visits" && loyaltyMode !== "points") {
     return NextResponse.json({ error: "Valeur invalide (visits | points)" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await (admin as any)
-    .from("shops")
-    .update({ loyalty_mode: loyaltyMode })
-    .eq("id", shopId);
+  const db = getDb(shopId);
+  db.prepare("UPDATE shops SET loyalty_mode = ? WHERE id = ?").run(loyaltyMode, shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ loyaltyMode });
 }

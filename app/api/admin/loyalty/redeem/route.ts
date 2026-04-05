@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function POST(request: NextRequest) {
   // Accessible aux sellers (validation récompenses en caisse) — shopId validé sur chaque requête DB
@@ -13,28 +18,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "customerId et rewardId sont obligatoires" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
   // Fetch reward (verify it belongs to this shop)
-  const { data: reward } = await (admin as any)
-    .from("loyalty_rewards")
-    .select("id, name, points_cost")
-    .eq("id", rewardId)
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .single();
+  const reward = db
+    .prepare("SELECT id, name, points_cost FROM loyalty_rewards WHERE id = ? AND shop_id = ? AND active = 1")
+    .get(rewardId, shopId) as { id: string; name: string; points_cost: number } | undefined;
 
   if (!reward) {
     return NextResponse.json({ error: "Récompense introuvable" }, { status: 404 });
   }
 
   // Fetch current customer balance
-  const { data: customerRow } = await (admin as any)
-    .from("customers")
-    .select("id, points_balance")
-    .eq("id", customerId)
-    .eq("shop_id", shopId)
-    .single();
+  const customerRow = db
+    .prepare("SELECT id, points_balance FROM customers WHERE id = ? AND shop_id = ?")
+    .get(customerId, shopId) as { id: string; points_balance: number } | undefined;
 
   if (!customerRow) {
     return NextResponse.json({ error: "Cliente introuvable" }, { status: 404 });
@@ -47,37 +45,31 @@ export async function POST(request: NextRequest) {
 
   const newBalance = currentBalance - reward.points_cost;
 
-  // Insert redeem transaction
-  await (admin as any).from("points_transactions").insert({
-    shop_id: shopId,
-    customer_id: customerId,
-    type: "redeem",
-    points: -reward.points_cost,
-    label: reward.name,
-  });
-
-  // Decrement balance + create voucher (for staff to mark as used at checkout)
+  // Run everything atomically
+  const voucherId = opaqueId();
   const expiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString();
-  const [, voucherRes] = await Promise.all([
-    (admin as any)
-      .from("customers")
-      .update({ points_balance: newBalance })
-      .eq("id", customerId)
-      .eq("shop_id", shopId),
-    (admin as any)
-      .from("vouchers")
-      .insert({
-        shop_id: shopId,
-        customer_id: customerId,
-        discount_pct: 0,
-        reward_label: reward.name,
-        source: "points_redeem",
-        expires_at: expiresAt,
-      })
-      .select("id, code, discount_pct, expires_at, reward_label")
-      .single(),
-  ]);
 
-  const voucher = voucherRes.data ?? null;
+  db.transaction(() => {
+    // Insert redeem transaction
+    db.prepare(`
+      INSERT INTO points_transactions (shop_id, customer_id, delta, reason)
+      VALUES (?, ?, ?, ?)
+    `).run(shopId, customerId, -reward.points_cost, `Échange : ${reward.name}`);
+
+    // Decrement balance
+    db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?")
+      .run(newBalance, customerId, shopId);
+
+    // Create voucher for staff to mark as used at checkout
+    db.prepare(`
+      INSERT INTO vouchers (id, shop_id, customer_id, discount_pct, reward_label, source, expires_at)
+      VALUES (?, ?, ?, 0, ?, 'points_redeem', ?)
+    `).run(voucherId, shopId, customerId, reward.name, expiresAt);
+  })();
+
+  const voucher = db
+    .prepare("SELECT id, code, discount_pct, expires_at, reward_label FROM vouchers WHERE id = ?")
+    .get(voucherId) as { id: string; code: string | null; discount_pct: number; expires_at: string; reward_label: string } | null;
+
   return NextResponse.json({ newBalance, voucher });
 }

@@ -1,23 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: petId } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const admin = getSupabaseAdminClient();
-  const { data } = await admin
-    .from("visits")
-    .select("id, created_at, grooming_notes, coat_condition, observed_needs, added_by")
-    .eq("shop_id", shopId)
-    .eq("pet_id", petId)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  return NextResponse.json(data ?? []);
+  const db = getDb(shopId);
+
+  const data = db
+    .prepare(
+      "SELECT id, created_at, grooming_notes, coat_condition, observed_needs, added_by FROM visits WHERE shop_id = ? AND pet_id = ? ORDER BY created_at DESC LIMIT 20"
+    )
+    .all(shopId, petId) as any[];
+
+  return NextResponse.json(data);
 }

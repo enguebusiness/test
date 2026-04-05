@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { randomBytes, createHash } from "crypto";
 
 type Action = "email" | "data" | "both";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,7 +17,7 @@ export async function POST(request: NextRequest) {
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
       request.headers.get("x-real-ip") ??
       "unknown";
-    const rl = await checkRateLimit(`unsubscribe:${ip}`, 10, 60 * 1000);
+    const rl = checkRateLimit(`unsubscribe:${ip}`, 10, 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json({ error: "Trop de requêtes" }, { status: 429 });
     }
@@ -28,24 +34,24 @@ export async function POST(request: NextRequest) {
     }
 
     const { shopId, email } = payload;
-    const admin = getSupabaseAdminClient();
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
 
-    // Chercher le client pour avoir son nom et son id
-    const { data: customer } = await admin
-      .from("customers")
-      .select("id, first_name, last_name")
-      .eq("shop_id", shopId)
-      .eq("email", email)
-      .single();
+    // Chercher le client par email (chiffré — scan + décryptage)
+    const rows = db.prepare(
+      "SELECT id, first_name, last_name, email FROM customers WHERE shop_id = ?"
+    ).all(shopId) as any[];
+
+    const customer = rows.map(r => decryptRow(r, key, ["email", "first_name", "last_name"] as any))
+      .find(c => c.email === email) ?? null;
 
     // Désinscrire des emails
     if (action === "email" || action === "both") {
-      await admin
-        .from("customers")
-        .update({ unsubscribed_at: new Date().toISOString() })
-        .eq("shop_id", shopId)
-        .eq("email", email)
-        .is("unsubscribed_at", null);
+      if (customer) {
+        db.prepare(
+          "UPDATE customers SET unsubscribed_at = ? WHERE id = ? AND unsubscribed_at IS NULL"
+        ).run(new Date().toISOString(), customer.id);
+      }
     }
 
     // Créer une demande de suppression RGPD
@@ -54,14 +60,17 @@ export async function POST(request: NextRequest) {
         ? [customer.first_name, customer.last_name].filter(Boolean).join(" ") || null
         : null;
 
-      await admin.from("deletion_requests").insert({
-        shop_id: shopId,
-        customer_id: customer?.id ?? null,
-        customer_email: email,
-        customer_name: customerName,
-        reason: "Demande de suppression via lien RGPD (email)",
-        status: "pending",
-      });
+      db.prepare(`
+        INSERT INTO deletion_requests (id, shop_id, customer_id, customer_email, customer_name, reason, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending')
+      `).run(
+        opaqueId(),
+        shopId,
+        customer?.id ?? null,
+        email,
+        customerName,
+        "Demande de suppression via lien RGPD (email)",
+      );
     }
 
     return NextResponse.json({ success: true });

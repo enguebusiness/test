@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import type { Metadata } from "next";
 import { MessagesClient } from "./MessagesClient";
 
@@ -12,16 +13,16 @@ export default async function MessagesPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login");
-
-  const admin = getSupabaseAdminClient();
-  const { data: shopData } = await admin.from("shops").select("shop_type").eq("id", shopId).single();
-  if ((shopData as any)?.shop_type !== "grooming") redirect("/admin/automations");
+  const shopRow = db.prepare("SELECT shop_type FROM shops WHERE id = ?").get(shopId) as any;
+  if (shopRow?.shop_type !== "grooming") redirect("/admin/automations");
 
   const { tab } = await searchParams;
   const activeTab = tab === "manual" ? "manual" : "auto";

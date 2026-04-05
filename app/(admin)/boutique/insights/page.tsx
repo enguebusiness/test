@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { VisitHeatmap } from "../../dashboard/VisitHeatmap";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import type { Metadata } from "next";
@@ -34,16 +35,16 @@ const COLORS = ["#5865F2", "#34C759", "#FF9500", "#FF3B30", "#9333EA", "#06B6D4"
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default async function InsightsPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login");
-
-  const admin = getSupabaseAdminClient();
-  const { data: shopData } = await admin.from("shops").select("shop_type").eq("id", shopId).single();
-  if ((shopData as any)?.shop_type !== "grooming") redirect("/admin/dashboard");
+  const shopRow = db.prepare("SELECT shop_type FROM shops WHERE id = ?").get(shopId) as any;
+  if (shopRow?.shop_type !== "grooming") redirect("/admin/dashboard");
 
   const now = new Date();
   const parisYMD = new Intl.DateTimeFormat("sv", { timeZone: "Europe/Paris" }).format(now);
@@ -54,39 +55,30 @@ export default async function InsightsPage() {
   const lastMonthStart = parisMidnightUTC(py, pm - 1, 1).toISOString();
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000).toISOString();
 
-  const [
-    recentApptsRes,
-    monthlyCountRes,
-    lastMonthCountRes,
-    newCustomersRes,
-    totalCustomersRes,
-  ] = await Promise.all([
-    // RDV des 90 derniers jours pour heatmap + services
-    admin.from("appointments")
-      .select("starts_at, service, price_cents, status")
-      .eq("shop_id", shopId)
-      .not("status", "in", '("cancelled","no_show")')
-      .gte("starts_at", ninetyDaysAgo)
-      .order("starts_at"),
-    // Compte ce mois
-    admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId)
-      .not("status", "in", '("cancelled")')
-      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
-    // Compte mois dernier
-    admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId)
-      .not("status", "in", '("cancelled")')
-      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
-    // Nouveaux clients ce mois
-    admin.from("customers").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).gte("created_at", thisMonthStart),
-    // Total clients
-    admin.from("customers").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId),
-  ]);
+  // RDV des 90 derniers jours pour heatmap + services
+  const recentAppts = db.prepare(
+    "SELECT starts_at, service, price_cents, status FROM appointments WHERE shop_id = ? AND status NOT IN ('cancelled','no_show') AND starts_at >= ? ORDER BY starts_at"
+  ).all(shopId, ninetyDaysAgo) as any[];
 
-  const recentAppts = (recentApptsRes.data ?? []) as any[];
+  // Compte ce mois
+  const rdvThisMonth = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM appointments WHERE shop_id = ? AND status != 'cancelled' AND starts_at >= ? AND starts_at < ?"
+  ).get(shopId, thisMonthStart, nextMonthStart) as any)?.cnt ?? 0;
+
+  // Compte mois dernier
+  const rdvLastMonth = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM appointments WHERE shop_id = ? AND status != 'cancelled' AND starts_at >= ? AND starts_at < ?"
+  ).get(shopId, lastMonthStart, thisMonthStart) as any)?.cnt ?? 0;
+
+  // Nouveaux clients ce mois
+  const newCustomers = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND created_at >= ?"
+  ).get(shopId, thisMonthStart) as any)?.cnt ?? 0;
+
+  // Total clients
+  const totalCustomers = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ?"
+  ).get(shopId) as any)?.cnt ?? 0;
 
   // ─── Heatmap ──────────────────────────────────────────────────────────────
   // 7 jours × 3 créneaux (matin 8-12, après-midi 12-17, soir 17-21)
@@ -94,7 +86,7 @@ export default async function InsightsPage() {
   for (const a of recentAppts) {
     const d = new Date(a.starts_at);
     const parisHour = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Paris", hour: "numeric", hour12: false }).format(d));
-    let day = ((d.getUTCDay() + 6) % 7); // Monday = 0
+    const day = ((d.getUTCDay() + 6) % 7); // Monday = 0
     const slot = parisHour < 12 ? 0 : parisHour < 17 ? 1 : 2;
     heatmapGrid[day][slot]++;
   }
@@ -119,11 +111,6 @@ export default async function InsightsPage() {
   const caLastMonth = completedAppts
     .filter((a: any) => a.starts_at >= lastMonthStart && a.starts_at < thisMonthStart)
     .reduce((s: number, a: any) => s + (a.price_cents ?? 0), 0);
-
-  const rdvThisMonth = monthlyCountRes.count ?? 0;
-  const rdvLastMonth = lastMonthCountRes.count ?? 0;
-  const newCustomers = newCustomersRes.count ?? 0;
-  const totalCustomers = totalCustomersRes.count ?? 0;
 
   const monthLabel = new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(now);
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { verifyOptinToken, signOptinToken } from "@/lib/utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -28,30 +29,49 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   const body = await request.json().catch(() => ({}));
 
-  const admin = getSupabaseAdminClient();
+  // 1. Find the session across all shop DBs
+  let foundShopId: string | null = null;
+  let foundSession: { id: string; shop_id: string; expires_at: string; claimed_at: string | null } | null = null;
 
-  // 1. Charger la session
-  const { data: session } = await admin
-    .from("scan_sessions")
-    .select("id, shop_id, expires_at, claimed_at")
-    .eq("session_token", token)
-    .single();
+  for (const shopId of allShopIds()) {
+    try {
+      const db = getDb(shopId);
+      const session = db.prepare(`
+        SELECT id, shop_id, expires_at, claimed_at
+        FROM scan_sessions
+        WHERE session_token = ?
+      `).get(token) as { id: string; shop_id: string; expires_at: string; claimed_at: string | null } | undefined;
 
-  if (!session) return NextResponse.json({ error: "Session introuvable" }, { status: 404 });
-  if (session.claimed_at) return NextResponse.json({ error: "Déjà utilisée" }, { status: 409 });
-  if (new Date((session as any).expires_at) < new Date()) {
+      if (session) {
+        foundShopId = shopId;
+        foundSession = session;
+        break;
+      }
+    } catch {
+      // Continue to next shop
+    }
+  }
+
+  if (!foundSession || !foundShopId) {
+    return NextResponse.json({ error: "Session introuvable" }, { status: 404 });
+  }
+
+  if (foundSession.claimed_at) {
+    return NextResponse.json({ error: "Déjà utilisée" }, { status: 409 });
+  }
+
+  if (new Date(foundSession.expires_at) < new Date()) {
     return NextResponse.json({ error: "Session expirée" }, { status: 410 });
   }
 
-  const shopId: string = (session as any).shop_id;
+  const shopId = foundShopId;
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
   let email: string | null = null;
 
   // 2. Identifier le client
   if (body.optinToken) {
-    const payload = await verifyOptinToken(
-      body.optinToken,
-      process.env.OPTIN_SECRET ?? ""
-    );
+    const payload = await verifyOptinToken(body.optinToken, process.env.OPTIN_SECRET ?? "");
     if (!payload || payload.shopId !== shopId) {
       return NextResponse.json({ error: "Token invalide" }, { status: 401 });
     }
@@ -63,27 +83,25 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
 
   // 3. Retrouver le client dans cette boutique
-  const { data: customer } = await admin
-    .from("customers")
-    .select("id")
-    .eq("shop_id", shopId)
-    .ilike("email", email!)
-    .single();
+  const customers = db.prepare(
+    "SELECT id, email FROM customers WHERE shop_id = ?"
+  ).all(shopId) as { id: string; email: string }[];
 
-  if (!customer) return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
+  const customer = customers.find((c) => {
+    try { return decrypt(c.email, key)?.toLowerCase() === email!.toLowerCase(); } catch { return false; }
+  });
+
+  if (!customer) {
+    return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
+  }
 
   // 4. Marquer la session comme revendiquée
-  await admin
-    .from("scan_sessions")
-    .update({ customer_id: customer.id, claimed_at: new Date().toISOString() })
-    .eq("id", (session as any).id);
+  db.prepare(`
+    UPDATE scan_sessions SET customer_id = ?, claimed_at = ? WHERE id = ?
+  `).run(customer.id, new Date().toISOString(), foundSession.id);
 
   // 5. Générer un token frais pour le localStorage (valide 72h depuis maintenant)
-  const freshToken = await signOptinToken(
-    shopId,
-    email!,
-    process.env.OPTIN_SECRET ?? ""
-  );
+  const freshToken = await signOptinToken(shopId, email!, process.env.OPTIN_SECRET ?? "");
 
   return NextResponse.json({ ok: true, freshToken });
 }

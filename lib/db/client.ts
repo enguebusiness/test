@@ -40,11 +40,13 @@ export function getDb(shopId: string): Db {
 
   const db = new Database(dbPath);
 
-  // Optimisations SQLite recommandées
-  db.pragma("journal_mode = WAL");   // lectures concurrentes
-  db.pragma("synchronous = NORMAL"); // bon compromis perf/sécurité
-  db.pragma("foreign_keys = ON");
-  db.pragma("temp_store = MEMORY");
+  // Sécurité et optimisations SQLite
+  db.pragma("journal_mode = DELETE");  // pas de fichier WAL en clair sur disque
+  db.pragma("synchronous = FULL");     // durabilité maximale sans WAL
+  db.pragma("foreign_keys = ON");      // intégrité référentielle
+  db.pragma("temp_store = MEMORY");    // tables temporaires en RAM
+  db.pragma("secure_delete = ON");     // pages supprimées écrasées à 0 (évite récupération forensique)
+  db.pragma("auto_vacuum = INCREMENTAL"); // récupère l'espace sans VACUUM complet
 
   // Appliquer les migrations au premier accès
   runMigrations(db, shopId);

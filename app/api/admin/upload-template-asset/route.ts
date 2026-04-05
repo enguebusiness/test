@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { s3, BUCKET } from "@/lib/minio";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth-guards";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/heic"];
 const MAX_SIZE_MB = 10;
@@ -20,11 +20,9 @@ const DIMENSIONS: Record<string, { width: number; height: number; fit: "cover" |
  * Stocké dans Minio sous templates/{type}/{timestamp}.webp
  */
 export async function POST(req: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
+  const { error, ctx } = await requireAdmin();
+  if (error) return error;
+  void ctx; // shopId available if needed
 
   const type = req.nextUrl.searchParams.get("type") ?? "banner";
   const dim = DIMENSIONS[type] ?? DIMENSIONS.banner;

@@ -1,23 +1,9 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { getResend } from "@/lib/email/resend-internal";
 import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
-
-// Types locaux — colonnes ajoutées par migration 044, pas encore dans les types générés
-type MilestoneConfig = {
-  shop_id: string;
-  loyalty_milestone_visits: number;
-  loyalty_milestone_subject: string;
-  loyalty_milestone_message: string;
-};
-type MilestoneCustomer = {
-  id: string;
-  email: string;
-  first_name: string | null;
-  visit_count: number;
-  loyalty_milestone_notified_count: number;
-};
 
 function timingSafeCompare(a: string, b: string): boolean {
   try {
@@ -33,78 +19,92 @@ export async function GET(request: import("next/server").NextRequest) {
   if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const admin = getSupabaseAdminClient();
-  const db = admin as any;
-
-  const { data: configs } = await db
-    .from("automation_configs")
-    .select("shop_id, loyalty_milestone_visits, loyalty_milestone_subject, loyalty_milestone_message")
-    .eq("loyalty_milestone_enabled", true) as { data: MilestoneConfig[] | null };
-
-  if (!configs || configs.length === 0) {
-    return NextResponse.json({ sent: 0 });
-  }
 
   const resend = getResend();
   const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   let sent = 0;
 
-  for (const config of configs) {
-    const milestone = config.loyalty_milestone_visits ?? 10;
+  const shopIds = allShopIds();
+  for (const shopId of shopIds) {
+    try {
+      const db = getDb(shopId);
+      const key = shopKey(shopId);
 
-    const { data: shop } = await admin.from("shops").select("name").eq("id", config.shop_id).single();
-    const shopName = (shop as any)?.name ?? "";
+      const config = db.prepare(`
+        SELECT shop_id, loyalty_milestone_visits, loyalty_milestone_subject, loyalty_milestone_message
+        FROM automation_configs
+        WHERE shop_id = ? AND loyalty_milestone_enabled = 1
+      `).get(shopId) as {
+        shop_id: string;
+        loyalty_milestone_visits: number;
+        loyalty_milestone_subject: string;
+        loyalty_milestone_message: string;
+      } | undefined;
 
-    const { data: customers } = await db
-      .from("customers")
-      .select("id, email, first_name, visit_count, loyalty_milestone_notified_count")
-      .eq("shop_id", config.shop_id)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .not("email", "is", null)
-      .gte("visit_count", milestone) as { data: MilestoneCustomer[] | null };
+      if (!config) continue;
 
-    if (!customers) continue;
+      const milestone = config.loyalty_milestone_visits ?? 10;
 
-    for (const customer of customers) {
-      const vc = customer.visit_count ?? 0;
-      const nc = customer.loyalty_milestone_notified_count ?? 0;
-      if (Math.floor(vc / milestone) <= Math.floor(nc / milestone)) continue;
+      const shop = db.prepare("SELECT name FROM shops WHERE id = ?").get(shopId) as { name: string } | undefined;
+      const shopName = shop?.name ?? "";
 
-      const reachedVisits = Math.floor(vc / milestone) * milestone;
-      const firstName = customer.first_name ?? "";
+      const customers = db.prepare(`
+        SELECT id, email, first_name, visit_count, loyalty_milestone_notified_count
+        FROM customers
+        WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+          AND email IS NOT NULL AND visit_count >= ?
+      `).all(shopId, milestone) as {
+        id: string;
+        email: string;
+        first_name: string | null;
+        visit_count: number;
+        loyalty_milestone_notified_count: number;
+      }[];
 
-      const subject = config.loyalty_milestone_subject
-        .replace("{visits}", String(reachedVisits))
-        .replace("{firstName}", firstName)
-        .replace("{shopName}", shopName);
+      for (const customer of customers) {
+        const email = decrypt(customer.email, key);
+        if (!email) continue;
 
-      const message = config.loyalty_milestone_message
-        .replace("{visits}", String(reachedVisits))
-        .replace("{firstName}", firstName)
-        .replace("{shopName}", shopName);
+        const vc = customer.visit_count ?? 0;
+        const nc = customer.loyalty_milestone_notified_count ?? 0;
+        if (Math.floor(vc / milestone) <= Math.floor(nc / milestone)) continue;
 
-      try {
-        const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${config.shop_id}:${customer.email}`).toString("base64url")}`;
-        const blocksHtml = await renderTemplateBlockEmail(config.shop_id, "welcome", {
-          firstName, shopName, visitCount: String(reachedVisits), unsubscribeUrl,
-        });
-        await resend.emails.send({
-          from,
-          to: customer.email,
-          subject,
-          html: blocksHtml ?? buildMilestoneHtml({ shopName, firstName, subject, message, appUrl, email: customer.email, shopId: config.shop_id }),
-        });
+        const reachedVisits = Math.floor(vc / milestone) * milestone;
+        const firstName = decrypt(customer.first_name, key) ?? "";
 
-        await db.from("customers")
-          .update({ loyalty_milestone_notified_count: vc })
-          .eq("id", customer.id);
+        const subject = config.loyalty_milestone_subject
+          .replace("{visits}", String(reachedVisits))
+          .replace("{firstName}", firstName)
+          .replace("{shopName}", shopName);
 
-        sent++;
-      } catch (err) {
-        console.error("[cron/loyalty-milestone] Error:", err);
+        const message = config.loyalty_milestone_message
+          .replace("{visits}", String(reachedVisits))
+          .replace("{firstName}", firstName)
+          .replace("{shopName}", shopName);
+
+        try {
+          const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
+          const blocksHtml = await renderTemplateBlockEmail(shopId, "welcome", {
+            firstName, shopName, visitCount: String(reachedVisits), unsubscribeUrl,
+          });
+          await resend.emails.send({
+            from,
+            to: email,
+            subject,
+            html: blocksHtml ?? buildMilestoneHtml({ shopName, firstName, subject, message, appUrl, email, shopId }),
+          });
+
+          db.prepare("UPDATE customers SET loyalty_milestone_notified_count = ? WHERE id = ?")
+            .run(vc, customer.id);
+
+          sent++;
+        } catch (err) {
+          console.error("[cron/loyalty-milestone] Error:", err);
+        }
       }
+    } catch (err) {
+      console.error(`[cron/loyalty-milestone] shopId=${shopId}:`, err);
     }
   }
 

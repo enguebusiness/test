@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId(): string {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 /**
  * POST /api/push/subscribe
@@ -19,35 +25,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Paramètres manquants" }, { status: 400 });
     }
 
-    const payload = await verifyOptinToken(
-      token,
-      process.env.OPTIN_SECRET ?? ""
-    );
+    const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
     if (!payload) {
       return NextResponse.json({ error: "Token invalide" }, { status: 401 });
     }
 
-    const admin = getSupabaseAdminClient();
-    const { data: customer } = await admin
-      .from("customers")
-      .select("id")
-      .eq("shop_id", payload.shopId)
-      .eq("email", payload.email)
-      .single();
+    const { shopId, email } = payload;
+    const db = getDb(shopId);
+    const key = shopKey(shopId);
+
+    // Find customer by decrypting email fields
+    const customers = db.prepare(
+      "SELECT id, email FROM customers WHERE shop_id = ?"
+    ).all(shopId) as { id: string; email: string }[];
+
+    const customer = customers.find((c) => {
+      try { return decrypt(c.email, key) === email; } catch { return false; }
+    });
 
     if (!customer) {
       return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
     }
 
-    await admin.from("push_subscriptions").upsert(
-      {
-        customer_id: customer.id,
-        shop_id: payload.shopId,
-        endpoint: subscription.endpoint,
-        p256dh: subscription.keys.p256dh,
-        auth: subscription.keys.auth,
-      },
-      { onConflict: "customer_id,endpoint" }
+    db.prepare(`
+      INSERT OR REPLACE INTO push_subscriptions (id, shop_id, customer_id, endpoint, p256dh, auth)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+      opaqueId(),
+      shopId,
+      customer.id,
+      subscription.endpoint,
+      subscription.keys.p256dh,
+      subscription.keys.auth,
     );
 
     return NextResponse.json({ success: true });

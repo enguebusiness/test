@@ -1,61 +1,71 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
 
-async function requireAdmin() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") return null;
-  const shopId = await getShopId();
-  return shopId ? { shopId } : null;
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
 }
 
 /** GET /api/wheel/campaigns — liste les campagnes de la boutique */
 export async function GET() {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
-  const { data: campaigns } = await admin
-    .from("wheel_campaigns")
-    .select("id, title, prizes, status, sent_count, created_at")
-    .eq("shop_id", ctx.shopId)
-    .order("created_at", { ascending: false });
+  const db = getDb(shopId);
+
+  const campaigns = db
+    .prepare(
+      "SELECT id, title, prizes, status, sent_count, created_at FROM wheel_campaigns WHERE shop_id = ? ORDER BY created_at DESC"
+    )
+    .all(shopId) as any[];
+
+  const parsed = campaigns.map((c) => ({
+    ...c,
+    prizes: JSON.parse(c.prizes || "null"),
+  }));
 
   // Count wins per campaign
-  const ids = (campaigns ?? []).map((c: any) => c.id);
-  let winsByCampaign: Record<string, number> = {};
+  const ids = parsed.map((c) => c.id);
+  const winsByCampaign: Record<string, number> = {};
   if (ids.length > 0) {
-    const { data: spins } = await admin
-      .from("wheel_spins")
-      .select("campaign_id")
-      .in("campaign_id", ids)
-      .not("spun_at", "is", null);
-    for (const s of spins ?? []) {
+    const placeholders = ids.map(() => "?").join(",");
+    const spins = db
+      .prepare(
+        `SELECT campaign_id FROM wheel_spins WHERE campaign_id IN (${placeholders}) AND spun_at IS NOT NULL`
+      )
+      .all(...ids) as any[];
+    for (const s of spins) {
       winsByCampaign[s.campaign_id] = (winsByCampaign[s.campaign_id] ?? 0) + 1;
     }
   }
 
   return NextResponse.json(
-    (campaigns ?? []).map((c: any) => ({ ...c, winsCount: winsByCampaign[c.id] ?? 0 }))
+    parsed.map((c) => ({ ...c, winsCount: winsByCampaign[c.id] ?? 0 }))
   );
 }
 
 /** POST /api/wheel/campaigns — crée un brouillon */
 export async function POST(request: NextRequest) {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
-  const { title = "Roue de la Fortune", prizes = [] } = body as { title?: string; prizes?: import("@/types/database").Json[] };
+  const { title = "Roue de la Fortune", prizes = [] } = body as { title?: string; prizes?: unknown[] };
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("wheel_campaigns")
-    .insert({ shop_id: ctx.shopId, title, prizes })
-    .select()
-    .single();
+  const db  = getDb(shopId);
+  const id  = opaqueId();
+  const now = new Date().toISOString();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data, { status: 201 });
+  db.prepare(
+    "INSERT INTO wheel_campaigns (id, shop_id, title, prizes, status, sent_count, created_at) VALUES (?, ?, ?, ?, 'draft', 0, ?)"
+  ).run(id, shopId, title, JSON.stringify(prizes), now);
+
+  const row = db
+    .prepare("SELECT id, title, prizes, status, sent_count, created_at FROM wheel_campaigns WHERE id = ?")
+    .get(id) as any;
+
+  return NextResponse.json({ ...row, prizes: JSON.parse(row.prizes || "null") }, { status: 201 });
 }

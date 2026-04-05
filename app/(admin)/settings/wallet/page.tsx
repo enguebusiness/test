@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { WalletCardSettings } from "../WalletCardSettings";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
@@ -11,21 +12,17 @@ export const metadata: Metadata = { title: "Wallet & Carte fidélité" };
 export const dynamic = "force-dynamic";
 
 export default async function WalletSettingsPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
-
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin
-    .from("shops")
-    .select("name, wallet_primary_color, wallet_logo_url, wallet_strip_url")
-    .eq("id", shopId)
-    .single();
-
-  const s = shop as Record<string, unknown> | null;
+  const shopRow = db.prepare(
+    "SELECT name, wallet_primary_color, wallet_logo_url, wallet_strip_url FROM shops WHERE id = ?"
+  ).get(shopId) as any;
 
   return (
     <PageWrapper className="max-w-3xl space-y-6">
@@ -47,11 +44,11 @@ export default async function WalletSettingsPage() {
 
       <div className="rounded-2xl p-6" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
         <WalletCardSettings
-          shopName={(s?.name as string) ?? "Ma Boutique"}
+          shopName={(shopRow?.name as string) ?? "Ma Boutique"}
           initial={{
-            primaryColor: (s?.wallet_primary_color as string | null) ?? null,
-            logoUrl:      (s?.wallet_logo_url      as string | null) ?? null,
-            stripUrl:     (s?.wallet_strip_url     as string | null) ?? null,
+            primaryColor: (shopRow?.wallet_primary_color as string | null) ?? null,
+            logoUrl:      (shopRow?.wallet_logo_url      as string | null) ?? null,
+            stripUrl:     (shopRow?.wallet_strip_url     as string | null) ?? null,
           }}
         />
       </div>

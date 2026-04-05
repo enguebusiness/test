@@ -6,7 +6,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
@@ -21,14 +22,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/welcome?error=lien-expire", request.url));
   }
 
-  const admin = getSupabaseAdminClient();
+  const { shopId, email } = payload;
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  // Marquer le client comme opted_in
-  await admin
-    .from("customers")
-    .update({ opted_in: true })
-    .eq("shop_id", payload.shopId)
-    .eq("email", payload.email);
+  // Find customer by decrypted email then set opted_in = 1
+  const customers = db.prepare(
+    "SELECT id, email FROM customers WHERE shop_id = ?"
+  ).all(shopId) as { id: string; email: string }[];
+
+  const customer = customers.find((c) => {
+    try { return decrypt(c.email, key) === email; } catch { return false; }
+  });
+
+  if (customer) {
+    db.prepare(
+      "UPDATE customers SET opted_in = 1 WHERE id = ? AND shop_id = ?"
+    ).run(customer.id, shopId);
+  }
 
   // Rediriger vers la page d'accueil client avec confirmation visuelle
   const welcomeUrl = new URL("/welcome", request.url);

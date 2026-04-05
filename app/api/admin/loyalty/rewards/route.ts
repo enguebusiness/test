@@ -1,49 +1,45 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
 
-async function requireAdmin() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") return null;
-  return user;
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
 }
 
 export async function GET() {
-  const user = await requireAdmin();
-  if (!user) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await (admin as any)
-    .from("loyalty_rewards")
-    .select("*")
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .order("sort_order", { ascending: true })
-    .order("points_cost", { ascending: true });
+  const db = getDb(shopId);
+  const rewards = db
+    .prepare("SELECT * FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC")
+    .all(shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ rewards: data ?? [] });
+  return NextResponse.json({ rewards });
 }
 
 export async function POST(request: NextRequest) {
-  const user = await requireAdmin();
-  if (!user) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const { name, points_cost, sort_order } = await request.json();
+  const { name, points_cost } = await request.json();
   if (!name || !points_cost) return NextResponse.json({ error: "Champs obligatoires manquants" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data: reward, error } = await (admin as any)
-    .from("loyalty_rewards")
-    .insert({ shop_id: shopId, name, points_cost: Number(points_cost), sort_order: sort_order ?? 0 })
-    .select("*")
-    .single();
+  const db = getDb(shopId);
+  const id = opaqueId();
 
-  if (error || !reward) return NextResponse.json({ error: error?.message ?? "Erreur" }, { status: 500 });
+  db.prepare("INSERT INTO loyalty_rewards (id, shop_id, name, points_cost) VALUES (?, ?, ?, ?)").run(
+    id,
+    shopId,
+    name,
+    Number(points_cost),
+  );
+
+  const reward = db.prepare("SELECT * FROM loyalty_rewards WHERE id = ?").get(id);
+  if (!reward) return NextResponse.json({ error: "Erreur lors de la création" }, { status: 500 });
+
   return NextResponse.json({ reward }, { status: 201 });
 }

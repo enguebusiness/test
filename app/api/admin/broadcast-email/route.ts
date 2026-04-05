@@ -1,45 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { Resend } from "resend";
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { subject, body } = await request.json();
   if (!subject?.trim() || !body?.trim()) {
     return NextResponse.json({ error: "Sujet et message requis" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Récupérer la boutique
-  const { data: shop } = await admin.from("shops").select("name, email_header_bg_color, email_header_logo_url").eq("id", shopId).single();
-  const shopName = (shop as any)?.name ?? "votre salon";
+  const shop = db.prepare("SELECT name FROM shops WHERE id = ?").get(shopId) as any;
+  const shopName = shop?.name ?? "votre salon";
 
   // Récupérer tous les clients opt-in non désinscrits
-  const { data: customers } = await admin
-    .from("customers")
-    .select("email, first_name")
-    .eq("shop_id", shopId)
-    .eq("opted_in", true)
-    .is("unsubscribed_at", null)
-    .not("email", "is", null);
+  const rawCustomers = db
+    .prepare(
+      "SELECT email, first_name FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND email IS NOT NULL"
+    )
+    .all(shopId) as any[];
 
-  if (!customers || customers.length === 0) {
+  const customers = rawCustomers.map((r) => decryptRow(r, key, ["email", "first_name"]));
+
+  if (customers.length === 0) {
     return NextResponse.json({ error: "Aucun client opt-in dans la base" }, { status: 400 });
   }
 
   const resend = new Resend(process.env.RESEND_API_KEY);
-
-  // HTML simple avec le message
   const bodyHtml = body.replace(/\n/g, "<br>");
 
   let sent = 0;
@@ -61,7 +56,7 @@ export async function POST(request: NextRequest) {
         `,
       });
       sent++;
-    } catch (e) {
+    } catch {
       errors.push(customer.email);
     }
   }

@@ -1,25 +1,27 @@
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { getAuditLogs } from "@/lib/audit";
 import { AuditFilters } from "./AuditFilters";
-import { redirect } from "next/navigation";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata = { title: "Journal d'audit" };
 
 export default async function AuditPage() {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const role = user.app_metadata?.role ?? "seller";
-  if (role !== "admin") redirect("/admin/dashboard");
+  // Admin-only
+  const db = getDb(shopId);
+  const adminUser = db.prepare("SELECT id FROM admin_users WHERE id=? AND shop_id=?").get(session.userId, shopId);
+  if (!adminUser) redirect("/admin/dashboard");
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login?error=no-shop");
-
-  const logs = await getAuditLogs(shopId, 200);
+  const logs = getAuditLogs(shopId, 200);
 
   return (
     <PageWrapper className="space-y-8">

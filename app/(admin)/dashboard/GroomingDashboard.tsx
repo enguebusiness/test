@@ -1,5 +1,6 @@
-import { getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getAdminSession } from "@/lib/session";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { GroomingDashboardClient } from "./GroomingDashboardClient";
 
 // Retourne le timestamp UTC correspondant à minuit heure Paris pour un jour donné.
@@ -19,9 +20,11 @@ function parisMidnightUTC(year: number, month: number, day: number): Date {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 export async function GroomingDashboard() {
-  const shopId = await getShopId();
-  if (!shopId) return null;
-  const admin = getSupabaseAdminClient();
+  const session = await getAdminSession();
+  if (!session) return null;
+  const { shopId } = session;
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   const nowUTC = new Date();
 
@@ -43,68 +46,56 @@ export async function GroomingDashboard() {
   const nextWeekStart  = parisMidnightUTC(py, pm, pd + mondayOffset + 7).toISOString();
   const churnThreshold = new Date(nowUTC.getTime() - 49 * 86_400_000).toISOString();
 
-  const [
-    rdvThisMonthRes,
-    rdvLastMonthRes,
-    rdvThisWeekRes,
-    todayApptRes,
-    churnPetsRes,
-    newCustomersRes,
-    revenueThisMonthRes,
-    revenueLastMonthRes,
-  ] = await Promise.all([
-    // RDV ce mois
-    admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
-      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
-    // RDV mois dernier
-    admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
-      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
-    // RDV cette semaine (lundi → dimanche)
-    admin.from("appointments").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).not("status", "in", '("cancelled")')
-      .gte("starts_at", thisWeekStart).lt("starts_at", nextWeekStart),
-    // RDV du jour
-    admin.from("appointments")
-      .select("id, starts_at, ends_at, service, status, customer:customers(first_name, last_name), pet:pets(name)")
-      .eq("shop_id", shopId)
-      .not("status", "in", '("cancelled")')
-      .gte("starts_at", todayStart)
-      .lt("starts_at", todayEnd)
-      .order("starts_at"),
-    // Chiens à risque de churn (pas vus depuis > 63 jours, pas de RDV futur)
-    admin.from("customers")
-      .select("id, first_name, last_name, last_visit_at")
-      .eq("shop_id", shopId)
-      .not("last_visit_at", "is", null)
-      .lt("last_visit_at", churnThreshold)
-      .order("last_visit_at", { ascending: true })
-      .limit(10),
-    // Nouveaux clients ce mois
-    admin.from("customers").select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId).gte("created_at", thisMonthStart),
-    // CA ce mois (séances terminées avec prix)
-    admin.from("appointments").select("price_cents")
-      .eq("shop_id", shopId).in("status", ["completed", "done", "ready"])
-      .not("price_cents", "is", null)
-      .gte("starts_at", thisMonthStart).lt("starts_at", nextMonthStart),
-    // CA mois dernier
-    admin.from("appointments").select("price_cents")
-      .eq("shop_id", shopId).in("status", ["completed", "done", "ready"])
-      .not("price_cents", "is", null)
-      .gte("starts_at", lastMonthStart).lt("starts_at", thisMonthStart),
-  ]);
+  const rdvThisMonth  = (db.prepare("SELECT COUNT(*) as n FROM appointments WHERE shop_id = ? AND status != 'cancelled' AND starts_at >= ? AND starts_at < ?").get(shopId, thisMonthStart, nextMonthStart) as any).n as number;
+  const rdvLastMonth  = (db.prepare("SELECT COUNT(*) as n FROM appointments WHERE shop_id = ? AND status != 'cancelled' AND starts_at >= ? AND starts_at < ?").get(shopId, lastMonthStart, thisMonthStart) as any).n as number;
+  const rdvThisWeek   = (db.prepare("SELECT COUNT(*) as n FROM appointments WHERE shop_id = ? AND status != 'cancelled' AND starts_at >= ? AND starts_at < ?").get(shopId, thisWeekStart, nextWeekStart) as any).n as number;
+  const newCustomers  = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND created_at >= ?").get(shopId, thisMonthStart) as any).n as number;
 
-  const rdvThisMonth  = rdvThisMonthRes.count ?? 0;
-  const rdvLastMonth  = rdvLastMonthRes.count ?? 0;
-  const rdvThisWeek   = rdvThisWeekRes.count ?? 0;
-  const newCustomers  = newCustomersRes.count ?? 0;
-  const todayAppts    = (todayApptRes.data ?? []) as any[];
-  const churnCustomers = (churnPetsRes.data ?? []) as any[];
+  const todayApptRaw = db.prepare(`
+    SELECT a.id, a.starts_at, a.ends_at, a.service, a.status,
+           c.first_name as c_first_name, c.last_name as c_last_name,
+           p.name as p_name
+    FROM appointments a
+    LEFT JOIN customers c ON c.id = a.customer_id
+    LEFT JOIN pets p ON p.id = a.pet_id
+    WHERE a.shop_id = ? AND a.status != 'cancelled'
+      AND a.starts_at >= ? AND a.starts_at < ?
+    ORDER BY a.starts_at
+  `).all(shopId, todayStart, todayEnd) as any[];
 
-  const caThisMonth  = ((revenueThisMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
-  const caLastMonth  = ((revenueLastMonthRes.data ?? []) as any[]).reduce((s, r) => s + (r.price_cents ?? 0), 0);
+  const todayAppts = todayApptRaw.map(r => {
+    const dec = r.c_first_name ? decryptRow({ first_name: r.c_first_name, last_name: r.c_last_name }, key, ["first_name", "last_name"] as any) : null;
+    return {
+      id: r.id, starts_at: r.starts_at, ends_at: r.ends_at, service: r.service, status: r.status,
+      customer: dec ? { first_name: dec.first_name, last_name: dec.last_name } : null,
+      pet: r.p_name ? { name: r.p_name } : null,
+    };
+  });
+
+  const churnRaw = db.prepare(`
+    SELECT id, first_name, last_name, last_visit_at
+    FROM customers WHERE shop_id = ? AND last_visit_at IS NOT NULL AND last_visit_at < ?
+    ORDER BY last_visit_at ASC LIMIT 10
+  `).all(shopId, churnThreshold) as any[];
+
+  const churnCustomers = churnRaw.map(r =>
+    decryptRow(r, key, ["first_name", "last_name"] as any)
+  );
+
+  const revenueThisMonthRows = db.prepare(`
+    SELECT price_cents FROM appointments
+    WHERE shop_id = ? AND status IN ('completed','done','ready') AND price_cents IS NOT NULL
+      AND starts_at >= ? AND starts_at < ?
+  `).all(shopId, thisMonthStart, nextMonthStart) as any[];
+
+  const revenueLastMonthRows = db.prepare(`
+    SELECT price_cents FROM appointments
+    WHERE shop_id = ? AND status IN ('completed','done','ready') AND price_cents IS NOT NULL
+      AND starts_at >= ? AND starts_at < ?
+  `).all(shopId, lastMonthStart, thisMonthStart) as any[];
+
+  const caThisMonth  = revenueThisMonthRows.reduce((s: number, r: any) => s + (r.price_cents ?? 0), 0);
+  const caLastMonth  = revenueLastMonthRows.reduce((s: number, r: any) => s + (r.price_cents ?? 0), 0);
   const caFormatted  = (caThisMonth / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
   const caTrend      = caLastMonth === 0 ? "neutral" : caThisMonth > caLastMonth ? "up" : caThisMonth < caLastMonth ? "down" : "neutral";
   const caDiff       = caLastMonth > 0

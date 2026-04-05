@@ -11,7 +11,6 @@ import {
 import { cn, formatCustomerName } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   scoreProductsRich,
   NEED_LABELS,
@@ -1152,8 +1151,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis,
   const router = useRouter();
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" });
     await fetch("/api/auth/select-shop", { method: "DELETE" });
     router.push("/login");
   };

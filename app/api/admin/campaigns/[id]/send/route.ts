@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth-guards";
 import { dispatchCampaign } from "@/lib/campaigns/dispatch";
 
 interface RouteParams {
@@ -9,14 +9,9 @@ interface RouteParams {
 export async function POST(_req: NextRequest, { params }: RouteParams) {
   const { id: campaignId } = await params;
 
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   try {
     const result = await dispatchCampaign(campaignId, shopId);

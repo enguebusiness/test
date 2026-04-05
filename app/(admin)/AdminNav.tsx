@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Users, LayoutDashboard, Tag, LogOut, Megaphone, Settings } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useSeller } from "@/hooks/useSeller";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/database";
@@ -34,10 +33,9 @@ export function AdminNav({ shopName, role }: AdminNavProps) {
   const navItems = role === "admin" ? adminNav : sellerNav;
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    await supabase.auth.signOut();
     sessionStorage.removeItem("seller_name");
     sessionStorage.removeItem("seller_last_activity");
+    await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
   };
 

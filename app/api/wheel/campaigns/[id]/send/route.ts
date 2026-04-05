@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+import { randomBytes, createHash } from "crypto";
 import { Resend } from "resend";
 import { render } from "@react-email/render";
 import { WheelInviteEmail } from "@/emails/WheelInviteEmail";
 
-async function requireAdmin() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") return null;
-  const shopId = await getShopId();
-  return shopId ? { shopId } : null;
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
 }
 
 /**
@@ -19,74 +17,84 @@ async function requireAdmin() {
  * 2. Envoie un email personnalisé avec le lien de roue
  * 3. Marque la campagne comme envoyée
  */
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { id } = await params;
-  const admin = getSupabaseAdminClient();
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   // Récupérer la campagne
-  const { data: campaign } = await admin
-    .from("wheel_campaigns")
-    .select("*")
-    .eq("id", id)
-    .eq("shop_id", ctx.shopId)
-    .eq("status", "draft")
-    .single();
+  const campaignRow = db
+    .prepare(
+      "SELECT * FROM wheel_campaigns WHERE id = ? AND shop_id = ? AND status = 'draft' LIMIT 1"
+    )
+    .get(id, shopId) as any;
 
-  if (!campaign) return NextResponse.json({ error: "Campagne introuvable ou déjà envoyée" }, { status: 404 });
+  if (!campaignRow) {
+    return NextResponse.json({ error: "Campagne introuvable ou déjà envoyée" }, { status: 404 });
+  }
 
-  const prizes = campaign.prizes as Array<{ label: string; description?: string; weight: number; color: string }>;
+  const prizes = JSON.parse(campaignRow.prizes || "null") as Array<{
+    label: string; description?: string; weight: number; color: string;
+  }>;
   if (!prizes || prizes.length === 0) {
     return NextResponse.json({ error: "Configurez au moins un lot avant d'envoyer" }, { status: 400 });
   }
 
   // Récupérer la boutique
-  const { data: shop } = await admin.from("shops").select("name").eq("id", ctx.shopId).single();
+  const shopRow = db
+    .prepare("SELECT name FROM shops WHERE id = ? LIMIT 1")
+    .get(shopId) as any;
 
-  // Récupérer les clientes optées et non désabonnées
-  const { data: customers } = await admin
-    .from("customers")
-    .select("id, email, first_name")
-    .eq("shop_id", ctx.shopId)
-    .eq("opted_in", true)
-    .is("unsubscribed_at", null);
+  // Récupérer les clientes optées et non désabonnées (PII chiffrée)
+  const rawCustomers = db
+    .prepare(
+      "SELECT id, email, first_name FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL"
+    )
+    .all(shopId) as any[];
 
-  if (!customers || customers.length === 0) {
+  const customers = rawCustomers.map((r) =>
+    decryptRow(r, key, ["email", "first_name"])
+  );
+
+  if (customers.length === 0) {
     return NextResponse.json({ error: "Aucune cliente dans la base" }, { status: 400 });
   }
 
-  // Créer les spin records (un par cliente)
-  const spinsToInsert = customers.map((c: any) => ({
-    campaign_id: id,
-    customer_id: c.id,
-    shop_id: ctx.shopId,
-  }));
+  // Créer les spin records (un par cliente) dans une transaction
+  const now = new Date().toISOString();
+  const insertSpin = db.prepare(
+    "INSERT INTO wheel_spins (id, campaign_id, customer_id, shop_id, token, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+  );
 
-  const { data: spins, error: spinError } = await admin
-    .from("wheel_spins")
-    .insert(spinsToInsert)
-    .select("id, customer_id, token");
-
-  if (spinError || !spins) {
-    return NextResponse.json({ error: "Erreur lors de la création des tours" }, { status: 500 });
-  }
+  const spins: Array<{ id: string; customer_id: string; token: string }> = [];
+  const insertMany = db.transaction(() => {
+    for (const c of customers) {
+      const spinId = opaqueId();
+      const token  = opaqueId();
+      insertSpin.run(spinId, id, c.id, shopId, token, now);
+      spins.push({ id: spinId, customer_id: c.id, token });
+    }
+  });
+  insertMany();
 
   // Mapper token par customer_id
   const tokenByCustomer: Record<string, string> = {};
-  for (const s of spins as any[]) {
+  for (const s of spins) {
     tokenByCustomer[s.customer_id] = s.token;
   }
 
   // Envoyer les emails en batch
-  const resend = new Resend(process.env.RESEND_API_KEY ?? "");
-  const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-  const shopName = shop?.name ?? "";
+  const resend   = new Resend(process.env.RESEND_API_KEY ?? "");
+  const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
+  const appUrl   = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const shopName = shopRow?.name ?? "";
 
   const emailResults = await Promise.allSettled(
-    customers.map(async (c: any) => {
+    customers.map(async (c) => {
       const token = tokenByCustomer[c.id];
       if (!token) return;
       const spinUrl = `${appUrl}/wheel/${token}`;
@@ -105,10 +113,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const sentCount = emailResults.filter((r) => r.status === "fulfilled").length;
 
   // Marquer la campagne comme envoyée
-  await admin
-    .from("wheel_campaigns")
-    .update({ status: "sent", sent_count: sentCount })
-    .eq("id", id);
+  db.prepare(
+    "UPDATE wheel_campaigns SET status = 'sent', sent_count = ? WHERE id = ?"
+  ).run(sentCount, id);
 
   return NextResponse.json({ success: true, sentCount });
 }

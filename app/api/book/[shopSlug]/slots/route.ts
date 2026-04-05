@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getShopBySlug } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
 
 /**
  * GET /api/book/[shopSlug]/slots?date=2024-06-03&duration=60
@@ -10,15 +11,9 @@ export async function GET(
   { params }: { params: Promise<{ shopSlug: string }> }
 ) {
   const { shopSlug } = await params;
-  const admin = getSupabaseAdminClient();
 
-  const { data: shop } = await admin
-    .from("shops")
-    .select("id, name, shop_type, active")
-    .eq("slug", shopSlug)
-    .single();
-
-  if (!shop || !(shop as any).active) {
+  const shop = getShopBySlug(shopSlug);
+  if (!shop || !shop.active) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
 
@@ -27,17 +22,16 @@ export async function GET(
 
   if (!dateStr) return NextResponse.json({ error: "date requis" }, { status: 400 });
 
+  const db       = getDb(shop.id);
   const dayStart = new Date(dateStr + "T00:00:00");
   const dayEnd   = new Date(dateStr + "T23:59:59");
 
   // Existing appointments for this day
-  const { data: existing } = await admin
-    .from("appointments")
-    .select("starts_at, ends_at")
-    .eq("shop_id", (shop as any).id)
-    .not("status", "in", '("cancelled","no_show")')
-    .gte("starts_at", dayStart.toISOString())
-    .lte("starts_at", dayEnd.toISOString());
+  const existing = db.prepare(`
+    SELECT starts_at, ends_at FROM appointments
+    WHERE shop_id = ? AND status NOT IN ('cancelled','no_show')
+      AND starts_at >= ? AND starts_at <= ?
+  `).all(shop.id, dayStart.toISOString(), dayEnd.toISOString()) as { starts_at: string; ends_at: string }[];
 
   // Generate slots 9h-18h every 30 min, filter occupied
   const OPEN_HOUR  = 9;
@@ -56,7 +50,7 @@ export async function GET(
     if (slotStart <= new Date()) continue;
 
     // Check overlap with existing
-    const busy = (existing ?? []).some(e =>
+    const busy = existing.some(e =>
       new Date(e.starts_at) < slotEnd && new Date(e.ends_at) > slotStart
     );
     if (busy) {
@@ -66,5 +60,5 @@ export async function GET(
     }
   }
 
-  return NextResponse.json({ shopId: (shop as any).id, shopName: (shop as any).name, slots, occupied });
+  return NextResponse.json({ shopId: shop.id, shopName: shop.name, slots, occupied });
 }

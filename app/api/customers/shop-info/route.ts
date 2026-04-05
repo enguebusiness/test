@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getShopBySlug } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
 
 /**
@@ -14,50 +16,47 @@ export async function GET(request: NextRequest) {
   const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
   if (!payload) return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
 
-  const admin = getSupabaseAdminClient();
+  const { shopId, email } = payload;
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const [shopRes, customerRes, rewardsRes] = await Promise.all([
-    admin
-      .from("shops")
-      .select("name, wallet_bg_color, wallet_logo_url, email_header_bg_color, email_header_logo_url, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, reward_amount_euros, reward_min_purchase_euros")
-      .eq("id", payload.shopId)
-      .single(),
-    admin
-      .from("customers")
-      .select("points_balance")
-      .eq("shop_id", payload.shopId)
-      .eq("email", payload.email)
-      .maybeSingle(),
-    (admin as any)
-      .from("loyalty_rewards")
-      .select("id, name, points_cost")
-      .eq("shop_id", payload.shopId)
-      .eq("active", true)
-      .order("points_cost", { ascending: true }),
-  ]);
+  const shop = db.prepare(
+    "SELECT name, wallet_bg_color, wallet_logo_url, email_header_bg_color, email_header_logo_url, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, reward_amount_euros, reward_min_purchase_euros FROM shops WHERE id = ?"
+  ).get(shopId) as any;
 
-  if (shopRes.error || !shopRes.data) {
+  if (!shop) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
 
-  const s = shopRes.data as any;
-  const pointsBalance = (customerRes.data as any)?.points_balance ?? 0;
-  const loyaltyRewards = (rewardsRes.data ?? []).map((r: any) => ({
+  // Find customer by encrypted email to get points balance
+  const rows = db.prepare(
+    "SELECT email, points_balance FROM customers WHERE shop_id = ?"
+  ).all(shopId) as any[];
+
+  const customer = rows
+    .map(r => decryptRow(r, key, ["email"] as any))
+    .find(c => c.email === email) ?? null;
+
+  const pointsBalance = customer?.points_balance ?? 0;
+
+  const loyaltyRewards = (db.prepare(
+    "SELECT id, name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
+  ).all(shopId) as any[]).map((r: any) => ({
     id: r.id,
     name: r.name,
     pointsCost: r.points_cost,
   }));
 
   return NextResponse.json({
-    shopName:               s.name,
-    brandColor:             s.email_header_bg_color ?? s.wallet_bg_color ?? "#1a1a2e",
-    logoUrl:                s.email_header_logo_url ?? s.wallet_logo_url ?? null,
-    visitThreshold:         s.visit_reward_threshold ?? 10,
-    discountPct:            s.visit_reward_discount_pct ?? 20,
-    rewardType:             s.reward_type ?? "voucher_pct",
-    rewardLabel:            s.reward_label ?? null,
-    rewardAmountEuros:      s.reward_amount_euros ?? null,
-    rewardMinPurchaseEuros: s.reward_min_purchase_euros ?? null,
+    shopName:               shop.name,
+    brandColor:             shop.email_header_bg_color ?? shop.wallet_bg_color ?? "#1a1a2e",
+    logoUrl:                shop.email_header_logo_url ?? shop.wallet_logo_url ?? null,
+    visitThreshold:         shop.visit_reward_threshold ?? 10,
+    discountPct:            shop.visit_reward_discount_pct ?? 20,
+    rewardType:             shop.reward_type ?? "voucher_pct",
+    rewardLabel:            shop.reward_label ?? null,
+    rewardAmountEuros:      shop.reward_amount_euros ?? null,
+    rewardMinPurchaseEuros: shop.reward_min_purchase_euros ?? null,
     pointsBalance,
     loyaltyRewards,
   });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendConsumableReminderEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 
@@ -28,78 +29,74 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const shopIds = allShopIds();
   let totalSent = 0;
   const errors: string[] = [];
-
-  // Boutiques grooming actives avec rappel consommable activé
-  const { data: configs } = await admin
-    .from("automation_configs")
-    .select(`
-      shop_id,
-      consumable_delay_days,
-      consumable_subject,
-      consumable_message,
-      shops!inner(id, name, shop_type, active, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
-    `)
-    .eq("consumable_enabled", true)
-    .eq("shops.shop_type", "grooming")
-    .eq("shops.active", true);
-
-  if (!configs?.length) return NextResponse.json({ sent: 0 });
-
   const now = Date.now();
 
-  for (const config of configs) {
-    const c = config as any;
-    const shop = c.shops as { id: string; name: string; rebooking_phone: string | null; email_header_bg_color: string | null; email_header_logo_url: string | null; email_header_banner_url: string | null };
-    const delayMs = (c.consumable_delay_days ?? 45) * 86_400_000;
+  for (const shopId of shopIds) {
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
 
-    // Fenêtre ±1 jour autour du délai cible
+    const shop = db.prepare(
+      "SELECT id, name, shop_type, active, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ? LIMIT 1"
+    ).get(shopId) as any;
+
+    if (!shop || shop.shop_type !== "grooming" || !shop.active) continue;
+
+    const config = db.prepare(
+      "SELECT consumable_enabled, consumable_delay_days, consumable_subject, consumable_message FROM automation_configs WHERE shop_id = ? LIMIT 1"
+    ).get(shopId) as any;
+
+    if (!config || !config.consumable_enabled) continue;
+
+    const delayMs = (config.consumable_delay_days ?? 45) * 86_400_000;
     const minCompletedAt = new Date(now - delayMs - 86_400_000).toISOString();
     const maxCompletedAt = new Date(now - delayMs + 86_400_000).toISOString();
 
-    const { data: appointments } = await (admin as any)
-      .from("appointments")
-      .select(`
-        id,
-        customer_id,
-        pet_id,
-        sold_product_ids,
-        customer:customers(id, first_name, email, opted_in, unsubscribed_at),
-        pet:pets(id, name)
-      `)
-      .eq("shop_id", c.shop_id)
-      .eq("status", "completed")
-      .is("consumable_email_sent_at", null)
-      .not("completed_at", "is", null)
-      .not("sold_product_ids", "eq", "{}")
-      .gte("completed_at", minCompletedAt)
-      .lte("completed_at", maxCompletedAt);
-
-    if (!appointments?.length) continue;
+    const appointments = db.prepare(`
+      SELECT id, customer_id, pet_id, recommended_product_ids
+      FROM appointments
+      WHERE shop_id = ?
+        AND status = 'completed'
+        AND consumable_email_sent_at IS NULL
+        AND completed_at IS NOT NULL
+        AND completed_at >= ?
+        AND completed_at <= ?
+    `).all(shopId, minCompletedAt, maxCompletedAt) as any[];
 
     for (const appt of appointments) {
-      const productIds: string[] = (appt as any).sold_product_ids ?? [];
-      // Pas de produits vendus → skip (on ne relance que pour les achats)
-      if (productIds.length === 0) continue;
+      const recommendedProductIds: string[] = (() => {
+        try { return JSON.parse(appt.recommended_product_ids || "[]"); } catch { return []; }
+      })();
+      if (recommendedProductIds.length === 0) continue;
 
-      const customer = (appt as any).customer as {
-        id: string; first_name: string | null; email: string;
-        opted_in: boolean; unsubscribed_at: string | null;
-      } | null;
-      const pet = (appt as any).pet as { name: string | null } | null;
+      if (!appt.customer_id) continue;
+      const rawCustomer = db.prepare(
+        "SELECT id, email, first_name, opted_in, unsubscribed_at FROM customers WHERE id = ? AND shop_id = ? LIMIT 1"
+      ).get(appt.customer_id, shopId) as any;
 
-      if (!customer?.email || !customer.opted_in || customer.unsubscribed_at) continue;
+      if (!rawCustomer) continue;
 
-      // Résoudre les noms des produits recommandés
-      const { data: products } = await admin
-        .from("shop_products")
-        .select("id, name, photo_url")
-        .eq("shop_id", c.shop_id)
-        .in("id", productIds);
+      const customerEmail    = decrypt(rawCustomer.email, key);
+      const customerFirstName = decrypt(rawCustomer.first_name, key);
 
-      const recommendedProducts = (products ?? []).map((p: any) => ({
+      if (!customerEmail || !rawCustomer.opted_in || rawCustomer.unsubscribed_at) continue;
+
+      let petName: string | null = null;
+      if (appt.pet_id) {
+        const rawPet = db.prepare("SELECT name FROM pets WHERE id = ? AND shop_id = ? LIMIT 1").get(appt.pet_id, shopId) as any;
+        if (rawPet) petName = decrypt(rawPet.name, key);
+      }
+
+      // Résoudre les produits
+      const productRows = recommendedProductIds.length > 0
+        ? db.prepare(
+            `SELECT id, name, photo_url FROM shop_products WHERE shop_id = ? AND id IN (${recommendedProductIds.map(() => "?").join(",")})`
+          ).all(shopId, ...recommendedProductIds) as any[]
+        : [];
+
+      const recommendedProducts = productRows.map((p: any) => ({
         name: p.name,
         photoUrl: p.photo_url ?? null,
       }));
@@ -108,15 +105,15 @@ export async function GET(request: NextRequest) {
 
       try {
         const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-        const optinToken = await signOptinToken(c.shop_id, customer.email, process.env.OPTIN_SECRET ?? "");
+        const optinToken = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
         await sendConsumableReminderEmail({
-          to:                  customer.email,
-          firstName:           customer.first_name ?? "",
+          to:                  customerEmail,
+          firstName:           customerFirstName ?? "",
           shopName:            shop.name,
-          petName:             pet?.name ?? null,
+          petName,
           recommendedProducts,
-          customSubject:       c.consumable_subject ?? null,
-          customMessage:       c.consumable_message ?? null,
+          customSubject:       config.consumable_subject ?? null,
+          customMessage:       config.consumable_message ?? null,
           unsubscribeUrl:      `${appUrl}/unsubscribe?token=${optinToken}`,
           rebookingPhone:      shop.rebooking_phone ?? null,
           headerBgColor:       shop.email_header_bg_color   ?? null,
@@ -124,10 +121,9 @@ export async function GET(request: NextRequest) {
           headerBannerUrl:     shop.email_header_banner_url ?? null,
         });
 
-        await admin
-          .from("appointments")
-          .update({ consumable_email_sent_at: new Date().toISOString() })
-          .eq("id", appt.id);
+        db.prepare(
+          "UPDATE appointments SET consumable_email_sent_at = ? WHERE id = ?"
+        ).run(new Date().toISOString(), appt.id);
 
         totalSent++;
       } catch (e) {

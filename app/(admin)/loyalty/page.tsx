@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import type { Metadata } from "next";
 import { LoyaltyRewardsClient } from "./LoyaltyRewardsClient";
 import { LoyaltyModeToggle } from "./LoyaltyModeToggle";
@@ -9,30 +10,28 @@ import { PageWrapper } from "@/components/ui/PageWrapper";
 export const metadata: Metadata = { title: "Fidélité" };
 
 export default async function LoyaltyPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  // Admin-only
+  const db = getDb(shopId);
+  const adminUser = db.prepare("SELECT id FROM admin_users WHERE id=? AND shop_id=?").get(session.userId, shopId);
+  if (!adminUser) redirect("/admin/dashboard");
 
-  const admin = getSupabaseAdminClient();
-  const [{ data: rewards }, { data: shopRow }] = await Promise.all([
-    (admin as any)
-      .from("loyalty_rewards")
-      .select("id, name, points_cost, sort_order")
-      .eq("shop_id", shopId)
-      .eq("active", true)
-      .order("sort_order", { ascending: true })
-      .order("points_cost", { ascending: true }),
-    admin
-      .from("shops")
-      .select("loyalty_mode, visit_reward_threshold")
-      .eq("id", shopId)
-      .single(),
-  ]);
-  const loyaltyMode: "visits" | "points" = ((shopRow as any)?.loyalty_mode === "points") ? "points" : "visits";
-  const visitRewardThreshold: number = (shopRow as any)?.visit_reward_threshold ?? 10;
+  const rewards = db.prepare(
+    "SELECT id, name, points_cost, sort_order FROM loyalty_rewards WHERE shop_id=? AND active=1 ORDER BY sort_order ASC, points_cost ASC"
+  ).all(shopId) as { id: string; name: string; points_cost: number; sort_order: number }[];
+
+  const shopRow = db.prepare(
+    "SELECT loyalty_mode, visit_reward_threshold FROM shops WHERE id=?"
+  ).get(shopId) as { loyalty_mode?: string; visit_reward_threshold?: number } | null;
+
+  const loyaltyMode: "visits" | "points" = shopRow?.loyalty_mode === "points" ? "points" : "visits";
+  const visitRewardThreshold: number = shopRow?.visit_reward_threshold ?? 10;
 
   return (
     <PageWrapper className="space-y-8 max-w-xl">
@@ -82,7 +81,7 @@ export default async function LoyaltyPage() {
         <p className="text-xs font-semibold uppercase tracking-widest mb-4" style={{ color: "#AEAEB2" }}>
           {loyaltyMode === "visits" ? "Paliers de visite" : "Paliers de récompense"}
         </p>
-        <LoyaltyRewardsClient initialRewards={rewards ?? []} loyaltyMode={loyaltyMode} />
+        <LoyaltyRewardsClient initialRewards={rewards} loyaltyMode={loyaltyMode} />
       </div>
     </PageWrapper>
   );

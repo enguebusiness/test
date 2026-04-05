@@ -1,7 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { dispatchCampaign } from "@/lib/campaigns/dispatch";
 import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
+import { dispatchCampaign } from "@/lib/campaigns/dispatch";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
+
+function parseCampaign(row: Record<string, unknown>) {
+  return {
+    ...row,
+    offer:         JSON.parse((row.offer as string) || "null"),
+    channels:      JSON.parse((row.channels as string) || "null"),
+    segment_rules: JSON.parse((row.segment_rules as string) || "null"),
+    timing:        JSON.parse((row.timing as string) || "null"),
+  };
+}
 
 /**
  * GET /api/admin/campaigns — liste les campagnes de la boutique
@@ -12,15 +27,12 @@ export async function GET() {
   if (authError) return authError;
   const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await (admin as any)
-    .from("campaigns")
-    .select("*")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false });
+  const db = getDb(shopId);
+  const rows = db
+    .prepare("SELECT * FROM campaigns WHERE shop_id = ? ORDER BY created_at DESC")
+    .all(shopId) as Record<string, unknown>[];
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data ?? []);
+  return NextResponse.json(rows.map(parseCampaign));
 }
 
 export async function POST(request: NextRequest) {
@@ -33,30 +45,33 @@ export async function POST(request: NextRequest) {
 
   if (!name?.trim()) return NextResponse.json({ error: "Nom requis" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await (admin as any)
-    .from("campaigns")
-    .insert({
-      shop_id: shopId,
-      name: name.trim(),
-      type: type ?? "ponctuelle",
-      objective: objective ?? "fideliser",
-      status: status ?? "draft",
-      segment_type: segment_type ?? "tous",
-      segment_rules: segment_rules ?? null,
-      offer: offer ?? {},
-      channels: channels ?? ["email"],
-      timing: timing ?? {},
-    })
-    .select("*")
-    .single();
+  const id = opaqueId();
+  const db = getDb(shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  db.prepare(`
+    INSERT INTO campaigns (id, shop_id, name, type, objective, status, segment_type, segment_rules, offer, channels, timing)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    shopId,
+    name.trim(),
+    type ?? "ponctuelle",
+    objective ?? "fideliser",
+    status ?? "draft",
+    segment_type ?? "tous",
+    segment_rules != null ? JSON.stringify(segment_rules) : null,
+    JSON.stringify(offer ?? {}),
+    JSON.stringify(channels ?? ["email"]),
+    JSON.stringify(timing ?? {}),
+  );
+
+  const row = db.prepare("SELECT * FROM campaigns WHERE id = ?").get(id) as Record<string, unknown>;
+  const data = parseCampaign(row);
 
   // Si envoi immédiat, exécuter le dispatch de manière synchrone
-  if (status === "active" && timing?.immediate === true && data?.id) {
+  if (status === "active" && timing?.immediate === true) {
     try {
-      await dispatchCampaign(data.id as string, shopId);
+      await dispatchCampaign(id, shopId);
     } catch (e) {
       console.error("[campaigns POST] dispatch error", e);
       // La campagne est créée même si le dispatch échoue — le statut sera corrigé manuellement

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import type { TemplateConfig, LoyaltyTier } from "@/app/(admin)/modeles/TemplateEditor";
 import { buildEmailHtml as buildBlocksEmailHtml } from "@/lib/campaigns/dispatch";
 
@@ -172,35 +173,39 @@ function buildEmailHtml(config: TemplateConfig, shopName: string, shopTiers: Loy
  * Body: { config: TemplateConfig, shopTiers: LoyaltyTier[], sendTo?: string }
  */
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId, userId } = ctx!;
 
   const body = await request.json() as { config: TemplateConfig; shopTiers?: LoyaltyTier[]; sendTo?: string };
   if (!body.config) return NextResponse.json({ error: "config requis" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops").select("name").eq("id", shopId).single();
-  const shopName = (shop as { name?: string } | null)?.name ?? "Ma Boutique";
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
+
+  const shopRow = db.prepare("SELECT name FROM shops WHERE id = ?").get(shopId) as any;
+  const shopName = shopRow?.name ?? "Ma Boutique";
 
   // Use provided shopTiers or fetch from DB
   let tiers: LoyaltyTier[] = body.shopTiers ?? [];
   if (tiers.length === 0) {
-    const { data: rewardsData } = await (admin as any)
-      .from("loyalty_rewards")
-      .select("id, name, points_cost")
-      .eq("shop_id", shopId)
-      .eq("active", true)
-      .order("points_cost", { ascending: true });
-    tiers = rewardsData ?? [];
+    const rewardsData = db
+      .prepare(
+        "SELECT id, name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
+      )
+      .all(shopId) as any[];
+    tiers = rewardsData;
   }
 
-  const recipient = body.sendTo?.trim() || user.email!;
+  // Récupérer l'email de l'admin pour l'envoi de test
+  const userRow = db.prepare("SELECT email FROM users WHERE id = ?").get(userId) as any;
+  const adminEmail = userRow ? decryptRow(userRow, key, ["email"]).email : null;
+
+  const recipient = body.sendTo?.trim() || adminEmail || "";
+  if (!recipient) {
+    return NextResponse.json({ error: "Email destinataire introuvable" }, { status: 400 });
+  }
+
   const subject = `[TEST] ${body.config.subject || body.config.name}`;
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 

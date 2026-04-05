@@ -1,21 +1,9 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { getResend } from "@/lib/email/resend-internal";
 import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
-
-// Types locaux — colonnes ajoutées par migration 044, pas encore dans les types générés
-type RewardConfig = {
-  shop_id: string;
-  reward_unlocked_subject: string;
-  reward_unlocked_message: string;
-};
-type FreshVoucher = {
-  id: string;
-  customer_id: string;
-  discount_pct: number | null;
-  reward_label: string | null;
-};
 
 function timingSafeCompare(a: string, b: string): boolean {
   try {
@@ -31,84 +19,103 @@ export async function GET(request: import("next/server").NextRequest) {
   if (!cronSecret || !timingSafeCompare(cronSecret, incoming)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const admin = getSupabaseAdminClient();
-  const db = admin as any;
+
   const since = new Date(Date.now() - 48 * 3_600_000).toISOString();
-
-  const { data: configs } = await db
-    .from("automation_configs")
-    .select("shop_id, reward_unlocked_subject, reward_unlocked_message")
-    .eq("reward_unlocked_enabled", true) as { data: RewardConfig[] | null };
-
-  if (!configs || configs.length === 0) {
-    return NextResponse.json({ sent: 0 });
-  }
-
   const resend = getResend();
   const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   let sent = 0;
 
-  for (const config of configs) {
-    const { data: shop } = await admin.from("shops").select("name").eq("id", config.shop_id).single();
-    const shopName = (shop as any)?.name ?? "";
+  const shopIds = allShopIds();
+  for (const shopId of shopIds) {
+    try {
+      const db = getDb(shopId);
+      const key = shopKey(shopId);
 
-    const { data: vouchers } = await db
-      .from("vouchers")
-      .select("id, customer_id, discount_pct, reward_label")
-      .eq("shop_id", config.shop_id)
-      .is("reward_email_sent_at", null)
-      .is("redeemed_at", null)
-      .gte("issued_at", since) as { data: FreshVoucher[] | null };
+      const config = db.prepare(`
+        SELECT shop_id, reward_unlocked_subject, reward_unlocked_message
+        FROM automation_configs
+        WHERE shop_id = ? AND reward_unlocked_enabled = 1
+      `).get(shopId) as {
+        shop_id: string;
+        reward_unlocked_subject: string;
+        reward_unlocked_message: string;
+      } | undefined;
 
-    if (!vouchers?.length) continue;
+      if (!config) continue;
 
-    const customerIds = vouchers.map((v) => v.customer_id);
-    const { data: customers } = await admin
-      .from("customers")
-      .select("id, email, first_name")
-      .eq("shop_id", config.shop_id)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .in("id", customerIds);
+      const shop = db.prepare("SELECT name FROM shops WHERE id = ?").get(shopId) as { name: string } | undefined;
+      const shopName = shop?.name ?? "";
 
-    if (!customers?.length) continue;
+      const vouchers = db.prepare(`
+        SELECT id, customer_id, discount_pct, reward_label
+        FROM vouchers
+        WHERE shop_id = ? AND reward_email_sent_at IS NULL
+          AND redeemed_at IS NULL AND issued_at >= ?
+      `).all(shopId, since) as {
+        id: string;
+        customer_id: string;
+        discount_pct: number | null;
+        reward_label: string | null;
+      }[];
 
-    const customerMap = new Map(customers.map((c) => [c.id, c]));
+      if (!vouchers.length) continue;
 
-    for (const voucher of vouchers) {
-      const customer = customerMap.get(voucher.customer_id);
-      if (!customer?.email) continue;
+      const customerIds = vouchers.map((v) => v.customer_id);
+      const placeholders = customerIds.map(() => "?").join(",");
+      const customers = db.prepare(`
+        SELECT id, email, first_name
+        FROM customers
+        WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+          AND id IN (${placeholders})
+      `).all(shopId, ...customerIds) as {
+        id: string;
+        email: string;
+        first_name: string | null;
+      }[];
 
-      const firstName = customer.first_name ?? "";
-      const subject = config.reward_unlocked_subject
-        .replace("{firstName}", firstName)
-        .replace("{shopName}", shopName);
-      const message = config.reward_unlocked_message
-        .replace("{firstName}", firstName)
-        .replace("{shopName}", shopName);
-      const rewardLabel = voucher.reward_label ?? (voucher.discount_pct ? `-${voucher.discount_pct}%` : "une récompense");
+      if (!customers.length) continue;
 
-      try {
-        const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${config.shop_id}:${customer.email}`).toString("base64url")}`;
-        const blocksHtml = await renderTemplateBlockEmail(config.shop_id, "reward-unlocked", {
-          firstName, shopName, reward: rewardLabel, unsubscribeUrl,
-        });
-        await resend.emails.send({
-          from,
-          to: customer.email,
-          subject,
-          html: blocksHtml ?? buildRewardHtml({ shopName, firstName, subject, message, rewardLabel, appUrl, email: customer.email, shopId: config.shop_id }),
-        });
+      const customerMap = new Map(customers.map((c) => [c.id, c]));
 
-        await db.from("vouchers")
-          .update({ reward_email_sent_at: new Date().toISOString() })
-          .eq("id", voucher.id);
+      for (const voucher of vouchers) {
+        const customer = customerMap.get(voucher.customer_id);
+        if (!customer?.email) continue;
 
-        sent++;
-      } catch (err) {
-        console.error("[cron/reward-unlocked] Error:", err);
+        const email = decrypt(customer.email, key);
+        if (!email) continue;
+
+        const firstName = decrypt(customer.first_name, key) ?? "";
+        const subject = config.reward_unlocked_subject
+          .replace("{firstName}", firstName)
+          .replace("{shopName}", shopName);
+        const message = config.reward_unlocked_message
+          .replace("{firstName}", firstName)
+          .replace("{shopName}", shopName);
+        const rewardLabel = voucher.reward_label ?? (voucher.discount_pct ? `-${voucher.discount_pct}%` : "une récompense");
+
+        try {
+          const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
+          const blocksHtml = await renderTemplateBlockEmail(shopId, "reward-unlocked", {
+            firstName, shopName, reward: rewardLabel, unsubscribeUrl,
+          });
+          await resend.emails.send({
+            from,
+            to: email,
+            subject,
+            html: blocksHtml ?? buildRewardHtml({ shopName, firstName, subject, message, rewardLabel, appUrl, email, shopId }),
+          });
+
+          db.prepare("UPDATE vouchers SET reward_email_sent_at = ? WHERE id = ?")
+            .run(new Date().toISOString(), voucher.id);
+
+          sent++;
+        } catch (err) {
+          console.error("[cron/reward-unlocked] Error:", err);
+        }
       }
+    } catch (err) {
+      console.error(`[cron/reward-unlocked] shopId=${shopId}:`, err);
     }
   }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendAppointmentReminderEmail } from "@/lib/email/resend";
 import { sendSms } from "@/lib/sms/send";
 import { signOptinToken } from "@/lib/utils";
@@ -26,94 +27,108 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
-
   // Fenêtre : demain 00:00 → demain 23:59 (heure de Paris, DST-aware)
   const todayParis = parisYMD();
-  // "Demain" = today + 1 day (use noon UTC to avoid DST edge cases)
   const tomorrowNoon = new Date(Date.UTC(todayParis.year, todayParis.month - 1, todayParis.day + 1, 12));
   const tmr = parisYMD(tomorrowNoon);
   const tomorrowStart = parisMidnight(tmr.year, tmr.month, tmr.day);
-  // Day after tomorrow's midnight − 1ms = tomorrow 23:59:59.999 Paris time
   const datNoon = new Date(Date.UTC(tmr.year, tmr.month - 1, tmr.day + 1, 12));
   const dat = parisYMD(datNoon);
   const tomorrowEnd = new Date(parisMidnight(dat.year, dat.month, dat.day).getTime() - 1);
 
-  // Récupérer tous les RDV de demain (scheduled ou confirmed) pour les boutiques grooming
-  const { data: appointments } = await admin
-    .from("appointments")
-    .select(`
-      id, starts_at, ends_at, service,
-      customer:customers(id, first_name, email, unsubscribed_at, sms_opted_in, phone_normalized),
-      pet:pets(name),
-      shop:shops!inner(id, name, address, shop_type, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url)
-    `)
-    .eq("shop.shop_type", "grooming")
-    .in("status", ["scheduled", "confirmed"])
-    .gte("starts_at", tomorrowStart.toISOString())
-    .lte("starts_at", tomorrowEnd.toISOString());
+  const tomorrowStartISO = tomorrowStart.toISOString();
+  const tomorrowEndISO   = tomorrowEnd.toISOString();
 
-  if (!appointments?.length) {
-    return NextResponse.json({ sent: 0, message: "Aucun RDV demain" });
-  }
-
+  const shopIds = allShopIds();
   let sent = 0;
   const errors: string[] = [];
 
-  for (const appt of appointments) {
-    const shop = (appt as any).shop;
-    if (shop?.shop_type !== "grooming") continue;
+  for (const shopId of shopIds) {
+    const db = getDb(shopId);
+    const key = shopKey(shopId);
 
-    const customer = (appt as any).customer;
-    const hasEmail = customer?.email && !customer?.unsubscribed_at;
-    const hasSms   = customer?.sms_opted_in && customer?.phone_normalized;
-    if (!hasEmail && !hasSms) continue;
+    const shop = db.prepare(
+      "SELECT id, name, address, shop_type, rebooking_phone, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ? LIMIT 1"
+    ).get(shopId) as any;
 
-    const pet = (appt as any).pet;
-    const dateLabel = new Date(appt.starts_at).toLocaleDateString("fr-FR", {
-      weekday: "long", day: "numeric", month: "long", timeZone: PARIS_TZ,
-    });
-    const timeLabel = new Date(appt.starts_at).toLocaleTimeString("fr-FR", {
-      hour: "2-digit", minute: "2-digit", timeZone: PARIS_TZ,
-    });
+    if (!shop || shop.shop_type !== "grooming") continue;
 
-    try {
-      // Email reminder (si non désabonné)
-      if (customer?.email && !customer?.unsubscribed_at) {
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
-        const optinToken = await signOptinToken(shop.id, customer.email, process.env.OPTIN_SECRET ?? "");
-        await sendAppointmentReminderEmail({
-          to:             customer.email,
-          firstName:      customer.first_name ?? "",
-          shopName:       shop.name ?? "",
-          petName:        pet?.name ?? null,
-          service:        appt.service ?? null,
-          dateLabel,
-          timeLabel,
-          shopAddress:    shop.address ?? null,
-          rebookingPhone: (shop as any).rebooking_phone          ?? null,
-          unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
-          headerBgColor:   (shop as any).email_header_bg_color   ?? null,
-          headerLogoUrl:   (shop as any).email_header_logo_url   ?? null,
-          headerBannerUrl: (shop as any).email_header_banner_url ?? null,
-        });
-        sent++;
+    const appointments = db.prepare(`
+      SELECT a.id, a.starts_at, a.ends_at, a.service, a.customer_id, a.pet_id
+      FROM appointments a
+      WHERE a.shop_id = ?
+        AND a.status IN ('scheduled','confirmed')
+        AND a.starts_at >= ?
+        AND a.starts_at <= ?
+    `).all(shopId, tomorrowStartISO, tomorrowEndISO) as any[];
+
+    for (const appt of appointments) {
+      if (!appt.customer_id) continue;
+
+      const rawCustomer = db.prepare(
+        "SELECT id, email, first_name, unsubscribed_at, sms_opted_in, phone_normalized FROM customers WHERE id = ? AND shop_id = ? LIMIT 1"
+      ).get(appt.customer_id, shopId) as any;
+
+      if (!rawCustomer) continue;
+
+      const customerEmail    = decrypt(rawCustomer.email, key);
+      const customerFirstName = decrypt(rawCustomer.first_name, key);
+
+      const hasEmail = customerEmail && !rawCustomer.unsubscribed_at;
+      const hasSms   = rawCustomer.sms_opted_in && rawCustomer.phone_normalized;
+      if (!hasEmail && !hasSms) continue;
+
+      let petName: string | null = null;
+      if (appt.pet_id) {
+        const rawPet = db.prepare(
+          "SELECT name FROM pets WHERE id = ? AND shop_id = ? LIMIT 1"
+        ).get(appt.pet_id, shopId) as any;
+        if (rawPet) petName = decrypt(rawPet.name, key);
       }
 
-      // SMS reminder (si opt-in et numéro normalisé)
-      if (customer?.sms_opted_in && customer?.phone_normalized) {
-        const petPart = pet?.name ? ` pour ${pet.name}` : "";
-        await sendSms({
-          shopId:      (shop as any).id,
-          customerId:  (customer as any).id ?? null,
-          to:          customer.phone_normalized,
-          messageType: "appointment_reminder",
-          message:     `Bonjour ${customer.first_name ?? ""}, rappel : RDV demain à ${timeLabel}${petPart} chez ${shop.name ?? "votre toiletteuse"}. À demain !`,
-          senderName:  (shop.name ?? "Recurrence").replace(/[^a-zA-Z0-9]/g, "").slice(0, 11) || "Recurrence",
-        });
+      const dateLabel = new Date(appt.starts_at).toLocaleDateString("fr-FR", {
+        weekday: "long", day: "numeric", month: "long", timeZone: PARIS_TZ,
+      });
+      const timeLabel = new Date(appt.starts_at).toLocaleTimeString("fr-FR", {
+        hour: "2-digit", minute: "2-digit", timeZone: PARIS_TZ,
+      });
+
+      try {
+        if (customerEmail && !rawCustomer.unsubscribed_at) {
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+          const optinToken = await signOptinToken(shop.id, customerEmail, process.env.OPTIN_SECRET ?? "");
+          await sendAppointmentReminderEmail({
+            to:             customerEmail,
+            firstName:      customerFirstName ?? "",
+            shopName:       shop.name ?? "",
+            petName,
+            service:        appt.service ?? null,
+            dateLabel,
+            timeLabel,
+            shopAddress:    shop.address ?? null,
+            rebookingPhone: shop.rebooking_phone ?? null,
+            unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
+            headerBgColor:   shop.email_header_bg_color   ?? null,
+            headerLogoUrl:   shop.email_header_logo_url   ?? null,
+            headerBannerUrl: shop.email_header_banner_url ?? null,
+          });
+          sent++;
+        }
+
+        if (rawCustomer.sms_opted_in && rawCustomer.phone_normalized) {
+          const petPart = petName ? ` pour ${petName}` : "";
+          await sendSms({
+            shopId,
+            customerId:  rawCustomer.id,
+            to:          rawCustomer.phone_normalized,
+            messageType: "appointment_reminder",
+            message:     `Bonjour ${customerFirstName ?? ""}, rappel : RDV demain à ${timeLabel}${petPart} chez ${shop.name ?? "votre toiletteuse"}. À demain !`,
+            senderName:  (shop.name ?? "Recurrence").replace(/[^a-zA-Z0-9]/g, "").slice(0, 11) || "Recurrence",
+          });
+        }
+      } catch (e) {
+        errors.push(`${appt.id}: ${e}`);
       }
-    } catch (e) {
-      errors.push(`${appt.id}: ${e}`);
     }
   }
 

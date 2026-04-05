@@ -7,7 +7,6 @@ import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dic
 import Link from "next/link";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 interface Customer {
@@ -1873,10 +1872,9 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             </button>
             <button
               onClick={async () => {
-                const supabase = getSupabaseBrowserClient();
-                await supabase.auth.signOut();
                 sessionStorage.removeItem("seller_name");
                 sessionStorage.removeItem("seller_last_activity");
+                await fetch("/api/auth/logout", { method: "POST" });
                 router.push("/login");
               }}
               className="text-xs font-medium underline underline-offset-2"

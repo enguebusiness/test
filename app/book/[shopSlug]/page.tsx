@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getShopBySlug } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
 import { BookingView } from "./BookingView";
 
 export const dynamic = "force-dynamic";
@@ -10,23 +11,26 @@ interface PageProps {
 
 export default async function BookingPage({ params }: PageProps) {
   const { shopSlug } = await params;
-  const admin = getSupabaseAdminClient();
 
-  const { data: shop } = await (admin as any)
-    .from("shops")
-    .select("id, name, shop_type, active, stripe_publishable_key")
-    .eq("slug", shopSlug)
-    .single();
-
-  if (!shop || !shop.active) {
+  const shopRegistry = getShopBySlug(shopSlug);
+  if (!shopRegistry || !shopRegistry.active) {
     notFound();
   }
 
+  const shopId = shopRegistry.id;
+  const db = getDb(shopId);
+
+  // Fetch shop details from the shop's own DB
+  const shop = db
+    .prepare("SELECT name, shop_type, stripe_publishable_key FROM shops WHERE id = ?")
+    .get(shopId) as { name: string; shop_type: string; stripe_publishable_key: string | null } | null;
+
+  if (!shop) notFound();
+
   // Tarifs par prestation (si configurés)
-  const { data: prices } = await (admin as any)
-    .from("booking_prices")
-    .select("service, price_cents, require_payment")
-    .eq("shop_id", shop.id ?? "");
+  const prices = db
+    .prepare("SELECT service, price_cents, require_payment FROM booking_prices WHERE shop_id = ?")
+    .all(shopId) as Array<{ service: string; price_cents: number; require_payment: boolean }>;
 
   const shopName: string = shop.name;
 
@@ -55,7 +59,7 @@ export default async function BookingPage({ params }: PageProps) {
             shopSlug={shopSlug}
             shopName={shopName}
             shopStripePublishableKey={shop.stripe_publishable_key ?? null}
-            bookingPrices={prices ?? []}
+            bookingPrices={prices}
           />
         </div>
 

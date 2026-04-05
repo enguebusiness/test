@@ -61,7 +61,7 @@ export function decrypt(stored: string | null | undefined, key: Buffer): string 
 export function encryptRow<T extends Record<string, unknown>>(
   row: T,
   key: Buffer,
-  fields: (keyof T)[]
+  fields: readonly (keyof T)[]
 ): T {
   const out = { ...row };
   for (const f of fields) {
@@ -79,7 +79,7 @@ export function encryptRow<T extends Record<string, unknown>>(
 export function decryptRow<T extends Record<string, unknown>>(
   row: T,
   key: Buffer,
-  fields: (keyof T)[]
+  fields: readonly (keyof T)[]
 ): T {
   const out = { ...row };
   for (const f of fields) {

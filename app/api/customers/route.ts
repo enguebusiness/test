@@ -1,33 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+
+const PII = ["email", "first_name", "last_name", "phone"] as const;
 
 /** GET /api/customers?q=Marie — recherche légère pour autocomplete */
 export async function GET(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const q   = request.nextUrl.searchParams.get("q")?.trim() ?? "";
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";
-  const admin = getSupabaseAdminClient();
+  const rows = db.prepare(
+    "SELECT id, first_name, last_name, email FROM customers WHERE shop_id = ? ORDER BY last_name LIMIT 200"
+  ).all(shopId) as any[];
 
-  let query = admin
-    .from("customers")
-    .select("id, first_name, last_name, email")
-    .eq("shop_id", shopId)
-    .order("last_name", { nullsFirst: false })
-    .limit(40);
+  const all = rows.map(r => decryptRow(r, key, PII as unknown as (keyof typeof r)[]));
 
-  if (q.length >= 2) {
-    query = query.or(
-      `first_name.ilike.%${q}%,last_name.ilike.%${q}%,email.ilike.%${q}%`
-    );
+  if (q.length < 2) {
+    return NextResponse.json(all.slice(0, 40));
   }
 
-  const { data, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data ?? []);
+  const ql = q.toLowerCase();
+  const matches = all.filter(c =>
+    c.first_name?.toLowerCase().includes(ql) ||
+    c.last_name?.toLowerCase().includes(ql) ||
+    c.email?.toLowerCase().includes(ql)
+  ).slice(0, 40);
+
+  return NextResponse.json(matches);
 }

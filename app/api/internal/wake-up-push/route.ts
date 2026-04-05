@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 
 /**
@@ -26,13 +26,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "customerId et shopId requis" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
-  const { data: subscriptions } = await admin
-    .from("push_subscriptions")
-    .select("endpoint, p256dh, auth")
-    .eq("customer_id", customerId)
-    .eq("shop_id", shopId);
+  const subscriptions = db.prepare(
+    "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE customer_id = ? AND shop_id = ?"
+  ).all(customerId, shopId) as { endpoint: string; p256dh: string; auth: string }[];
 
   if (!subscriptions || subscriptions.length === 0) {
     return NextResponse.json({ sent: 0 });
@@ -62,10 +60,9 @@ export async function POST(request: NextRequest) {
   );
 
   if (staleEndpoints.length > 0) {
-    await admin
-      .from("push_subscriptions")
-      .delete()
-      .in("endpoint", staleEndpoints);
+    const placeholders = staleEndpoints.map(() => "?").join(",");
+    db.prepare(`DELETE FROM push_subscriptions WHERE endpoint IN (${placeholders})`)
+      .run(...staleEndpoints);
   }
 
   return NextResponse.json({ sent });

@@ -1,37 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  }
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("reward_rules")
-    .select("*")
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .order("is_default", { ascending: false }) // default first
-    .order("priority", { ascending: false });
+  const db = getDb(shopId);
+  const rules = db
+    .prepare("SELECT * FROM reward_rules WHERE shop_id = ? AND active = 1 ORDER BY is_default DESC, priority DESC")
+    .all(shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ rules: data ?? [] });
+  return NextResponse.json({ rules });
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  }
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
   const {
@@ -44,26 +36,34 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Champs obligatoires manquants" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { data: rule, error } = await admin
-    .from("reward_rules")
-    .insert({
-      shop_id: shopId, name, is_default,
-      segment_type, segment_threshold: segment_threshold ?? null,
-      visit_threshold, reward_type,
-      reward_pct: reward_pct ?? null,
-      reward_amount_euros: reward_amount_euros ?? null,
-      reward_min_purchase_euros: reward_min_purchase_euros ?? null,
-      reward_label: reward_label ?? null,
-    })
-    .select("*")
-    .single();
+  const db = getDb(shopId);
+  const id = opaqueId();
 
-  if (error || !rule) return NextResponse.json({ error: error?.message ?? "Erreur" }, { status: 500 });
+  db.prepare(`
+    INSERT INTO reward_rules
+      (id, shop_id, name, is_default, segment_type, segment_threshold,
+       visit_threshold, reward_type, reward_pct, reward_amount_euros,
+       reward_min_purchase_euros, reward_label)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id, shopId, name,
+    is_default ? 1 : 0,
+    segment_type,
+    segment_threshold ?? null,
+    visit_threshold,
+    reward_type,
+    reward_pct ?? null,
+    reward_amount_euros ?? null,
+    reward_min_purchase_euros ?? null,
+    reward_label ?? null,
+  );
 
-  await admin.from("reward_rules_history").insert({
-    rule_id: rule.id, shop_id: shopId, action: "created", snapshot: rule,
-  });
+  const rule = db.prepare("SELECT * FROM reward_rules WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+  if (!rule) return NextResponse.json({ error: "Erreur lors de la création" }, { status: 500 });
+
+  db.prepare("INSERT INTO reward_rules_history (rule_id, shop_id, action, snapshot) VALUES (?, ?, ?, ?)").run(
+    id, shopId, "created", JSON.stringify(rule),
+  );
 
   return NextResponse.json({ rule });
 }

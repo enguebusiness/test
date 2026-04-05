@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { PosConnectionCard } from "../PosConnectionCard";
 import { ProductMappingRules } from "../ProductMappingRules";
 import { PosTestSimulator } from "../PosTestSimulator";
@@ -35,22 +36,24 @@ function SubSection({ number, title, description, children }: {
 }
 
 export default async function CaissePage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  const shopRow = db.prepare("SELECT shop_type, visit_tags FROM shops WHERE id = ?").get(shopId) as any;
+  if (shopRow?.shop_type === "grooming") redirect("/admin/settings");
 
-  const admin = getSupabaseAdminClient();
-  const [shopRes, posRes] = await Promise.all([
-    admin.from("shops").select("shop_type, visit_tags").eq("id", shopId).single(),
-    (admin as any).from("pos_connections").select("provider, active, merchant_id, last_synced_at").eq("shop_id", shopId).eq("active", true).maybeSingle(),
-  ]);
+  const visitTags: string[] = shopRow?.visit_tags
+    ? JSON.parse(shopRow.visit_tags)
+    : ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Lingerie"];
 
-  if ((shopRes.data as any)?.shop_type === "grooming") redirect("/admin/settings");
-
-  const visitTags: string[] = (shopRes.data as any)?.visit_tags ?? ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Lingerie"];
+  const posConnection = db.prepare(
+    "SELECT provider, active, merchant_id, last_synced_at FROM pos_connections WHERE shop_id = ? AND active = 1 LIMIT 1"
+  ).get(shopId) as any ?? null;
 
   return (
     <PageWrapper className="max-w-xl space-y-8">
@@ -65,7 +68,7 @@ export default async function CaissePage() {
       </div>
 
       <SubSection number="1" title="Connexion caisse" description="Connectez votre caisse pour importer automatiquement les ventes.">
-        <PosConnectionCard connection={(posRes.data as any) ?? null} />
+        <PosConnectionCard connection={posConnection} />
       </SubSection>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />

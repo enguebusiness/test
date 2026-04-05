@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { getResend } from "@/lib/email/resend-internal";
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique introuvable" }, { status: 400 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
   const { contactName, phone, boutiqueName } = body as {
@@ -24,8 +20,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Champs manquants" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops").select("name, admin_email").eq("id", shopId).single();
+  const db = getDb(shopId);
+  const shop = db.prepare("SELECT name FROM shops WHERE id = ?").get(shopId) as any;
 
   const to = process.env.HOOKLAB_ADMIN_EMAIL ?? process.env.RESEND_FROM_EMAIL ?? "contact@hooklab.fr";
   const resend = getResend();

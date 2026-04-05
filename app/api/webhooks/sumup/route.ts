@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual as cryptoSafeEqual } from "crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { randomBytes, createHash } from "crypto";
+import { getDb, allShopIds } from "@/lib/db/client";
 
 function timingSafeEqual(a: string, b: string): boolean {
   try {
@@ -9,6 +10,10 @@ function timingSafeEqual(a: string, b: string): boolean {
     if (ba.length !== bb.length) return false;
     return cryptoSafeEqual(ba, bb);
   } catch { return false; }
+}
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
 }
 
 /**
@@ -28,10 +33,8 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-
   const { event_type, merchant_code, data } = body;
 
-  // Ignorer les événements autres que transaction.successful
   if (event_type !== "transaction.successful") {
     return NextResponse.json({ received: true });
   }
@@ -40,48 +43,61 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
-  const admin = getSupabaseAdminClient();
+  // Trouver le shop via la connexion POS active — chercher dans toutes les DBs
+  let shopId: string | null = null;
+  let posConnId: string | null = null;
+  let foundDb: ReturnType<typeof getDb> | null = null;
 
-  // Trouver le shop via la connexion POS active
-  const { data: posConn } = await (admin as any)
-    .from("pos_connections")
-    .select("id, shop_id")
-    .eq("merchant_id", merchant_code)
-    .eq("active", true)
-    .maybeSingle();
+  for (const sid of allShopIds()) {
+    const db = getDb(sid);
+    const conn = db.prepare(
+      "SELECT id, shop_id FROM pos_connections WHERE merchant_id = ? AND active = 1 AND shop_id = ? LIMIT 1"
+    ).get(merchant_code, sid) as any;
+    if (conn?.shop_id) {
+      shopId    = sid;
+      posConnId = conn.id;
+      foundDb   = db;
+      break;
+    }
+  }
 
-  if (!posConn?.shop_id) {
-    // Pas de boutique associée — rien à faire
+  if (!shopId || !foundDb) {
     return NextResponse.json({ received: true });
   }
 
-  const shopId: string = posConn.shop_id;
-  const posConnectionId: string = posConn.id;
+  const db = foundDb;
 
-  // Construire les items
   const items = (data.products ?? []).map((p: { name: string; quantity: number; total_price: number }) => ({
     name: p.name,
     quantity: p.quantity,
     price_cents: Math.round((p.total_price ?? 0) * 100),
   }));
 
-  // Upsert dans pos_transactions
-  await (admin as any)
-    .from("pos_transactions")
-    .upsert(
-      {
-        shop_id: shopId,
-        pos_connection_id: posConnectionId,
-        external_id: data.transaction_code ?? data.id,
-        amount_cents: Math.round((data.amount ?? 0) * 100),
-        currency: data.currency ?? "EUR",
-        status: "pending",
-        items,
-        transacted_at: data.timestamp ?? new Date().toISOString(),
-        raw: data,
-      },
-      { onConflict: "shop_id,external_id" }
-    );
+  const externalId  = data.transaction_code ?? data.id;
+  const amountCents = Math.round((data.amount ?? 0) * 100);
+
+  // Upsert idempotent sur (shop_id, external_id)
+  const existing = db.prepare(
+    "SELECT id FROM pos_transactions WHERE shop_id = ? AND external_id = ? LIMIT 1"
+  ).get(shopId, externalId) as any;
+
+  if (existing) {
+    return NextResponse.json({ received: true });
+  }
+
+  const txId = opaqueId();
+  db.prepare(`
+    INSERT INTO pos_transactions
+      (id, shop_id, pos_connection_id, external_id, amount, status, raw, created_at)
+    VALUES (?, ?, ?, ?, ?, 'pending', ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+  `).run(
+    txId,
+    shopId,
+    posConnId,
+    externalId,
+    amountCents,
+    JSON.stringify(data),
+  );
 
   return NextResponse.json({ received: true });
 }

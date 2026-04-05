@@ -1,5 +1,6 @@
-import { getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getAdminSession } from "@/lib/session";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Zap, Megaphone, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -277,57 +278,74 @@ function ProgramImpact({
 
 // ─── Data fetching ──────────────────────────────────────────────────────────
 
-async function getAdminStats(shopId: string) {
-  const admin = getSupabaseAdminClient();
+function getAdminStats(shopId: string) {
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-  const ninetyDaysAgo = new Date(now);
-  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-  const thirtyDaysAgo = new Date(now);
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const startOfMonth      = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const startOfLastMonth  = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
+  const endOfLastMonth    = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59).toISOString();
+  const ninetyDaysAgo     = new Date(Date.now() - 90 * 86_400_000).toISOString();
+  const thirtyDaysAgo     = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const sixtyDaysAgo      = new Date(Date.now() - 60 * 86_400_000).toISOString();
 
-  const sixtyDaysAgo = new Date(now);
-  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+  const total        = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ?").get(shopId) as any).n as number;
+  const returners    = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND visit_count > 3").get(shopId) as any).n as number;
+  const vouchersThisMonth = (db.prepare("SELECT COUNT(*) as n FROM vouchers WHERE shop_id = ? AND issued_at >= ?").get(shopId, startOfMonth) as any).n as number;
+  const walletApple  = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND apple_push_token IS NOT NULL").get(shopId) as any).n as number;
+  const walletGoogle = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND google_wallet_object_id IS NOT NULL").get(shopId) as any).n as number;
+  const walletTotal  = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND (apple_push_token IS NOT NULL OR google_wallet_object_id IS NOT NULL)").get(shopId) as any).n as number;
+  const webPushCount = (db.prepare("SELECT COUNT(*) as n FROM push_subscriptions WHERE shop_id = ?").get(shopId) as any).n as number;
+  const secondVisitCount = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND visit_count >= 2").get(shopId) as any).n as number;
+  const inactiveCount = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND last_visit_at IS NOT NULL AND last_visit_at < ?").get(shopId, thirtyDaysAgo) as any).n as number;
+  const vouchersPrevMonth = (db.prepare("SELECT COUNT(*) as n FROM vouchers WHERE shop_id = ? AND issued_at >= ? AND issued_at <= ?").get(shopId, startOfLastMonth, endOfLastMonth) as any).n as number;
 
-  const [totalRes, returnerRes, vouchersRes, appleWalletRes, googleWalletRes, walletAnyRes, webPushRes, recentVisitsRes, allVisitsRes, spendVisitsRes, secondVisitRes, inactiveRes, prevVouchersRes] =
-    await Promise.all([
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId),
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gt("visit_count", 3),
-      admin.from("vouchers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("issued_at", startOfMonth.toISOString()),
-      // Wallet Apple (apple_push_token enregistré)
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).not("apple_push_token", "is", null),
-      // Wallet Google (google_wallet_object_id enregistré)
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).not("google_wallet_object_id", "is", null),
-      // Au moins un wallet actif (Apple OU Google)
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).or("apple_push_token.not.is.null,google_wallet_object_id.not.is.null"),
-      // Abonnements push web (PWA)
-      admin.from("push_subscriptions").select("customer_id", { count: "exact", head: true }).eq("shop_id", shopId),
-      admin.from("visits")
-        .select("id, created_at, visit_count, tags, customer:customers(id, first_name, email)")
-        .eq("shop_id", shopId)
-        .order("created_at", { ascending: false })
-        .limit(8),
-      admin.from("visits")
-        .select("created_at, customer_id, tags, spend_range, visit_count")
-        .eq("shop_id", shopId)
-        .gte("created_at", ninetyDaysAgo.toISOString())
-        .limit(2000),
-      admin.from("visits")
-        .select("customer_id, spend_range, customer:customers(id, first_name, last_name, email)")
-        .eq("shop_id", shopId)
-        .not("spend_range", "is", null)
-        .gte("created_at", ninetyDaysAgo.toISOString())
-        .limit(1000),
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("visit_count", 2),
-      // Clients inactifs (opted-in, pas vus depuis 30j)
-      admin.from("customers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null).not("last_visit_at", "is", null).lt("last_visit_at", thirtyDaysAgo.toISOString()),
-      // Bons du mois précédent (pour delta)
-      admin.from("vouchers").select("id", { count: "exact", head: true }).eq("shop_id", shopId).gte("issued_at", startOfLastMonth.toISOString()).lte("issued_at", endOfLastMonth.toISOString()),
-    ]);
+  const recentVisitsRaw = db.prepare(`
+    SELECT v.id, v.created_at, v.visit_count, v.tags,
+           c.id as cid, c.first_name, c.email
+    FROM visits v
+    LEFT JOIN customers c ON c.id = v.customer_id
+    WHERE v.shop_id = ?
+    ORDER BY v.created_at DESC
+    LIMIT 8
+  `).all(shopId) as any[];
 
-  const allVisits = (allVisitsRes.data ?? []) as any[];
+  const recentVisits = recentVisitsRaw.map(r => ({
+    id: r.id, created_at: r.created_at, visit_count: r.visit_count,
+    tags: r.tags ? JSON.parse(r.tags) : null,
+    customer: r.cid ? {
+      id: r.cid,
+      first_name: decryptRow({ first_name: r.first_name }, key, ["first_name"] as any).first_name,
+      email: decryptRow({ email: r.email }, key, ["email"] as any).email,
+    } : null,
+  }));
+
+  const allVisitsRaw = db.prepare(`
+    SELECT created_at, customer_id, tags, spend_range, visit_count
+    FROM visits WHERE shop_id = ? AND created_at >= ? LIMIT 2000
+  `).all(shopId, ninetyDaysAgo) as any[];
+
+  const allVisits = allVisitsRaw.map(r => ({
+    ...r,
+    tags: r.tags ? JSON.parse(r.tags) : null,
+  }));
+
+  const spendVisitsRaw = db.prepare(`
+    SELECT v.customer_id, v.spend_range,
+           c.id as cid, c.first_name, c.last_name, c.email
+    FROM visits v
+    LEFT JOIN customers c ON c.id = v.customer_id
+    WHERE v.shop_id = ? AND v.spend_range IS NOT NULL AND v.created_at >= ?
+    LIMIT 1000
+  `).all(shopId, ninetyDaysAgo) as any[];
+
+  const spendVisits = spendVisitsRaw.map(r => ({
+    customer_id: r.customer_id,
+    spend_range: r.spend_range,
+    customer: r.cid ? decryptRow({
+      id: r.cid, first_name: r.first_name, last_name: r.last_name, email: r.email,
+    }, key, ["first_name", "last_name", "email"] as any) : null,
+  }));
 
   // Heatmap
   const heatmapGrid: number[][] = Array.from({ length: 7 }, () => [0, 0, 0]);
@@ -341,7 +359,7 @@ async function getAdminStats(shopId: string) {
 
   // Top catégories (30j) — regroupées par catégorie parente
   const tagCount: Record<string, number> = {};
-  for (const v of allVisits.filter((v) => new Date(v.created_at) >= thirtyDaysAgo)) {
+  for (const v of allVisits.filter((v) => new Date(v.created_at) >= new Date(thirtyDaysAgo))) {
     for (const tag of (v.tags as string[] | null) ?? []) {
       const parent = tag.split(/\s*>\s*/)[0].trim();
       tagCount[parent] = (tagCount[parent] ?? 0) + 1;
@@ -351,10 +369,10 @@ async function getAdminStats(shopId: string) {
 
   // Cohorte rétention
   const lastMonthVisitors = new Set(
-    allVisits.filter((v) => { const d = new Date(v.created_at); return d >= startOfLastMonth && d <= endOfLastMonth; }).map((v) => v.customer_id)
+    allVisits.filter((v) => { const d = new Date(v.created_at); return d >= new Date(startOfLastMonth) && d <= new Date(endOfLastMonth); }).map((v) => v.customer_id)
   );
   const thisMonthVisitors = new Set(
-    allVisits.filter((v) => new Date(v.created_at) >= startOfMonth).map((v) => v.customer_id)
+    allVisits.filter((v) => new Date(v.created_at) >= new Date(startOfMonth)).map((v) => v.customer_id)
   );
   const retained = [...lastMonthVisitors].filter((id) => thisMonthVisitors.has(id)).length;
   const retentionCohort = lastMonthVisitors.size > 0 ? Math.round((retained / lastMonthVisitors.size) * 100) : 0;
@@ -368,7 +386,6 @@ async function getAdminStats(shopId: string) {
   });
 
   // Top acheteuses (90j)
-  const spendVisits = (spendVisitsRes.data ?? []) as any[];
   const customerMap: Record<string, TopSpenderItem> = {};
   for (const v of spendVisits) {
     if (!v.customer) continue;
@@ -387,41 +404,28 @@ async function getAdminStats(shopId: string) {
 
   // Impact programme ce mois
   const SPEND_MID: Record<string, number> = { "<50": 35, "50-100": 75, "100-200": 150, "200+": 260 };
-  const visitsThisMonth = allVisits.filter((v) => new Date(v.created_at) >= startOfMonth);
+  const visitsThisMonth = allVisits.filter((v) => new Date(v.created_at) >= new Date(startOfMonth));
   const loyalVisitsThisMonth = visitsThisMonth.filter((v) => (v.visit_count ?? 0) > 1).length;
   const newVisitsThisMonth = visitsThisMonth.length - loyalVisitsThisMonth;
 
   // Signal santé : 30 derniers jours vs 30 jours précédents
-  const last30Visits = allVisits.filter((v) => new Date(v.created_at) >= thirtyDaysAgo).length;
-  const prev30Visits = allVisits.filter((v) => { const d = new Date(v.created_at); return d >= sixtyDaysAgo && d < thirtyDaysAgo; }).length;
+  const last30Visits = allVisits.filter((v) => new Date(v.created_at) >= new Date(thirtyDaysAgo)).length;
+  const prev30Visits = allVisits.filter((v) => { const d = new Date(v.created_at); return d >= new Date(sixtyDaysAgo) && d < new Date(thirtyDaysAgo); }).length;
   const visitDelta = last30Visits - prev30Visits;
   const visitDeltaPct = prev30Visits > 0 ? Math.round((visitDelta / prev30Visits) * 100) : 0;
 
-  const total = totalRes.count ?? 0;
-  const returners = returnerRes.count ?? 0;
-  const walletApple = appleWalletRes.count ?? 0;
-  const walletGoogle = googleWalletRes.count ?? 0;
-  const walletTotal = walletAnyRes.count ?? 0;
-  const webPushCount = webPushRes.count ?? 0;
-  const inactiveCount = inactiveRes.count ?? 0;
-
   // Panier moyen pondéré (90j)
   const avgBasket = allWithSpend.length > 0
-    ? Math.round(allWithSpend.reduce((sum, v) => sum + (SPEND_MID[v.spend_range as string] ?? 0), 0) / allWithSpend.length)
+    ? Math.round(allWithSpend.reduce((sum: number, v: any) => sum + (SPEND_MID[v.spend_range as string] ?? 0), 0) / allWithSpend.length)
     : 0;
 
   // Indice 2ème visite
-  const secondVisitCount = secondVisitRes.count ?? 0;
   const secondVisitRate = total > 0 ? Math.round((secondVisitCount / total) * 100) : 0;
 
   // Delta bons
-  const vouchersThisMonth = vouchersRes.count ?? 0;
-  const vouchersPrevMonth = prevVouchersRes.count ?? 0;
   const voucherDelta = vouchersThisMonth - vouchersPrevMonth;
 
   // Membres récupérés : clients qui reviennent après 30j+ d'inactivité
-  // Critère : visite dans les 30 derniers jours ET aucune visite dans les 31-60j précédents
-  // mais au moins une visite entre 61-90j (prouve qu'ils étaient là avant)
   const visitsByCustomer: Record<string, string[]> = {};
   for (const v of allVisits) {
     if (!visitsByCustomer[v.customer_id]) visitsByCustomer[v.customer_id] = [];
@@ -437,31 +441,30 @@ async function getAdminStats(shopId: string) {
   }
 
   // Opportunités du jour : clients à 1 visite d'une récompense
-  const { data: rulesData } = await (admin as any)
-    .from("reward_rules")
-    .select("visit_threshold, reward_label, reward_type, reward_pct, reward_amount_euros")
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .order("is_default", { ascending: false })
-    .limit(1);
-  const defaultRule = ((rulesData as any[])?.[0] ?? null) as { visit_threshold: number; reward_label: string | null; reward_type: string; reward_pct: number | null; reward_amount_euros: number | null } | null;
+  const defaultRule = db.prepare(`
+    SELECT visit_threshold, reward_label, reward_type, reward_pct, reward_amount_euros
+    FROM reward_rules WHERE shop_id = ? AND active = 1
+    ORDER BY is_default DESC LIMIT 1
+  `).get(shopId) as { visit_threshold: number; reward_label: string | null; reward_type: string; reward_pct: number | null; reward_amount_euros: number | null } | null;
   const threshold = defaultRule?.visit_threshold ?? 0;
 
   let nearThresholdCustomers: { id: string; first_name: string | null; last_name: string | null; email: string; visit_count: number }[] = [];
   if (threshold >= 2) {
     const nearVals: number[] = [];
     for (let i = 1; i <= 30; i++) nearVals.push(i * threshold - 1);
-    const { data: nearData } = await (admin as any)
-      .from("customers")
-      .select("id, first_name, last_name, email, visit_count")
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null)
-      .in("visit_count", nearVals)
-      .gte("last_visit_at", thirtyDaysAgo.toISOString())
-      .order("last_visit_at", { ascending: false })
-      .limit(5);
-    nearThresholdCustomers = (nearData as any[]) ?? [];
+    const placeholders = nearVals.map(() => "?").join(",");
+    const nearRaw = db.prepare(`
+      SELECT id, first_name, last_name, email, visit_count
+      FROM customers
+      WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+        AND visit_count IN (${placeholders})
+        AND last_visit_at >= ?
+      ORDER BY last_visit_at DESC
+      LIMIT 5
+    `).all(shopId, ...nearVals, thirtyDaysAgo) as any[];
+    nearThresholdCustomers = nearRaw.map(r =>
+      decryptRow(r, key, ["first_name", "last_name", "email"] as any)
+    );
   }
 
   return {
@@ -478,7 +481,7 @@ async function getAdminStats(shopId: string) {
     last30Visits,
     visitDelta,
     visitDeltaPct,
-    recentVisits: (recentVisitsRes.data ?? []) as any[],
+    recentVisits: recentVisits,
     heatmapGrid,
     topTags,
     cohort: { lastMonthTotal: lastMonthVisitors.size, retained, rate: retentionCohort },
@@ -501,10 +504,11 @@ async function getAdminStats(shopId: string) {
 // ─── Main component ─────────────────────────────────────────────────────────
 
 export async function AdminCockpit() {
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  const session = await getAdminSession();
+  if (!session) return null;
+  const { shopId } = session;
 
-  const stats = await getAdminStats(shopId);
+  const stats = getAdminStats(shopId);
 
   const today = new Intl.DateTimeFormat("fr-FR", {
     weekday: "long", day: "numeric", month: "long",

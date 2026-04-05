@@ -1,22 +1,26 @@
 import { NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { STANDARD_CATALOG } from "@/lib/grooming/catalog-templates";
 import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { STANDARD_CATALOG } from "@/lib/grooming/catalog-templates";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function POST() {
   const { error: authError, ctx } = await requireAdmin();
   if (authError) return authError;
   const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
   // Récupérer les noms des produits existants pour éviter les doublons
-  const { data: existing } = await admin
-    .from("shop_products")
-    .select("name")
-    .eq("shop_id", shopId);
+  const existing = db
+    .prepare("SELECT name FROM shop_products WHERE shop_id = ?")
+    .all(shopId) as any[];
 
-  const existingNames = new Set((existing ?? []).map((p: any) => p.name.toLowerCase().trim()));
+  const existingNames = new Set(existing.map((p: any) => p.name.toLowerCase().trim()));
 
   // Filtrer les produits du catalogue qui n'existent pas encore
   const newProducts = STANDARD_CATALOG.filter(
@@ -27,23 +31,31 @@ export async function POST() {
     return NextResponse.json({ imported: 0, message: "Tous les produits du catalogue existent déjà." });
   }
 
-  const rows = newProducts.map((p) => ({
-    shop_id:       shopId,
-    name:          p.name,
-    description:   p.description,
-    coat_types:    p.coat_types,
-    trigger_needs: p.trigger_needs,
-    price_cents:   null,
-    photo_url:     null,
-    active:        true,
-  }));
+  const now = new Date().toISOString();
+  const insert = db.prepare(`
+    INSERT INTO shop_products (id, shop_id, name, description, coat_types, trigger_needs, price_cents, photo_url, active, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?)
+  `);
 
-  const { data, error } = await admin
-    .from("shop_products")
-    .insert(rows)
-    .select("id");
+  const insertMany = db.transaction((products: typeof newProducts) => {
+    for (const p of products) {
+      insert.run(
+        opaqueId(),
+        shopId,
+        p.name,
+        p.description,
+        JSON.stringify(p.coat_types),
+        JSON.stringify(p.trigger_needs),
+        now
+      );
+    }
+  });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  try {
+    insertMany(newProducts);
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 500 });
+  }
 
-  return NextResponse.json({ imported: data?.length ?? 0 }, { status: 201 });
+  return NextResponse.json({ imported: newProducts.length }, { status: 201 });
 }

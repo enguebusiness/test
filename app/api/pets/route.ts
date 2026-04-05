@@ -1,48 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, encrypt, decryptRow } from "@/lib/db/crypto";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function GET(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   const customerId = request.nextUrl.searchParams.get("customerId");
-  const admin = getSupabaseAdminClient();
 
-  let query = admin
-    .from("pets")
-    .select("*")
-    .eq("shop_id", shopId)
-    .order("name");
+  let sql  = "SELECT * FROM pets WHERE shop_id = ?";
+  const args: unknown[] = [shopId];
+  if (customerId) { sql += " AND customer_id = ?"; args.push(customerId); }
+  sql += " ORDER BY name";
 
-  if (customerId) query = query.eq("customer_id", customerId);
+  const rawPets = db.prepare(sql).all(...args) as any[];
+  if (rawPets.length === 0) return NextResponse.json([]);
 
-  const { data, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const pets = data ?? [];
-  if (pets.length === 0) return NextResponse.json([]);
+  const pets = rawPets.map((p) => decryptRow(p, key, ["name"]));
 
   // Enrich with last completed session per pet
-  const petIds = pets.map((p: any) => p.id);
-  const { data: lastAppts } = await admin
-    .from("appointments")
-    .select("pet_id, starts_at, session_notes, service")
-    .in("pet_id", petIds)
-    .lt("starts_at", new Date().toISOString())
-    .in("status", ["done", "completed"])
-    .order("starts_at", { ascending: false });
+  const petIds = pets.map((p) => p.id) as string[];
+  const ph = petIds.map(() => "?").join(",");
+  const now = new Date().toISOString();
+  const lastAppts = db
+    .prepare(
+      `SELECT pet_id, starts_at, session_notes, service FROM appointments WHERE pet_id IN (${ph}) AND shop_id = ? AND starts_at < ? AND status IN ('done','completed') ORDER BY starts_at DESC`
+    )
+    .all(...petIds, shopId, now) as any[];
 
   const lastByPet: Record<string, { starts_at: string; session_notes: string | null; service: string | null }> = {};
-  for (const appt of (lastAppts ?? []) as any[]) {
+  for (const appt of lastAppts) {
     if (!lastByPet[appt.pet_id]) lastByPet[appt.pet_id] = appt;
   }
 
-  const enriched = pets.map((p: any) => ({
+  const enriched = pets.map((p) => ({
     ...p,
     last_session_at:      lastByPet[p.id]?.starts_at      ?? null,
     last_session_notes:   lastByPet[p.id]?.session_notes  ?? null,
@@ -53,12 +54,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
   const body = await request.json();
   const { customerId, name, breed, coat_type, notes, birth_date, photo_url } = body;
@@ -67,22 +68,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "customerId et name requis" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("pets")
-    .insert({
-      shop_id: shopId,
-      customer_id: customerId,
-      name: name.trim(),
-      breed: breed?.trim() || null,
-      coat_type: coat_type || null,
-      notes: notes?.trim() || null,
-      birth_date: birth_date || null,
-      photo_url: photo_url || null,
-    })
-    .select()
-    .single();
+  const id  = opaqueId();
+  const now = new Date().toISOString();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data, { status: 201 });
+  db.prepare(
+    `INSERT INTO pets (id, shop_id, customer_id, name, breed, coat_type, notes, birth_date, photo_url, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    id, shopId, customerId,
+    encrypt(name.trim(), key),
+    breed?.trim() || null,
+    coat_type || null,
+    notes?.trim() || null,
+    birth_date || null,
+    photo_url || null,
+    now, now
+  );
+
+  const row = db.prepare("SELECT * FROM pets WHERE id = ?").get(id) as any;
+  return NextResponse.json(decryptRow(row, key, ["name"]), { status: 201 });
 }

@@ -1,56 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 interface Params { params: Promise<{ rewardId: string }> }
 
-async function requireAdmin() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") return null;
-  return user;
-}
-
 export async function PATCH(request: NextRequest, { params }: Params) {
   const { rewardId } = await params;
-  const user = await requireAdmin();
-  if (!user) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
-  const updates: Record<string, unknown> = {};
-  if ("name" in body) updates.name = body.name;
-  if ("points_cost" in body) updates.points_cost = Number(body.points_cost);
-  if ("sort_order" in body) updates.sort_order = Number(body.sort_order);
 
-  const admin = getSupabaseAdminClient();
-  const { data: reward, error } = await (admin as any)
-    .from("loyalty_rewards")
-    .update(updates)
-    .eq("id", rewardId)
-    .eq("shop_id", shopId)
-    .select("*")
-    .single();
+  const sets: string[] = [];
+  const values: unknown[] = [];
 
-  if (error || !reward) return NextResponse.json({ error: error?.message ?? "Introuvable" }, { status: 404 });
+  if ("name" in body)        { sets.push("name = ?");        values.push(body.name); }
+  if ("points_cost" in body) { sets.push("points_cost = ?"); values.push(Number(body.points_cost)); }
+
+  if (!sets.length) return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
+
+  const db = getDb(shopId);
+  db.prepare(`UPDATE loyalty_rewards SET ${sets.join(", ")} WHERE id = ? AND shop_id = ?`)
+    .run(...values, rewardId, shopId);
+
+  const reward = db.prepare("SELECT * FROM loyalty_rewards WHERE id = ? AND shop_id = ?").get(rewardId, shopId);
+  if (!reward) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
+
   return NextResponse.json({ reward });
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   const { rewardId } = await params;
-  const user = await requireAdmin();
-  if (!user) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  const admin = getSupabaseAdminClient();
-  const { error } = await (admin as any)
-    .from("loyalty_rewards")
-    .update({ active: false })
-    .eq("id", rewardId)
-    .eq("shop_id", shopId);
+  const db = getDb(shopId);
+  db.prepare("UPDATE loyalty_rewards SET active = 0 WHERE id = ? AND shop_id = ?").run(rewardId, shopId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }

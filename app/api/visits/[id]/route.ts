@@ -1,24 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 /** DELETE /api/visits/[id] — annulation rapide (undo 5s) */
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
 
-  const admin = getSupabaseAdminClient();
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+
+  const db = getDb(shopId);
+
   // Sécurité : vérifier que la visite appartient à cette boutique et est récente (<2 min)
-  const { data: visit } = await admin
-    .from("visits")
-    .select("id, created_at, shop_id")
-    .eq("id", id)
-    .eq("shop_id", shopId)
-    .maybeSingle();
+  const visit = db.prepare(
+    "SELECT id, created_at, shop_id FROM visits WHERE id = ? AND shop_id = ?"
+  ).get(id, shopId) as { id: string; created_at: string; shop_id: string } | undefined;
 
   if (!visit) return NextResponse.json({ error: "Visite introuvable" }, { status: 404 });
 
@@ -27,33 +24,41 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
     return NextResponse.json({ error: "Délai d'annulation dépassé" }, { status: 409 });
   }
 
-  const { error } = await admin.from("visits").delete().eq("id", id).eq("shop_id", shopId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ success: true });
+  try {
+    db.prepare("DELETE FROM visits WHERE id = ? AND shop_id = ?").run(id, shopId);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+
+  const { error: authError, ctx } = await requireAuth();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const body = await request.json();
   const patch: Record<string, unknown> = {};
   if (body.grooming_notes !== undefined) patch.grooming_notes = body.grooming_notes || null;
   if (body.coat_condition !== undefined) patch.coat_condition = body.coat_condition || null;
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("visits")
-    .update(patch)
-    .eq("id", id)
-    .eq("shop_id", shopId)
-    .select()
-    .single();
+  if (Object.keys(patch).length === 0) {
+    return NextResponse.json({ error: "Aucun champ à mettre à jour" }, { status: 400 });
+  }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const db = getDb(shopId);
+
+  try {
+    const sets = Object.keys(patch).map(k => `${k} = ?`).join(", ");
+    db.prepare(`UPDATE visits SET ${sets} WHERE id = ? AND shop_id = ?`)
+      .run(...Object.values(patch), id, shopId);
+
+    const updated = db.prepare("SELECT * FROM visits WHERE id = ? AND shop_id = ?").get(id, shopId);
+    if (!updated) return NextResponse.json({ error: "Visite introuvable" }, { status: 404 });
+    return NextResponse.json(updated);
+  } catch (error) {
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  }
 }

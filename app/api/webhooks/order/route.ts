@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { randomBytes, createHash } from "crypto";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { shopKey, encrypt, decrypt } from "@/lib/db/crypto";
 import { sendWelcomeEmail, sendVoucherEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
 import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loyalty/evaluate-rules";
@@ -14,7 +16,6 @@ import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loya
  *   3. Enregistre une visite de type "online_order"
  *   4. Déclenche la récompense fidélité si le seuil est atteint
  *   5. Envoie l'email de bienvenue SEULEMENT si sendWelcome: true
- *      (par défaut false pour éviter les doublons avec la plateforme externe)
  *
  * Headers:
  *   x-recurrence-secret: <webhook_secret de la boutique>
@@ -23,35 +24,44 @@ import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loya
  *   email          string   obligatoire
  *   firstName      string?
  *   lastName       string?
- *   orderId        string?  identifiant externe (idempotence : même orderId ignoré)
- *   amountEuros    number?  montant de la commande (informatif pour analytics)
- *   sendWelcome    boolean? défaut false — mettre true si la plateforme ne gère pas
- *                           son propre email de bienvenue
+ *   orderId        string?
+ *   amountEuros    number?
+ *   sendWelcome    boolean? défaut false
  */
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
+
 export async function POST(request: NextRequest) {
   try {
-    // ── Auth ─────────────────────────────────────────────────────────────────
+    // ── Auth ──────────────────────────────────────────────────────────────────────
     const secret = request.headers.get("x-recurrence-secret");
     if (!secret) {
       return NextResponse.json({ error: "Header x-recurrence-secret manquant" }, { status: 401 });
     }
 
-    const admin = getSupabaseAdminClient();
+    // Trouver le shop par webhook_secret — chercher dans toutes les DBs
+    let shopId: string | null = null;
+    let shopRow: any = null;
+    let shopDb: ReturnType<typeof getDb> | null = null;
 
-    const { data: shop } = await admin
-      .from("shops")
-      .select("*")
-      .eq("webhook_secret", secret)
-      .single();
+    for (const sid of allShopIds()) {
+      const db = getDb(sid);
+      const row = db.prepare(
+        "SELECT * FROM shops WHERE id = ? AND webhook_secret = ? LIMIT 1"
+      ).get(sid, secret) as any;
+      if (row) { shopId = sid; shopRow = row; shopDb = db; break; }
+    }
 
-    if (!shop) {
+    if (!shopId || !shopRow || !shopDb) {
       return NextResponse.json({ error: "Secret invalide" }, { status: 401 });
     }
 
-    const shopId: string = shop.id;
-    const shopAny = shop as any;
+    const db  = shopDb;
+    const key = shopKey(shopId);
 
-    // ── Payload ───────────────────────────────────────────────────────────────
+    // ── Payload ───────────────────────────────────────────────────────────────────
     const body = await request.json().catch(() => ({}));
     const { email, firstName, lastName, orderId, amountEuros, sendWelcome = false } = body;
 
@@ -61,50 +71,53 @@ export async function POST(request: NextRequest) {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // ── Idempotence : même orderId → ne rien faire ───────────────────────────
+    // ── Idempotence : même orderId → ne rien faire ────────────────────────────────
     if (orderId) {
-      const { data: existing } = await admin
-        .from("visits")
-        .select("id")
-        .eq("shop_id", shopId)
-        .eq("external_order_id", String(orderId))
-        .maybeSingle();
-
+      const existing = db.prepare(
+        "SELECT id FROM visits WHERE shop_id = ? AND external_order_id = ? LIMIT 1"
+      ).get(shopId, String(orderId)) as any;
       if (existing) {
         return NextResponse.json({ ok: true, skipped: true, reason: "already_recorded" });
       }
     }
 
-    // ── Upsert client ─────────────────────────────────────────────────────────
-    // opted_in: true dès la première commande (l'achat vaut consentement)
-    const { data: customer, error: upsertError } = await admin
-      .from("customers")
-      .upsert(
-        {
-          shop_id: shopId,
-          email: normalizedEmail,
-          first_name: firstName?.trim() || null,
-          last_name:  lastName?.trim()  || null,
-          opted_in:   true,
-          opted_in_at: new Date().toISOString(),
-          marketing_accepted: true,
-        },
-        { onConflict: "shop_id,email", ignoreDuplicates: false }
-      )
-      .select("*")
-      .single();
+    // ── Upsert client ─────────────────────────────────────────────────────────────
+    const encEmail     = encrypt(normalizedEmail, key);
+    const encFirstName = firstName?.trim() ? encrypt(firstName.trim(), key) : null;
+    const encLastName  = lastName?.trim()  ? encrypt(lastName.trim(), key)  : null;
+    const nowISO       = new Date().toISOString();
 
-    if (upsertError || !customer) {
-      console.error("[webhook/order] upsert customer", upsertError);
+    // Chercher le client existant (scan mémoire car email chiffré)
+    const allCustomers = db.prepare(
+      "SELECT id, email, opted_in, opted_in_at, first_name, last_name FROM customers WHERE shop_id = ?"
+    ).all(shopId) as any[];
+
+    let customer = allCustomers.find((c) => decrypt(c.email, key) === normalizedEmail) ?? null;
+    let isNewCustomer = false;
+
+    if (customer) {
+      // Mettre à jour les champs si nécessaire
+      db.prepare(`
+        UPDATE customers SET opted_in = 1, opted_in_at = COALESCE(opted_in_at, ?), marketing_accepted = 1,
+          first_name = COALESCE(?, first_name), last_name = COALESCE(?, last_name)
+        WHERE id = ? AND shop_id = ?
+      `).run(nowISO, encFirstName, encLastName, customer.id, shopId);
+      customer = db.prepare("SELECT * FROM customers WHERE id = ? LIMIT 1").get(customer.id) as any;
+    } else {
+      const newId = opaqueId();
+      db.prepare(`
+        INSERT INTO customers (id, shop_id, email, first_name, last_name, opted_in, opted_in_at, marketing_accepted)
+        VALUES (?, ?, ?, ?, ?, 1, ?, 1)
+      `).run(newId, shopId, encEmail, encFirstName, encLastName, nowISO);
+      customer = db.prepare("SELECT * FROM customers WHERE id = ? LIMIT 1").get(newId) as any;
+      isNewCustomer = true;
+    }
+
+    if (!customer) {
       return NextResponse.json({ error: "Erreur création client" }, { status: 500 });
     }
 
-    const isNewCustomer = !customer.opted_in_at ||
-      Math.abs(new Date(customer.opted_in_at).getTime() - Date.now()) < 5_000;
-
-    // ── Enregistrement de la visite ──────────────────────────────────────────
-    // ON CONFLICT DO NOTHING : la fenêtre anti-fraude 3h s'applique silencieusement.
-    // Pour le live shopping c'est OK : une seule visite par session de 3h.
+    // ── Enregistrement de la visite ────────────────────────────────────────────────
     const spendRange = amountEuros != null
       ? amountEuros < 50  ? "<50"
       : amountEuros < 100 ? "50-100"
@@ -112,36 +125,29 @@ export async function POST(request: NextRequest) {
       : "200+"
       : null;
 
-    const { data: visit } = await admin
-      .from("visits")
-      .insert({
-        customer_id:        customer.id,
-        shop_id:            shopId,
-        source:             "online_order",
-        spend_range:        spendRange,
-        external_order_id:  orderId ? String(orderId) : null,
-        added_by:           "webhook",
-      })
-      .select("id, visit_count")
-      .single();
-
-    // Si la visite n'a pas été créée (conflit anti-fraude 3h), on retourne quand même ok
-    if (!visit) {
+    const visitId = opaqueId();
+    try {
+      db.prepare(`
+        INSERT INTO visits (id, customer_id, shop_id, source, spend_range, external_order_id, added_by)
+        VALUES (?, ?, ?, 'online_order', ?, ?, 'webhook')
+      `).run(visitId, customer.id, shopId, spendRange, orderId ? String(orderId) : null);
+    } catch {
+      // Conflit anti-fraude 3h ou autre contrainte
       return NextResponse.json({ ok: true, skipped: true, reason: "anti_fraud_window" });
     }
 
-    const visitCount: number = visit.visit_count;
+    const visitRow = db.prepare("SELECT visit_count FROM visits WHERE id = ? LIMIT 1").get(visitId) as any;
+    const visitCount: number = visitRow?.visit_count ?? 0;
 
-    // ── Règles de fidélité ────────────────────────────────────────────────────
-    const [rulesRes, historyRes] = await Promise.all([
-      admin.from("reward_rules").select("*").eq("shop_id", shopId).eq("active", true),
-      admin.from("visits").select("created_at, spend_range")
-        .eq("customer_id", customer.id).eq("shop_id", shopId)
-        .order("created_at", { ascending: false }).limit(200),
-    ]);
+    // ── Règles de fidélité ──────────────────────────────────────────────────────────
+    const rules = db.prepare(
+      "SELECT * FROM reward_rules WHERE shop_id = ? AND active = 1"
+    ).all(shopId) as unknown as RewardRule[];
 
-    const rules = (rulesRes.data ?? []) as unknown as RewardRule[];
-    const visitHistory = historyRes.data ?? [];
+    const visitHistory = db.prepare(
+      "SELECT created_at, spend_range FROM visits WHERE customer_id = ? AND shop_id = ? ORDER BY created_at DESC LIMIT 200"
+    ).all(customer.id, shopId) as any[];
+
     const prevVisitDate = visitHistory.length > 1 ? visitHistory[1].created_at : null;
     const estimatedSpend = computeEstimatedSpend(visitHistory);
 
@@ -154,12 +160,10 @@ export async function POST(request: NextRequest) {
     let voucherCreated = false;
 
     if (bestRule) {
-      const { data: existingVoucher } = await admin
-        .from("vouchers").select("id")
-        .eq("customer_id", customer.id).eq("shop_id", shopId)
-        .eq("source", "auto").is("redeemed_at", null)
-        .gt("expires_at", new Date().toISOString())
-        .limit(1).maybeSingle();
+      const existingVoucher = db.prepare(`
+        SELECT id FROM vouchers WHERE customer_id = ? AND shop_id = ? AND source = 'auto'
+          AND redeemed_at IS NULL AND expires_at > ? LIMIT 1
+      `).get(customer.id, shopId, nowISO) as any;
 
       if (!existingVoucher) {
         const discountPct  = bestRule.reward_type === "voucher_pct" ? (bestRule.reward_pct ?? 0) : 0;
@@ -170,64 +174,73 @@ export async function POST(request: NextRequest) {
                 : `${bestRule.reward_amount_euros}€ offerts`)
             : null);
 
-        const { data: voucher } = await admin.from("vouchers").insert({
-          shop_id:        shopId,
-          customer_id:    customer.id,
-          visit_id:       visit.id,
-          discount_pct:   discountPct,
-          reward_label:   rewardLabel,
-          reward_rule_id: bestRule.id,
-          source:         "auto",
-        }).select("*").single();
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        const voucherId = opaqueId();
+        const expiresAt = new Date(Date.now() + 90 * 86_400_000).toISOString();
 
-        if (voucher) {
+        try {
+          db.prepare(`
+            INSERT INTO vouchers (id, shop_id, customer_id, visit_id, discount_pct, reward_label, reward_rule_id, source, code, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'auto', ?, ?)
+          `).run(voucherId, shopId, customer.id, visitId, discountPct, rewardLabel, bestRule.id, code, expiresAt);
+
           voucherCreated = true;
-          // Envoyer l'email de récompense (toujours, quelle que soit sendWelcome)
-          const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "");
-          sendVoucherEmail({
-            to:            customer.email,
-            firstName:     customer.first_name ?? "",
-            shopName:      shop.name,
-            voucherCode:   voucher.code,
-            discountPct,
-            expiresAt:     voucher.expires_at,
-            unsubscribeToken: unsubToken,
-            appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
-            rewardType:    bestRule.reward_type === "gift" ? "gift"
-                           : bestRule.reward_type === "voucher_fixed" ? "voucher_fixed"
-                           : "voucher_pct",
-            rewardLabel,
-            rewardAmountEuros:    bestRule.reward_amount_euros ?? null,
-            rewardMinPurchaseEuros: bestRule.reward_min_purchase_euros ?? null,
-            visitThreshold: bestRule.visit_threshold,
-            headerBgColor:  shopAny.email_header_bg_color ?? shopAny.wallet_bg_color ?? null,
-            headerLogoUrl:  shopAny.email_header_logo_url ?? shopAny.wallet_logo_url ?? null,
-          }).catch(console.error);
+
+          const customerEmail = decrypt(customer.email, key);
+          const customerFirstName = decrypt(customer.first_name, key);
+          if (customerEmail) {
+            const unsubToken = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
+            sendVoucherEmail({
+              to:            customerEmail,
+              firstName:     customerFirstName ?? "",
+              shopName:      shopRow.name,
+              voucherCode:   code,
+              discountPct,
+              expiresAt,
+              unsubscribeToken: unsubToken,
+              appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
+              rewardType:    bestRule.reward_type === "gift" ? "gift"
+                             : bestRule.reward_type === "voucher_fixed" ? "voucher_fixed"
+                             : "voucher_pct",
+              rewardLabel,
+              rewardAmountEuros:    bestRule.reward_amount_euros ?? null,
+              rewardMinPurchaseEuros: bestRule.reward_min_purchase_euros ?? null,
+              visitThreshold: bestRule.visit_threshold,
+              headerBgColor:  shopRow.email_header_bg_color ?? shopRow.wallet_bg_color ?? null,
+              headerLogoUrl:  shopRow.email_header_logo_url ?? shopRow.wallet_logo_url ?? null,
+            }).catch(console.error);
+          }
+        } catch (e) {
+          console.error("[webhook/order] voucher insert", e);
         }
       }
     }
 
-    // ── Email de bienvenue (opt-in explicite) ─────────────────────────────────
-    // Envoyé UNIQUEMENT si sendWelcome: true pour éviter les doublons avec
-    // les emails de la plateforme live shopping / e-commerce.
+    // ── Email de bienvenue ─────────────────────────────────────────────────────────
     if (sendWelcome && isNewCustomer) {
-      const optinToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "");
-      const defaultRule = rules.find((r: RewardRule) => (r as any).is_default) ?? rules[0];
-      sendWelcomeEmail({
-        to:            customer.email,
-        firstName:     customer.first_name ?? "",
-        shopName:      shop.name,
-        optinToken,
-        appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
-        visitThreshold: defaultRule?.visit_threshold ?? shopAny.visit_reward_threshold ?? 10,
-        discountPct:   defaultRule?.reward_pct ?? shopAny.visit_reward_discount_pct ?? 20,
-        rewardType:    defaultRule?.reward_type ?? shopAny.reward_type ?? "voucher_pct",
-        rewardLabel:   defaultRule?.reward_label ?? shopAny.reward_label ?? null,
-        rewardAmountEuros: defaultRule?.reward_amount_euros ?? shopAny.reward_amount_euros ?? null,
-        rewardMinPurchaseEuros: defaultRule?.reward_min_purchase_euros ?? shopAny.reward_min_purchase_euros ?? null,
-        headerBgColor: shopAny.email_header_bg_color ?? shopAny.wallet_bg_color ?? null,
-        headerLogoUrl: shopAny.email_header_logo_url ?? shopAny.wallet_logo_url ?? null,
-      }).catch(console.error);
+      const customerEmail = decrypt(customer.email, key);
+      const customerFirstName = decrypt(customer.first_name, key);
+      if (customerEmail) {
+        const optinToken = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
+        const defaultRule = rules.find((r: RewardRule) => (r as any).is_default) ?? rules[0];
+        sendWelcomeEmail({
+          to:            customerEmail,
+          firstName:     customerFirstName ?? "",
+          shopName:      shopRow.name,
+          optinToken,
+          appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
+          visitThreshold: defaultRule?.visit_threshold ?? shopRow.visit_reward_threshold ?? 10,
+          discountPct:   defaultRule?.reward_pct ?? shopRow.visit_reward_discount_pct ?? 20,
+          rewardType:    defaultRule?.reward_type ?? shopRow.reward_type ?? "voucher_pct",
+          rewardLabel:   defaultRule?.reward_label ?? shopRow.reward_label ?? null,
+          rewardAmountEuros: defaultRule?.reward_amount_euros ?? shopRow.reward_amount_euros ?? null,
+          rewardMinPurchaseEuros: defaultRule?.reward_min_purchase_euros ?? shopRow.reward_min_purchase_euros ?? null,
+          headerBgColor: shopRow.email_header_bg_color ?? shopRow.wallet_bg_color ?? null,
+          headerLogoUrl: shopRow.email_header_logo_url ?? shopRow.wallet_logo_url ?? null,
+        }).catch(console.error);
+      }
     }
 
     return NextResponse.json({

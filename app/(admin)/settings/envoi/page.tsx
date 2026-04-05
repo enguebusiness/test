@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { SmartSendSettings } from "../SmartSendSettings";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
@@ -11,21 +12,19 @@ export const metadata: Metadata = { title: "Envoi intelligent" };
 export const dynamic = "force-dynamic";
 
 export default async function EnvoiPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  const shopRow = db.prepare(
+    "SELECT shop_type, channel_auto_enabled, channel_fallback_hours, frequency_cap_7d, frequency_cap_30d, stop_on_purchase_days FROM shops WHERE id = ?"
+  ).get(shopId) as any;
 
-  const admin = getSupabaseAdminClient();
-  const { data: shop } = await admin.from("shops")
-    .select("shop_type, channel_auto_enabled, channel_fallback_hours, frequency_cap_7d, frequency_cap_30d, stop_on_purchase_days")
-    .eq("id", shopId).single();
-
-  if ((shop as any)?.shop_type === "grooming") redirect("/admin/settings");
-
-  const s = shop as Record<string, unknown> | null;
+  if (shopRow?.shop_type === "grooming") redirect("/admin/settings");
 
   return (
     <PageWrapper className="max-w-xl space-y-6">
@@ -40,11 +39,11 @@ export default async function EnvoiPage() {
       </div>
       <SmartSendSettings
         initial={{
-          channelAutoEnabled: (s?.channel_auto_enabled as boolean) ?? true,
-          channelFallbackHours: (s?.channel_fallback_hours as number) ?? 48,
-          frequencyCap7d: (s?.frequency_cap_7d as number) ?? 2,
-          frequencyCap30d: (s?.frequency_cap_30d as number) ?? 4,
-          stopOnPurchaseDays: (s?.stop_on_purchase_days as number) ?? 3,
+          channelAutoEnabled: (shopRow?.channel_auto_enabled as boolean) ?? true,
+          channelFallbackHours: (shopRow?.channel_fallback_hours as number) ?? 48,
+          frequencyCap7d: (shopRow?.frequency_cap_7d as number) ?? 2,
+          frequencyCap30d: (shopRow?.frequency_cap_30d as number) ?? 4,
+          stopOnPurchaseDays: (shopRow?.stop_on_purchase_days as number) ?? 3,
         }}
       />
     </PageWrapper>

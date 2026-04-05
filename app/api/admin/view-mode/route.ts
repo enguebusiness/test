@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth-guards";
 
 /** POST /api/admin/view-mode — bascule en vue vendeuse */
-export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function POST(_request: NextRequest) {
+  const { error: authError } = await requireAdmin();
+  if (authError) return authError;
 
   const response = NextResponse.json({ ok: true });
   response.cookies.set("view_override", "seller", {

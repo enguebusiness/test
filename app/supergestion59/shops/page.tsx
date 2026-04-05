@@ -1,4 +1,6 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { listShops } from "@/lib/db/superadmin";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
+import { redirect } from "next/navigation";
 import { formatDateShort } from "@/lib/utils";
 import Link from "next/link";
 import { ShopRowActions } from "./ShopRowActions";
@@ -7,14 +9,12 @@ import { Plus } from "lucide-react";
 export const metadata = { title: "Boutiques — SG59" };
 
 export default async function ShopsPage() {
-  const admin = getSupabaseAdminClient();
-  const { data: shops } = await admin
-    .from("shops")
-    .select("id, name, slug, admin_email, active, setup_paid, plan_start_at, plan_price_cents, created_at")
-    .order("created_at", { ascending: false });
+  const { response } = await requireSuperRole();
+  if (response) redirect("/supergestion59/login");
 
-  const list = shops ?? [];
-  const mrr = list.filter((s) => s.active && s.plan_start_at)
+  const list = listShops();
+  const mrr = list
+    .filter((s) => s.active && s.plan_start_at)
     .reduce((acc, s) => acc + s.plan_price_cents, 0) / 100;
 
   return (
@@ -75,7 +75,7 @@ export default async function ShopsPage() {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <ShopRowActions shopId={shop.id} active={shop.active} adminEmail={shop.admin_email} />
+                  <ShopRowActions shopId={shop.id} active={!!shop.active} adminEmail={shop.admin_email ?? ""} />
                 </td>
               </tr>
             ))}

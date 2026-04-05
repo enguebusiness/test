@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-interface Props { flagId: string; enabled: boolean }
+interface Props { flagId: string; shopId?: string; enabled: boolean }
 
-export function FlagToggle({ flagId, enabled: initial }: Props) {
+export function FlagToggle({ flagId, shopId, enabled: initial }: Props) {
   const [enabled, setEnabled] = useState(initial);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -18,7 +18,7 @@ export function FlagToggle({ flagId, enabled: initial }: Props) {
       const res = await fetch("/api/supergestion59/flags", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flagId, enabled: next }),
+        body: JSON.stringify({ flagId, shopId, enabled: next }),
       });
       if (!res.ok) {
         setEnabled(!next); // rollback

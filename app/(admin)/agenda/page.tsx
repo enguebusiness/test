@@ -1,25 +1,23 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import { AgendaView } from "./AgendaView";
 
 export const dynamic = "force-dynamic";
 
 export default async function AgendaPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login?error=no-shop");
-
-  const admin = getSupabaseAdminClient();
-  const { data: shopRaw } = await admin
-    .from("shops")
-    .select("name, shop_type, slug")
-    .eq("id", shopId)
-    .single();
-  const shop = shopRaw as { name: string; shop_type: string; slug: string } | null;
+  const db = getDb(shopId);
+  const shop = db
+    .prepare("SELECT name, shop_type, slug FROM shops WHERE id = ?")
+    .get(shopId) as { name: string; shop_type: string; slug: string } | null;
 
   if (shop?.shop_type !== "grooming") redirect("/admin/dashboard");
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt, decryptRow, encryptRow } from "@/lib/db/crypto";
 import { checkAntiFraud } from "@/lib/anti-fraud";
 import { sendVoucherEmail } from "@/lib/email/resend";
 import { signOptinToken } from "@/lib/utils";
@@ -9,6 +10,13 @@ import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { logAdminAction } from "@/lib/audit";
 import { issueVoucherForPromo } from "@/lib/promos";
 import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loyalty/evaluate-rules";
+import { randomBytes, createHash } from "crypto";
+
+const PII = ["email", "first_name", "last_name", "phone"] as const;
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,79 +27,64 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "customerId requis" }, { status: 400 });
     }
 
-    // Vérification d'authentification
-    const supabase = await getSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-    }
+    const { error: authError, ctx } = await requireAuth();
+    if (authError) return authError;
+    const { shopId, userId } = ctx!;
 
-    const shopId = await getShopId();
-    if (!shopId) {
-      return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-    }
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
 
-    const admin = getSupabaseAdminClient();
-    const { data: customer, error: customerError } = await admin
-      .from("customers")
-      .select("*")
-      .eq("id", customerId)
-      .eq("shop_id", shopId)
-      .single();
-
-    if (customerError || !customer) {
+    const rawCustomer = db.prepare("SELECT * FROM customers WHERE id = ? AND shop_id = ?").get(customerId, shopId) as any;
+    if (!rawCustomer) {
       return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
     }
+    const customer = decryptRow(rawCustomer, key, PII as unknown as (keyof typeof rawCustomer)[]);
 
-    const { data: shop } = await admin.from("shops").select("*").eq("id", shopId).single();
+    const shop = db.prepare("SELECT * FROM shops WHERE id = ?").get(shopId) as any;
     if (!shop) {
       return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
     }
 
     // ─── Contrôle souple 30 min ───────────────────────────────────────────────
-    // Si la vendeuse n'a pas explicitement confirmé (force=false) et qu'un
-    // passage existe dans les 30 dernières minutes, on demande confirmation.
     if (!force) {
-      const antiFraud = await checkAntiFraud(customerId, shopId);
+      const antiFraud = checkAntiFraud(customerId, shopId);
       if (antiFraud.requiresConfirmation) {
         const mins = antiFraud.lastVisitAt
           ? Math.round((Date.now() - new Date(antiFraud.lastVisitAt).getTime()) / 60_000)
           : 0;
-        return NextResponse.json(
-          { requiresConfirmation: true, minutesAgo: mins },
-          { status: 200 }
-        );
+        return NextResponse.json({ requiresConfirmation: true, minutesAgo: mins }, { status: 200 });
       }
     }
 
     // ─── Insertion de la visite ───────────────────────────────────────────────
-    const { data: visit, error: visitError } = await admin
-      .from("visits")
-      .insert({
-        customer_id: customerId,
-        shop_id: shopId,
-        tags,
-        added_by: addedBy ?? null,
-        store_location: storeLocation ?? null,
-        spend_range: spendRange ?? null,
-        pet_id: petId ?? null,
-        observed_needs: observedNeeds ?? null,
-      })
-      .select("*")
-      .single();
+    const visitId = opaqueId();
+    db.prepare(`
+      INSERT INTO visits (id, shop_id, customer_id, tags, added_by, store_location, spend_range, pet_id, observed_needs)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      visitId,
+      shopId,
+      customerId,
+      JSON.stringify(tags),
+      addedBy ?? null,
+      storeLocation ?? null,
+      spendRange ?? null,
+      petId ?? null,
+      observedNeeds ? JSON.stringify(observedNeeds) : null,
+    );
 
-    if (visitError) throw visitError;
+    // Trigger trg_visit_insert auto-increments customers.visit_count and sets visits.visit_count
+    const updatedCustomer = db.prepare("SELECT visit_count FROM customers WHERE id = ?").get(customerId) as any;
+    const visitCount = updatedCustomer.visit_count;
 
-    const visitCount = visit.visit_count;
+    const visit = db.prepare("SELECT * FROM visits WHERE id = ?").get(visitId) as any;
 
-    // ─── Règles de fidélité + création bon ───────────────────────────────────────
-    const [rulesRes, visitHistoryRes] = await Promise.all([
-      admin.from("reward_rules").select("*").eq("shop_id", shopId).eq("active", true),
-      admin.from("visits").select("created_at, spend_range").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at", { ascending: false }).limit(200),
-    ]);
+    // ─── Règles de fidélité + création bon ───────────────────────────────────
+    const rules = db.prepare("SELECT * FROM reward_rules WHERE shop_id = ? AND active = 1").all(shopId) as RewardRule[];
+    const visitHistory = db.prepare(
+      "SELECT created_at, spend_range FROM visits WHERE customer_id = ? AND shop_id = ? ORDER BY created_at DESC LIMIT 200"
+    ).all(customerId, shopId) as { created_at: string; spend_range: string | null }[];
 
-    const rules = (rulesRes.data ?? []) as unknown as RewardRule[];
-    const visitHistory = visitHistoryRes.data ?? [];
     const prevVisitDate = visitHistory.length > 1 ? visitHistory[1].created_at : null;
     const estimatedSpend = computeEstimatedSpend(visitHistory);
 
@@ -104,13 +97,12 @@ export async function POST(request: NextRequest) {
     let isReward = false;
 
     if (bestRule) {
-      // Ne pas créer un 2e bon si un bon actif non utilisé existe déjà
-      const { data: existingVoucher } = await admin
-        .from("vouchers").select("id")
-        .eq("customer_id", customerId).eq("shop_id", shopId)
-        .eq("source", "auto").is("redeemed_at", null)
-        .gt("expires_at", new Date().toISOString())
-        .limit(1).maybeSingle();
+      const existingVoucher = db.prepare(`
+        SELECT id FROM vouchers
+        WHERE customer_id = ? AND shop_id = ? AND source = 'auto'
+          AND redeemed_at IS NULL AND expires_at > ?
+        LIMIT 1
+      `).get(customerId, shopId, new Date().toISOString()) as any;
 
       if (!existingVoucher) {
         isReward = true;
@@ -122,19 +114,19 @@ export async function POST(request: NextRequest) {
                 : `${bestRule.reward_amount_euros}€ offerts`)
             : null);
 
-        const { data: voucher } = await admin.from("vouchers").insert({
-          shop_id: shopId,
-          customer_id: customerId,
-          visit_id: visit.id,
-          discount_pct: discountPct,
-          reward_label: rewardLabel,
-          reward_rule_id: bestRule.id,
-          source: "auto",
-        }).select("*").single();
+        const voucherId   = opaqueId();
+        const voucherCode = randomBytes(4).toString("hex").toUpperCase();
+        const expiresAt   = new Date(Date.now() + 90 * 86_400_000).toISOString();
+
+        db.prepare(`
+          INSERT INTO vouchers (id, shop_id, customer_id, visit_id, code, discount_pct, reward_label, reward_rule_id, source, expires_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'auto', ?)
+        `).run(voucherId, shopId, customerId, visitId, voucherCode, discountPct, rewardLabel ?? null, bestRule.id, expiresAt);
+
+        const voucher = db.prepare("SELECT * FROM vouchers WHERE id = ?").get(voucherId) as any;
 
         if (voucher && customer.opted_in && !customer.unsubscribed_at) {
           const unsubToken = await signOptinToken(shopId, customer.email, process.env.OPTIN_SECRET ?? "");
-          const shopAny = shop as any;
           sendVoucherEmail({
             to: customer.email,
             firstName: customer.first_name ?? "",
@@ -147,8 +139,8 @@ export async function POST(request: NextRequest) {
             rewardType: bestRule.reward_type === "gift" ? "gift" : "voucher_pct",
             rewardLabel,
             visitThreshold: bestRule.visit_threshold,
-            headerBgColor: shopAny.email_header_bg_color ?? shopAny.wallet_bg_color ?? null,
-            headerLogoUrl: shopAny.email_header_logo_url ?? shopAny.wallet_logo_url ?? null,
+            headerBgColor: shop.email_header_bg_color ?? shop.wallet_bg_color ?? null,
+            headerLogoUrl: shop.email_header_logo_url ?? shop.wallet_logo_url ?? null,
           }).catch(console.error);
         }
       }
@@ -157,26 +149,23 @@ export async function POST(request: NextRequest) {
     // ─── Google Wallet ────────────────────────────────────────────────────────
     if (customer.google_wallet_object_id) {
       (async () => {
-        const s = shop as any;
-        const themeJson = shop.theme as Record<string, unknown> | null;
-        const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? (s.visit_reward_discount_pct as number | undefined) ?? 20;
-        const bgColor = (s.wallet_bg_color as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? null;
-        const rewardType = (s.reward_type as string | undefined) ?? "voucher_pct";
-        const rewardLabelCustom = s.reward_label as string | null | undefined;
+        const themeJson = shop.theme ? JSON.parse(shop.theme) : null;
+        const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? (shop.visit_reward_discount_pct as number | undefined) ?? 20;
+        const bgColor = (shop.wallet_bg_color as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? null;
+        const rewardType = (shop.reward_type as string | undefined) ?? "voucher_pct";
+        const rewardLabelCustom = shop.reward_label as string | null | undefined;
         const shopRewardText = rewardType === "gift"
           ? (rewardLabelCustom ?? "Cadeau offert")
           : rewardType === "voucher_fixed"
           ? (rewardLabelCustom ?? "Bon de réduction")
           : `-${discountPct}% sur votre prochaine visite`;
-        const { data: v } = await admin
-          .from("vouchers")
-          .select("discount_pct, reward_label")
-          .eq("customer_id", customerId)
-          .eq("shop_id", shopId)
-          .is("redeemed_at", null)
-          .gt("expires_at", new Date().toISOString())
-          .limit(1)
-          .maybeSingle();
+
+        const v = db.prepare(`
+          SELECT discount_pct, reward_label FROM vouchers
+          WHERE customer_id = ? AND shop_id = ? AND redeemed_at IS NULL AND expires_at > ?
+          LIMIT 1
+        `).get(customerId, shopId, new Date().toISOString()) as any;
+
         const voucherLabel = v
           ? (v.discount_pct > 0 ? `-${v.discount_pct}% de réduction` : v.reward_label ?? "Cadeau offert")
           : null;
@@ -186,18 +175,16 @@ export async function POST(request: NextRequest) {
 
     // ─── Push notifications ───────────────────────────────────────────────────
     (async () => {
-      const { data: subs } = await admin
-        .from("push_subscriptions")
-        .select("endpoint, p256dh, auth")
-        .eq("customer_id", customerId)
-        .eq("shop_id", shopId);
-      if (!subs || subs.length === 0) return;
+      const subs = db.prepare(
+        "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE customer_id = ? AND shop_id = ?"
+      ).all(customerId, shopId) as { endpoint: string; p256dh: string; auth: string }[];
+      if (subs.length === 0) return;
 
       const threshold2 = shop.visit_reward_threshold ?? 10;
       const remaining2 = threshold2 - (visitCount % threshold2);
       const title = isReward ? "🎁 Remise disponible !" : "✅ Passage enregistré";
       const body2 = isReward
-        ? `Félicitations ! Présentez votre pass pour obtenir votre récompense.`
+        ? "Félicitations ! Présentez votre pass pour obtenir votre récompense."
         : `Plus que ${remaining2} visite${remaining2 > 1 ? "s" : ""} avant votre prochaine récompense.`;
 
       const stale: string[] = [];
@@ -217,32 +204,27 @@ export async function POST(request: NextRequest) {
         })
       );
       if (stale.length > 0) {
-        await admin.from("push_subscriptions").delete().in("endpoint", stale);
+        const placeholders = stale.map(() => "?").join(", ");
+        db.prepare(`DELETE FROM push_subscriptions WHERE endpoint IN (${placeholders})`).run(...stale);
       }
     })().catch(console.error);
 
     // ─── Récompenses personnalisées déclenchées à cette visite ───────────────
-    const { data: triggeredPromos } = await admin
-      .from("custom_promo_requests")
-      .select("*")
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId)
-      .eq("status", "approved")
-      .eq("trigger_type", "at_visit")
-      .eq("trigger_at_visit", visitCount);
+    const triggeredPromos = db.prepare(`
+      SELECT * FROM custom_promo_requests
+      WHERE customer_id = ? AND shop_id = ? AND status = 'approved'
+        AND trigger_type = 'at_visit' AND trigger_at_visit = ?
+    `).all(customerId, shopId, visitCount) as any[];
 
-    for (const promo of triggeredPromos ?? []) {
-      await admin
-        .from("custom_promo_requests")
-        .update({ status: "sent" })
-        .eq("id", promo.id);
-      issueVoucherForPromo(admin, shop, customer, promo).catch(console.error);
+    for (const promo of triggeredPromos) {
+      db.prepare("UPDATE custom_promo_requests SET status = 'sent' WHERE id = ?").run(promo.id);
+      issueVoucherForPromo(db, shop, customer, promo).catch(console.error);
     }
 
     logAdminAction({
       shopId,
-      userId: user.id,
-      userRole: (user.app_metadata?.role ?? "seller") as "admin" | "seller",
+      userId,
+      userRole: "seller",
       action: "visit.create",
       resourceType: "customer",
       resourceId: customerId,

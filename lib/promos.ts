@@ -1,6 +1,12 @@
 import { signOptinToken } from "@/lib/utils";
 import { sendVoucherEmail } from "@/lib/email/resend";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
+import { randomBytes, createHash } from "crypto";
+import type Database from "better-sqlite3";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 interface PromoPayload {
   shop_id: string;
@@ -12,29 +18,31 @@ interface PromoPayload {
 }
 
 export async function issueVoucherForPromo(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  admin: any,
+  db: Database.Database,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   shop: any,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   customer: any,
   promo: PromoPayload
 ) {
-  const expiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString();
+  const expiresAt   = new Date(Date.now() + 365 * 86_400_000).toISOString();
+  const voucherId   = opaqueId();
+  const voucherCode = randomBytes(4).toString("hex").toUpperCase();
 
-  const { data: voucher } = await admin
-    .from("vouchers")
-    .insert({
-      shop_id: promo.shop_id,
-      customer_id: promo.customer_id,
-      discount_pct: promo.discount_pct ?? 0,
-      reward_label: promo.reward_label ?? null,
-      expires_at: expiresAt,
-      source: "manual",
-    })
-    .select("*")
-    .single();
+  db.prepare(`
+    INSERT INTO vouchers (id, shop_id, customer_id, code, discount_pct, reward_label, expires_at, source)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')
+  `).run(
+    voucherId,
+    promo.shop_id,
+    promo.customer_id,
+    voucherCode,
+    promo.discount_pct ?? 0,
+    promo.reward_label ?? null,
+    expiresAt,
+  );
 
+  const voucher = db.prepare("SELECT * FROM vouchers WHERE id = ?").get(voucherId) as any;
   if (!voucher) return null;
 
   if (customer.opted_in && !customer.unsubscribed_at) {

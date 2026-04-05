@@ -1,46 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
 
 interface Params { params: Promise<{ sellerId: string }> }
 
-async function requireAdmin() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") return null;
-  const shopId = await getShopId();
-  return shopId ? { shopId } : null;
-}
-
 export async function PATCH(request: NextRequest, { params }: Params) {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { sellerId } = await params;
   const { active, location } = await request.json();
-  const admin = getSupabaseAdminClient();
 
   const patch: Record<string, unknown> = {};
-  if (active !== undefined) patch.active = active;
+  if (active   !== undefined) patch.active   = active ? 1 : 0;
   if (location !== undefined) patch.location = location?.trim() || null;
 
-  await admin
-    .from("sellers")
-    .update(patch)
-    .eq("id", sellerId)
-    .eq("shop_id", ctx.shopId);
+  if (Object.keys(patch).length === 0) {
+    return NextResponse.json({ success: true });
+  }
+
+  const db   = getDb(shopId);
+  const sets = Object.keys(patch).map(k => `${k} = ?`).join(", ");
+  db.prepare(`UPDATE sellers SET ${sets} WHERE id = ? AND shop_id = ?`)
+    .run(...Object.values(patch), sellerId, shopId);
 
   return NextResponse.json({ success: true });
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
-  const ctx = await requireAdmin();
-  if (!ctx) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { sellerId } = await params;
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
-  await admin.from("sellers").delete().eq("id", sellerId).eq("shop_id", ctx.shopId);
+  db.prepare("DELETE FROM sellers WHERE id = ? AND shop_id = ?").run(sellerId, shopId);
 
   return NextResponse.json({ success: true });
 }

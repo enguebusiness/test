@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
 import { buildEmailHtml } from "./dispatch";
 
 /**
@@ -17,20 +17,13 @@ export async function renderTemplateBlockEmail(
     unsubscribeUrl?: string;
   }
 ): Promise<string | null> {
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 
-  const { data: shop } = await admin
-    .from("shops")
-    .select("template_configs, name")
-    .eq("id", shopId)
-    .single();
-
+  const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
   if (!shop) return null;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const s = shop as any;
-  const configs = (s.template_configs ?? {}) as Record<string, Record<string, unknown>>;
+  const configs = (JSON.parse(shop.template_configs || "null") ?? {}) as Record<string, Record<string, unknown>>;
   const templateConfig = configs[templateId];
 
   if (!templateConfig || templateConfig.emailMode !== "blocks") return null;
@@ -38,7 +31,7 @@ export async function renderTemplateBlockEmail(
   const blocks = templateConfig.blocks as unknown[] | null;
   if (!blocks?.length) return null;
 
-  const shopName = (s.name as string) ?? vars.shopName;
+  const shopName = (shop.name as string) ?? vars.shopName;
 
   const fullVars = {
     firstName: vars.firstName ?? "",

@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
 import {
   ShoppingBag, Mail, Award, Package, Share2, Settings, BarChart2,
   ChevronRight,
@@ -12,25 +13,23 @@ export const metadata: Metadata = { title: "Boutique" };
 export const dynamic = "force-dynamic";
 
 export default async function BoutiquePage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") redirect("/admin/dashboard");
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
+  const db = getDb(shopId);
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login");
+  const shopRow = db.prepare("SELECT shop_type FROM shops WHERE id = ?").get(shopId) as any;
+  if (shopRow?.shop_type !== "grooming") redirect("/admin/dashboard");
 
-  const admin = getSupabaseAdminClient();
+  const cfgRow = db.prepare(
+    "SELECT reengagement_enabled, birthday_enabled, post_session_enabled, consumable_enabled, pet_birthday_enabled, loyalty_milestone_enabled, reward_unlocked_enabled FROM automation_configs WHERE shop_id = ?"
+  ).get(shopId) as Record<string, number | null> | undefined;
 
-  const [shopRes, automationRes] = await Promise.all([
-    admin.from("shops").select("shop_type").eq("id", shopId).single(),
-    admin.from("automation_configs").select("reengagement_enabled, birthday_enabled, post_session_enabled, consumable_enabled, pet_birthday_enabled, loyalty_milestone_enabled, reward_unlocked_enabled").eq("shop_id", shopId).maybeSingle(),
-  ]);
-
-  if ((shopRes.data as any)?.shop_type !== "grooming") redirect("/admin/dashboard");
-
-  const cfg = automationRes.data as Record<string, boolean> | null;
-  const activeAutomations = cfg
-    ? Object.values(cfg).filter(Boolean).length
+  const activeAutomations = cfgRow
+    ? Object.values(cfgRow).filter(Boolean).length
     : 0;
 
   const cards = [
