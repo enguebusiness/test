@@ -1,0 +1,254 @@
+/**
+ * Authentification admin par shop — stockée dans la DB du shop.
+ *
+ * Secrets/tokens générés ainsi : randomBytes → base64 → MD5 (hex)
+ * Aucune dépendance native. Tout Node built-in.
+ *
+ * Mot de passe : PBKDF2-SHA256 (310 000 itérations) + salt aléatoire
+ * TOTP         : RFC 6238 — secret base32 pour Google Authenticator / Authy
+ * Session      : HMAC-SHA256 sur payload + timestamp, opaque pour le client
+ */
+
+import {
+  createHmac, createHash, randomBytes,
+  pbkdf2 as pbkdf2Cb, timingSafeEqual,
+} from "crypto";
+import { promisify } from "util";
+import Database from "better-sqlite3";
+import { shopKey, encrypt, decrypt } from "./crypto";
+
+const pbkdf2 = promisify(pbkdf2Cb);
+
+// ─── Génération de secrets opaques ───────────────────────────────────────────
+// Chaîne : randomBytes(32) → base64 → MD5(hex) — 32 chars hex, non réversible
+
+function opaqueSecret(bytes = 32): string {
+  const b64 = randomBytes(bytes).toString("base64");
+  return createHash("md5").update(b64).digest("hex");
+}
+
+// ─── Mots de passe (PBKDF2-SHA256) ───────────────────────────────────────────
+
+async function hashPassword(password: string): Promise<string> {
+  const salt       = opaqueSecret(16);  // salt aléatoire 32 chars
+  const keyBuffer  = await pbkdf2(password, salt, 310_000, 32, "sha256");
+  const keyHex     = keyBuffer.toString("hex");
+  return `pbkdf2:${salt}:${keyHex}`;
+}
+
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [, salt, storedHex] = stored.split(":");
+  if (!salt || !storedHex) return false;
+  const keyBuffer = await pbkdf2(password, salt, 310_000, 32, "sha256");
+  return timingSafeEqual(keyBuffer, Buffer.from(storedHex, "hex"));
+}
+
+// ─── TOTP RFC 6238 (Google Authenticator) ────────────────────────────────────
+// Secret : randomBytes → base64 → MD5 → converti en base32 (obligatoire pour les apps OTP)
+
+const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function toBase32(buf: Buffer): string {
+  let out = "", bits = 0, val = 0;
+  for (const byte of buf) {
+    val = (val << 8) | byte; bits += 8;
+    while (bits >= 5) { bits -= 5; out += B32_ALPHABET[(val >> bits) & 0x1f]; }
+  }
+  if (bits > 0) out += B32_ALPHABET[(val << (5 - bits)) & 0x1f];
+  return out;
+}
+
+function fromBase32(input: string): Buffer {
+  const s = input.toUpperCase().replace(/=+$/, "");
+  let bits = 0, value = 0;
+  const out: number[] = [];
+  for (const char of s) {
+    const idx = B32_ALPHABET.indexOf(char);
+    if (idx === -1) continue;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((value >> bits) & 0xff); }
+  }
+  return Buffer.from(out);
+}
+
+/** Génère un secret TOTP : randomBytes → base64 → MD5 → base32 */
+function generateTotpSecret(): string {
+  const b64    = randomBytes(20).toString("base64");
+  const md5hex = createHash("md5").update(b64).digest("hex");       // 32 chars hex
+  return toBase32(Buffer.from(md5hex, "utf8"));                      // → base32 pour les apps
+}
+
+function totpCode(secret: string, windowOffset = 0): string {
+  const counter = Math.floor(Date.now() / 30_000) + windowOffset;
+  const buf     = Buffer.alloc(8);
+  buf.writeBigInt64BE(BigInt(counter));
+  const hmac   = createHmac("sha1", fromBase32(secret)).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0xf;
+  const code   = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return code.toString().padStart(6, "0");
+}
+
+function verifyTotp(secret: string, code: string): boolean {
+  return [-1, 0, 1].some(w => totpCode(secret, w) === code);
+}
+
+// ─── Tokens de session ────────────────────────────────────────────────────────
+// Payload signé HMAC-SHA256 + opaque via base64url
+
+function signSession(shopId: string, userId: string): string {
+  const master  = process.env.DB_MASTER_SECRET!;
+  const nonce   = opaqueSecret(8);                                   // unicité
+  const payload = `${shopId}:${userId}:${Date.now()}:${nonce}`;
+  const sig     = createHmac("sha256", master).update(payload).digest("hex");
+  return Buffer.from(`${payload}:${sig}`).toString("base64url");
+}
+
+function verifySession(token: string): { shopId: string; userId: string } | null {
+  try {
+    const raw   = Buffer.from(token, "base64url").toString();
+    const parts = raw.split(":");
+    if (parts.length !== 5) return null;
+    const [shopId, userId, iatStr, nonce, sig] = parts;
+    const payload  = `${shopId}:${userId}:${iatStr}:${nonce}`;
+    const expected = createHmac("sha256", process.env.DB_MASTER_SECRET!)
+      .update(payload).digest("hex");
+    if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) return null;
+    if (Date.now() - parseInt(iatStr) > 7 * 24 * 3_600_000) return null; // 7 jours
+    return { shopId, userId };
+  } catch { return null; }
+}
+
+// ─── API publique ─────────────────────────────────────────────────────────────
+
+export interface AdminUser {
+  id:              string;
+  shop_id:         string;
+  email:           string;          // chiffré en DB
+  password_hash:   string;
+  totp_secret_enc: string | null;   // chiffré en DB
+  totp_enabled:    number;
+}
+
+/** Crée le compte admin initial d'un shop (appelé une seule fois à la création). */
+export async function createAdminUser(
+  db: Database.Database,
+  shopId: string,
+  email: string,
+  password: string
+): Promise<string> {
+  const key  = shopKey(shopId);
+  const id   = opaqueSecret();
+  const hash = await hashPassword(password);
+
+  db.prepare(`
+    INSERT INTO admin_users (id, shop_id, email, password_hash, totp_enabled)
+    VALUES (?, ?, ?, ?, 0)
+  `).run(id, shopId, encrypt(email, key), hash);
+
+  return id;
+}
+
+/**
+ * Étape 1 — vérifie email + mot de passe.
+ * Si 2FA activé → renvoie un tempToken (valable 5 min) pour l'étape 2.
+ * Sinon → renvoie le sessionToken directement.
+ */
+export async function loginStep1(
+  db: Database.Database,
+  shopId: string,
+  email: string,
+  password: string
+): Promise<
+  | { ok: false }
+  | { ok: true; requires_totp: true;  tempToken: string }
+  | { ok: true; requires_totp: false; sessionToken: string }
+> {
+  const key   = shopKey(shopId);
+  const users = db.prepare("SELECT * FROM admin_users WHERE shop_id = ?")
+    .all(shopId) as AdminUser[];
+
+  const user = users.find(u => {
+    try { return decrypt(u.email, key) === email; } catch { return false; }
+  });
+  if (!user) return { ok: false };
+
+  const valid = await verifyPassword(password, user.password_hash);
+  if (!valid) return { ok: false };
+
+  if (user.totp_enabled) {
+    // Token temporaire signé — expire dans 5 min
+    const expires  = Date.now() + 5 * 60_000;
+    const nonce    = opaqueSecret(8);
+    const master   = process.env.DB_MASTER_SECRET!;
+    const payload  = `totp:${shopId}:${user.id}:${expires}:${nonce}`;
+    const sig      = createHmac("sha256", master).update(payload).digest("hex");
+    const tempToken= Buffer.from(`${payload}:${sig}`).toString("base64url");
+    return { ok: true, requires_totp: true, tempToken };
+  }
+
+  db.prepare("UPDATE admin_users SET last_login_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?")
+    .run(user.id);
+  return { ok: true, requires_totp: false, sessionToken: signSession(shopId, user.id) };
+}
+
+/**
+ * Étape 2 — vérifie le code TOTP 6 chiffres.
+ * Renvoie le sessionToken si correct.
+ */
+export function loginStep2(
+  db: Database.Database,
+  shopId: string,
+  tempToken: string,
+  totpCode6: string
+): { ok: false } | { ok: true; sessionToken: string } {
+  try {
+    const raw    = Buffer.from(tempToken, "base64url").toString();
+    const parts  = raw.split(":");
+    if (parts.length !== 6) return { ok: false };
+    const [prefix, tShop, userId, expiresStr, nonce, sig] = parts;
+    if (prefix !== "totp" || tShop !== shopId) return { ok: false };
+    if (Date.now() > parseInt(expiresStr))     return { ok: false };
+
+    const payload  = `totp:${tShop}:${userId}:${expiresStr}:${nonce}`;
+    const expected = createHmac("sha256", process.env.DB_MASTER_SECRET!)
+      .update(payload).digest("hex");
+    if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) {
+      return { ok: false };
+    }
+
+    const user = db.prepare("SELECT * FROM admin_users WHERE id = ? AND shop_id = ?")
+      .get(userId, shopId) as AdminUser | undefined;
+    if (!user?.totp_secret_enc) return { ok: false };
+
+    const secret = decrypt(user.totp_secret_enc, shopKey(shopId));
+    if (!secret || !verifyTotp(secret, totpCode6)) return { ok: false };
+
+    db.prepare("UPDATE admin_users SET last_login_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?")
+      .run(userId);
+    return { ok: true, sessionToken: signSession(shopId, userId) };
+  } catch { return { ok: false }; }
+}
+
+/**
+ * Active le TOTP pour un utilisateur.
+ * Retourne le secret base32 à scanner dans Google Authenticator.
+ * Format otpauth URI : otpauth://totp/{label}?secret={SECRET}&issuer=Récurrence
+ */
+export function enableTotp(
+  db: Database.Database,
+  shopId: string,
+  userId: string,
+  label: string
+): { secret: string; otpauthUri: string } {
+  const key    = shopKey(shopId);
+  const secret = generateTotpSecret();
+
+  db.prepare("UPDATE admin_users SET totp_secret_enc = ?, totp_enabled = 1 WHERE id = ? AND shop_id = ?")
+    .run(encrypt(secret, key), userId, shopId);
+
+  const otpauthUri = `otpauth://totp/${encodeURIComponent(label)}?secret=${secret}&issuer=R%C3%A9currence&digits=6&period=30`;
+  return { secret, otpauthUri };
+}
+
+/** Vérifie un token de session (à appeler dans chaque route protégée). */
+export { verifySession };
