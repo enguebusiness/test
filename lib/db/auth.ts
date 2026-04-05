@@ -16,6 +16,7 @@ import {
 import { promisify } from "util";
 import Database from "better-sqlite3";
 import { shopKey, encrypt, decrypt } from "./crypto";
+import { getMasterKey } from "./keystore";
 
 const pbkdf2 = promisify(pbkdf2Cb);
 
@@ -115,7 +116,7 @@ function verifyTotp(secret: string, code: string): boolean {
 // Payload signé HMAC-SHA256 + opaque via base64url
 
 function signSession(shopId: string, userId: string): string {
-  const master  = process.env.DB_MASTER_SECRET!;
+  const master  = getMasterKey();
   const nonce   = opaqueSecret(8);                                   // unicité
   const payload = `${shopId}:${userId}:${Date.now()}:${nonce}`;
   const sig     = createHmac("sha256", master).update(payload).digest("hex");
@@ -129,7 +130,7 @@ function verifySession(token: string): { shopId: string; userId: string } | null
     if (parts.length !== 5) return null;
     const [shopId, userId, iatStr, nonce, sig] = parts;
     const payload  = `${shopId}:${userId}:${iatStr}:${nonce}`;
-    const expected = createHmac("sha256", process.env.DB_MASTER_SECRET!)
+    const expected = createHmac("sha256", getMasterKey())
       .update(payload).digest("hex");
     if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) return null;
     if (Date.now() - parseInt(iatStr) > 7 * 24 * 3_600_000) return null; // 7 jours
@@ -201,7 +202,7 @@ export async function loginStep1(
     // Token temporaire signé — expire dans 5 min
     const expires  = Date.now() + 5 * 60_000;
     const nonce    = opaqueSecret(8);
-    const master   = process.env.DB_MASTER_SECRET!;
+    const master   = getMasterKey();
     const payload  = `totp:${shopId}:${user.id}:${expires}:${nonce}`;
     const sig      = createHmac("sha256", master).update(payload).digest("hex");
     const tempToken= Buffer.from(`${payload}:${sig}`).toString("base64url");
@@ -232,7 +233,7 @@ export function loginStep2(
     if (Date.now() > parseInt(expiresStr))     return { ok: false };
 
     const payload  = `totp:${tShop}:${userId}:${expiresStr}:${nonce}`;
-    const expected = createHmac("sha256", process.env.DB_MASTER_SECRET!)
+    const expected = createHmac("sha256", getMasterKey())
       .update(payload).digest("hex");
     if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) {
       return { ok: false };

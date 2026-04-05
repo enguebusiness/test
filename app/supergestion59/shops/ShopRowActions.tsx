@@ -8,12 +8,15 @@ interface Props {
   shopId: string;
   active: boolean;
   adminEmail: string;
+  slug: string;
 }
 
-export function ShopRowActions({ shopId, active, adminEmail }: Props) {
-  const [loading, setLoading] = useState<"toggle" | "impersonate" | null>(null);
+export function ShopRowActions({ shopId, active, adminEmail, slug }: Props) {
+  const [loading, setLoading] = useState<"toggle" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
 
   const handleToggle = async () => {
     if (!confirm(`${active ? "Suspendre" : "Réactiver"} cette boutique ?`)) return;
@@ -34,36 +37,19 @@ export function ShopRowActions({ shopId, active, adminEmail }: Props) {
     }
   };
 
-  const handleImpersonate = async () => {
-    setLoading("impersonate");
-    setError(null);
-    try {
-      const res = await fetch("/api/supergestion59/impersonate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shopId }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error);
-      const { url } = await res.json();
-      window.location.href = url;
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Erreur");
-      setLoading(null);
-    }
-  };
-
   return (
     <div className="flex items-center justify-end gap-2">
       {error && <span className="text-xs text-red-400">{error}</span>}
-      <button
-        onClick={handleImpersonate}
-        disabled={!!loading}
-        title={`Se connecter en tant que ${adminEmail}`}
-        className="flex items-center gap-1 rounded border border-indigo-800 px-2.5 py-1 text-xs text-indigo-400 hover:bg-indigo-900 disabled:opacity-40 transition-colors"
+      <a
+        href={`/login/${slug}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={`Ouvrir la page de connexion de ${adminEmail}`}
+        className="flex items-center gap-1 rounded border border-indigo-800 px-2.5 py-1 text-xs text-indigo-400 hover:bg-indigo-900 transition-colors"
       >
-        {loading === "impersonate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />}
+        <LogIn className="h-3.5 w-3.5" />
         Accès
-      </button>
+      </a>
       <button
         onClick={handleToggle}
         disabled={!!loading}

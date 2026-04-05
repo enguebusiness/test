@@ -75,7 +75,7 @@ export default async function ShopsPage() {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <ShopRowActions shopId={shop.id} active={!!shop.active} adminEmail={shop.admin_email ?? ""} />
+                  <ShopRowActions shopId={shop.id} active={!!shop.active} adminEmail={shop.admin_email ?? ""} slug={shop.slug} />
                 </td>
               </tr>
             ))}

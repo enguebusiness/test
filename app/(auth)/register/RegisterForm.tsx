@@ -47,13 +47,13 @@ export function RegisterForm() {
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ token, email: email.trim(), password }),
     });
+    const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setError(d.error ?? "Erreur lors de l'inscription");
+      setError(data.error ?? "Erreur lors de l'inscription");
       return;
     }
-    router.push("/admin/dashboard");
+    router.push(data.slug ? `/login/${data.slug}` : "/login");
   };
 
   if (checking) return <p className="text-sm text-gray-400">Vérification du lien…</p>;

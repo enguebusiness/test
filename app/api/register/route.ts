@@ -124,5 +124,6 @@ export async function POST(request: NextRequest) {
   db.prepare("UPDATE registration_tokens SET used_at = ? WHERE id = ?")
     .run(new Date().toISOString(), tokenData.id);
 
-  return NextResponse.json({ success: true, role });
+  const shop = getShop(shopId);
+  return NextResponse.json({ success: true, role, slug: shop?.slug ?? null });
 }
