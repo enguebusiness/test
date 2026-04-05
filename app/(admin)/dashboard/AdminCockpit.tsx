@@ -1,7 +1,7 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Crown, Zap, Megaphone, RefreshCw } from "lucide-react";
+import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Zap, Megaphone, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { KpiCardAnimated } from "./KpiCardAnimated";
@@ -347,7 +347,7 @@ async function getAdminStats(shopId: string) {
       tagCount[parent] = (tagCount[parent] ?? 0) + 1;
     }
   }
-  const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 5) as [string, number][];
+  const topTags = Object.entries(tagCount).filter(([t]) => t !== "Autre").sort((a, b) => b[1] - a[1]).slice(0, 5) as [string, number][];
 
   // Cohorte rétention
   const lastMonthVisitors = new Set(
@@ -676,6 +676,58 @@ export async function AdminCockpit() {
         </div>
       )}
 
+      {/* KPI wallet + programme */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
+        <KpiCardAnimated
+          label="Carte sur téléphone"
+          value={stats.walletTotal}
+          sub={stats.walletApple > 0 || stats.walletGoogle > 0
+            ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
+            : "aucun wallet installé"}
+          icon={<Smartphone className="h-4 w-4" />}
+        />
+        <KpiCardAnimated
+          label="Bons envoyés"
+          value={stats.vouchersThisMonth}
+          delta={{ value: stats.voucherDelta }}
+          sub="ce mois-ci"
+          icon={<Tag className="h-4 w-4" />}
+        />
+      </div>
+
+      {/* Heatmap + Top catégories */}
+      <div className="grid gap-3 lg:grid-cols-5">
+        <div className="bento-card p-5 lg:col-span-3">
+          <div className="mb-5">
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Quand vos client(e)s viennent</p>
+            <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>Jours et horaires les plus chargés — 90 jours</p>
+          </div>
+          <VisitHeatmap grid={stats.heatmapGrid} />
+        </div>
+
+        <div className="bento-card p-5 lg:col-span-2">
+          <div className="mb-5">
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos client(e)s</p>
+            <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>30 derniers jours</p>
+          </div>
+          <TagDonutClient tags={stats.topTags} />
+        </div>
+      </div>
+
+      {/* Rétention */}
+      <div className="bento-card p-5">
+        <div className="mb-5">
+          <p className="text-sm font-semibold" style={{ color: T.text }}>Revenu(e)s ce mois</p>
+          <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
+        </div>
+        <CohortBar
+          lastMonthTotal={stats.cohort.lastMonthTotal}
+          retained={stats.cohort.retained}
+          rate={stats.cohort.rate}
+          totalCustomers={stats.total}
+        />
+      </div>
+
       {/* Derniers passages */}
       {stats.recentVisits.length > 0 && (
         <div className="bento-card overflow-hidden">
@@ -737,86 +789,6 @@ export async function AdminCockpit() {
               )}
             </div>
           ))}
-        </div>
-      )}
-
-      {/* KPI wallet + programme */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
-        <KpiCardAnimated
-          label="Carte sur téléphone"
-          value={stats.walletTotal}
-          sub={stats.walletApple > 0 || stats.walletGoogle > 0
-            ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
-            : "aucun wallet installé"}
-          icon={<Smartphone className="h-4 w-4" />}
-        />
-        <KpiCardAnimated
-          label="Bons envoyés"
-          value={stats.vouchersThisMonth}
-          delta={{ value: stats.voucherDelta }}
-          sub="ce mois-ci"
-          icon={<Tag className="h-4 w-4" />}
-        />
-      </div>
-
-      {/* Impact programme */}
-      <ProgramImpact {...stats.programImpact} />
-
-      {/* Heatmap + Top catégories */}
-      <div className="grid gap-3 lg:grid-cols-5">
-        <div className="bento-card p-5 lg:col-span-3">
-          <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Quand vos client(e)s viennent</p>
-            <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>Jours et horaires les plus chargés — 90 jours</p>
-          </div>
-          <VisitHeatmap grid={stats.heatmapGrid} />
-        </div>
-
-        <div className="bento-card p-5 lg:col-span-2">
-          <div className="mb-5">
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos client(e)s</p>
-            <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>30 derniers jours</p>
-          </div>
-          <TagDonutClient tags={stats.topTags} />
-        </div>
-      </div>
-
-      {/* Rétention */}
-      <div className="bento-card p-5">
-        <div className="mb-5">
-          <p className="text-sm font-semibold" style={{ color: T.text }}>Revenu(e)s ce mois</p>
-          <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
-        </div>
-        <CohortBar
-          lastMonthTotal={stats.cohort.lastMonthTotal}
-          retained={stats.cohort.retained}
-          rate={stats.cohort.rate}
-          totalCustomers={stats.total}
-        />
-      </div>
-
-      {/* Meilleures acheteuses */}
-      {stats.topSpenders.length > 0 && (
-        <div className="bento-card p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Crown className="h-4 w-4" aria-hidden="true" style={{ color: "#FF9500" }} />
-                <p className="text-sm font-semibold" style={{ color: T.text }}>Vos meilleur(e)s client(e)s</p>
-              </div>
-              <p className="mt-0.5 text-xs pl-6" style={{ color: T.textTer }}>
-                Sur 90 jours
-              </p>
-            </div>
-            <Link
-              href="/admin/campagnes"
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition-all"
-              style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
-            >
-              Leur envoyer un message <ArrowRight className="h-3 w-3" aria-hidden="true" />
-            </Link>
-          </div>
-          <TopSpendersList spenders={stats.topSpenders} />
         </div>
       )}
     </PageWrapper>
