@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { mapItemsToTags, generateDefaultRules, type CategoryRule } from "@/lib/campaigns/product-mapper";
 import { requireAuth } from "@/lib/auth-guards";
 
 /**
@@ -57,23 +56,26 @@ export async function POST(request: NextRequest) {
 
   if (!customer) return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
 
-  // Mapper les produits vers les catégories de la boutique
   const sellerName = user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Caisse";
-  const items = tx.items ?? [];
+  const items: { name: string; quantity: number; price_cents: number }[] = tx.items ?? [];
 
-  // Charger les règles de mapping + les tags par défaut + loyalty_mode
-  const [rulesRes, shopRes] = await Promise.all([
-    (admin as any).from("product_category_rules").select("category, keywords").eq("shop_id", shopId),
-    admin.from("shops").select("visit_tags, loyalty_mode").eq("id", shopId).single(),
-  ]);
-  const rules: CategoryRule[] = (rulesRes.data ?? []) as CategoryRule[];
-  const shopData = shopRes.data as any;
-  const visitTags: string[] = shopData?.visit_tags ?? [];
-  const loyaltyMode: "visits" | "points" = shopData?.loyalty_mode === "points" ? "points" : "visits";
+  // Charger les tags existants + loyalty_mode
+  const { data: shopData } = await admin.from("shops").select("visit_tags, loyalty_mode").eq("id", shopId).single();
+  const existingTags: string[] = (shopData as any)?.visit_tags ?? [];
+  const loyaltyMode: "visits" | "points" = (shopData as any)?.loyalty_mode === "points" ? "points" : "visits";
 
-  // Si pas de règles → générer depuis les tags
-  const effectiveRules = rules.length > 0 ? rules : generateDefaultRules(visitTags);
-  const tags = mapItemsToTags(items, effectiveRules, visitTags);
+  // Les noms de produits SumUp deviennent directement les tags de la visite
+  const productNames = items.map((i) => i.name).filter(Boolean);
+  const tags = productNames.length > 0 ? productNames : ["Autre"];
+
+  // Enregistrer les nouveaux noms de produits dans visit_tags du shop (pour segments, campagnes, etc.)
+  const newTags = productNames.filter((name) => !existingTags.includes(name));
+  if (newTags.length > 0) {
+    await admin
+      .from("shops")
+      .update({ visit_tags: [...existingTags, ...newTags] } as any)
+      .eq("id", shopId);
+  }
 
   const { data: visit, error: visitErr } = await admin
     .from("visits")
