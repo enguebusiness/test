@@ -85,7 +85,7 @@ function CustomerPanel({ segId, color, onClose }: { segId: string; color: string
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold" style={{ color: T.text }}>{fmt(c)}</p>
-                <p className="text-[10px]" style={{ color: T.textQ }}>{c.visit_count} visite{c.visit_count !== 1 ? "s" : ""} · {ago(c.last_visit_at)}</p>
+                <p className="text-xs" style={{ color: T.textQ }}>{c.visit_count} visite{c.visit_count !== 1 ? "s" : ""} · {ago(c.last_visit_at)}</p>
               </div>
               <ArrowRight className="h-3 w-3 shrink-0" style={{ color: T.textQ }} />
             </Link>
@@ -153,7 +153,7 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
           <div className="flex gap-4 items-start">
             {/* Icône */}
             <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Icône</p>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Icône</p>
               <div className="grid grid-cols-5 gap-1.5">
                 {ICON_PRESETS.map(ic => (
                   <button key={ic} onClick={() => setIcon(ic)}
@@ -167,7 +167,7 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
             </div>
             {/* Nom + couleur */}
             <div className="flex-1">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Nom</p>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Nom</p>
               <input
                 type="text"
                 value={label}
@@ -177,7 +177,7 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
                 style={{ background: T.bg, color: T.text }}
               />
               <div className="mt-3">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Couleur</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Couleur</p>
                 <div className="flex gap-2">
                   {COLOR_PRESETS.map((p, i) => (
                     <button key={i} onClick={() => setColorIdx(i)}
@@ -193,12 +193,12 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
           {/* Conditions */}
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Conditions</p>
+              <p className="text-xs font-bold uppercase tracking-wide" style={{ color: T.textQ }}>Conditions</p>
               {conditions.length >= 2 && (
                 <div className="flex gap-1 rounded-xl p-0.5" style={{ background: T.bg }}>
                   {(["and", "or"] as const).map(op => (
                     <button key={op} onClick={() => setOperator(op)}
-                      className="rounded-lg px-3 py-1 text-[10px] font-bold uppercase transition-all"
+                      className="rounded-lg px-3 py-1 text-xs font-bold uppercase transition-all"
                       style={operator === op
                         ? { background: T.surface, color: T.text, boxShadow: "0 1px 3px rgba(0,0,0,0.10)" }
                         : { color: T.textTer }
@@ -227,7 +227,7 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
                     className="w-16 rounded-lg px-2 py-1 text-xs font-bold text-center outline-none"
                     style={{ background: T.surface, color: T.text, border: `1px solid ${T.border}` }}
                   />
-                  <span className="text-[10px] w-10 shrink-0" style={{ color: T.textQ }}>{CONDITION_META[cond.op].unit}</span>
+                  <span className="text-xs w-10 shrink-0" style={{ color: T.textQ }}>{CONDITION_META[cond.op].unit}</span>
                   <button onClick={() => removeCondition(i)} className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-red-50">
                     <X className="h-3 w-3" style={{ color: "#FF3B30" }} />
                   </button>
@@ -239,7 +239,7 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
             <div className="mt-3 flex flex-wrap gap-1.5">
               {(Object.keys(CONDITION_META) as ConditionOp[]).map(op => (
                 <button key={op} onClick={() => addCondition(op)}
-                  className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-all hover:opacity-80"
+                  className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all hover:opacity-80"
                   style={{ background: T.accentLight, color: T.accent }}
                 >
                   <Plus className="h-2.5 w-2.5" />{CONDITION_META[op].label}
@@ -251,7 +251,7 @@ function SegmentEditor({ initial: init, onSave, onClose, onDelete }: {
           {/* Prévisualisation */}
           {conditions.length > 0 && (
             <div className="rounded-xl px-4 py-3" style={{ background: T.accentLight, border: `1px solid #C7CCFF` }}>
-              <p className="text-[10px] font-bold uppercase tracking-wide mb-1.5" style={{ color: T.accent }}>Résumé</p>
+              <p className="text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: T.accent }}>Résumé</p>
               <p className="text-xs" style={{ color: T.accent }}>
                 {conditions.map((c, i) => (
                   <span key={i}>
@@ -335,7 +335,7 @@ function SegmentRow({
         {/* Infos */}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight" style={{ color: T.text }}>{label}</p>
-          <p className="mt-0.5 text-[11px] leading-tight" style={{ color: T.textTer }}>{description}</p>
+          <p className="mt-0.5 text-xs leading-tight" style={{ color: T.textTer }}>{description}</p>
         </div>
 
         {/* Compteur */}
@@ -344,7 +344,7 @@ function SegmentRow({
             className="text-2xl font-black tabular-nums leading-none"
             style={{ color: count > 0 ? T.text : T.textQ }}
           >{count}</p>
-          <p className="text-[10px]" style={{ color: T.textTer }}>clients</p>
+          <p className="text-xs" style={{ color: T.textTer }}>clients</p>
         </div>
 
         {/* Actions */}
@@ -447,7 +447,7 @@ export function SegmentsClient({ counts, total, initialCustomSegments }: Props) 
         {groups.map(group => (
           <div key={group}>
             <div className="mb-3 flex items-center gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>{GROUP_META[group].label}</p>
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.textTer }}>{GROUP_META[group].label}</p>
             </div>
             <div className="space-y-2">
               {SEGMENT_DEFS.filter(s => s.group === group).map(seg => (
@@ -473,7 +473,7 @@ export function SegmentsClient({ counts, total, initialCustomSegments }: Props) 
         {customSegs.length > 0 && (
           <div>
             <div className="mb-3">
-              <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>Mes segments</p>
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.textTer }}>Mes segments</p>
             </div>
             <div className="space-y-2">
               {customSegs.map(seg => (

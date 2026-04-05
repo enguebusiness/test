@@ -170,7 +170,7 @@ function ProductCard({
     >
       {isFirst && (
         <div className="mb-3 rounded-xl px-3 py-2" style={{ background: "rgba(88,101,242,0.08)" }}>
-          <p className="text-[11px] leading-relaxed italic" style={{ color: "#5865F2" }}>
+          <p className="text-xs leading-relaxed italic" style={{ color: "#5865F2" }}>
             💬 "Au fait, pour {petName} j'ai quelque chose qui correspond exactement à son profil — vous voulez voir ?"
           </p>
         </div>
@@ -179,12 +179,12 @@ function ProductCard({
         <p className="font-semibold text-[13px]" style={{ color: "#1C1C1E" }}>{p.name}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-2">
           {p.price_cents && (
-            <span className="text-[11px]" style={{ color: "#8E8E93" }}>
+            <span className="text-xs" style={{ color: "#8E8E93" }}>
               {(p.price_cents / 100).toFixed(2).replace(".", ",")} €
             </span>
           )}
           {p.score > 1 && p.reason && (
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
+            <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFF3E0", color: "#FF9500" }}>
               {p.reason}
             </span>
           )}
@@ -411,7 +411,7 @@ function SessionRecapDrawer({
           {/* Dernière séance */}
           {lastSession && (
             <div className="rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>
+              <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>
                 Dernière séance · {new Date(lastSession.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
               </p>
               <p className="text-[12px] leading-relaxed" style={{ color: "#1C1C1E" }}>
@@ -422,7 +422,7 @@ function SessionRecapDrawer({
 
           {/* ── 1. Observations (chips, pilotent les suggestions) ── */}
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
               Observations
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -511,7 +511,7 @@ function SessionRecapDrawer({
           {/* ── 4. Prix ─────────────────────────────────────────── */}
           <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "#F2F2F7" }}>
             <div className="flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
                 Prix de la prestation
               </p>
               <div className="flex items-center gap-1.5">
@@ -533,7 +533,7 @@ function SessionRecapDrawer({
 
           {/* ── 5. Notes internes ───────────────────────────────── */}
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>
               Notes internes{" "}
               <span className="normal-case font-normal" style={{ color: "#C7C7CC" }}>— optionnel</span>
             </p>
@@ -588,13 +588,13 @@ function ApptCard({ appt, selected, onClick }: { appt: Appointment; selected: bo
         <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>
           {appt.pet?.name ?? "—"} · {appt.customer ? formatCustomerName(appt.customer) : "Client inconnu"}
         </p>
-        <p className="text-[11px] mt-0.5 truncate" style={{ color: "#8E8E93" }}>
+        <p className="text-xs mt-0.5 truncate" style={{ color: "#8E8E93" }}>
           {SERVICES[appt.service ?? ""] ?? appt.service ?? "Prestation"} · {fmtDuration(appt.starts_at, appt.ends_at)}
         </p>
       </div>
 
       {/* Status chip */}
-      <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+      <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
         style={{ background: cfg.bg, color: cfg.color }}>
         {cfg.label}
       </span>
@@ -737,7 +737,7 @@ function DetailPanel({
             </Link>
           )}
         </div>
-        <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold"
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold"
           style={{ background: cfg.bg, color: cfg.color }}>
           {cfg.label}
         </span>
@@ -760,7 +760,7 @@ function DetailPanel({
                 />
               )}
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>Chien</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: "#8E8E93" }}>Chien</p>
                 {appt.pet.breed && (
                   <p className="text-[13px]" style={{ color: "#1C1C1E" }}>
                     <span style={{ color: "#8E8E93" }}>Race : </span>{appt.pet.breed}
@@ -775,7 +775,7 @@ function DetailPanel({
             </div>
             {appt.pet.notes && (
               <div className="rounded-xl px-3 py-2" style={{ background: "#FF950015", border: "1px solid #FF950030" }}>
-                <p className="text-[11px] font-bold uppercase tracking-widest mb-0.5" style={{ color: "#C06A00" }}>Caractéristiques</p>
+                <p className="text-xs font-bold uppercase tracking-widest mb-0.5" style={{ color: "#C06A00" }}>Caractéristiques</p>
                 <p className="text-[13px]" style={{ color: "#48484A" }}>{appt.pet.notes}</p>
               </div>
             )}
@@ -785,7 +785,7 @@ function DetailPanel({
         {/* Notes RDV */}
         {appt.notes && (
           <div className="rounded-2xl p-4" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
-            <p className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>Note pour la séance</p>
+            <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "#92610A" }}>Note pour la séance</p>
             <p className="text-[13px]" style={{ color: "#92610A" }}>{appt.notes}</p>
           </div>
         )}
@@ -795,10 +795,10 @@ function DetailPanel({
           <div className="rounded-2xl overflow-hidden" style={{ background: "linear-gradient(145deg, #0B1120, #0F1B2E)" }}>
             <div className="px-4 py-3 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
                 <span className="font-black tabular-nums" style={{ color: "#FBBF24", fontSize: 20, letterSpacing: "-0.04em" }}>
                   {appt.customer.points_balance ?? 0}
-                  <span className="text-[10px] font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+                  <span className="text-xs font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
                 </span>
               </div>
               {loyaltyRewards.map((r, i) => {
@@ -811,7 +811,7 @@ function DetailPanel({
                   <div key={r.id} className="flex items-center gap-2.5">
                     <span className="text-sm shrink-0">{emoji}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[11px] font-semibold truncate" style={{ color: unlocked ? "#4ADE80" : "#CBD5E1" }}>{label}</p>
+                      <p className="text-xs font-semibold truncate" style={{ color: unlocked ? "#4ADE80" : "#CBD5E1" }}>{label}</p>
                       {!unlocked && (
                         <div className="mt-0.5 h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
                           <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
@@ -819,8 +819,8 @@ function DetailPanel({
                       )}
                     </div>
                     {unlocked
-                      ? <span className="text-[11px] font-bold shrink-0" style={{ color: "#4ADE80" }}>✓</span>
-                      : <span className="text-[10px] font-bold tabular-nums shrink-0" style={{ color: "#818CF8" }}>-{r.points_cost - bal}</span>
+                      ? <span className="text-xs font-bold shrink-0" style={{ color: "#4ADE80" }}>✓</span>
+                      : <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: "#818CF8" }}>-{r.points_cost - bal}</span>
                     }
                   </div>
                 );
@@ -832,7 +832,7 @@ function DetailPanel({
         {/* Produits recommandés (si séance terminée) */}
         {recommended.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "#8E8E93" }}>
               Produits recommandés
             </p>
             {recommended.map(p => (
@@ -882,7 +882,7 @@ function DetailPanel({
               {appt.session_photo_before_url ? (
                 <div className="relative rounded-2xl overflow-hidden">
                   <img src={appt.session_photo_before_url} alt="Photo avant" className="w-full object-cover" style={{ maxHeight: 120 }} />
-                  <div className="absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "rgba(0,0,0,0.55)", color: "#fff" }}>
+                  <div className="absolute top-2 left-2 rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: "rgba(0,0,0,0.55)", color: "#fff" }}>
                     Avant ✓
                   </div>
                   <button type="button" onClick={() => onPhotoBefore(null)}
@@ -1023,10 +1023,10 @@ function CustomerPanel({
           <div className="rounded-2xl overflow-hidden" style={{ background: "linear-gradient(145deg, #0B1120, #0F1B2E)" }}>
             <div className="px-4 py-3 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
                 <span className="font-black tabular-nums" style={{ color: "#FBBF24", fontSize: 20, letterSpacing: "-0.04em" }}>
                   {customer.points_balance ?? 0}
-                  <span className="text-[10px] font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+                  <span className="text-xs font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
                 </span>
               </div>
               {loyaltyRewards.map((r, i) => {
@@ -1039,7 +1039,7 @@ function CustomerPanel({
                   <div key={r.id} className="flex items-center gap-2.5">
                     <span className="text-sm shrink-0">{emoji}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[11px] font-semibold truncate" style={{ color: unlocked ? "#4ADE80" : "#CBD5E1" }}>{label}</p>
+                      <p className="text-xs font-semibold truncate" style={{ color: unlocked ? "#4ADE80" : "#CBD5E1" }}>{label}</p>
                       {!unlocked && (
                         <div className="mt-0.5 h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
                           <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
@@ -1047,8 +1047,8 @@ function CustomerPanel({
                       )}
                     </div>
                     {unlocked
-                      ? <span className="text-[11px] font-bold shrink-0" style={{ color: "#4ADE80" }}>✓</span>
-                      : <span className="text-[10px] font-bold tabular-nums shrink-0" style={{ color: "#818CF8" }}>-{r.points_cost - bal}</span>
+                      ? <span className="text-xs font-bold shrink-0" style={{ color: "#4ADE80" }}>✓</span>
+                      : <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: "#818CF8" }}>-{r.points_cost - bal}</span>
                     }
                   </div>
                 );
@@ -1060,7 +1060,7 @@ function CustomerPanel({
         {/* Animaux */}
         {pets.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-widest px-1" style={{ color: "#8E8E93" }}>
+            <p className="text-xs font-bold uppercase tracking-widest px-1" style={{ color: "#8E8E93" }}>
               Animaux
             </p>
             {pets.map(pet => (
@@ -1069,7 +1069,7 @@ function CustomerPanel({
                   <p className="font-bold text-[14px]" style={{ color: "#1C1C1E" }}>{pet.name}</p>
                   <button
                     onClick={() => goNewAppt(pet)}
-                    className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold text-white"
+                    className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white"
                     style={{ background: "#5865F2" }}
                   >
                     <CalendarDays className="h-3 w-3" />
@@ -1346,9 +1346,9 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
                     <p className="font-semibold text-[13px] truncate" style={{ color: "#1C1C1E" }}>
                       {formatCustomerName(c)}
                     </p>
-                    <p className="text-[11px] truncate" style={{ color: "#8E8E93" }}>{c.email}</p>
+                    <p className="text-xs truncate" style={{ color: "#8E8E93" }}>{c.email}</p>
                   </div>
-                  <span className="text-[11px] font-semibold shrink-0" style={{ color: "#5865F2" }}>
+                  <span className="text-xs font-semibold shrink-0" style={{ color: "#5865F2" }}>
                     {c.visit_count} passage{c.visit_count > 1 ? "s" : ""}
                   </span>
                 </button>
@@ -1439,10 +1439,10 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
                     className="rounded-xl p-3"
                     style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
                   >
-                    <p className="text-[11px]" style={{ color: "#8E8E93" }}>{label}</p>
+                    <p className="text-xs" style={{ color: "#8E8E93" }}>{label}</p>
                     <p className="mt-0.5 text-[16px] font-black" style={{ color: "#1C1C1E" }}>{value}</p>
                     <p
-                      className="mt-0.5 text-[10px] font-medium truncate"
+                      className="mt-0.5 text-xs font-medium truncate"
                       style={{ color: trend === "up" ? "#15803D" : trend === "down" ? "#DC2626" : "#8E8E93" }}
                     >
                       {trend === "up" ? "↑ " : trend === "down" ? "↓ " : ""}{sub}

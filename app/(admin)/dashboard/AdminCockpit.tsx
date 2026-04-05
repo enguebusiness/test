@@ -72,7 +72,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
     return (
       <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
         <p className="text-sm font-semibold" style={{ color: T.textSec }}>Pas encore assez de données</p>
-        <p className="text-[11px]" style={{ color: T.textQuaternary }}>Cette statistique s'affiche à partir de 50 client(e)s</p>
+        <p className="text-xs" style={{ color: T.textQuaternary }}>Cette statistique s'affiche à partir de 50 client(e)s</p>
       </div>
     );
   }
@@ -91,7 +91,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
           </p>
         </div>
         <div
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold"
           style={{ background: bgColor, color }}
         >
           <TrendingUp className="h-3 w-3" aria-hidden="true" />
@@ -112,7 +112,7 @@ function CohortBar({ lastMonthTotal, retained, rate, totalCustomers }: { lastMon
           style={{ width: `${Math.min(rate, 100)}%`, background: color }}
         />
       </div>
-      <p className="text-[11px]" style={{ color: T.textQuaternary }}>
+      <p className="text-xs" style={{ color: T.textQuaternary }}>
         Client(e)s venu(e)s le mois dernier et revenu(e)s ce mois-ci
       </p>
     </div>
@@ -136,7 +136,7 @@ function TopSpendersList({ spenders }: { spenders: TopSpenderItem[] }) {
             aria-label={`Voir la fiche de ${formatCustomerName(s.customer)}, ${s.visits} visite${s.visits > 1 ? "s" : ""}`}
             className="flex items-center gap-3 rounded-2xl px-4 py-3 transition-all hover:bg-[#F2F2F7] active:bg-[#E5E5EA] active:scale-[0.98]"
           >
-            <span className="w-5 shrink-0 text-center text-[11px] font-black tabular-nums" style={{ color: rankColor }}>
+            <span className="w-5 shrink-0 text-center text-xs font-black tabular-nums" style={{ color: rankColor }}>
               #{i + 1}
             </span>
             <div
@@ -147,11 +147,11 @@ function TopSpendersList({ spenders }: { spenders: TopSpenderItem[] }) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold" style={{ color: T.text }}>{formatCustomerName(s.customer)}</p>
-              <p className="text-[11px]" style={{ color: T.textTer }}>{s.visits} visite{s.visits > 1 ? "s" : ""} tracées</p>
+              <p className="text-xs" style={{ color: T.textTer }}>{s.visits} visite{s.visits > 1 ? "s" : ""} tracées</p>
             </div>
             {topRange && (
               <span
-                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
                 style={{
                   background: `${topRange.color}18`,
                   color: topRange.color,
@@ -205,41 +205,41 @@ function ProgramImpact({
         </div>
         {loyalPct > 0 && (
           <span
-            className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+            className="rounded-full px-2.5 py-1 text-xs font-bold"
             style={{ background: T.accent, color: "#FFFFFF" }}
           >
             {loyalPct}% de retours
           </span>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
             {visitsThisMonth}
           </p>
-          <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
             passages
           </p>
           {loyalVisitsThisMonth > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#4338CA" }}>dont {loyalVisitsThisMonth} revenu(e)s</p>
+            <p className="mt-0.5 text-xs" style={{ color: "#4338CA" }}>dont {loyalVisitsThisMonth} revenu(e)s</p>
           )}
         </div>
         <div>
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
             {secondVisitRate > 0 ? `${secondVisitRate}%` : "—"}
           </p>
-          <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
             Reviennent 2 fois
           </p>
           {secondVisitRate > 0 && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "#4338CA" }}>Plus ce chiffre est haut, mieux c'est.</p>
+            <p className="mt-0.5 text-xs" style={{ color: "#4338CA" }}>Plus ce chiffre est haut, mieux c'est.</p>
           )}
         </div>
         <div>
           <p className="text-2xl font-black tabular-nums leading-none" style={{ color: T.accent }}>
             {vouchersThisMonth}
           </p>
-          <p className="mt-1 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-widest" style={{ color: "#4338CA" }}>
             remises
           </p>
         </div>
@@ -247,8 +247,8 @@ function ProgramImpact({
       {visitsThisMonth > 0 && (
         <div className="mt-5 pt-4" style={{ borderTop: `1px solid #C7CCFF` }}>
           <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-[11px] font-semibold" style={{ color: "#4338CA" }}>Nouveaux(elles) client(e)s / Habitué(e)s</p>
-            <p className="text-[11px] tabular-nums" style={{ color: "#4338CA" }}>
+            <p className="text-xs font-semibold" style={{ color: "#4338CA" }}>Nouveaux(elles) client(e)s / Habitué(e)s</p>
+            <p className="text-xs tabular-nums" style={{ color: "#4338CA" }}>
               {newVisitsThisMonth} nouveaux(elles) · {loyalVisitsThisMonth} revenu(e)s
             </p>
           </div>
@@ -266,7 +266,7 @@ function ProgramImpact({
               style={{ width: `${loyalPct}%`, background: T.accent }}
             />
           </div>
-          <p className="mt-1.5 text-[11px]" style={{ color: "#4338CA" }}>
+          <p className="mt-1.5 text-xs" style={{ color: "#4338CA" }}>
             {loyalPct}% des passages ce mois viennent de client(e)s connu(e)s
           </p>
         </div>
@@ -552,7 +552,7 @@ export async function AdminCockpit() {
           {stats.inactiveCount > 0 && (
             <Link
               href="/admin/campagnes"
-              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-semibold transition-all hover:opacity-80"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
               style={{ background: "#FF9500", color: "#fff" }}
             >
               <Megaphone className="h-3 w-3" aria-hidden="true" />
@@ -580,13 +580,13 @@ export async function AdminCockpit() {
               <p className="text-sm font-semibold" style={{ color: T.text }}>
                 {stats.recoveredCount} client{stats.recoveredCount > 1 ? "s" : ""} récupéré{stats.recoveredCount > 1 ? "s" : ""}
               </p>
-              <p className="text-[11px]" style={{ color: T.textTer }}>
+              <p className="text-xs" style={{ color: T.textTer }}>
                 Revenu{stats.recoveredCount > 1 ? "s" : ""} ces 30 jours après 30j+ d&apos;absence
               </p>
             </div>
             <Link
               href="/admin/segments"
-              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-semibold transition-all hover:opacity-80"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all hover:opacity-80"
               style={{ background: "#E8FAF0", color: "#16A34A" }}
             >
               Voir les segments <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -602,7 +602,7 @@ export async function AdminCockpit() {
             <span className="text-lg">📩</span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold" style={{ color: T.text }}>{stats.inactiveCount} clients à relancer</p>
-              <p className="text-[11px]" style={{ color: T.textTer }}>Inactifs depuis 30+ jours</p>
+              <p className="text-xs" style={{ color: T.textTer }}>Inactifs depuis 30+ jours</p>
             </div>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
           </Link>
@@ -612,7 +612,7 @@ export async function AdminCockpit() {
             <span className="text-lg">🎁</span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold" style={{ color: T.text }}>{stats.vouchersThisMonth} récompenses ce mois</p>
-              <p className="text-[11px]" style={{ color: T.textTer }}>Bons envoyés automatiquement</p>
+              <p className="text-xs" style={{ color: T.textTer }}>Bons envoyés automatiquement</p>
             </div>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
           </Link>
@@ -621,7 +621,7 @@ export async function AdminCockpit() {
           <span className="text-lg">⭐</span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold" style={{ color: T.text }}>Voir les segments</p>
-            <p className="text-[11px]" style={{ color: T.textTer }}>VIP, actifs, inactifs, perdus</p>
+            <p className="text-xs" style={{ color: T.textTer }}>VIP, actifs, inactifs, perdus</p>
           </div>
           <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
         </Link>
@@ -632,11 +632,11 @@ export async function AdminCockpit() {
         <div className="bento-card overflow-hidden">
           <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid #F2F2F7` }}>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>Opportunités du jour</p>
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.textTer }}>Opportunités du jour</p>
               <p className="mt-0.5 text-xs" style={{ color: T.textSec }}>À 1 visite d&apos;une récompense</p>
             </div>
             <span
-              className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+              className="rounded-full px-2.5 py-1 text-xs font-bold"
               style={{ background: "#FF950018", color: "#FF9500", border: "1px solid #FF950030" }}
             >
               {stats.nearThresholdCustomers.length} client{stats.nearThresholdCustomers.length > 1 ? "s" : ""}
@@ -661,11 +661,11 @@ export async function AdminCockpit() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold" style={{ color: T.text }}>{formatCustomerName(c)}</p>
-                  <p className="text-[11px]" style={{ color: T.textTer }}>Visite {c.visit_count} · prochaine 🎁 {rewardLabel}</p>
+                  <p className="text-xs" style={{ color: T.textTer }}>Visite {c.visit_count} · prochaine 🎁 {rewardLabel}</p>
                 </div>
                 <Link
                   href={`/admin/customers/${c.id}`}
-                  className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-all hover:opacity-80"
+                  className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all hover:opacity-80"
                   style={{ background: T.accentLight, color: T.accent }}
                 >
                   Fiche <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -683,12 +683,12 @@ export async function AdminCockpit() {
             className="flex items-center justify-between px-5 py-4"
             style={{ borderBottom: `1px solid #F2F2F7` }}
           >
-            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.textTer }}>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.textTer }}>
               Passages récents
             </p>
             <Link
               href="/admin/customers"
-              className="flex items-center gap-1 text-[11px] font-medium transition-colors"
+              className="flex items-center gap-1 text-xs font-medium transition-colors"
               style={{ color: T.accent }}
             >
               Voir tout <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -715,12 +715,12 @@ export async function AdminCockpit() {
                     {visit.customer ? formatCustomerName(visit.customer) : "—"}
                   </p>
                   {visit.tags?.length > 0 && (
-                    <p className="mt-0.5 truncate text-[11px]" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
+                    <p className="mt-0.5 truncate text-xs" style={{ color: T.textTer }}>{visit.tags.join(" · ")}</p>
                   )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-[12px] font-medium" style={{ color: T.textTer }}>{relativeTime(visit.created_at)}</p>
-                  <p className="mt-0.5 text-[10px] tabular-nums" style={{ color: T.textQuaternary }}>
+                  <p className="mt-0.5 text-xs tabular-nums" style={{ color: T.textQuaternary }}>
                     visite n°{visit.visit_count}
                   </p>
                 </div>
@@ -767,7 +767,7 @@ export async function AdminCockpit() {
         <div className="bento-card p-5 lg:col-span-3">
           <div className="mb-5">
             <p className="text-sm font-semibold" style={{ color: T.text }}>Quand vos client(e)s viennent</p>
-            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Jours et horaires les plus chargés — 90 jours</p>
+            <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>Jours et horaires les plus chargés — 90 jours</p>
           </div>
           <VisitHeatmap grid={stats.heatmapGrid} />
         </div>
@@ -775,7 +775,7 @@ export async function AdminCockpit() {
         <div className="bento-card p-5 lg:col-span-2">
           <div className="mb-5">
             <p className="text-sm font-semibold" style={{ color: T.text }}>Ce qu'achètent vos client(e)s</p>
-            <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>30 derniers jours</p>
+            <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>30 derniers jours</p>
           </div>
           <TagDonutClient tags={stats.topTags} />
         </div>
@@ -785,7 +785,7 @@ export async function AdminCockpit() {
       <div className="bento-card p-5">
         <div className="mb-5">
           <p className="text-sm font-semibold" style={{ color: T.text }}>Revenu(e)s ce mois</p>
-          <p className="mt-0.5 text-[11px]" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
+          <p className="mt-0.5 text-xs" style={{ color: T.textTer }}>Parmi ceux(elles) venu(e)s le mois dernier</p>
         </div>
         <CohortBar
           lastMonthTotal={stats.cohort.lastMonthTotal}
@@ -804,13 +804,13 @@ export async function AdminCockpit() {
                 <Crown className="h-4 w-4" aria-hidden="true" style={{ color: "#FF9500" }} />
                 <p className="text-sm font-semibold" style={{ color: T.text }}>Vos meilleur(e)s client(e)s</p>
               </div>
-              <p className="mt-0.5 text-[11px] pl-6" style={{ color: T.textTer }}>
+              <p className="mt-0.5 text-xs pl-6" style={{ color: T.textTer }}>
                 Sur 90 jours
               </p>
             </div>
             <Link
               href="/admin/campagnes"
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-medium transition-all"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition-all"
               style={{ background: T.accentLight, color: T.accent, border: `1px solid #C7CCFF` }}
             >
               Leur envoyer un message <ArrowRight className="h-3 w-3" aria-hidden="true" />

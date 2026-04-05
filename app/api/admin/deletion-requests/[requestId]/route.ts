@@ -74,15 +74,17 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         const { error: pseudoError } = await admin
           .from("customers")
           .update({
-            first_name:        null,
-            last_name:         null,
-            phone:             null,
-            phone_normalized:  null,
-            email:             pseudoEmail,
-            opted_in:          false,
-            marketing_accepted: false,
-            unsubscribed_at:   new Date().toISOString(),
-            deleted_at:        new Date().toISOString(),
+            first_name:              null,
+            last_name:               null,
+            phone:                   null,
+            phone_normalized:        null,
+            email:                   pseudoEmail,
+            opted_in:                false,
+            marketing_accepted:      false,
+            unsubscribed_at:         new Date().toISOString(),
+            deleted_at:              new Date().toISOString(),
+            apple_push_token:        null,
+            google_wallet_object_id: null,
           })
           .eq("id", req.customer_id)
           .eq("shop_id", shopId);

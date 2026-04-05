@@ -203,12 +203,12 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
         ) : block.url ? (
           <div className="flex items-center gap-2">
             <Upload style={{ height: 14, width: 14, color: "#8E8E93" }} />
-            <p className="text-[11px]" style={{ color: "#8E8E93" }}>Changer l&apos;image</p>
+            <p className="text-xs" style={{ color: "#8E8E93" }}>Changer l&apos;image</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-1">
             <Upload style={{ height: 18, width: 18, color: "#AEAEB2" }} />
-            <p className="text-[11px]" style={{ color: "#AEAEB2" }}>Uploader une image</p>
+            <p className="text-xs" style={{ color: "#AEAEB2" }}>Uploader une image</p>
           </div>
         )}
       </div>
@@ -229,7 +229,7 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
       {/* Crop preview — only when image uploaded */}
       {block.url && (
         <div className="space-y-1.5">
-          <p className="text-[10px]" style={{ color: "#8E8E93" }}>
+          <p className="text-xs" style={{ color: "#8E8E93" }}>
             Cadrage <span style={{ color: "#AEAEB2" }}>· glisser pour déplacer</span>
           </p>
           <div
@@ -258,7 +258,7 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
               onChange={e => onChange({ ...block, zoom: Number(e.target.value) / 100 })}
               className="flex-1 accent-[#5865F2]"
             />
-            <span className="text-[10px] w-9 text-right tabular-nums" style={{ color: T.textTer }}>
+            <span className="text-xs w-9 text-right tabular-nums" style={{ color: T.textTer }}>
               {Math.round(zoom * 100)}%
             </span>
           </div>
@@ -314,7 +314,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
         <textarea value={block.content} onChange={e => onChange({ ...block, content: e.target.value })}
           rows={4} placeholder="Texte…"
           className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none" style={inputStyle} />
-        <p className="text-[10px]" style={{ color: "#AEAEB2" }}>
+        <p className="text-xs" style={{ color: "#AEAEB2" }}>
           Variables : {"{firstName}"} {"{petName}"} {"{shopName}"} {"{points}"} {"{reward}"}
         </p>
       </div>
@@ -517,7 +517,7 @@ function SegmentBuilder({
       {/* Pills with inline operators between them */}
       <div className="flex flex-wrap items-center gap-1.5 mb-2">
         {conditions.length === 0 ? (
-          <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+          <span className="rounded-full px-2.5 py-1 text-xs font-semibold"
             style={{ background: "#F2F2F7", color: T.textTer }}>
             👥 Tous les clients
           </span>
@@ -531,7 +531,7 @@ function SegmentBuilder({
                 {i > 0 && (
                   <button
                     onClick={() => onOperatorToggle(i - 1)}
-                    className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide transition-all hover:opacity-80 active:scale-95"
+                    className="rounded-full px-2 py-0.5 text-xs font-black uppercase tracking-wide transition-all hover:opacity-80 active:scale-95"
                     style={op === "and"
                       ? { background: ACCENT, color: "#fff" }
                       : { background: "#34C759", color: "#fff" }}
@@ -540,7 +540,7 @@ function SegmentBuilder({
                     {op === "and" ? "ET" : "OU"}
                   </button>
                 )}
-                <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
                   style={{ background: c.type === "tag" ? "#F0FDF4" : "#EEF0FF", color: c.type === "tag" ? "#15803D" : ACCENT }}>
                   {c.icon} {leaf}
                   <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60">×</button>
@@ -553,7 +553,7 @@ function SegmentBuilder({
         {/* Add condition button */}
         <div className="relative" ref={pickerRef}>
           <button onClick={() => setOpen(v => !v)}
-            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
             style={{ background: open ? ACCENT : "#F2F2F7", color: open ? "#fff" : T.textTer, border: "1px dashed #C7C7CC" }}>
             <Plus className="h-3 w-3" /> Filtre
           </button>
@@ -565,7 +565,7 @@ function SegmentBuilder({
 
                 {/* Predefined segments */}
                 <div>
-                  <p className="text-[10px] font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>SEGMENTS</p>
+                  <p className="text-xs font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>SEGMENTS</p>
                   <div className="flex flex-wrap gap-1.5">
                     {SEGMENT_DEFS.map(s => {
                       const key = `rfm:${s.id}`;
@@ -573,7 +573,7 @@ function SegmentBuilder({
                       return (
                         <button key={s.id}
                           onClick={() => !already && addCondition({ type: "rfm", value: s.id, label: s.label, icon: s.icon })}
-                          className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+                          className="rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
                           style={already
                             ? { background: "#EEF0FF", color: ACCENT, opacity: 0.5, cursor: "default" }
                             : { background: "#F2F2F7", color: T.text }}>
@@ -588,7 +588,7 @@ function SegmentBuilder({
                 {/* Custom segments */}
                 {customSegments.length > 0 && (
                   <div>
-                    <p className="text-[10px] font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>MES SEGMENTS</p>
+                    <p className="text-xs font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>MES SEGMENTS</p>
                     <div className="flex flex-wrap gap-1.5">
                       {customSegments.map(s => {
                         const key = `rfm:custom_segment:${s.id}`;
@@ -596,7 +596,7 @@ function SegmentBuilder({
                         return (
                           <button key={s.id}
                             onClick={() => !already && addCondition({ type: "rfm", value: `custom_segment:${s.id}`, label: s.label, icon: s.icon })}
-                            className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+                            className="rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
                             style={already
                               ? { background: s.badgeBg, color: s.badgeColor, opacity: 0.5, cursor: "default" }
                               : { background: s.badgeBg, color: s.badgeColor }}>
@@ -612,7 +612,7 @@ function SegmentBuilder({
                 {/* Tag affinities */}
                 {visitTags.length > 0 && (
                   <div>
-                    <p className="text-[10px] font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>AFFINITÉ CATÉGORIE</p>
+                    <p className="text-xs font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>AFFINITÉ CATÉGORIE</p>
                     <div className="flex flex-wrap gap-1.5">
                       {visitTags.map(tag => {
                         const key = `tag:${tag}`;
@@ -621,7 +621,7 @@ function SegmentBuilder({
                         return (
                           <button key={tag}
                             onClick={() => !already && addCondition({ type: "tag", value: tag, label: tag, icon: "🏷️" })}
-                            className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+                            className="rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
                             style={already
                               ? { background: "#F0FDF4", color: "#15803D", opacity: 0.5, cursor: "default" }
                               : { background: "#F2F2F7", color: T.text }}>
@@ -646,13 +646,13 @@ function SegmentBuilder({
 
       {/* Hint when 2+ conditions */}
       {conditions.length >= 2 && (
-        <p className="text-[10px] mb-1.5" style={{ color: "#AEAEB2" }}>
+        <p className="text-xs mb-1.5" style={{ color: "#AEAEB2" }}>
           Cliquez sur ET / OU pour changer la logique entre deux filtres.
         </p>
       )}
 
       {/* Estimate */}
-      <p className="text-[11px]" style={{ color: ACCENT, minHeight: 16 }}>
+      <p className="text-xs" style={{ color: ACCENT, minHeight: 16 }}>
         {estimating ? "Calcul…" : estimate !== null
           ? `≈ ${estimate} client${estimate > 1 ? "s" : ""} ciblé${estimate > 1 ? "s" : ""}`
           : ""}
@@ -698,7 +698,7 @@ function CustomerSelector({
           {selected.map(c => (
             <span
               key={c.id}
-              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
               style={{ background: "#EEF0FF", color: ACCENT }}
             >
               👤 {customerDisplayName(c)}
@@ -749,7 +749,7 @@ function CustomerSelector({
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#F8F9FA]"
               >
                 <div
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                   style={{ background: "#EEF0FF", color: ACCENT }}
                 >
                   {(c.first_name?.[0] ?? c.email[0] ?? "?").toUpperCase()}
@@ -768,7 +768,7 @@ function CustomerSelector({
       </div>
 
       {selected.length === 0 && (
-        <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
+        <p className="text-xs" style={{ color: "#AEAEB2" }}>
           Tapez au moins 2 caractères pour chercher un client.
         </p>
       )}
@@ -1075,7 +1075,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                     className="w-full mt-1 rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
                     style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
                 </div>
-                <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
+                <p className="text-xs" style={{ color: "#AEAEB2" }}>
                   Variables : {"{firstName}"} {"{points}"} {"{reward}"}
                 </p>
               </div>
@@ -1127,7 +1127,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                     onAdd={c => setSpecificCustomers(prev => [...prev, c])}
                     onRemove={id => setSpecificCustomers(prev => prev.filter(c => c.id !== id))}
                   />
-                  <p className="text-[11px] mt-1" style={{ color: ACCENT, minHeight: 16 }}>
+                  <p className="text-xs mt-1" style={{ color: ACCENT, minHeight: 16 }}>
                     {specificCustomers.length > 0
                       ? `${specificCustomers.length} client${specificCustomers.length > 1 ? "s" : ""} sélectionné${specificCustomers.length > 1 ? "s" : ""}`
                       : ""}

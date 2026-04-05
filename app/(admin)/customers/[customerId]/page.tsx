@@ -103,11 +103,11 @@ function ValueScoreBar({ score }: { score: number }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+        <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Indice de valeur
         </p>
         <span
-          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+          className="rounded-full px-2 py-0.5 text-xs font-semibold"
           style={{ background: tier.bg, color: tier.color, border: `1px solid ${tier.border}` }}
         >
           {tier.label}
@@ -121,8 +121,8 @@ function ValueScoreBar({ score }: { score: number }) {
         />
       </div>
       <div className="mt-1.5 flex justify-between">
-        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Découverte</span>
-        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Ambassadrice</span>
+        <span className="text-[11px]" style={{ color: "#D1D1D6" }}>Découverte</span>
+        <span className="text-[11px]" style={{ color: "#D1D1D6" }}>Ambassadrice</span>
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }
   if (last10.length === 0) return null;
   return (
     <div>
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+      <p className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
         Évolution du panier
       </p>
       <div className="flex items-end gap-1 h-8">
@@ -154,8 +154,8 @@ function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }
         ))}
       </div>
       <div className="mt-1 flex justify-between">
-        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>{last10.length < 10 ? "1ère visite" : "-10 visites"}</span>
-        <span className="text-[9px]" style={{ color: "#D1D1D6" }}>Dernière</span>
+        <span className="text-[11px]" style={{ color: "#D1D1D6" }}>{last10.length < 10 ? "1ère visite" : "-10 visites"}</span>
+        <span className="text-[11px]" style={{ color: "#D1D1D6" }}>Dernière</span>
       </div>
     </div>
   );
@@ -334,7 +334,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           <div className="flex items-center gap-2.5 flex-wrap">
             <CustomerNameEdit customerId={customer.id} firstName={customer.first_name} lastName={customer.last_name} />
             {isPrestige && (
-              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wide" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
+              <span className="rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 PRESTIGE
               </span>
             )}
@@ -357,31 +357,31 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           </div>
           <div className="mt-2 flex gap-1.5 flex-wrap">
             {customer.unsubscribed_at ? (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
                 Désinscrit(e) — n'envoie plus d'emails
               </span>
             ) : customer.opted_in ? (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#E8FAF0", color: "#15803D", border: "1px solid #BBF7D0" }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#E8FAF0", color: "#15803D", border: "1px solid #BBF7D0" }}>
                 Opt-in confirmé
               </span>
             ) : (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 Confirmation en attente
               </span>
             )}
             {/* Canal de contact */}
             {customer.apple_push_token && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>
                 <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Apple Wallet
               </span>
             )}
             {customer.google_wallet_object_id && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#1A73E8", color: "#fff" }}>
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1A73E8", color: "#fff" }}>
                 <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Google Wallet
               </span>
             )}
             {!customer.apple_push_token && !customer.google_wallet_object_id && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#8E8E93", border: "1px solid #E5E5EA" }}>
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: "#8E8E93", border: "1px solid #E5E5EA" }}>
                 <Mail className="h-2.5 w-2.5" aria-hidden="true" />Email uniquement
               </span>
             )}
@@ -479,14 +479,14 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 {new Date(nextAppt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
               </p>
               {(nextAppt.service || nextAppt.pet) && (
-                <p className="text-[11px] mt-0.5" style={{ color: "#16A34A" }}>
+                <p className="text-xs mt-0.5" style={{ color: "#16A34A" }}>
                   {[nextAppt.pet?.name, nextAppt.service ? SERVICES[nextAppt.service] ?? nextAppt.service : null].filter(Boolean).join(" · ")}
                 </p>
               )}
             </div>
             <Link
               href="/admin/agenda"
-              className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors"
+              className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
               style={{ background: "#15803D", color: "#fff" }}
             >
               Agenda
@@ -592,9 +592,9 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             </div>
             {avgBasket !== null && (
               <div className="shrink-0 text-right">
-                <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Panier moyen</p>
+                <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Panier moyen</p>
                 <p className="text-3xl font-black tabular-nums leading-tight mt-1" style={{ color: T.text }}>{avgBasket}€</p>
-                <p className="text-[10px] mt-0.5" style={{ color: T.textQ }}>{visitsWithSpend.length} visite{visitsWithSpend.length > 1 ? "s" : ""} tracée{visitsWithSpend.length > 1 ? "s" : ""}</p>
+                <p className="text-xs mt-0.5" style={{ color: T.textQ }}>{visitsWithSpend.length} visite{visitsWithSpend.length > 1 ? "s" : ""} tracée{visitsWithSpend.length > 1 ? "s" : ""}</p>
               </div>
             )}
           </div>
@@ -623,7 +623,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Bons actifs */}
       {activeVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons actifs</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons actifs</p>
           <div className="space-y-2">
             {activeVouchers.map((voucher) => (
               <div key={voucher.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
@@ -643,7 +643,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Lots roue de la fortune — actifs */}
       {activeWheelPrizes.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Lots roue — actifs</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Lots roue — actifs</p>
           <div className="space-y-2">
             {activeWheelPrizes.map((spin) => {
               const expiresAt = new Date(new Date(spin.spun_at!).getTime() + 7 * 86_400_000);
@@ -669,7 +669,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Bons utilisés */}
       {redeemedVouchers.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons utilisés</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons utilisés</p>
           <div className="bento-card overflow-hidden">
             {redeemedVouchers.map((voucher, idx) => (
               <div key={voucher.id} className="flex items-center justify-between px-4 py-3" style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
@@ -681,7 +681,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                     Utilisé le {new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(voucher.redeemed_at!))}
                   </p>
                 </div>
-                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
+                <span className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
               </div>
             ))}
           </div>
@@ -691,7 +691,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Lots roue — utilisés */}
       {usedWheelPrizes.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Lots roue — utilisés</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Lots roue — utilisés</p>
           <div className="bento-card overflow-hidden">
             {usedWheelPrizes.map((spin, idx) => (
               <div key={spin.id} className="flex items-center justify-between px-4 py-3" style={idx > 0 ? { borderTop: "1px solid #F2F2F7" } : undefined}>
@@ -704,7 +704,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full px-2.5 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
+                <span className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
               </div>
             ))}
           </div>

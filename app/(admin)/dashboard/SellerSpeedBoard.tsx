@@ -429,7 +429,7 @@ function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName }: {
 
           {/* Anniversaire — facultatif */}
           <div>
-            <p className="mb-1.5 px-1 text-[11px]" style={{ color: "#AEAEB2" }}>
+            <p className="mb-1.5 px-1 text-xs" style={{ color: "#AEAEB2" }}>
               Anniversaire <span className="italic">(facultatif — jour et mois uniquement)</span>
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -981,7 +981,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           <div className="flex flex-col gap-4 min-[900px]:h-full">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                   Catégories d'article à définir
                 </p>
                 <p className="mt-0.5 text-sm min-[900px]:text-base font-semibold" style={{ color: "#1C1C1E" }}>
@@ -989,7 +989,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                 </p>
               </div>
               {visitState.isReward && (
-                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
+                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                   <Sparkles className="h-3 w-3" /> Récompense
                 </span>
               )}
@@ -1148,7 +1148,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                     <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{formatCustomerName(c)}</p>
                     <p className="truncate text-xs" style={{ color: "#8E8E93" }}>{c.email}</p>
                   </div>
-                  <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{c.visit_count}v</span>
+                  <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{c.visit_count}v</span>
                 </button>
               ))}
             </div>
@@ -1178,7 +1178,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
             <div className="flex min-h-[220px] flex-col gap-4">
               {recentCustomers.length > 0 ? (
                 <>
-                  <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                     Récentes
                   </p>
                   <motion.div
@@ -1202,11 +1202,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                           <div className="flex items-center gap-1.5">
                             <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{rc.name}</p>
                             {rc.visitCount >= 8 && (
-                              <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: "#FFF3E0", color: "#FF9500" }}>PRESTIGE</span>
+                              <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold" style={{ background: "#FFF3E0", color: "#FF9500" }}>PRESTIGE</span>
                             )}
                           </div>
                         </div>
-                        <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{rc.visitCount}v</span>
+                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>{rc.visitCount}v</span>
                       </motion.button>
                     ))}
                   </motion.div>
@@ -1267,7 +1267,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               {loyaltyMode === "points" && !hasGifts && (
                 <div className="flex flex-col rounded-[32px] p-4 min-[900px]:p-5 gap-3" style={{ background: "#0F172A" }}>
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.35)" }}>
+                    <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.35)" }}>
                       Solde points
                     </p>
                     <span className="text-xl font-black" style={{ color: "#FBBF24" }}>
@@ -1287,13 +1287,13 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                             {isConfirming ? (
                               <div className="rounded-2xl p-3 space-y-2" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}>
                                 <p className="text-xs font-bold text-white">{reward.name}</p>
-                                <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+                                <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
                                   Utiliser {reward.points_cost} pts — Êtes-vous sûr(e) ?
                                 </p>
                                 <div className="flex gap-1.5">
                                   <button
                                     onClick={() => setConfirmRedeemRewardId(null)}
-                                    className="flex-1 rounded-full py-2 text-[11px] font-semibold"
+                                    className="flex-1 rounded-full py-2 text-xs font-semibold"
                                     style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}
                                   >
                                     Non
@@ -1301,7 +1301,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                                   <button
                                     onClick={() => handleRedeemLoyaltyReward(reward.id)}
                                     disabled={!!isRedeeming}
-                                    className="flex-1 rounded-full py-2 text-[11px] font-black disabled:opacity-50"
+                                    className="flex-1 rounded-full py-2 text-xs font-black disabled:opacity-50"
                                     style={{ background: "#FBBF24", color: "#0F172A" }}
                                   >
                                     {isRedeeming ? "…" : "Oui, offrir"}
@@ -1320,7 +1320,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                                 <span className="text-xs font-semibold text-left truncate pr-2" style={{ color: canAfford ? "#FBBF24" : "rgba(255,255,255,0.35)" }}>
                                   {reward.name}
                                 </span>
-                                <span className="shrink-0 text-[10px] font-black tabular-nums" style={{ color: canAfford ? "#FBBF24" : "rgba(255,255,255,0.25)" }}>
+                                <span className="shrink-0 text-xs font-black tabular-nums" style={{ color: canAfford ? "#FBBF24" : "rgba(255,255,255,0.25)" }}>
                                   {reward.points_cost} pts
                                 </span>
                               </button>
@@ -1353,10 +1353,10 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                           <p className="text-xl font-black leading-snug text-white mb-2">{voucherLabel} !</p>
                           {isConfirmingVoucher ? (
                             <div className="space-y-2">
-                              <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                              <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
                               <div className="flex gap-1.5">
-                                <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
-                                <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-[11px] font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
+                                <button onClick={() => setConfirmRedeemId(null)} className="flex-1 rounded-full py-2 text-xs font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                                <button onClick={async () => { setConfirmRedeemId(null); await handleRedeem(voucher.id); }} disabled={!!isRedeemingVoucher} className="flex-1 rounded-full py-2 text-xs font-black text-[#0F172A] disabled:opacity-50" style={{ background: "#FF6B00" }}>
                                   {isRedeemingVoucher ? "…" : "Oui"}
                                 </button>
                               </div>
@@ -1377,17 +1377,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-1.5">
                             <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: "#C084FC" }} />
-                            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
+                            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "#C084FC" }}>Roue Fortune</span>
                           </div>
-                          <span className="text-[11px]" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
+                          <span className="text-xs" style={{ color: "rgba(192,132,252,0.5)" }}>exp. {prizeExpiry}</span>
                         </div>
                         <p className="text-xl font-black leading-snug text-white mb-2">{prize.prize_label ?? "Lot gagné"}</p>
                         {confirmRedeemPrize ? (
                           <div className="space-y-2">
-                            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
+                            <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>Confirmer ?</p>
                             <div className="flex gap-1.5">
-                              <button onClick={() => setConfirmRedeemPrize(false)} className="flex-1 rounded-full py-2 text-[11px] font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
-                              <button onClick={() => handleRedeemPrize(prize.id)} disabled={redeemingPrize} className="flex-1 rounded-full py-2 text-[11px] font-black disabled:opacity-50" style={{ background: "#9333EA", color: "#FFFFFF" }}>
+                              <button onClick={() => setConfirmRedeemPrize(false)} className="flex-1 rounded-full py-2 text-xs font-semibold" style={{ border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.5)" }}>Non</button>
+                              <button onClick={() => handleRedeemPrize(prize.id)} disabled={redeemingPrize} className="flex-1 rounded-full py-2 text-xs font-black disabled:opacity-50" style={{ background: "#9333EA", color: "#FFFFFF" }}>
                                 {redeemingPrize ? "…" : "Oui"}
                               </button>
                             </div>
@@ -1403,7 +1403,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                 );
               })() : loyaltyMode !== "points" ? (
                 <div className="seller-card flex flex-col p-4 min-[900px]:p-5">
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                     {shopType === "grooming" ? "SÉANCES" : "PASSAGES"}
                   </p>
                   <div className="flex flex-1 flex-col justify-center gap-2 min-[900px]:gap-3">
@@ -1423,7 +1423,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                               />
                             ))}
                           </div>
-                          <p className="text-[10px] min-[900px]:text-xs" style={{ color: "#AEAEB2" }}>
+                          <p className="text-xs" style={{ color: "#AEAEB2" }}>
                             <span className="font-black tabular-nums" style={{ color: "#1C1C1E" }}>{progress}</span>
                             {" "}/ {rewardThreshold} {shopType === "grooming" ? `séance${rewardThreshold > 1 ? "s" : ""}` : `passage${rewardThreshold > 1 ? "s" : ""}`}
                             {progress > 0 && rewardThreshold - progress <= 3 && (
@@ -1451,7 +1451,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           {shopType === "grooming" && selectedSummary && (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>ANIMAL</p>
                 <button
                   onClick={() => { setEditingPet(null); setShowPetForm(true); }}
                   className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all active:scale-95"
@@ -1513,7 +1513,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                       <p className="text-xs font-bold truncate" style={{ color: "#1C1C1E" }}>
                         {appt.pet?.name ?? "Animal"}{appt.service ? ` · ${appt.service === "toilettage_complet" ? "Toilettage complet" : appt.service === "bain_coupe" ? "Bain + Coupe" : appt.service === "bain_seul" ? "Bain seul" : appt.service === "coupe_seule" ? "Coupe seule" : appt.service === "griffes" ? "Coupe griffes" : "Prestation"}` : ""}
                       </p>
-                      <p className="text-[11px]" style={{ color: "#8E8E93" }}>
+                      <p className="text-xs" style={{ color: "#8E8E93" }}>
                         {new Date(appt.starts_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                         {appt.customer?.first_name ? ` · ${appt.customer.first_name}` : ""}
                       </p>
@@ -1552,7 +1552,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
           {/* Montant du panier — retail + mode manuel uniquement */}
           {selectedSummary && shopType !== "grooming" && !hasPosConnection && (
             <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
+              <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#AEAEB2" }}>
                 Montant de la vente
               </p>
               <div className="relative">
@@ -1759,7 +1759,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-black tabular-nums" style={{ color: isDone ? "#AEAEB2" : "#5865F2" }}>{time}</span>
                     <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      className="rounded-full px-2 py-0.5 text-xs font-semibold"
                       style={isDone
                         ? { background: "#F2F2F7", color: "#AEAEB2" }
                         : isCancelled
@@ -1787,15 +1787,15 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               <span className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Scan cliente</span>
             </div>
             {tabletQRStatus === "claimed" ? (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#E8FAF0", color: "#15803D" }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: "#E8FAF0", color: "#15803D" }}>
                 Scanné ✓
               </span>
             ) : tabletQRStatus === "ready" ? (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#EEF0FF", color: "#5865F2" }}>
                 En attente
               </span>
             ) : (
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
                 Génération…
               </span>
             )}
@@ -1853,7 +1853,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               </div>
               <div>
                 <p className="text-xs font-semibold leading-none" style={{ color: "#1C1C1E" }}>{sellerName}</p>
-                <p className="text-[10px]" style={{ color: "#AEAEB2" }}>{shopType === "grooming" ? "Toiletteur(euse)" : "Vendeur(euse)"}</p>
+                <p className="text-xs" style={{ color: "#AEAEB2" }}>{shopType === "grooming" ? "Toiletteur(euse)" : "Vendeur(euse)"}</p>
               </div>
             </div>
           ) : (

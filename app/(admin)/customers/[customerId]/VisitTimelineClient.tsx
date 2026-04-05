@@ -87,14 +87,14 @@ function TagBadges({ tags }: { tags: string[] }) {
       {shown.map((t, i) => (
         <span
           key={i}
-          className="rounded-full px-2 py-0.5 text-[9px] font-medium"
+          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
           style={{ background: T.accentLight, color: T.accent }}
         >
           {t}
         </span>
       ))}
       {extra > 0 && (
-        <span className="text-[9px] self-center" style={{ color: T.textQ }}>+{extra}</span>
+        <span className="text-[11px] self-center" style={{ color: T.textQ }}>+{extra}</span>
       )}
     </div>
   );
@@ -138,7 +138,7 @@ export function VisitTimelineClient({
 
   return (
     <div>
-      <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+      <p className="mb-4 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
         Historique — {total} visite{total > 1 ? "s" : ""}
       </p>
 
@@ -156,7 +156,7 @@ export function VisitTimelineClient({
                   <div className="absolute left-[13px] top-7 w-px" style={{ height: "calc(100% - 4px)", background: "#E5E5EA" }} />
                 )}
                 <div
-                  className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-medium"
+                  className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-medium"
                   style={{ background: "#F2F2F7", color: T.textQ, border: "1px solid #E5E5EA" }}
                 >
                   {v.visit_count}
@@ -167,11 +167,11 @@ export function VisitTimelineClient({
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm" style={{ color: T.textSec }}>Visite n°{v.visit_count}</p>
                         {isGrooming && pts > 0 && (
-                          <span className="text-[10px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
+                          <span className="text-[11px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
                         )}
                         {v.spend_range && (
                           <span
-                            className="rounded-full px-1.5 py-0.5 text-[9px] font-medium"
+                            className="rounded-full px-1.5 py-0.5 text-[11px] font-medium"
                             style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
                           >
                             {formatSpend(v.spend_range)}
@@ -198,7 +198,7 @@ export function VisitTimelineClient({
                 <div className="absolute left-[13px] top-7 w-px" style={{ height: "calc(100% - 4px)", background: "#E5E5EA" }} />
               )}
               <div
-                className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
                 style={{ background: T.accentLight, color: T.accent, border: "1px solid #C7CCFF" }}
               >
                 {session.visits.length}
@@ -211,7 +211,7 @@ export function VisitTimelineClient({
                         Session · {session.visits.length} achats
                       </p>
                       {isGrooming && totalPts > 0 && (
-                        <span className="text-[10px] font-bold" style={{ color: "#FBBF24" }}>+{totalPts} pts</span>
+                        <span className="text-[11px] font-bold" style={{ color: "#FBBF24" }}>+{totalPts} pts</span>
                       )}
                     </div>
                     {/* Détail de chaque achat dans la session */}
@@ -225,11 +225,11 @@ export function VisitTimelineClient({
                                 n°{v.visit_count}
                               </span>
                               {isGrooming && pts > 0 && (
-                                <span className="text-[10px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
+                                <span className="text-[11px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
                               )}
                               {v.spend_range && (
                                 <span
-                                  className="rounded-full px-1.5 py-0.5 text-[9px] font-medium"
+                                  className="rounded-full px-1.5 py-0.5 text-[11px] font-medium"
                                   style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}
                                 >
                                   {formatSpend(v.spend_range)}

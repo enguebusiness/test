@@ -31,7 +31,7 @@ export function KpiCardAnimated({
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <p
-            className="text-[11px] font-semibold uppercase tracking-widest"
+            className="text-xs font-semibold uppercase tracking-widest"
             style={{ color: T.textTer }}
           >
             {label}
@@ -43,12 +43,12 @@ export function KpiCardAnimated({
             {value}
           </p>
           {delta !== undefined && (
-            <p className="mt-1 text-[11px] font-semibold tabular-nums" style={{ color: deltaColor }}>
+            <p className="mt-1 text-xs font-semibold tabular-nums" style={{ color: deltaColor }}>
               {deltaSign}{delta.value}{delta.suffix ?? ""} vs mois préc.
             </p>
           )}
           {sub && (
-            <p className="mt-1 text-[11px] leading-tight" style={{ color: T.textQuaternary }}>
+            <p className="mt-1 text-xs leading-tight" style={{ color: T.textQuaternary }}>
               {sub}
             </p>
           )}

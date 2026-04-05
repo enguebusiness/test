@@ -52,7 +52,7 @@ export function CustomerNotesClient({
   return (
     <div className="bento-card p-5">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+        <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
           Notes professionnelles
         </p>
         {!editing && (
@@ -82,7 +82,7 @@ export function CustomerNotesClient({
                   key={tag}
                   type="button"
                   onClick={() => appendTag(tag)}
-                  className="rounded-full px-2.5 py-0.5 text-[10px] font-medium transition-all hover:opacity-80 active:scale-95"
+                  className="rounded-full px-2.5 py-0.5 text-xs font-medium transition-all hover:opacity-80 active:scale-95"
                   style={{ background: T.bg, color: T.textSec, border: `1px solid ${T.border}` }}
                 >
                   {tag}

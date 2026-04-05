@@ -61,11 +61,22 @@ export default async function AdminLayout({
       <InactivityGuard role={role}>
         <div className="admin-view flex min-h-screen">
           <AdminSidebar shopName={shop.name} shopType={(shop as any).shop_type ?? "retail"} pendingDeletions={pendingDeletions} pendingPromos={pendingPromos} isMultiShop={isMultiShop} />
-          <main className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-5xl px-6 py-8">
-              {children}
-            </div>
-          </main>
+          <div className="flex flex-1 flex-col overflow-y-auto">
+            <main className="flex-1">
+              <div className="mx-auto max-w-5xl px-6 py-8">
+                {children}
+              </div>
+            </main>
+            <footer className="mt-auto px-4 py-4 text-center">
+              <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
+                <a href="/politique-confidentialite" style={{ color: "#AEAEB2" }} className="hover:underline">Confidentialité</a>
+                {" · "}
+                <a href="/cgu" style={{ color: "#AEAEB2" }} className="hover:underline">CGU</a>
+                {" · "}
+                <a href="https://hooklab.eu" style={{ color: "#AEAEB2" }} className="hover:underline" target="_blank" rel="noopener">Hooklab</a>
+              </p>
+            </footer>
+          </div>
         </div>
       </InactivityGuard>
     );

@@ -121,6 +121,15 @@ export function UnsubscribeContent() {
               {doneAction === "both" &&
                 "Vous avez été désinscrit(e) et votre demande d'anonymisation a été transmise à " + theme.shopName + "."}
             </p>
+            <p className="mt-4 text-xs text-gray-400">
+              Pour toute question sur vos données :{" "}
+              <a
+                href="https://recurrence.hooklab.eu/politique-confidentialite"
+                className="underline hover:text-gray-600"
+              >
+                Politique de confidentialité
+              </a>
+            </p>
           </div>
         )}
 
