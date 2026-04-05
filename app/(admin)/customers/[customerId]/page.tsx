@@ -553,7 +553,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       )}
 
       {/* Compteur visites / Points fidélité */}
-      <div className={`grid gap-4 ${!isGrooming && topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
+      <div className={`grid gap-4 ${!isGrooming && topTags.length >= 1 ? "lg:grid-cols-2" : ""}`}>
         <div>
           {(isGrooming || loyaltyMode === "points") && loyaltyRewards.length > 0 ? (
             <LoyaltyPointsCard
@@ -570,7 +570,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
           )}
         </div>
 
-        {!isGrooming && topTags.length >= 3 && (
+        {!isGrooming && topTags.length >= 1 && (
           <div className="bento-card p-5">
             <p className="text-sm font-semibold mb-4" style={{ color: T.text }}>Préférences style</p>
             <div className="flex items-center gap-4">
