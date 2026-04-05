@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   // Trouver le shop via la connexion POS active
   const { data: posConn } = await (admin as any)
     .from("pos_connections")
-    .select("shop_id")
+    .select("id, shop_id")
     .eq("merchant_id", merchant_code)
     .eq("active", true)
     .maybeSingle();
@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
   }
 
   const shopId: string = posConn.shop_id;
+  const posConnectionId: string = posConn.id;
 
   // Construire les items
   const items = (data.products ?? []).map((p: { name: string; quantity: number; total_price: number }) => ({
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
     .upsert(
       {
         shop_id: shopId,
+        pos_connection_id: posConnectionId,
         external_id: data.transaction_code ?? data.id,
         amount_cents: Math.round((data.amount ?? 0) * 100),
         currency: data.currency ?? "EUR",
