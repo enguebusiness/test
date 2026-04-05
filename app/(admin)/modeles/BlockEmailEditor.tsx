@@ -9,7 +9,8 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "reward_badge";
+export type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta";
+export type SmartCtaAction = "optin" | "apple_wallet" | "google_wallet" | "web_push";
 
 export interface TitleBlock  { type: "title";  id: string; level: "h1" | "h2"; text: string; align: "left" | "center" | "right"; color: string; }
 export interface TextBlock   { type: "text";   id: string; content: string; }
@@ -17,7 +18,8 @@ export interface ImageBlock  { type: "image";  id: string; url: string; alt: str
 export interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
 export interface SpacerBlock { type: "spacer"; id: string; height: number; }
 export interface RewardBadgeBlock { type: "reward_badge"; id: string; text: string; bgColor: string; textColor: string; }
-export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | RewardBadgeBlock;
+export interface SmartCtaBlock { type: "smart_cta"; id: string; action: SmartCtaAction; label: string; color: string; radius: number; align: "left" | "center" | "right"; }
+export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | RewardBadgeBlock | SmartCtaBlock;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -25,7 +27,15 @@ const ACCENT = "#5865F2";
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
 const BLOCK_LABELS: Record<BlockType, string> = {
-  title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur", reward_badge: "Badge récompense",
+  title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur", reward_badge: "Badge récompense", smart_cta: "Bouton action",
+};
+
+// Définitions des 4 actions smart_cta
+export const SMART_CTA_ACTIONS: Record<SmartCtaAction, { label: string; color: string; icon: string; description: string }> = {
+  optin:        { label: "Confirmer mon inscription", color: "#22C55E", icon: "✅", description: "Valide l'opt-in RGPD" },
+  apple_wallet: { label: "Ajouter à Apple Wallet",   color: "#1C1C1E", icon: "🍎", description: "Télécharge le pass Wallet" },
+  google_wallet:{ label: "Ajouter à Google Wallet",  color: "#4285F4", icon: "🤖", description: "Ouvre Google Wallet" },
+  web_push:     { label: "Activer les notifications", color: "#5865F2", icon: "🔔", description: "Page d'abonnement push" },
 };
 
 export const BLOCK_DEFAULTS = {
@@ -35,6 +45,7 @@ export const BLOCK_DEFAULTS = {
   cta:    { type: "cta"    as const, label: "Voir l'offre", url: "#", color: ACCENT, radius: 8, align: "center" as const },
   spacer: { type: "spacer" as const, height: 24 },
   reward_badge: { type: "reward_badge" as const, text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
+  smart_cta: { type: "smart_cta" as const, action: "optin" as SmartCtaAction, label: "", color: "#22C55E", radius: 8, align: "center" as const },
 };
 
 export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
@@ -42,6 +53,7 @@ export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
   { type: "text",         label: "Texte",           icon: "¶" },
   { type: "image",        label: "Image",           icon: "🖼" },
   { type: "cta",          label: "Bouton CTA",      icon: "→" },
+  { type: "smart_cta",   label: "Bouton action",   icon: "🔗" },
   { type: "spacer",       label: "Espaceur",        icon: "—" },
   { type: "reward_badge", label: "Badge récompense", icon: "✅" },
 ];
@@ -120,6 +132,20 @@ function BlockPreview({ block }: { block: Block }) {
         <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "11px 24px", borderRadius: block.radius, fontSize: 14, fontWeight: 700, fontFamily: "Arial, sans-serif" }}>
           {block.label || "Bouton"}
         </span>
+      </div>
+    );
+  }
+  if (block.type === "smart_cta") {
+    const def = SMART_CTA_ACTIONS[block.action];
+    const label = block.label || def.label;
+    return (
+      <div style={{ textAlign: block.align }}>
+        <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "11px 24px", borderRadius: block.radius, fontSize: 14, fontWeight: 700, fontFamily: "Arial, sans-serif", opacity: 0.95 }}>
+          {def.icon} {label}
+        </span>
+        <p style={{ margin: "4px 0 0", fontSize: 10, color: "#8E8E93", fontFamily: "Arial, sans-serif" }}>
+          {def.description} — URL personnalisée par client à l&apos;envoi
+        </p>
       </div>
     );
   }
@@ -367,6 +393,51 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
       </div>
     );
   }
+  if (block.type === "smart_cta") {
+    const actions = Object.entries(SMART_CTA_ACTIONS) as [SmartCtaAction, typeof SMART_CTA_ACTIONS[SmartCtaAction]][];
+    return (
+      <div className="space-y-2 pt-2">
+        {/* Action selector */}
+        <div className="grid grid-cols-2 gap-1.5">
+          {actions.map(([key, def]) => (
+            <button
+              key={key}
+              onClick={() => onChange({ ...block, action: key, color: block.color === SMART_CTA_ACTIONS[block.action].color ? def.color : block.color })}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-left transition-all"
+              style={block.action === key
+                ? { background: def.color, color: "#fff" }
+                : { background: "#F2F2F7", color: T.text }}
+            >
+              <span className="text-sm shrink-0">{def.icon}</span>
+              <span className="text-xs font-semibold truncate">{def.description}</span>
+            </button>
+          ))}
+        </div>
+        {/* Label override */}
+        <input
+          type="text"
+          value={block.label}
+          onChange={e => onChange({ ...block, label: e.target.value })}
+          placeholder={SMART_CTA_ACTIONS[block.action].label}
+          className={inputClass}
+          style={inputStyle}
+        />
+        <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Laisser vide pour le texte par défaut</p>
+        {/* Color + radius + align */}
+        <div className="flex items-center gap-2">
+          <input type="color" value={block.color}
+            onChange={e => onChange({ ...block, color: e.target.value })}
+            className="h-7 w-7 shrink-0 rounded-lg cursor-pointer"
+            style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <input type="range" min={0} max={24} value={block.radius}
+            onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
+          <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.radius}px</span>
+          <div className="w-px h-5 shrink-0" style={{ background: "#E5E5EA" }} />
+          <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
+        </div>
+      </div>
+    );
+  }
   if (block.type === "spacer") {
     return (
       <div className="flex items-center gap-3 pt-2">
@@ -393,7 +464,8 @@ function BlockRow({
   const sub =
     block.type === "title" && block.text ? ` — ${block.text.slice(0, 22)}${block.text.length > 22 ? "…" : ""}` :
     block.type === "text"  && block.content ? ` — ${block.content.slice(0, 22)}${block.content.length > 22 ? "…" : ""}` :
-    block.type === "cta"   && block.label ? ` — ${block.label}` : "";
+    block.type === "cta"   && block.label ? ` — ${block.label}` :
+    block.type === "smart_cta" ? ` — ${block.label || SMART_CTA_ACTIONS[block.action].label}` : "";
 
   return (
     <div className="rounded-xl overflow-hidden"

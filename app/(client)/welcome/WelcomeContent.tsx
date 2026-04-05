@@ -1,8 +1,176 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle, Smartphone, AlertCircle, Cake, Check, Star } from "lucide-react";
+import { CheckCircle, Smartphone, AlertCircle, Cake, Check, Star, Bell, BellOff } from "lucide-react";
+
+// ─── Utilitaire VAPID ────────────────────────────────────────────────────────
+function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes.buffer as ArrayBuffer;
+}
+
+// ─── Détection plateforme ────────────────────────────────────────────────────
+function detectPlatform() {
+  if (typeof window === "undefined") return { isIOS: false, isStandalone: false, supportsPush: false };
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as any).standalone === true;
+  const supportsPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  return { isIOS, isStandalone, supportsPush };
+}
+
+// ─── Composant notifications push ────────────────────────────────────────────
+type PushState = "idle" | "loading" | "subscribed" | "denied" | "ios_guide";
+
+function PushNotificationPrompt({ token, brandColor }: { token: string; brandColor: string }) {
+  const [state, setState] = useState<PushState>("idle");
+  const [platform, setPlatform] = useState({ isIOS: false, isStandalone: false, supportsPush: false });
+  const checked = useRef(false);
+
+  useEffect(() => {
+    const p = detectPlatform();
+    setPlatform(p);
+    if (!p.supportsPush || checked.current) return;
+    checked.current = true;
+    // Vérifier si déjà abonné
+    navigator.serviceWorker.getRegistration("/sw.js").then((reg) => {
+      if (!reg) return;
+      reg.pushManager.getSubscription().then((sub) => {
+        if (sub) setState("subscribed");
+      });
+    });
+  }, []);
+
+  const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  // Ne rien afficher si VAPID non configuré (valeur par défaut du .env.example)
+  if (!vapidKey || vapidKey === "votre_cle_publique_vapid") return null;
+
+  const handleSubscribe = async () => {
+    setState("loading");
+    try {
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setState("denied");
+        return;
+      }
+
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+
+      const res = await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, subscription: sub.toJSON() }),
+      });
+
+      setState(res.ok ? "subscribed" : "idle");
+    } catch {
+      setState("idle");
+    }
+  };
+
+  // iOS hors standalone : proposer l'ajout à l'écran d'accueil
+  if (platform.isIOS && !platform.isStandalone) {
+    if (state === "ios_guide") {
+      return (
+        <div
+          className="rounded-2xl border p-4 space-y-3"
+          style={{ borderColor: `${brandColor}33`, backgroundColor: `${brandColor}08` }}
+        >
+          <p className="text-sm font-semibold text-gray-800">Activer les notifications sur iPhone</p>
+          <ol className="space-y-2 text-sm text-gray-600">
+            <li className="flex items-start gap-2">
+              <span
+                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                style={{ backgroundColor: brandColor }}
+              >1</span>
+              <span>
+                Appuyez sur{" "}
+                <span className="inline-flex items-center gap-0.5 align-middle">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className="inline">
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
+                  </svg>
+                </span>{" "}
+                <strong>Partager</strong> en bas de Safari
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span
+                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                style={{ backgroundColor: brandColor }}
+              >2</span>
+              <span>Faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong></span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span
+                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                style={{ backgroundColor: brandColor }}
+              >3</span>
+              <span>Ouvrez l'app depuis votre écran d'accueil — les notifications seront disponibles</span>
+            </li>
+          </ol>
+          <p className="text-[11px] text-gray-400">Requiert iOS 16.4 ou supérieur.</p>
+        </div>
+      );
+    }
+
+    return (
+      <button
+        onClick={() => setState("ios_guide")}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity hover:opacity-80"
+        style={{ borderColor: `${brandColor}44`, color: brandColor }}
+      >
+        <Bell className="h-4 w-4" />
+        Activer les notifications push
+      </button>
+    );
+  }
+
+  // Android / desktop : Push natif
+  if (!platform.supportsPush) return null;
+
+  if (state === "subscribed") {
+    return (
+      <div className="flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium" style={{ color: "#22C55E" }}>
+        <Check className="h-4 w-4" />
+        Notifications activées
+      </div>
+    );
+  }
+
+  if (state === "denied") {
+    return (
+      <div className="flex items-center justify-center gap-2 rounded-xl py-3 text-sm text-gray-400">
+        <BellOff className="h-4 w-4" />
+        Notifications bloquées dans les réglages
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={handleSubscribe}
+      disabled={state === "loading"}
+      className="flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
+      style={{ borderColor: `${brandColor}44`, color: brandColor }}
+    >
+      <Bell className="h-4 w-4" />
+      {state === "loading" ? "Activation…" : "Activer les notifications push"}
+    </button>
+  );
+}
 
 const errorMessages: Record<string, string> = {
   "token-manquant":    "Lien invalide.",
@@ -323,6 +491,11 @@ export function WelcomeContent() {
               </>
             )}
           </div>
+        )}
+
+        {/* ─── Notifications push ─── */}
+        {token && (
+          <PushNotificationPrompt token={token} brandColor={brandColor} />
         )}
 
         <p className="text-center text-xs text-gray-400">

@@ -2,11 +2,12 @@ import { Resend } from "resend";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
+import { signOptinToken } from "@/lib/utils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Block {
-  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge";
+  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta";
   id: string;
   [key: string]: unknown;
 }
@@ -87,6 +88,29 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
     case "cta": {
       const b = block as unknown as { label: string; url: string; color: string; radius: number; align: string };
       return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${b.url ?? "#"}" style="display:inline-block;background:${b.color ?? "#5865F2"};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${b.label ?? "Voir l'offre"}</a></td></tr>`;
+    }
+    case "smart_cta": {
+      const b = block as unknown as { action: string; label: string; color: string; radius: number; align: string };
+      const defaultLabels: Record<string, string> = {
+        optin:        "Confirmer mon inscription",
+        apple_wallet: "Ajouter à Apple Wallet",
+        google_wallet:"Ajouter à Google Wallet",
+        web_push:     "Activer les notifications",
+      };
+      const defaultColors: Record<string, string> = {
+        optin: "#22C55E", apple_wallet: "#1C1C1E", google_wallet: "#4285F4", web_push: "#5865F2",
+      };
+      const token = vars.optinToken ?? "";
+      const urlMap: Record<string, string> = {
+        optin:        `${appUrl}/api/customers/confirm?token=${token}`,
+        apple_wallet: `${appUrl}/api/wallet/apple?token=${token}`,
+        google_wallet:`${appUrl}/api/wallet/google?token=${token}`,
+        web_push:     `${appUrl}/welcome?token=${token}`,
+      };
+      const label = b.label || defaultLabels[b.action] || "Cliquez ici";
+      const color = b.color || defaultColors[b.action] || "#5865F2";
+      const url   = urlMap[b.action] || "#";
+      return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${url}" style="display:inline-block;background:${color};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${label}</a></td></tr>`;
     }
     case "spacer": {
       const b = block as unknown as { height: number };
@@ -372,6 +396,15 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   // ── Email ─────────────────────────────────────────────────────────────────
   if (emailContent) {
     const emailCustomers = customers.filter(c => !!c.email);
+
+    // Pré-générer les tokens opt-in par client (nécessaires pour les smart_cta blocks)
+    const optinSecret = process.env.OPTIN_SECRET ?? "";
+    const optinTokenMap = new Map<string, string>();
+    await Promise.all(emailCustomers.map(async c => {
+      const token = await signOptinToken(shopId, c.email, optinSecret).catch(() => "");
+      optinTokenMap.set(c.id, token);
+    }));
+
     for (let i = 0; i < emailCustomers.length; i += BATCH) {
       const batch = emailCustomers.slice(i, i + BATCH);
       const emails = batch.map(c => {
@@ -384,6 +417,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           points:     loyaltyBalance,
           visitCount: String(c.visit_count ?? 0),
           reward:     "",
+          optinToken: optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?cid=${c.id}`,
         };
         return {
