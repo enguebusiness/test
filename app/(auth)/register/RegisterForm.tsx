@@ -1,125 +1,98 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
-interface RegisterFormProps {
-  token: string;
-  shopName: string;
-  role: "admin" | "seller";
-  presetEmail: string | null;
-}
+export function RegisterForm() {
+  const searchParams = useSearchParams();
+  const router       = useRouter();
+  const token        = searchParams.get("token");
 
-export function RegisterForm({ token, shopName, role, presetEmail }: RegisterFormProps) {
-  const [email, setEmail] = useState(presetEmail ?? "");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [shopName,     setShopName]     = useState("");
+  const [prefillEmail, setPrefillEmail] = useState("");
+  const [email,        setEmail]        = useState("");
+  const [password,     setPassword]     = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-  const router = useRouter();
+  const [loading,      setLoading]      = useState(false);
+  const [checking,     setChecking]     = useState(true);
+  const [error,        setError]        = useState<string | null>(null);
+  const [tokenError,   setTokenError]   = useState<string | null>(null);
 
-  const roleLabel = role === "admin" ? "Gérante" : "Vendeuse (compte partagé)";
+  useEffect(() => {
+    if (!token) {
+      setTokenError("Lien invalide. Demandez un nouveau lien à votre responsable.");
+      setChecking(false);
+      return;
+    }
+    fetch(`/api/register?token=${encodeURIComponent(token)}`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { setTokenError(d.error); return; }
+        setShopName(d.shopName ?? "");
+        if (d.email) { setPrefillEmail(d.email); setEmail(d.email); }
+      })
+      .catch(() => setTokenError("Impossible de vérifier le lien."))
+      .finally(() => setChecking(false));
+  }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password !== confirm) {
-      setError("Les mots de passe ne correspondent pas.");
-      return;
-    }
     setLoading(true);
     setError(null);
-
     const res = await fetch("/api/register", {
-      method: "POST",
+      method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, email, password }),
+      body:    JSON.stringify({ token, email: email.trim(), password }),
     });
-
-    const data = await res.json();
-
+    setLoading(false);
     if (!res.ok) {
-      setError(data.error ?? "Erreur serveur");
-      setLoading(false);
+      const d = await res.json().catch(() => ({}));
+      setError(d.error ?? "Erreur lors de l'inscription");
       return;
     }
-
-    setDone(true);
-    setTimeout(() => router.push("/login"), 2500);
+    router.push("/admin/dashboard");
   };
 
-  if (done) {
+  if (checking) return <p className="text-sm text-gray-400">Vérification du lien…</p>;
+
+  if (tokenError) {
     return (
-      <div className="space-y-3 text-center">
-        <CheckCircle2 className="mx-auto h-10 w-10 text-green-500" />
-        <p className="font-semibold text-gray-900">Compte créé avec succès</p>
-        <p className="text-sm text-gray-500">Redirection vers la page de connexion…</p>
+      <div className="w-full max-w-sm text-center space-y-3">
+        <p className="text-2xl">🔒</p>
+        <p className="font-semibold text-gray-900">Lien invalide</p>
+        <p className="text-sm text-gray-500">{tokenError}</p>
+        <a href="/login" className="block text-sm underline text-gray-400 hover:text-gray-600">Retour à la connexion</a>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded border border-gray-100 bg-gray-50 px-4 py-3 text-sm">
-        <p className="font-medium text-gray-700">{shopName}</p>
-        <p className="text-xs text-gray-400">{roleLabel}</p>
+    <div className="w-full max-w-sm">
+      <div className="mb-8 text-center">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900">{shopName || "Créer votre compte"}</h1>
+        <p className="mt-1 text-sm text-gray-500">Créez votre accès gérante</p>
       </div>
-
-      <Input
-          light
-        label="Email"
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="votre@email.fr"
-        required
-        autoComplete="email"
-        readOnly={!!presetEmail}
-        className={presetEmail ? "bg-gray-50 text-gray-500" : ""}
-      />
-
-      <div className="relative">
-        <Input
-          light
-          label="Mot de passe"
-          type={showPassword ? "text" : "password"}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="8 caractères minimum"
-          required
-          autoComplete="new-password"
-          minLength={8}
-        />
-        <button
-          type="button"
-          onClick={() => setShowPassword((v) => !v)}
-          className="absolute right-3 top-8 text-gray-400 hover:text-gray-600"
-          tabIndex={-1}
-        >
-          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-      </div>
-
-      <Input
-          light
-        label="Confirmer le mot de passe"
-        type={showPassword ? "text" : "password"}
-        value={confirm}
-        onChange={(e) => setConfirm(e.target.value)}
-        placeholder="••••••••"
-        required
-        autoComplete="new-password"
-      />
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <Button type="submit" loading={loading} size="lg" className="w-full">
-        Créer mon compte
-      </Button>
-    </form>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input light label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+          placeholder="contact@boutique.fr" required autoFocus={!prefillEmail}
+          readOnly={!!prefillEmail} autoComplete="email" />
+        <div className="relative">
+          <Input light label="Mot de passe" type={showPassword ? "text" : "password"}
+            value={password} onChange={e => setPassword(e.target.value)}
+            placeholder="••••••••" required autoFocus={!!prefillEmail}
+            autoComplete="new-password" minLength={8} />
+          <button type="button" onClick={() => setShowPassword(v => !v)}
+            className="absolute right-3 top-8 text-gray-400 hover:text-gray-600" tabIndex={-1}>
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <Button type="submit" loading={loading} size="lg" className="w-full">Créer mon compte</Button>
+      </form>
+      <p className="mt-6 text-center text-xs text-gray-400">Accès réservé — lien à usage unique</p>
+    </div>
   );
 }
