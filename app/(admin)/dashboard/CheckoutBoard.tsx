@@ -323,6 +323,93 @@ function AssignSheet({
   );
 }
 
+// ─── Recherche client (pré-sélection avant paiement) ─────────────────────────
+
+function CustomerSearch({
+  onSelect,
+}: {
+  onSelect: (c: CustomerResult) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<CustomerResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (query.trim().length < 2) { setResults([]); return; }
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(`/api/admin/customers?q=${encodeURIComponent(query.trim())}`);
+        const json = await res.json();
+        setResults(json.customers ?? []);
+      } finally { setSearching(false); }
+    }, 300);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [query]);
+
+  const fullName = (c: CustomerResult) =>
+    [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email;
+
+  return (
+    <div>
+      <div
+        className="flex items-center gap-2 rounded-xl px-3"
+        style={{ background: T.bg, border: `1px solid ${T.border}` }}
+      >
+        {searching ? (
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" style={{ color: T.textTer }} />
+        ) : (
+          <Search className="h-4 w-4 shrink-0" style={{ color: T.textTer }} />
+        )}
+        <input
+          type="text"
+          placeholder="Rechercher la cliente..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="flex-1 bg-transparent py-3 text-sm outline-none"
+          style={{ color: T.text }}
+        />
+        {query && (
+          <button onClick={() => { setQuery(""); setResults([]); }}>
+            <X className="h-4 w-4" style={{ color: T.textTer }} />
+          </button>
+        )}
+      </div>
+
+      {results.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {results.map((c) => (
+            <li key={c.id}>
+              <button
+                onClick={() => { onSelect(c); setQuery(""); setResults([]); }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all active:scale-95"
+                style={{ background: T.surface, border: `1px solid ${T.border}` }}
+              >
+                <div
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold shrink-0"
+                  style={{ background: T.accentLight, color: T.accent }}
+                >
+                  {(c.first_name?.[0] ?? c.email[0]).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{fullName(c)}</p>
+                  <p className="text-xs truncate" style={{ color: T.textTer }}>{c.email}</p>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {query.trim().length >= 2 && !searching && results.length === 0 && (
+        <p className="mt-2 text-center text-sm py-3" style={{ color: T.textTer }}>Aucune cliente trouvée</p>
+      )}
+    </div>
+  );
+}
+
 // ─── Mode SumUp ───────────────────────────────────────────────────────────────
 
 function SumUpMode({
@@ -342,21 +429,69 @@ function SumUpMode({
   const [showManual, setShowManual] = useState(false);
   const [ignoring, setIgnoring] = useState<string | null>(null);
 
+  // Client pré-sélectionné avant encaissement
+  const [preSelected, setPreSelected] = useState<CustomerResult | null>(null);
+  const [autoAssigning, setAutoAssigning] = useState(false);
+  const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  // IDs déjà vus — pour détecter les nouvelles transactions
+  const knownIdsRef = useRef<Set<string>>(new Set());
+
   const fetchPending = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/pos/pending");
-      if (res.ok) {
-        const json = await res.json();
-        setTransactions(json.transactions ?? []);
-      }
+      if (!res.ok) return;
+      const json = await res.json();
+      const incoming: PendingTransaction[] = json.transactions ?? [];
+
+      // Si un client est pré-sélectionné, auto-assigner les nouvelles transactions
+      setPreSelected((currentPreSelected) => {
+        if (currentPreSelected) {
+          const newTxs = incoming.filter((t) => !knownIdsRef.current.has(t.id));
+          if (newTxs.length > 0) {
+            // Lancer l'auto-assignation en dehors du setter
+            setTimeout(() => autoAssign(newTxs, currentPreSelected), 0);
+          }
+        }
+        // Mettre à jour les IDs connus
+        incoming.forEach((t) => knownIdsRef.current.add(t.id));
+        return currentPreSelected;
+      });
+
+      setTransactions(incoming);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Premier chargement + polling toutes les 5s
+  async function autoAssign(txs: PendingTransaction[], customer: CustomerResult) {
+    setAutoAssigning(true);
+    for (const tx of txs) {
+      await fetch("/api/admin/pos/assign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transactionId: tx.id, customerId: customer.id }),
+      });
+      knownIdsRef.current.add(tx.id);
+    }
+    const name = [customer.first_name, customer.last_name].filter(Boolean).join(" ") || customer.email;
+    const amountEur = txs.map(t => (t.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: t.currency ?? "EUR" })).join(", ");
+    setSuccessToast(`${amountEur} attribué à ${name}`);
+    setPreSelected(null);
+    setAutoAssigning(false);
+    // Recharger la liste
+    const res = await fetch("/api/admin/pos/pending");
+    if (res.ok) { const json = await res.json(); setTransactions(json.transactions ?? []); }
+    setTimeout(() => setSuccessToast(null), 4000);
+  }
+
+  // Premier chargement (initialise knownIds, pas d'auto-assign) + polling toutes les 5s
   useEffect(() => {
-    fetchPending();
+    fetch("/api/admin/pos/pending").then(r => r.json()).then(json => {
+      (json.transactions ?? []).forEach((t: PendingTransaction) => knownIdsRef.current.add(t.id));
+      setTransactions(json.transactions ?? []);
+      setLoading(false);
+    });
     const interval = setInterval(fetchPending, 5000);
     return () => clearInterval(interval);
   }, [fetchPending]);
@@ -380,52 +515,82 @@ function SumUpMode({
     setAssignTarget(null);
   }
 
+  const fullName = (c: CustomerResult) =>
+    [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email;
+
   return (
-    <div>
-      {/* Header statut SumUp */}
+    <div className="space-y-4">
+      {/* Statut connexion */}
       <div
-        className="rounded-xl p-4 mb-4"
+        className="rounded-xl px-4 py-3 flex items-center gap-2"
         style={{ background: T.greenLight, border: `1px solid ${T.green}22` }}
       >
-        <div className="flex items-center gap-2 mb-1">
-          <Wifi className="h-4 w-4" style={{ color: T.green }} />
-          <span className="text-sm font-semibold" style={{ color: T.green }}>
-            Connecté à SumUp
+        <Wifi className="h-4 w-4 shrink-0" style={{ color: T.green }} />
+        <span className="text-sm font-semibold" style={{ color: T.green }}>Connecté à SumUp</span>
+        {transactions.length > 0 && (
+          <span className="ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: T.accent, color: "#FFFFFF" }}>
+            {transactions.length}
           </span>
-          {transactions.length > 0 && (
-            <span
-              className="ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold"
-              style={{ background: T.accent, color: "#FFFFFF" }}
-            >
-              {transactions.length}
-            </span>
-          )}
-        </div>
-        <p className="text-xs" style={{ color: T.textSec }}>
-          Les encaissements apparaissent automatiquement
-        </p>
+        )}
       </div>
 
-      {/* Liste transactions */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin" style={{ color: T.textTer }} />
+      {/* Toast succès auto-assignation */}
+      {successToast && (
+        <div className="rounded-xl p-3 text-center text-sm font-medium" style={{ background: T.greenLight, color: T.green }}>
+          {successToast}
         </div>
-      ) : transactions.length === 0 ? (
-        <div
-          className="flex flex-col items-center justify-center rounded-xl py-16 text-center"
-          style={{ background: T.bg, border: `1px dashed ${T.border}` }}
-        >
-          <ShoppingCart className="h-10 w-10 mb-3" style={{ color: T.textTer }} />
-          <p className="text-sm font-medium mb-1" style={{ color: T.textSec }}>
-            En attente d'une vente
+      )}
+
+      {/* Étape 1 : identifier la cliente */}
+      <div className="rounded-xl p-4 space-y-3" style={{ background: T.surface, border: `1px solid ${T.border}` }}>
+        <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textTer }}>
+          1 · Qui passe en caisse ?
+        </p>
+
+        {preSelected ? (
+          <div className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: T.accentLight }}>
+            <div
+              className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold shrink-0"
+              style={{ background: T.accent, color: "#fff" }}
+            >
+              {(preSelected.first_name?.[0] ?? preSelected.email[0]).toUpperCase()}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold truncate" style={{ color: T.accent }}>{fullName(preSelected)}</p>
+              <p className="text-xs" style={{ color: T.accent, opacity: 0.7 }}>
+                {autoAssigning ? "Attribution en cours…" : "En attente du paiement SumUp"}
+              </p>
+            </div>
+            {!autoAssigning && (
+              <button onClick={() => setPreSelected(null)}>
+                <X className="h-4 w-4" style={{ color: T.accent }} />
+              </button>
+            )}
+            {autoAssigning && <Loader2 className="h-4 w-4 animate-spin" style={{ color: T.accent }} />}
+          </div>
+        ) : (
+          <CustomerSearch onSelect={setPreSelected} />
+        )}
+      </div>
+
+      {/* Étape 2 : encaisser sur SumUp */}
+      {preSelected && (
+        <div className="rounded-xl p-4" style={{ background: T.bg, border: `1px solid ${T.border}` }}>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: T.textTer }}>
+            2 · Encaissez sur le terminal SumUp
           </p>
-          <p className="text-xs" style={{ color: T.textTer }}>
-            Les transactions de votre terminal apparaîtront ici
+          <p className="text-xs" style={{ color: T.textSec }}>
+            Le paiement sera automatiquement attribué à {fullName(preSelected)} dès réception.
           </p>
         </div>
-      ) : (
+      )}
+
+      {/* Transactions en attente sans pré-sélection */}
+      {!loading && transactions.length > 0 && (
         <div className="space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textTer }}>
+            Transactions non attribuées
+          </p>
           {transactions.map((tx) => (
             <div key={tx.id} style={{ opacity: ignoring === tx.id ? 0.5 : 1 }}>
               <TransactionCard
@@ -438,8 +603,14 @@ function SumUpMode({
         </div>
       )}
 
+      {loading && (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-6 w-6 animate-spin" style={{ color: T.textTer }} />
+        </div>
+      )}
+
       {/* Bouton fallback manuel */}
-      <div className="mt-6">
+      <div>
         <button
           onClick={() => setShowManual((v) => !v)}
           className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium transition-all"
@@ -462,7 +633,7 @@ function SumUpMode({
         )}
       </div>
 
-      {/* Bottom sheet assignation */}
+      {/* Bottom sheet assignation (fallback) */}
       {assignTarget && (
         <AssignSheet
           tx={assignTarget}
