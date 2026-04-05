@@ -119,11 +119,11 @@ export async function GET() {
     return {
       id: r.id,
       external_id: raw.external_id ?? null,
-      amount_cents: raw.amount_cents ?? (r.amount != null ? Math.round(r.amount * 100) : null),
+      amount_cents: raw.amount_cents ?? (raw.amount != null ? Math.round(raw.amount * 100) : null) ?? (r.amount != null ? Math.round(r.amount * 100) : null),
       currency: raw.currency ?? "EUR",
       transacted_at: raw.transacted_at ?? r.created_at,
       items: raw.items ?? [],
-      type: raw.type ?? "sale",
+      type: (["REFUND", "CHARGE_BACK", "refund_full"].includes(raw.type)) ? "refund_full" : (raw.type ?? "sale"),
       customer_name: raw.customer_name ?? null,
       loyalty_reversed: raw.loyalty_reversed ?? null,
     };
@@ -257,9 +257,16 @@ function processRefund(
   db: ReturnType<typeof getDb>
 ) {
   const existing = db.prepare(
-    "SELECT id FROM pos_transactions WHERE shop_id = ? AND json_extract(raw, '$.external_id') = ? LIMIT 1"
-  ).get(shopId, tx.id);
-  if (existing) return;
+    "SELECT id, status FROM pos_transactions WHERE shop_id = ? AND json_extract(raw, '$.external_id') = ? LIMIT 1"
+  ).get(shopId, tx.id) as { id: string; status: string } | undefined;
+
+  if (existing) {
+    // Si le remboursement a été silencieusement traité avant le fix, le rendre visible
+    if (existing.status === "auto_processed") {
+      db.prepare("UPDATE pos_transactions SET status = 'pending_refund' WHERE id = ?").run(existing.id);
+    }
+    return;
+  }
 
   const originalCode = tx.transaction_code ?? tx.related_transaction_code ?? null;
   let originalTx: { id: string; customer_id: string | null; visit_id: string | null } | null = null;

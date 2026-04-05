@@ -32,9 +32,15 @@ export async function POST(request: NextRequest) {
   // Action "acknowledge_refund" — accusé de réception d'un remboursement
   if (action === "acknowledge_refund") {
     const refundTx = db.prepare(
-      "SELECT id FROM pos_transactions WHERE id = ? AND shop_id = ? AND status = 'pending_refund' LIMIT 1"
-    ).get(transactionId, shopId);
+      "SELECT id, raw FROM pos_transactions WHERE id = ? AND shop_id = ? AND status IN ('pending_refund', 'pending') LIMIT 1"
+    ).get(transactionId, shopId) as { id: string; raw: string | null } | undefined;
     if (!refundTx) return NextResponse.json({ error: "Remboursement introuvable" }, { status: 404 });
+    // Vérifier que c'est bien un remboursement
+    const rawData = refundTx.raw ? JSON.parse(refundTx.raw) : {};
+    const txTypeRaw = (rawData.type ?? "").toUpperCase();
+    if (!["REFUND", "CHARGE_BACK", "REFUND_FULL"].includes(txTypeRaw)) {
+      return NextResponse.json({ error: "Cette transaction n'est pas un remboursement" }, { status: 400 });
+    }
     db.prepare("UPDATE pos_transactions SET status = 'auto_processed' WHERE id = ?").run(transactionId);
     return NextResponse.json({ success: true, action: "acknowledged" });
   }
