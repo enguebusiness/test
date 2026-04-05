@@ -40,6 +40,7 @@ export default async function ShopDetailPage({ params }: PageProps) {
   const registrationUrl = pendingAdminToken
     ? `${appUrl}/register?token=${pendingAdminToken.token}`
     : null;
+  const loginUrl = `${appUrl}/login/${shop.slug}`;
 
   return (
     <div className="space-y-8">
@@ -69,18 +70,12 @@ export default async function ShopDetailPage({ params }: PageProps) {
       {/* Lien d'inscription gérante */}
       <div className="rounded-xl border border-gray-800 bg-gray-900 p-5 space-y-3">
         <h2 className="text-sm font-medium text-gray-300">Lien d'inscription gérante</h2>
-        {registrationUrl ? (
-          <ShopDetailActions registrationUrl={registrationUrl} shopId={shopId} />
-        ) : (
-          <div className="space-y-2">
-            <p className="text-xs text-gray-500">
-              {tokens.some((t) => t.role === "admin" && t.used_at)
-                ? "Le compte gérante a déjà été créé via un lien d'inscription."
-                : "Aucun lien actif. Générez-en un nouveau."}
-            </p>
-            <ShopDetailActions registrationUrl={null} shopId={shopId} />
-          </div>
-        )}
+        <ShopDetailActions
+          registrationUrl={registrationUrl}
+          shopId={shopId}
+          shopName={shop.name}
+          loginUrl={loginUrl}
+        />
       </div>
 
       {/* Infos boutique */}

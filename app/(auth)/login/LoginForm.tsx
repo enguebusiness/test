@@ -8,9 +8,9 @@ import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 
 type Step = "credentials" | "totp";
 
-export function LoginForm() {
+export function LoginForm({ initialSlug = "" }: { initialSlug?: string }) {
   const [step,         setStep]        = useState<Step>("credentials");
-  const [slug,         setSlug]        = useState("");
+  const [slug,         setSlug]        = useState(initialSlug);
   const [email,        setEmail]       = useState("");
   const [password,     setPassword]    = useState("");
   const [totpCode,     setTotpCode]    = useState("");
@@ -76,17 +76,18 @@ export function LoginForm() {
     <div className="space-y-6">
       {step === "credentials" ? (
         <form onSubmit={handleCredentials} className="space-y-4">
-          <Input
-            light
-            label="Identifiant boutique"
-            type="text"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            placeholder="ma-boutique"
-            required
-            autoFocus
-            autoComplete="organization"
-          />
+          {!initialSlug && (
+            <Input
+              light
+              label="Identifiant boutique"
+              type="text"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              placeholder="ma-boutique"
+              required
+              autoComplete="organization"
+            />
+          )}
           <Input
             light
             label="Email"
@@ -95,6 +96,7 @@ export function LoginForm() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="contact@boutique.fr"
             required
+            autoFocus={!!initialSlug}
             autoComplete="email"
           />
           <div className="relative">
