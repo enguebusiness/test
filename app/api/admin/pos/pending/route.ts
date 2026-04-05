@@ -111,7 +111,7 @@ export async function GET() {
   }
 
   const rows = db.prepare(
-    "SELECT id, raw, amount, status, created_at FROM pos_transactions WHERE shop_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20"
+    "SELECT id, raw, amount, status, created_at FROM pos_transactions WHERE shop_id = ? AND status IN ('pending', 'pending_refund') ORDER BY created_at DESC LIMIT 20"
   ).all(shopId) as Array<{ id: string; raw: string | null; amount: number | null; status: string; created_at: string }>;
 
   const transactions = rows.map((r) => {
@@ -124,6 +124,8 @@ export async function GET() {
       transacted_at: raw.transacted_at ?? r.created_at,
       items: raw.items ?? [],
       type: raw.type ?? "sale",
+      customer_name: raw.customer_name ?? null,
+      loyalty_reversed: raw.loyalty_reversed ?? null,
     };
   });
 
@@ -260,16 +262,59 @@ function processRefund(
   if (existing) return;
 
   const originalCode = tx.transaction_code ?? tx.related_transaction_code ?? null;
-  let originalTx: { id: string; customer_id: string | null } | null = null;
+  let originalTx: { id: string; customer_id: string | null; visit_id: string | null } | null = null;
 
   if (originalCode) {
     originalTx = db.prepare(
-      "SELECT id, customer_id FROM pos_transactions WHERE shop_id = ? AND json_extract(raw, '$.external_id') = ? LIMIT 1"
-    ).get(shopId, originalCode) as { id: string; customer_id: string | null } | null;
+      "SELECT id, customer_id, visit_id FROM pos_transactions WHERE shop_id = ? AND json_extract(raw, '$.external_id') = ? LIMIT 1"
+    ).get(shopId, originalCode) as { id: string; customer_id: string | null; visit_id: string | null } | null;
   }
 
   const amountCents = Math.round((tx.amount ?? 0) * 100);
   const customerId  = originalTx?.customer_id ?? null;
+
+  // Résoudre le nom du client pour l'affichage (décryptage)
+  let customerName: string | null = null;
+  if (customerId) {
+    try {
+      const key = shopKey(shopId);
+      const cRow = db.prepare(
+        "SELECT first_name, last_name, email FROM customers WHERE id = ? AND shop_id = ?"
+      ).get(customerId, shopId) as any;
+      if (cRow) {
+        const fn = decrypt(cRow.first_name, key) ?? "";
+        const ln = decrypt(cRow.last_name, key) ?? "";
+        customerName = [fn, ln].filter(Boolean).join(" ") || decrypt(cRow.email, key) || null;
+      }
+    } catch { /* non-fatal */ }
+  }
+
+  // Fidélité : déduire points ou visites si client connu
+  const shop = db.prepare("SELECT loyalty_mode FROM shops WHERE id = ?").get(shopId) as { loyalty_mode: string } | null;
+  const loyaltyMode = shop?.loyalty_mode === "points" ? "points" : "visits";
+  let loyaltyReversed: string | null = null;
+
+  if (customerId && amountCents > 0) {
+    if (loyaltyMode === "points") {
+      const pointsToDeduct = Math.floor(amountCents / 100);
+      const customer = db.prepare("SELECT points_balance FROM customers WHERE id = ? AND shop_id = ?").get(customerId, shopId) as { points_balance: number } | null;
+      const currentBalance = customer?.points_balance ?? 0;
+      const newBalance = Math.max(0, currentBalance - pointsToDeduct);
+      db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(newBalance, customerId, shopId);
+      try {
+        db.prepare("INSERT INTO points_transactions (shop_id, customer_id, delta, reason) VALUES (?, ?, ?, ?)").run(
+          shopId, customerId, -pointsToDeduct, `Remboursement — ${(amountCents / 100).toFixed(2)}€`
+        );
+      } catch { /* table may not exist */ }
+      loyaltyReversed = `-${pointsToDeduct} pts`;
+    } else if (loyaltyMode === "visits" && originalTx?.visit_id) {
+      // Supprimer la visite liée à la transaction originale
+      db.prepare("DELETE FROM visits WHERE id = ? AND shop_id = ?").run(originalTx.visit_id, shopId);
+      // Le trigger SQLite décrémente visit_count automatiquement si défini, sinon on le fait manuellement
+      db.prepare("UPDATE customers SET visit_count = MAX(0, COALESCE(visit_count, 1) - 1) WHERE id = ? AND shop_id = ?").run(customerId, shopId);
+      loyaltyReversed = "-1 visite";
+    }
+  }
 
   const raw = JSON.stringify({
     external_id: tx.id,
@@ -281,24 +326,11 @@ function processRefund(
       ? [{ name: tx.product_summary, quantity: 1, price_cents: amountCents }]
       : [],
     transacted_at: tx.timestamp ?? new Date().toISOString(),
+    customer_name: customerName,
+    loyalty_reversed: loyaltyReversed,
   });
 
   db.prepare(
-    "INSERT INTO pos_transactions (id, shop_id, pos_connection_id, customer_id, original_tx_id, amount, status, raw) VALUES (?, ?, ?, ?, ?, ?, 'auto_processed', ?)"
+    "INSERT INTO pos_transactions (id, shop_id, pos_connection_id, customer_id, original_tx_id, amount, status, raw) VALUES (?, ?, ?, ?, ?, ?, 'pending_refund', ?)"
   ).run(opaqueId(), shopId, posConnectionId, customerId, originalTx?.id ?? null, (tx.amount ?? 0), raw);
-
-  // Déduire les points si client connu et mode points
-  if (customerId && amountCents > 0) {
-    const shop = db.prepare("SELECT loyalty_mode FROM shops WHERE id = ?").get(shopId) as { loyalty_mode: string } | null;
-    if (shop?.loyalty_mode === "points") {
-      const pointsToDeduct = Math.floor(amountCents / 100);
-      const customer = db.prepare("SELECT points_balance FROM customers WHERE id = ? AND shop_id = ?").get(customerId, shopId) as { points_balance: number } | null;
-      const currentBalance = customer?.points_balance ?? 0;
-      const newBalance = Math.max(0, currentBalance - pointsToDeduct);
-      db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(newBalance, customerId, shopId);
-      db.prepare("INSERT INTO points_transactions (shop_id, customer_id, delta, reason) VALUES (?, ?, ?, ?)").run(
-        shopId, customerId, -pointsToDeduct, `Remboursement — ${(amountCents / 100).toFixed(2)}€`
-      );
-    }
-  }
 }

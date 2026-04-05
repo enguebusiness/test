@@ -51,6 +51,9 @@ interface PendingTransaction {
   currency: string;
   transacted_at: string;
   items: { name: string; quantity: number; price_cents: number }[];
+  type?: string;
+  customer_name?: string | null;
+  loyalty_reversed?: string | null;
 }
 
 interface CustomerResult {
@@ -134,6 +137,84 @@ function TransactionCard({
           style={{ background: T.bg, color: T.textSec, border: `1px solid ${T.border}` }}
         >
           <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Sous-composant : carte remboursement ────────────────────────────────────
+
+function RefundCard({
+  tx,
+  onAcknowledge,
+}: {
+  tx: PendingTransaction;
+  onAcknowledge: (id: string) => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const amountEur = (tx.amount_cents / 100).toLocaleString("fr-FR", {
+    style: "currency",
+    currency: tx.currency ?? "EUR",
+  });
+  const hour = new Date(tx.transacted_at).toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  const handleAcknowledge = async () => {
+    setLoading(true);
+    await fetch("/api/admin/pos/assign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transactionId: tx.id, action: "acknowledge_refund" }),
+    });
+    onAcknowledge(tx.id);
+  };
+
+  return (
+    <div
+      className="rounded-xl overflow-hidden"
+      style={{ border: "2px solid #FF3B30" }}
+    >
+      {/* Header */}
+      <div className="px-4 py-2 flex items-center gap-2" style={{ background: "#FFF1F0" }}>
+        <span className="text-sm font-bold" style={{ color: "#FF3B30" }}>🔄 Remboursement SumUp</span>
+        <span className="ml-auto text-xs" style={{ color: "#FF3B30", opacity: 0.7 }}>{hour}</span>
+      </div>
+
+      {/* Body */}
+      <div className="px-4 py-3 space-y-2.5" style={{ background: T.surface }}>
+        <div className="flex items-center justify-between">
+          <span className="text-2xl font-bold" style={{ color: "#FF3B30" }}>-{amountEur}</span>
+          {tx.customer_name && (
+            <span className="text-sm font-semibold" style={{ color: T.text }}>{tx.customer_name}</span>
+          )}
+        </div>
+
+        {tx.loyalty_reversed && (
+          <div
+            className="rounded-lg px-3 py-2 text-sm"
+            style={{ background: "#FFF1F0", border: "1px solid #FECACA", color: "#DC2626" }}
+          >
+            Fidélité ajustée automatiquement : <strong>{tx.loyalty_reversed}</strong>
+          </div>
+        )}
+
+        {!tx.customer_name && (
+          <p className="text-xs" style={{ color: T.textTer }}>
+            Cliente non identifiée — aucun ajustement fidélité appliqué
+          </p>
+        )}
+
+        <button
+          onClick={handleAcknowledge}
+          disabled={loading}
+          className="flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-bold disabled:opacity-40"
+          style={{ background: "#FF3B30", color: "#FFFFFF" }}
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+          Compris, traité
         </button>
       </div>
     </div>
@@ -578,11 +659,18 @@ function SumUpMode({
       >
         <Wifi className="h-4 w-4 shrink-0" style={{ color: T.green }} />
         <span className="text-sm font-semibold" style={{ color: T.green }}>Connecté à SumUp</span>
-        {transactions.length > 0 && (
-          <span className="ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: T.accent, color: "#FFFFFF" }}>
-            {transactions.length}
-          </span>
-        )}
+        <div className="ml-auto flex items-center gap-1.5">
+          {transactions.filter(tx => tx.type === "refund_full").length > 0 && (
+            <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: "#FF3B30", color: "#FFFFFF" }}>
+              🔄 {transactions.filter(tx => tx.type === "refund_full").length}
+            </span>
+          )}
+          {transactions.filter(tx => tx.type !== "refund_full").length > 0 && (
+            <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: T.accent, color: "#FFFFFF" }}>
+              {transactions.filter(tx => tx.type !== "refund_full").length}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Toast succès auto-assignation */}
@@ -774,13 +862,26 @@ function SumUpMode({
         </div>
       )}
 
-      {/* Transactions en attente sans pré-sélection */}
-      {!loading && transactions.length > 0 && (
+      {/* Remboursements en attente de confirmation */}
+      {!loading && transactions.filter(tx => tx.type === "refund_full").length > 0 && (
+        <div className="space-y-3">
+          {transactions.filter(tx => tx.type === "refund_full").map((tx) => (
+            <RefundCard
+              key={tx.id}
+              tx={tx}
+              onAcknowledge={(id) => setTransactions(prev => prev.filter(t => t.id !== id))}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Transactions normales en attente sans pré-sélection */}
+      {!loading && transactions.filter(tx => tx.type !== "refund_full").length > 0 && (
         <div className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textTer }}>
             Transactions non attribuées
           </p>
-          {transactions.map((tx) => (
+          {transactions.filter(tx => tx.type !== "refund_full").map((tx) => (
             <div key={tx.id} style={{ opacity: ignoring === tx.id ? 0.5 : 1 }}>
               <TransactionCard
                 tx={tx}

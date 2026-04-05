@@ -29,6 +29,16 @@ export async function POST(request: NextRequest) {
 
   const db = getDb(shopId);
 
+  // Action "acknowledge_refund" — accusé de réception d'un remboursement
+  if (action === "acknowledge_refund") {
+    const refundTx = db.prepare(
+      "SELECT id FROM pos_transactions WHERE id = ? AND shop_id = ? AND status = 'pending_refund' LIMIT 1"
+    ).get(transactionId, shopId);
+    if (!refundTx) return NextResponse.json({ error: "Remboursement introuvable" }, { status: 404 });
+    db.prepare("UPDATE pos_transactions SET status = 'auto_processed' WHERE id = ?").run(transactionId);
+    return NextResponse.json({ success: true, action: "acknowledged" });
+  }
+
   // Vérifier que la transaction existe et appartient au shop
   const tx = db.prepare(
     "SELECT id, amount, raw FROM pos_transactions WHERE id = ? AND shop_id = ? AND status = 'pending' LIMIT 1"
