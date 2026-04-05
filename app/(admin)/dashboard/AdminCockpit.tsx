@@ -1,11 +1,12 @@
 import { getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Crown, Zap, Megaphone } from "lucide-react";
+import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Crown, Zap, Megaphone, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { KpiCardAnimated } from "./KpiCardAnimated";
 import { TagDonutClient } from "./TagDonutClient";
+import { VisitsChartClient } from "./VisitsChartClient";
 
 // ─── Types internes ─────────────────────────────────────────────────────────
 
@@ -418,6 +419,23 @@ async function getAdminStats(shopId: string) {
   const vouchersPrevMonth = prevVouchersRes.count ?? 0;
   const voucherDelta = vouchersThisMonth - vouchersPrevMonth;
 
+  // Membres récupérés : clients qui reviennent après 30j+ d'inactivité
+  // Critère : visite dans les 30 derniers jours ET aucune visite dans les 31-60j précédents
+  // mais au moins une visite entre 61-90j (prouve qu'ils étaient là avant)
+  const visitsByCustomer: Record<string, string[]> = {};
+  for (const v of allVisits) {
+    if (!visitsByCustomer[v.customer_id]) visitsByCustomer[v.customer_id] = [];
+    visitsByCustomer[v.customer_id].push(v.created_at);
+  }
+  const now30 = new Date(Date.now() - 30 * 86_400_000);
+  const now60 = new Date(Date.now() - 60 * 86_400_000);
+  let recoveredCount = 0;
+  for (const visits of Object.values(visitsByCustomer)) {
+    const hasRecent = visits.some(d => new Date(d) >= now30);
+    const hasMid = visits.some(d => { const dt = new Date(d); return dt >= now60 && dt < now30; });
+    if (hasRecent && !hasMid) recoveredCount++;
+  }
+
   // Opportunités du jour : clients à 1 visite d'une récompense
   const { data: rulesData } = await (admin as any)
     .from("reward_rules")
@@ -476,6 +494,7 @@ async function getAdminStats(shopId: string) {
     },
     nearThresholdCustomers,
     defaultRule,
+    recoveredCount,
   };
 }
 
@@ -540,6 +559,39 @@ export async function AdminCockpit() {
               Relancer {stats.inactiveCount} silencieux
             </Link>
           )}
+        </div>
+      )}
+
+      {/* Graphique visites + KPI cards */}
+      <VisitsChartClient
+        totalMembers={stats.total}
+        vouchersThisMonth={stats.vouchersThisMonth}
+      />
+
+      {/* Membres récupérés */}
+      {stats.recoveredCount > 0 && (
+        <div className="bento-card p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+              style={{ background: "#E8FAF0" }}>
+              <RefreshCw className="h-4 w-4" style={{ color: "#34C759" }} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold" style={{ color: T.text }}>
+                {stats.recoveredCount} client{stats.recoveredCount > 1 ? "s" : ""} récupéré{stats.recoveredCount > 1 ? "s" : ""}
+              </p>
+              <p className="text-[11px]" style={{ color: T.textTer }}>
+                Revenu{stats.recoveredCount > 1 ? "s" : ""} ces 30 jours après 30j+ d&apos;absence
+              </p>
+            </div>
+            <Link
+              href="/admin/segments"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-semibold transition-all hover:opacity-80"
+              style={{ background: "#E8FAF0", color: "#16A34A" }}
+            >
+              Voir les segments <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       )}
 
@@ -688,26 +740,8 @@ export async function AdminCockpit() {
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-        <KpiCardAnimated
-          label="Client(e)s enregistré(e)s"
-          value={stats.total}
-          icon={<Users className="h-4 w-4" />}
-        />
-        <KpiCardAnimated
-          label="Passages ce mois"
-          value={stats.programImpact.visitsThisMonth}
-          delta={{ value: stats.visitDelta }}
-          icon={<Repeat2 className="h-4 w-4" />}
-        />
-        <KpiCardAnimated
-          label="Bons envoyés"
-          value={stats.vouchersThisMonth}
-          delta={{ value: stats.voucherDelta }}
-          sub="ce mois-ci"
-          icon={<Tag className="h-4 w-4" />}
-        />
+      {/* KPI wallet + programme */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
         <KpiCardAnimated
           label="Carte sur téléphone"
           value={stats.walletTotal}
@@ -715,6 +749,13 @@ export async function AdminCockpit() {
             ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
             : "aucun wallet installé"}
           icon={<Smartphone className="h-4 w-4" />}
+        />
+        <KpiCardAnimated
+          label="Bons envoyés"
+          value={stats.vouchersThisMonth}
+          delta={{ value: stats.voucherDelta }}
+          sub="ce mois-ci"
+          icon={<Tag className="h-4 w-4" />}
         />
       </div>
 
