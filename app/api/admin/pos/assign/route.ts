@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   // Vérifier que le client appartient au shop
   const { data: customer } = await admin
     .from("customers")
-    .select("id, visit_count")
+    .select("id, visit_count, points_balance")
     .eq("id", customerId)
     .eq("shop_id", shopId)
     .maybeSingle();
@@ -61,13 +61,15 @@ export async function POST(request: NextRequest) {
   const sellerName = user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Caisse";
   const items = tx.items ?? [];
 
-  // Charger les règles de mapping + les tags par défaut
+  // Charger les règles de mapping + les tags par défaut + loyalty_mode
   const [rulesRes, shopRes] = await Promise.all([
     (admin as any).from("product_category_rules").select("category, keywords").eq("shop_id", shopId),
-    admin.from("shops").select("visit_tags").eq("id", shopId).single(),
+    admin.from("shops").select("visit_tags, loyalty_mode").eq("id", shopId).single(),
   ]);
   const rules: CategoryRule[] = (rulesRes.data ?? []) as CategoryRule[];
-  const visitTags: string[] = (shopRes.data as any)?.visit_tags ?? [];
+  const shopData = shopRes.data as any;
+  const visitTags: string[] = shopData?.visit_tags ?? [];
+  const loyaltyMode: "visits" | "points" = shopData?.loyalty_mode === "points" ? "points" : "visits";
 
   // Si pas de règles → générer depuis les tags
   const effectiveRules = rules.length > 0 ? rules : generateDefaultRules(visitTags);
@@ -91,6 +93,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: visitErr.message }, { status: 500 });
   }
 
+  // En mode points : créditer points_balance (1€ = 1 point)
+  let newPointsBalance: number | null = null;
+  if (loyaltyMode === "points" && tx.amount_cents > 0) {
+    const pointsToAdd = Math.floor(tx.amount_cents / 100);
+    const currentBalance = (customer as any).points_balance ?? 0;
+    const { data: updated } = await admin
+      .from("customers")
+      .update({ points_balance: currentBalance + pointsToAdd } as any)
+      .eq("id", customerId)
+      .eq("shop_id", shopId)
+      .select("points_balance")
+      .single();
+    newPointsBalance = (updated as any)?.points_balance ?? null;
+  }
+
   // Marquer la transaction comme matchée
   await (admin as any)
     .from("pos_transactions")
@@ -108,5 +125,6 @@ export async function POST(request: NextRequest) {
     visitCount: visit.visit_count,
     amountCents: tx.amount_cents,
     items: tx.items,
+    ...(newPointsBalance !== null ? { newPointsBalance } : {}),
   });
 }

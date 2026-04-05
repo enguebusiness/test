@@ -439,7 +439,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               })()}
             </div>
           )}
-          {!isGrooming && currentVisitCount > 0 && visitsToReward < rewardThreshold && (
+          {!isGrooming && loyaltyMode === "visits" && currentVisitCount > 0 && visitsToReward < rewardThreshold && (
             <div
               className="flex items-center gap-1.5 rounded-xl px-3 py-2"
               style={{ background: T.accentLight, border: `1px solid #C7CCFF` }}
@@ -586,22 +586,15 @@ export default async function CustomerDetailPage({ params }: PageProps) {
         )}
       </div>
 
-      {/* Indice de Valeur — retail uniquement */}
-      {!isGrooming && avgValueScore !== null && (
-        <div className="bento-card p-5 space-y-5">
-          <div className="flex items-start gap-4">
-            <div className="flex-1 min-w-0">
-              <ValueScoreBar score={avgValueScore} />
-            </div>
-            {avgBasket !== null && (
-              <div className="shrink-0 text-right">
-                <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Panier moyen</p>
-                <p className="text-3xl font-black tabular-nums leading-tight mt-1" style={{ color: T.text }}>{avgBasket}€</p>
-                <p className="text-xs mt-0.5" style={{ color: T.textQ }}>{visitsWithSpend.length} visite{visitsWithSpend.length > 1 ? "s" : ""} tracée{visitsWithSpend.length > 1 ? "s" : ""}</p>
-              </div>
-            )}
+      {/* Panier moyen — retail uniquement */}
+      {!isGrooming && avgBasket !== null && (
+        <div className="bento-card p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Panier moyen</p>
+            <p className="text-xs mt-0.5" style={{ color: T.textQ }}>{visitsWithSpend.length} visite{visitsWithSpend.length > 1 ? "s" : ""} tracée{visitsWithSpend.length > 1 ? "s" : ""}</p>
           </div>
-          <div style={{ borderTop: "1px solid #F2F2F7" }} className="pt-5">
+          <p className="text-3xl font-black tabular-nums leading-tight mt-1" style={{ color: T.text }}>{avgBasket}€</p>
+          <div style={{ borderTop: "1px solid #F2F2F7" }} className="pt-4 mt-4">
             <SpendBarsChart visits={visits} />
           </div>
         </div>
