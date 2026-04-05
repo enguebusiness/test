@@ -427,7 +427,6 @@ function SumUpMode({
   rewardThreshold,
   loyaltyMode,
   loyaltyRewards = [],
-  isAdmin = false,
 }: {
   shopId: string;
   visitTags: string[];
