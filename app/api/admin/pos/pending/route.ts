@@ -80,7 +80,7 @@ export async function GET() {
 }
 
 async function syncFromSumUp(
-  conn: { id: string; access_token: string; last_synced_at: string | null },
+  conn: { id: string; access_token: string; refresh_token: string | null; last_synced_at: string | null },
   shopId: string,
   admin: ReturnType<typeof getSupabaseAdminClient>
 ) {
