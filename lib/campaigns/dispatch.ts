@@ -138,7 +138,48 @@ function dates() {
 
 type AdminClient = ReturnType<typeof getSupabaseAdminClient>;
 
+async function resolveCustomSegmentIds(admin: AdminClient, shopId: string, customSegId: string): Promise<Set<string>> {
+  const { data: shopData } = await (admin as any).from("shops").select("custom_segments").eq("id", shopId).single();
+  const segs = (shopData?.custom_segments ?? []) as import("@/app/(admin)/segments/segment-definitions").CustomSegmentDef[];
+  const seg = segs.find(s => s.id === customSegId);
+  if (!seg || seg.conditions.length === 0) return new Set();
+
+  function daysAgo(n: number) { return new Date(Date.now() - n * 86_400_000).toISOString(); }
+  function applyCondition(q: any, cond: import("@/app/(admin)/segments/segment-definitions").CustomCondition) {
+    switch (cond.op) {
+      case "visit_count_gte":     return q.gte("visit_count", cond.value);
+      case "last_visit_lte_days": return q.gte("last_visit_at", daysAgo(cond.value));
+      case "last_visit_gte_days": return q.lt("last_visit_at", daysAgo(cond.value));
+      case "created_lte_days":    return q.gte("created_at", daysAgo(cond.value));
+      case "points_gte":          return q.gte("points_balance", cond.value);
+      case "points_lte":          return q.lte("points_balance", cond.value);
+      default: return q;
+    }
+  }
+  const baseQ = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
+
+  if (seg.operator === "and") {
+    let q = baseQ();
+    for (const cond of seg.conditions) q = applyCondition(q, cond);
+    const { data } = await q.limit(5000);
+    return new Set((data ?? []).map((r: { id: string }) => r.id));
+  }
+  // OR
+  const sets = await Promise.all(seg.conditions.map(cond => {
+    let q = baseQ();
+    q = applyCondition(q, cond);
+    return q.limit(5000).then((r: { data: { id: string }[] }) => new Set((r.data ?? []).map(x => x.id)));
+  }));
+  const result = new Set<string>();
+  for (const s of sets) s.forEach((id: string) => result.add(id));
+  return result;
+}
+
 async function idsForSegment(admin: AdminClient, shopId: string, segmentId: string): Promise<Set<string>> {
+  if (segmentId.startsWith("custom_segment:")) {
+    return resolveCustomSegmentIds(admin, shopId, segmentId.slice("custom_segment:".length));
+  }
+
   const d = dates();
   const base = () => (admin as any).from("customers").select("id").eq("shop_id", shopId).eq("opted_in", true).is("unsubscribed_at", null);
 

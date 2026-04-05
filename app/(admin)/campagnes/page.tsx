@@ -218,22 +218,55 @@ export default function CampagnesPage() {
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [shopName, setShopName] = useState("Ma Boutique");
   const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
+  const [customSegments, setCustomSegments] = useState<import("../segments/segment-definitions").CustomSegmentDef[]>([]);
 
   const searchParams = useSearchParams();
 
-  // Ouverture automatique si ?customer=ID — pré-sélectionne ce client
+  // Ouverture automatique depuis URL params
   useEffect(() => {
     const customerId = searchParams.get("customer");
-    if (!customerId) return;
-    fetch(`/api/admin/customers?id=${encodeURIComponent(customerId)}`)
-      .then(r => r.json())
-      .then((data: { customers: import("./QuickCampaign").CustomerInfo[] }) => {
-        const customer = data.customers?.[0];
-        if (!customer) return;
-        setReuseData({ specificCustomers: [customer] });
-        setShowQuick(true);
-      })
-      .catch(() => null);
+    const segmentId  = searchParams.get("segment");
+    const tagId      = searchParams.get("tag");
+
+    if (customerId) {
+      fetch(`/api/admin/customers?id=${encodeURIComponent(customerId)}`)
+        .then(r => r.json())
+        .then((data: { customers: import("./QuickCampaign").CustomerInfo[] }) => {
+          const customer = data.customers?.[0];
+          if (!customer) return;
+          setReuseData({ specificCustomers: [customer] });
+          setShowQuick(true);
+        })
+        .catch(() => null);
+    } else if (segmentId) {
+      // Pré-sélectionner un segment built-in ou custom
+      // On attend que customSegments soit chargé via l'autre useEffect
+      const load = () => {
+        // built-in ?
+        const { SEGMENT_DEFS } = require("../segments/segment-definitions");
+        const builtin = SEGMENT_DEFS.find((s: { id: string; label: string; icon: string }) => s.id === segmentId);
+        if (builtin) {
+          setReuseData({ segmentConditions: [{ type: "rfm", value: builtin.id, label: builtin.label, icon: builtin.icon }], segmentOperators: [] });
+          setShowQuick(true);
+          return;
+        }
+        // custom (on retrouve via customSegments state, mais il peut ne pas encore être chargé)
+        fetch("/api/admin/segments")
+          .then(r => r.json())
+          .then((d: { segments: import("../segments/segment-definitions").CustomSegmentDef[] }) => {
+            const custom = d.segments?.find(s => s.id === segmentId);
+            if (custom) {
+              setReuseData({ segmentConditions: [{ type: "rfm", value: `custom_segment:${custom.id}`, label: custom.label, icon: custom.icon }], segmentOperators: [] });
+              setShowQuick(true);
+            }
+          })
+          .catch(() => null);
+      };
+      load();
+    } else if (tagId) {
+      setReuseData({ segmentConditions: [{ type: "tag", value: tagId, label: tagId, icon: "🏷️" }], segmentOperators: [] });
+      setShowQuick(true);
+    }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchCampaigns = () => {
@@ -284,6 +317,11 @@ export default function CampagnesPage() {
     fetch("/api/admin/loyalty/rewards")
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data?.rewards) setShopTiers(data.rewards); })
+      .catch(() => null);
+
+    fetch("/api/admin/segments")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.segments) setCustomSegments(data.segments); })
       .catch(() => null);
   }, []);
 
@@ -464,6 +502,7 @@ export default function CampagnesPage() {
       {showQuick && (
         <QuickCampaign
           visitTags={visitTags}
+          customSegments={customSegments}
           onClose={() => { setShowQuick(false); setReuseData(null); }}
           onCreated={fetchCampaigns}
           initialData={reuseData ?? undefined}

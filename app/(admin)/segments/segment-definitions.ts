@@ -3,7 +3,59 @@
  * Utilisé par la page Segments, le builder de campagnes, et l'endpoint estimate.
  */
 
-export type SegmentGroup = "rfm" | "fidelite" | "engagement";
+export type SegmentGroup = "rfm" | "fidelite" | "engagement" | "custom";
+
+// ─── Custom Segment Conditions ──────────────────────────────────────────────
+
+export type ConditionOp =
+  | "visit_count_gte"     // ≥ N visites
+  | "last_visit_lte_days" // dernier achat < N jours (client récent / actif)
+  | "last_visit_gte_days" // dernier achat > N jours (inactif)
+  | "created_lte_days"    // inscrit il y a < N jours (nouveau)
+  | "points_gte"          // points ≥ N
+  | "points_lte";         // points ≤ N
+
+export interface CustomCondition {
+  op: ConditionOp;
+  value: number;
+}
+
+export interface CustomSegmentDef {
+  id: string;          // UUID généré côté client
+  label: string;
+  icon: string;
+  group: SegmentGroup;
+  badgeColor: string;
+  badgeBg: string;
+  conditions: CustomCondition[];
+  operator: "and" | "or"; // logique entre conditions
+}
+
+export const CONDITION_META: Record<ConditionOp, { label: string; unit: string; defaultValue: number }> = {
+  visit_count_gte:     { label: "Nombre de visites ≥",      unit: "visites",    defaultValue: 3 },
+  last_visit_lte_days: { label: "Dernier achat il y a <",   unit: "jours",      defaultValue: 30 },
+  last_visit_gte_days: { label: "Absent depuis >",          unit: "jours",      defaultValue: 60 },
+  created_lte_days:    { label: "Inscrit il y a <",         unit: "jours",      defaultValue: 30 },
+  points_gte:          { label: "Points ≥",                 unit: "pts",        defaultValue: 50 },
+  points_lte:          { label: "Points ≤",                 unit: "pts",        defaultValue: 100 },
+};
+
+export function conditionLabel(c: CustomCondition): string {
+  const meta = CONDITION_META[c.op];
+  return `${meta.label} ${c.value} ${meta.unit}`;
+}
+
+export const ICON_PRESETS = ["⭐", "🔥", "💎", "🎯", "📍", "🧲", "👑", "💼", "🌟", "🎪", "🛍️", "🏅", "🤝", "💡", "🎁"];
+export const COLOR_PRESETS: { color: string; bg: string }[] = [
+  { color: "#5865F2", bg: "#EEF0FF" },
+  { color: "#15803D", bg: "#DCFCE7" },
+  { color: "#D97706", bg: "#FFFBEB" },
+  { color: "#DB2777", bg: "#FDF2F8" },
+  { color: "#7C3AED", bg: "#F5F3FF" },
+  { color: "#0284C7", bg: "#E0F2FE" },
+  { color: "#C2410C", bg: "#FFF7ED" },
+  { color: "#4B5563", bg: "#F3F4F6" },
+];
 
 export interface SegmentDef {
   id: string;
@@ -123,5 +175,9 @@ export const GROUP_META: Record<SegmentGroup, { label: string; description: stri
   engagement: {
     label: "Engagement",
     description: "Canaux d'activation et comportement digital",
+  },
+  custom: {
+    label: "Mes Segments",
+    description: "Segments personnalisés définis par conditions",
   },
 };

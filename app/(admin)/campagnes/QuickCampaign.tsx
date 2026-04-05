@@ -6,7 +6,7 @@ import {
   Image as ImageIcon, AlignLeft, AlignCenter, AlignRight,
   Mail, Bell, Upload, Check, ChevronDown, Search, Users,
 } from "lucide-react";
-import { SEGMENT_DEFS } from "../segments/segment-definitions";
+import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definitions";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -52,6 +52,7 @@ export interface QuickCampaignInitialData {
 
 interface Props {
   visitTags: string[];
+  customSegments?: CustomSegmentDef[];
   onClose: () => void;
   onCreated: () => void;
   initialData?: QuickCampaignInitialData;
@@ -467,12 +468,13 @@ function splitTagLabel(tag: string): { path: string; leaf: string } {
 // ─── Compound Segment Builder ─────────────────────────────────────────────────
 
 function SegmentBuilder({
-  conditions, operators, visitTags,
+  conditions, operators, visitTags, customSegments,
   onChange, onOperatorToggle, estimate, estimating,
 }: {
   conditions: SegmentCondition[];
   operators: ("and" | "or")[];   // length = conditions.length - 1, one per gap
   visitTags: string[];
+  customSegments: CustomSegmentDef[];
   onChange: (c: SegmentCondition[], ops: ("and" | "or")[]) => void;
   onOperatorToggle: (gapIndex: number) => void;
   estimate: number | null;
@@ -582,6 +584,30 @@ function SegmentBuilder({
                     })}
                   </div>
                 </div>
+
+                {/* Custom segments */}
+                {customSegments.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>MES SEGMENTS</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {customSegments.map(s => {
+                        const key = `rfm:custom_segment:${s.id}`;
+                        const already = existingKeys.has(key);
+                        return (
+                          <button key={s.id}
+                            onClick={() => !already && addCondition({ type: "rfm", value: `custom_segment:${s.id}`, label: s.label, icon: s.icon })}
+                            className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all"
+                            style={already
+                              ? { background: s.badgeBg, color: s.badgeColor, opacity: 0.5, cursor: "default" }
+                              : { background: s.badgeBg, color: s.badgeColor }}>
+                            {s.icon} {s.label}
+                            {already && <Check className="inline h-3 w-3 ml-1" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Tag affinities */}
                 {visitTags.length > 0 && (
@@ -752,7 +778,7 @@ function CustomerSelector({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Props) {
+export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreated, initialData }: Props) {
   const [mode, setMode] = useState<"email" | "wallet">(initialData?.mode ?? "email");
   const [previewTab, setPreviewTab] = useState<"email" | "apple" | "google">("email");
   const [campaignName, setCampaignName] = useState(initialData?.campaignName ?? "");
@@ -1088,6 +1114,7 @@ export function QuickCampaign({ visitTags, onClose, onCreated, initialData }: Pr
                   conditions={segmentConditions}
                   operators={segmentOperators}
                   visitTags={visitTags}
+                  customSegments={customSegments}
                   onChange={handleConditionsChange}
                   onOperatorToggle={handleOperatorToggle}
                   estimate={estimate}
