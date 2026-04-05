@@ -85,19 +85,22 @@ export async function GET(request: NextRequest) {
         updated_at: new Date().toISOString(),
       }, { onConflict: "shop_id,provider" });
 
-    // Enregistrer le webhook SumUp
+    // Enregistrer le webhook SumUp (avec le secret pour vérification de signature)
     const webhookUrl = `${appUrl}/api/webhooks/sumup`;
+    const webhookSecret = process.env.SUMUP_WEBHOOK_SECRET;
     try {
+      const webhookBody: Record<string, unknown> = {
+        event_names: ["transaction.successful"],
+        url: webhookUrl,
+      };
+      if (webhookSecret) webhookBody.secret = webhookSecret;
       await fetch("https://api.sumup.com/v0.1/me/webhooks", {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          event_names: ["transaction.successful"],
-          url: webhookUrl,
-        }),
+        body: JSON.stringify(webhookBody),
       });
     } catch {
       // Non-fatal — le cron prend le relai si le webhook échoue

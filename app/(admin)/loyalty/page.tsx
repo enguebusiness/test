@@ -27,11 +27,12 @@ export default async function LoyaltyPage() {
       .order("points_cost", { ascending: true }),
     admin
       .from("shops")
-      .select("loyalty_mode")
+      .select("loyalty_mode, visit_reward_threshold")
       .eq("id", shopId)
       .single(),
   ]);
   const loyaltyMode: "visits" | "points" = ((shopRow as any)?.loyalty_mode === "points") ? "points" : "visits";
+  const visitRewardThreshold: number = (shopRow as any)?.visit_reward_threshold ?? 10;
 
   return (
     <PageWrapper className="space-y-8 max-w-xl">
@@ -57,10 +58,21 @@ export default async function LoyaltyPage() {
             ⭐
           </div>
           <div>
-            <p className="text-sm font-bold" style={{ color: "#FFFFFF" }}>1€ dépensé = 1 point</p>
-            <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>
-              Crédité automatiquement après chaque séance · pour toutes vos clientes
-            </p>
+            {loyaltyMode === "points" ? (
+              <>
+                <p className="text-sm font-bold" style={{ color: "#FFFFFF" }}>1€ dépensé = 1 point</p>
+                <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>
+                  Crédité automatiquement après chaque achat · pour toutes vos clientes
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-bold" style={{ color: "#FFFFFF" }}>Récompense tous les {visitRewardThreshold} passages</p>
+                <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>
+                  Déclenchée automatiquement · configurable dans les paramètres
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -68,9 +80,9 @@ export default async function LoyaltyPage() {
       {/* Rewards list */}
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest mb-4" style={{ color: "#AEAEB2" }}>
-          Paliers de récompense
+          {loyaltyMode === "visits" ? "Paliers de visite" : "Paliers de récompense"}
         </p>
-        <LoyaltyRewardsClient initialRewards={rewards ?? []} />
+        <LoyaltyRewardsClient initialRewards={rewards ?? []} loyaltyMode={loyaltyMode} />
       </div>
     </PageWrapper>
   );

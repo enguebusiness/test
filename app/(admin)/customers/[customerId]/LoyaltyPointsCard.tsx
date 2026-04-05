@@ -14,6 +14,7 @@ interface Props {
   initialBalance: number;
   visitCount: number;
   rewards: Reward[];
+  loyaltyMode?: "visits" | "points";
 }
 
 const COLORS = ["#22C55E", "#6366F1", "#F59E0B", "#EC4899", "#0EA5E9"];
@@ -23,7 +24,9 @@ function extractEmoji(name: string): { emoji: string; label: string } {
   return m ? { emoji: m[1], label: name.slice(m[0].length).trim() } : { emoji: "🎁", label: name };
 }
 
-export function LoyaltyPointsCard({ customerId, initialBalance, visitCount, rewards }: Props) {
+export function LoyaltyPointsCard({ customerId, initialBalance, visitCount, rewards, loyaltyMode = "points" }: Props) {
+  const unitShort = loyaltyMode === "visits" ? "vis." : "pts";
+  const unitLabel = loyaltyMode === "visits" ? "Visites" : "Points fidélité";
   const [balance, setBalance] = useState(initialBalance);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [redeemedIds, setRedeemedIds] = useState<Set<string>>(new Set());
@@ -54,17 +57,19 @@ export function LoyaltyPointsCard({ customerId, initialBalance, visitCount, rewa
         <div className="flex items-end justify-between">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.35)" }}>
-              Points fidélité
+              {unitLabel}
             </p>
             <div className="flex items-end gap-1.5">
               <span className="text-5xl font-black tabular-nums" style={{ color: "#FBBF24", letterSpacing: "-0.04em" }}>
                 {balance}
               </span>
-              <span className="mb-1 text-sm font-semibold" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+              <span className="mb-1 text-sm font-semibold" style={{ color: "rgba(255,255,255,0.3)" }}>{unitShort}</span>
             </div>
           </div>
           <div className="text-right">
-            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>1€ = 1 point</p>
+            {loyaltyMode === "points" && (
+              <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>1€ = 1 point</p>
+            )}
             <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>
               {visitCount} passage{visitCount > 1 ? "s" : ""}
             </p>

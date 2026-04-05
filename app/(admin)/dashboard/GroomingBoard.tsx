@@ -607,7 +607,7 @@ function ApptCard({ appt, selected, onClick }: { appt: Appointment; selected: bo
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
 function DetailPanel({
-  appt, products, loyaltyRewards, onStatusChange, onClose, onOpenRecap, onPhotoBefore,
+  appt, products, loyaltyRewards, onStatusChange, onClose, onOpenRecap, onPhotoBefore, loyaltyMode = "points",
 }: {
   appt: Appointment;
   products: Product[];
@@ -616,6 +616,7 @@ function DetailPanel({
   onClose: () => void;
   onOpenRecap: () => void;
   onPhotoBefore: (url: string | null) => Promise<void>;
+  loyaltyMode?: "visits" | "points";
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -795,10 +796,10 @@ function DetailPanel({
           <div className="rounded-2xl overflow-hidden" style={{ background: "linear-gradient(145deg, #0B1120, #0F1B2E)" }}>
             <div className="px-4 py-3 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>Points fidélité</p>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>{loyaltyMode === "visits" ? "Visites fidélité" : "Points fidélité"}</p>
                 <span className="font-black tabular-nums" style={{ color: "#FBBF24", fontSize: 20, letterSpacing: "-0.04em" }}>
                   {appt.customer.points_balance ?? 0}
-                  <span className="text-xs font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>pts</span>
+                  <span className="text-xs font-semibold ml-1" style={{ color: "rgba(255,255,255,0.3)" }}>{loyaltyMode === "visits" ? "vis." : "pts"}</span>
                 </span>
               </div>
               {loyaltyRewards.map((r, i) => {
@@ -981,12 +982,13 @@ function DetailPanel({
 // ─── Customer panel (from search) ─────────────────────────────────────────────
 
 function CustomerPanel({
-  customer, pets, loyaltyRewards, onClose,
+  customer, pets, loyaltyRewards, onClose, loyaltyMode = "points",
 }: {
   customer: CustomerSearchResult;
   pets: Pet[];
   loyaltyRewards: LoyaltyReward[];
   onClose: () => void;
+  loyaltyMode?: "visits" | "points";
 }) {
   const router = useRouter();
   const fullName = formatCustomerName(customer);
@@ -1127,9 +1129,10 @@ interface GroomingBoardProps {
   rewardThreshold: number;
   endowedBonus?: number;
   kpis?: GroomingKpis;
+  loyaltyMode?: "visits" | "points";
 }
 
-export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis }: GroomingBoardProps) {
+export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis, loyaltyMode = "points" }: GroomingBoardProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loyaltyRewards, setLoyaltyRewards] = useState<LoyaltyReward[]>([]);
@@ -1468,6 +1471,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
               onClose={() => setSelectedId(null)}
               onOpenRecap={() => setRecapApptId(selected.id)}
               onPhotoBefore={handlePhotoBeforeSave}
+              loyaltyMode={loyaltyMode}
             />
           ) : selectedCustomer ? (
             <CustomerPanel
@@ -1475,6 +1479,7 @@ export function GroomingBoard({ shopId, rewardThreshold, endowedBonus = 0, kpis 
               pets={customerPets}
               loyaltyRewards={loyaltyRewards}
               onClose={() => setSelectedCustomer(null)}
+              loyaltyMode={loyaltyMode}
             />
           ) : (
             <div className="text-center p-8">

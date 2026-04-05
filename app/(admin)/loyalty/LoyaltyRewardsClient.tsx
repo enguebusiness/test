@@ -42,7 +42,10 @@ interface DraftReward {
 
 const EMPTY: DraftReward = { emoji: "🎁", label: "", points_cost: 100 };
 
-export function LoyaltyRewardsClient({ initialRewards }: { initialRewards: LoyaltyReward[] }) {
+export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }: { initialRewards: LoyaltyReward[]; loyaltyMode?: "visits" | "points" }) {
+  const unitLabel = loyaltyMode === "visits" ? "visite" : "point";
+  const unitLabelPlural = loyaltyMode === "visits" ? "visites" : "points";
+  const unitShort = loyaltyMode === "visits" ? "vis." : "pts";
   const [rewards, setRewards] = useState<LoyaltyReward[]>(initialRewards);
   const [draft, setDraft] = useState<DraftReward | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +127,7 @@ export function LoyaltyRewardsClient({ initialRewards }: { initialRewards: Loyal
               {/* Info */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold truncate" style={{ color: "#1C1C1E" }}>{label}</p>
-                <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{r.points_cost} points nécessaires</p>
+                <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{r.points_cost} {unitLabelPlural} nécessaires</p>
               </div>
 
               {/* Points badge */}
@@ -132,7 +135,7 @@ export function LoyaltyRewardsClient({ initialRewards }: { initialRewards: Loyal
                 className="shrink-0 rounded-full px-3 py-1 text-xs font-bold tabular-nums"
                 style={{ background: "#EEF0FF", color: "#5865F2" }}
               >
-                {r.points_cost} pts
+                {r.points_cost} {unitShort}
               </div>
 
               {/* Actions */}
@@ -208,10 +211,10 @@ export function LoyaltyRewardsClient({ initialRewards }: { initialRewards: Loyal
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold truncate" style={{ color: "#1C1C1E" }}>{draft.label || "Nom de la récompense"}</p>
-                    <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{draft.points_cost} points</p>
+                    <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{draft.points_cost} {unitLabelPlural}</p>
                   </div>
                   <span className="text-xs font-bold rounded-full px-3 py-1" style={{ background: "#EEF0FF", color: "#5865F2" }}>
-                    {draft.points_cost} pts
+                    {draft.points_cost} {unitShort}
                   </span>
                 </div>
 
@@ -248,9 +251,9 @@ export function LoyaltyRewardsClient({ initialRewards }: { initialRewards: Loyal
                   />
                 </div>
 
-                {/* Points */}
+                {/* Points / Visites */}
                 <div>
-                  <label className={labelClass} style={{ color: "#AEAEB2" }}>Points nécessaires</label>
+                  <label className={labelClass} style={{ color: "#AEAEB2" }}>{loyaltyMode === "visits" ? "Visites nécessaires" : "Points nécessaires"}</label>
                   <div className="relative">
                     <input
                       type="number"
@@ -258,13 +261,15 @@ export function LoyaltyRewardsClient({ initialRewards }: { initialRewards: Loyal
                       value={draft.points_cost}
                       onChange={e => setDraft(prev => prev ? { ...prev, points_cost: Number(e.target.value) } : prev)}
                       className={inputClass}
-                      style={{ ...inputStyle, paddingRight: "40px" }}
+                      style={{ ...inputStyle, paddingRight: loyaltyMode === "visits" ? "48px" : "40px" }}
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: "#AEAEB2" }}>pts</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: "#AEAEB2" }}>{unitShort}</span>
                   </div>
-                  <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
-                    Équivaut à {draft.points_cost}€ de dépenses cumulées
-                  </p>
+                  {loyaltyMode === "points" && (
+                    <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
+                      Équivaut à {draft.points_cost}€ de dépenses cumulées
+                    </p>
+                  )}
                 </div>
 
                 {error && <p className="text-sm" style={{ color: "#DC2626" }}>{error}</p>}

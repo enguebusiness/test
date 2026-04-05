@@ -175,6 +175,7 @@ export default async function DashboardPage() {
         rewardThreshold={rewardThreshold}
         endowedBonus={endowedBonus}
         kpis={kpis}
+        loyaltyMode={loyaltyMode}
       />
     );
   }

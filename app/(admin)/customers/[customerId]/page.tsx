@@ -231,7 +231,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     admin.from("vouchers").select("id, code, discount_pct, expires_at, redeemed_at, issued_at, reward_label").eq("customer_id", customerId).eq("shop_id", shopId).order("issued_at", { ascending: false }).limit(50),
     admin.from("wheel_spins").select("id, prize_label, prize_description, spun_at, redeemed_at, campaign_id").eq("customer_id", customerId).eq("shop_id", shopId).not("spun_at", "is", null).order("spun_at", { ascending: false }).limit(50),
     admin.from("deletion_requests").select("id", { count: "exact", head: true }).eq("customer_id", customerId).eq("shop_id", shopId).eq("status", "pending"),
-    admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type").eq("id", shopId).single(),
+    admin.from("shops").select("visit_tags, visit_reward_threshold, reward_type, reward_label, shop_type, loyalty_mode").eq("id", shopId).single(),
     (admin as any).from("appointments").select("id, starts_at, ends_at, service, pet:pets(name)").eq("customer_id", customerId).eq("shop_id", shopId).gte("starts_at", new Date().toISOString()).not("status", "in", '("cancelled","no_show")').order("starts_at").limit(1).maybeSingle(),
     (admin as any).from("referral_codes").select("code").eq("customer_id", customerId).eq("shop_id", shopId).maybeSingle(),
     (admin as any).from("pets").select("name").eq("customer_id", customerId).eq("shop_id", shopId).order("created_at").limit(1).maybeSingle(),
@@ -253,8 +253,10 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     reward_type?: "voucher_pct" | "gift";
     reward_label?: string | null;
     shop_type?: string;
+    loyalty_mode?: string;
   } | null;
   const isGrooming = shopData?.shop_type === "grooming";
+  const loyaltyMode: "visits" | "points" = shopData?.loyalty_mode === "points" ? "points" : "visits";
   const rewardType = shopData?.reward_type ?? "voucher_pct";
   const rewardLabel = shopData?.reward_label ?? null;
   const rewardThreshold = shopData?.visit_reward_threshold ?? 10;
@@ -551,12 +553,13 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       {/* Compteur visites / Points fidélité */}
       <div className={`grid gap-4 ${!isGrooming && topTags.length >= 3 ? "lg:grid-cols-2" : ""}`}>
         <div>
-          {isGrooming && loyaltyRewards.length > 0 ? (
+          {(isGrooming || loyaltyMode === "points") && loyaltyRewards.length > 0 ? (
             <LoyaltyPointsCard
               customerId={customerId}
               initialBalance={pointsBalance}
               visitCount={currentVisitCount}
               rewards={loyaltyRewards}
+              loyaltyMode={loyaltyMode}
             />
           ) : (
             <div className="bento-card p-5">
