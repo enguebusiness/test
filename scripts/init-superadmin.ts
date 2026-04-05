@@ -37,8 +37,8 @@ if (!strength.ok) {
   process.exit(1);
 }
 
-try {
-  const result = await initSuperadmin(email, password);
+async function main() {
+  const result = await initSuperadmin(email!, password!);
 
   console.log("\n╔══════════════════════════════════════════════════════╗");
   console.log("║  SUPERADMIN INITIALISÉ — SAUVEGARDE OBLIGATOIRE     ║");
@@ -60,7 +60,9 @@ try {
   console.log(`   Le TOTP sera demandé à chaque connexion.\n`);
 
   console.log("✅  Terminé.\n");
-} catch (err) {
+}
+
+main().catch(err => {
   console.error("❌ ", (err as Error).message);
   process.exit(1);
-}
+});
