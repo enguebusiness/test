@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { SellerSpeedBoard } from "./SellerSpeedBoard";
+import { CheckoutBoard } from "./CheckoutBoard";
 import { AdminCockpit } from "./AdminCockpit";
 import { GroomingBoard } from "./GroomingBoard";
 import { RetailDashboard } from "./RetailDashboard";
@@ -204,11 +205,11 @@ export default async function DashboardPage() {
         </Suspense>
       }
       sellerBoard={
-        <SellerSpeedBoard
+        <CheckoutBoard
+          hasPosConnection={hasPosConnection}
           shopId={shopId}
           visitTags={visitTags}
           rewardThreshold={rewardThreshold}
-          shopType={shopType}
           loyaltyMode={loyaltyMode}
         />
       }

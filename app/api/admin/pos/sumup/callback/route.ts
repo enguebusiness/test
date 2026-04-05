@@ -65,6 +65,24 @@ export async function GET(request: NextRequest) {
         updated_at: new Date().toISOString(),
       }, { onConflict: "shop_id,provider" });
 
+    // Enregistrer le webhook SumUp
+    const webhookUrl = `${appUrl}/api/webhooks/sumup`;
+    try {
+      await fetch("https://api.sumup.com/v0.1/me/webhooks", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          event_names: ["transaction.successful"],
+          url: webhookUrl,
+        }),
+      });
+    } catch {
+      // Non-fatal — le cron prend le relai si le webhook échoue
+    }
+
     return NextResponse.redirect(`${appUrl}/admin/settings?pos_connected=sumup`);
   } catch (e) {
     console.error("[sumup-callback] error:", e);
