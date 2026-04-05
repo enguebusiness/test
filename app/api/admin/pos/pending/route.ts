@@ -4,6 +4,41 @@ import { requireAuth } from "@/lib/auth-guards";
 
 const SUMUP_POLL_INTERVAL_MS = 6_000;
 
+async function refreshSumUpToken(
+  conn: { id: string; refresh_token: string | null },
+  admin: ReturnType<typeof getSupabaseAdminClient>
+): Promise<string | null> {
+  if (!conn.refresh_token) return null;
+  try {
+    const res = await fetch("https://api.sumup.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: conn.refresh_token,
+        client_id: process.env.SUMUP_CLIENT_ID!,
+        client_secret: process.env.SUMUP_CLIENT_SECRET!,
+      }),
+    });
+    if (!res.ok) {
+      console.error("[sumup-refresh] failed:", await res.text());
+      return null;
+    }
+    const tokens = await res.json();
+    const { access_token, refresh_token, expires_in } = tokens;
+    const tokenExpiresAt = new Date(Date.now() + (expires_in ?? 3600) * 1000).toISOString();
+    await (admin as any)
+      .from("pos_connections")
+      .update({ access_token, refresh_token, token_expires_at: tokenExpiresAt, updated_at: new Date().toISOString() })
+      .eq("id", conn.id);
+    console.log("[sumup-refresh] token renouvelé");
+    return access_token;
+  } catch (e) {
+    console.error("[sumup-refresh] error:", e);
+    return null;
+  }
+}
+
 export async function GET() {
   const { error: authError, ctx } = await requireAuth();
   if (authError) return authError;
@@ -13,13 +48,19 @@ export async function GET() {
 
   const { data: conn } = await (admin as any)
     .from("pos_connections")
-    .select("id, access_token, last_synced_at")
+    .select("id, access_token, refresh_token, token_expires_at, last_synced_at")
     .eq("shop_id", shopId)
     .eq("provider", "sumup")
     .eq("active", true)
     .maybeSingle();
 
   if (conn?.access_token) {
+    // Refresh proactif si le token expire dans moins de 5 minutes
+    if (conn.token_expires_at && new Date(conn.token_expires_at).getTime() - Date.now() < 5 * 60_000) {
+      const newToken = await refreshSumUpToken(conn, admin);
+      if (newToken) conn.access_token = newToken;
+    }
+
     const elapsed = Date.now() - (conn.last_synced_at ? new Date(conn.last_synced_at).getTime() : 0);
     if (elapsed >= SUMUP_POLL_INTERVAL_MS) {
       await syncFromSumUp(conn, shopId, admin);
@@ -66,6 +107,26 @@ async function syncFromSumUp(
       { headers: { Authorization: `Bearer ${conn.access_token}` } }
     );
 
+    if (res.status === 401) {
+      // Token expiré — refresh et retry une fois
+      const newToken = await refreshSumUpToken(conn, admin);
+      if (!newToken) return;
+      conn.access_token = newToken;
+      const retry = await fetch(
+        `https://api.sumup.com/v0.1/me/transactions/history?${params}`,
+        { headers: { Authorization: `Bearer ${newToken}` } }
+      );
+      if (!retry.ok) {
+        console.error(`[sumup-poll] retry after refresh failed ${retry.status}`);
+        return;
+      }
+      const retryJson = await retry.json();
+      const retryItems: SumUpTransaction[] = retryJson.items ?? [];
+      console.log(`[sumup-poll] ${retryItems.length} transaction(s) après refresh pour shop ${shopId}`);
+      for (const tx of retryItems) await processTx(tx, conn, shopId, admin);
+      return;
+    }
+
     if (!res.ok) {
       const body = await res.text();
       console.error(`[sumup-poll] API error ${res.status} for shop ${shopId}:`, body);
@@ -77,37 +138,42 @@ async function syncFromSumUp(
     console.log(`[sumup-poll] ${items.length} transaction(s) depuis SumUp pour shop ${shopId}`);
     if (items.length === 0) return;
 
-    for (const tx of items) {
-      const isRefund = (tx.type ?? "").toUpperCase() === "REFUND" || (tx.type ?? "").toUpperCase() === "CHARGE_BACK";
-      const isSuccess = (tx.status ?? "").toUpperCase() === "SUCCESSFUL";
-
-      if (!isSuccess) continue;
-
-      if (isRefund) {
-        await processRefund(tx, conn.id, shopId, admin);
-      } else {
-        // Vente normale → pending pour assignation vendeuse
-        await (admin as any)
-          .from("pos_transactions")
-          .upsert({
-            shop_id: shopId,
-            pos_connection_id: conn.id,
-            external_id: tx.id,
-            type: "sale",
-            status: "pending",
-            amount_cents: Math.round((tx.amount ?? 0) * 100),
-            currency: tx.currency ?? "EUR",
-            payment_method: tx.payment_type ?? null,
-            items: tx.product_summary
-              ? [{ name: tx.product_summary, quantity: 1, price_cents: Math.round((tx.amount ?? 0) * 100) }]
-              : [],
-            transacted_at: tx.timestamp ?? new Date().toISOString(),
-            raw_payload: tx,
-          }, { onConflict: "shop_id,external_id", ignoreDuplicates: true });
-      }
-    }
+    for (const tx of items) await processTx(tx, conn, shopId, admin);
   } catch (err) {
     console.error("[sumup-poll] sync error:", err);
+  }
+}
+
+async function processTx(
+  tx: SumUpTransaction,
+  conn: { id: string; access_token: string },
+  shopId: string,
+  admin: ReturnType<typeof getSupabaseAdminClient>
+) {
+  const isRefund = (tx.type ?? "").toUpperCase() === "REFUND" || (tx.type ?? "").toUpperCase() === "CHARGE_BACK";
+  const isSuccess = (tx.status ?? "").toUpperCase() === "SUCCESSFUL";
+  if (!isSuccess) return;
+
+  if (isRefund) {
+    await processRefund(tx, conn.id, shopId, admin);
+  } else {
+    await (admin as any)
+      .from("pos_transactions")
+      .upsert({
+        shop_id: shopId,
+        pos_connection_id: conn.id,
+        external_id: tx.id,
+        type: "sale",
+        status: "pending",
+        amount_cents: Math.round((tx.amount ?? 0) * 100),
+        currency: tx.currency ?? "EUR",
+        payment_method: tx.payment_type ?? null,
+        items: tx.product_summary
+          ? [{ name: tx.product_summary, quantity: 1, price_cents: Math.round((tx.amount ?? 0) * 100) }]
+          : [],
+        transacted_at: tx.timestamp ?? new Date().toISOString(),
+        raw_payload: tx,
+      }, { onConflict: "shop_id,external_id", ignoreDuplicates: true });
   }
 }
 
