@@ -464,5 +464,9 @@ export function updateShop(shopId: string, fields: Partial<ShopRegistryRow>): vo
   const sets = Object.keys(fields).filter(k => allowed.includes(k));
   if (!sets.length) return;
   const sql = `UPDATE shops_registry SET ${sets.map(k => `${k} = ?`).join(", ")} WHERE id = ?`;
-  getSuperadminDb().prepare(sql).run(...sets.map(k => (fields as any)[k]), shopId);
+  const values = sets.map(k => {
+    const v = (fields as any)[k];
+    return typeof v === "boolean" ? (v ? 1 : 0) : v;
+  });
+  getSuperadminDb().prepare(sql).run(...values, shopId);
 }
