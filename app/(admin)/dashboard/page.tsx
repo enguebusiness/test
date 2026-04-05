@@ -219,6 +219,7 @@ export default async function DashboardPage() {
           rewardThreshold={rewardThreshold}
           loyaltyMode={loyaltyMode}
           loyaltyRewards={loyaltyRewards}
+          isAdmin
         />
       }
     />

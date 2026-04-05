@@ -42,6 +42,7 @@ interface Props {
   rewardThreshold: number;
   loyaltyMode: "visits" | "points";
   loyaltyRewards?: LoyaltyReward[];
+  isAdmin?: boolean;
 }
 
 interface PendingTransaction {
@@ -427,12 +428,14 @@ function SumUpMode({
   rewardThreshold,
   loyaltyMode,
   loyaltyRewards = [],
+  isAdmin = false,
 }: {
   shopId: string;
   visitTags: string[];
   rewardThreshold: number;
   loyaltyMode: "visits" | "points";
   loyaltyRewards: LoyaltyReward[];
+  isAdmin?: boolean;
 }) {
   const [transactions, setTransactions] = useState<PendingTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -449,6 +452,9 @@ function SumUpMode({
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
   const [confirmRedeemId, setConfirmRedeemId] = useState<string | null>(null);
   const [customerBalance, setCustomerBalance] = useState<number | null>(null);
+
+  // Simulation de transaction
+  const [simulating, setSimulating] = useState(false);
 
   // IDs déjà vus — pour détecter les nouvelles transactions
   const knownIdsRef = useRef<Set<string>>(new Set());
@@ -728,6 +734,34 @@ function SumUpMode({
         </div>
       )}
 
+      {/* Bouton simulation (admin uniquement) */}
+      {isAdmin && (
+        <button
+          onClick={async () => {
+            setSimulating(true);
+            try {
+              await fetch("/api/admin/pos/simulate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  items: [{ name: "Article test", price_cents: 2500, quantity: 1 }],
+                  total_cents: 2500,
+                }),
+              });
+              await fetchPending();
+            } finally {
+              setSimulating(false);
+            }
+          }}
+          disabled={simulating}
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium transition-all disabled:opacity-50"
+          style={{ background: "#FFF3E0", color: "#E65100", border: "1px dashed #FFCC80" }}
+        >
+          {simulating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
+          Simuler une transaction (test)
+        </button>
+      )}
+
       {/* Bouton fallback manuel */}
       <div>
         <button
@@ -822,6 +856,7 @@ export function CheckoutBoard({
   rewardThreshold,
   loyaltyMode,
   loyaltyRewards = [],
+  isAdmin = false,
 }: Props) {
   if (hasPosConnection) {
     return (
@@ -831,6 +866,7 @@ export function CheckoutBoard({
         rewardThreshold={rewardThreshold}
         loyaltyMode={loyaltyMode}
         loyaltyRewards={loyaltyRewards}
+        isAdmin={isAdmin}
       />
     );
   }
