@@ -49,12 +49,17 @@ async function syncFromSumUp(
       .update({ last_synced_at: new Date().toISOString() })
       .eq("id", conn.id);
 
-    const params = new URLSearchParams({ limit: "20", order: "desc" });
-    if (conn.last_synced_at) {
-      params.set("changes_since", conn.last_synced_at);
-    } else {
-      params.set("oldest_time", new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString());
-    }
+    // oldest_time = dernier sync (ou 2h en arrière au premier démarrage)
+    // On utilise oldest_time et non changes_since qui ne retourne que les transactions modifiées
+    const oldestTime = conn.last_synced_at
+      ? new Date(new Date(conn.last_synced_at).getTime() - 30_000).toISOString() // 30s de chevauchement pour éviter les trous
+      : new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+
+    const params = new URLSearchParams({
+      limit: "20",
+      order: "desc",
+      oldest_time: oldestTime,
+    });
 
     const res = await fetch(
       `https://api.sumup.com/v0.1/me/transactions/history?${params}`,
@@ -62,17 +67,19 @@ async function syncFromSumUp(
     );
 
     if (!res.ok) {
-      console.error(`[sumup-poll] API error ${res.status} for shop ${shopId}`);
+      const body = await res.text();
+      console.error(`[sumup-poll] API error ${res.status} for shop ${shopId}:`, body);
       return;
     }
 
     const json = await res.json();
     const items: SumUpTransaction[] = json.items ?? [];
+    console.log(`[sumup-poll] ${items.length} transaction(s) depuis SumUp pour shop ${shopId}`);
     if (items.length === 0) return;
 
     for (const tx of items) {
-      const isRefund = tx.type === "REFUND" || tx.type === "CHARGE_BACK";
-      const isSuccess = tx.status === "SUCCESSFUL";
+      const isRefund = (tx.type ?? "").toUpperCase() === "REFUND" || (tx.type ?? "").toUpperCase() === "CHARGE_BACK";
+      const isSuccess = (tx.status ?? "").toUpperCase() === "SUCCESSFUL";
 
       if (!isSuccess) continue;
 
