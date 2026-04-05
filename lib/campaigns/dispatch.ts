@@ -1,5 +1,7 @@
 import { Resend } from "resend";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
+import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -293,12 +295,28 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (!campaign) throw new Error("Campagne introuvable");
   if (campaign.sent_at) return { sent: 0, skipped: 0 }; // already sent
 
-  const offer = (campaign.offer ?? {}) as { mode?: string; blocks?: Block[]; pushTitle?: string; pushBody?: string };
-  const hasEmailChannel = offer.mode === "email" || offer.mode === "both";
-  if (!hasEmailChannel) return { sent: 0, skipped: 0 }; // wallet-only not handled here
+  const offer = (campaign.offer ?? {}) as {
+    // Nouveau format
+    email?: { blocks?: Block[] };
+    apple_push?: { title: string; body: string };
+    web_push?: { title: string; body: string };
+    // Ancien format (compat)
+    mode?: string;
+    blocks?: Block[];
+    pushTitle?: string;
+    pushBody?: string;
+  };
 
-  const blocks: Block[] = offer.blocks ?? [];
-  if (!blocks.length) return { sent: 0, skipped: 0 };
+  // Normaliser vers le nouveau format
+  const emailContent: Block[] | null = (() => {
+    if (offer.email?.blocks?.length) return offer.email.blocks;
+    if ((offer.mode === "email" || offer.mode === "both") && offer.blocks?.length) return offer.blocks;
+    return null;
+  })();
+  const applePushContent: { title: string; body: string } | null = offer.apple_push ?? null;
+  const webPushContent: { title: string; body: string } | null = offer.web_push ?? null;
+
+  if (!emailContent && !applePushContent && !webPushContent) return { sent: 0, skipped: 0 };
 
   // Fetch shop info
   const { data: shop } = await admin.from("shops").select("name, loyalty_mode").eq("id", shopId).single();
@@ -311,12 +329,13 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (!audienceIds.length) return { sent: 0, skipped: 0 };
 
   // Fetch customer details in chunks to avoid URL limits
-  let customers: CustomerRow[] = [];
+  type FullCustomerRow = CustomerRow & { apple_push_token: string | null };
+  let customers: FullCustomerRow[] = [];
   for (let i = 0; i < audienceIds.length; i += 500) {
     const chunk = audienceIds.slice(i, i + 500);
     const { data } = await (admin as any)
       .from("customers")
-      .select("id, email, first_name, visit_count, points_balance")
+      .select("id, email, first_name, visit_count, points_balance, apple_push_token")
       .in("id", chunk)
       .eq("shop_id", shopId)
       .eq("opted_in", true)
@@ -326,57 +345,141 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
   if (!customers.length) return { sent: 0, skipped: 0 };
 
+  // Web push: récupérer les subscriptions pour tous les clients de l'audience
+  type PushSub = { customer_id: string; endpoint: string; p256dh: string; auth: string };
+  const webPushSubMap = new Map<string, PushSub[]>();
+  if (webPushContent) {
+    for (let i = 0; i < customers.length; i += 500) {
+      const chunk = customers.slice(i, i + 500).map(c => c.id);
+      const { data } = await (admin as any)
+        .from("push_subscriptions")
+        .select("customer_id, endpoint, p256dh, auth")
+        .in("customer_id", chunk)
+        .eq("shop_id", shopId);
+      for (const sub of (data ?? []) as PushSub[]) {
+        if (!webPushSubMap.has(sub.customer_id)) webPushSubMap.set(sub.customer_id, []);
+        webPushSubMap.get(sub.customer_id)!.push(sub);
+      }
+    }
+  }
+
   const resend = getResend();
   const from = buildFrom(shopName);
   const subject = campaign.name as string;
 
   let sent = 0;
-  for (let i = 0; i < customers.length; i += BATCH) {
-    const batch = customers.slice(i, i + BATCH);
-    const emails = batch.map(c => {
-      // En mode "visits", {points} = nombre de passages (visit_count)
-      // En mode "points", {points} = solde de points (points_balance)
-      const loyaltyBalance = loyaltyMode === "visits"
-        ? String(c.visit_count ?? 0)
-        : String(c.points_balance ?? 0);
-      const vars = {
-        firstName:  c.first_name ?? "",
-        shopName,
-        points:     loyaltyBalance,
-        visitCount: String(c.visit_count ?? 0),
-        reward:     "",
-        unsubscribeUrl: `${appUrl}/unsubscribe?cid=${c.id}`,
-      };
-      return {
-        from,
-        to: c.email,
-        subject,
-        html: buildEmailHtml(blocks, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
-      };
-    });
 
-    try {
-      const result = await resend.batch.send(emails);
-      const resultData = (result as unknown as { data?: { id: string }[] }).data;
-      if (resultData) {
-        sent += resultData.length;
-        // Track resend IDs for open/click webhooks
-        const sends = resultData
-          .map((r: { id: string }, i: number) => ({
-            campaign_id: campaignId,
-            shop_id:     shopId,
-            customer_id: batch[i].id,
-            resend_id:   r.id,
-          }))
-          .filter((s: { resend_id: string }) => s.resend_id);
-        if (sends.length) {
-          await (admin as any).from("campaign_sends").insert(sends);
+  // ── Email ─────────────────────────────────────────────────────────────────
+  if (emailContent) {
+    const emailCustomers = customers.filter(c => !!c.email);
+    for (let i = 0; i < emailCustomers.length; i += BATCH) {
+      const batch = emailCustomers.slice(i, i + BATCH);
+      const emails = batch.map(c => {
+        const loyaltyBalance = loyaltyMode === "visits"
+          ? String(c.visit_count ?? 0)
+          : String(c.points_balance ?? 0);
+        const vars = {
+          firstName:  c.first_name ?? "",
+          shopName,
+          points:     loyaltyBalance,
+          visitCount: String(c.visit_count ?? 0),
+          reward:     "",
+          unsubscribeUrl: `${appUrl}/unsubscribe?cid=${c.id}`,
+        };
+        return {
+          from,
+          to: c.email,
+          subject,
+          html: buildEmailHtml(emailContent, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
+        };
+      });
+
+      try {
+        const result = await resend.batch.send(emails);
+        const resultData = (result as unknown as { data?: { id: string }[] }).data;
+        if (resultData) {
+          sent += resultData.length;
+          const sends = resultData
+            .map((r: { id: string }, idx: number) => ({
+              campaign_id: campaignId,
+              shop_id:     shopId,
+              customer_id: batch[idx].id,
+              resend_id:   r.id,
+            }))
+            .filter((s: { resend_id: string }) => s.resend_id);
+          if (sends.length) await (admin as any).from("campaign_sends").insert(sends);
+        } else {
+          sent += batch.length;
         }
-      } else {
-        sent += batch.length; // fallback: assume all sent if no data
+      } catch (e) {
+        console.error("[dispatchCampaign] email batch error", e);
       }
-    } catch (e) {
-      console.error("[dispatchCampaign] batch error", e);
+    }
+  }
+
+  // ── Apple Wallet push ─────────────────────────────────────────────────────
+  if (applePushContent) {
+    const appleCustomers = customers.filter(c => !!c.apple_push_token);
+    console.log(`[dispatchCampaign] Apple push → ${appleCustomers.length} clients`);
+    let appleCount = 0;
+    for (const c of appleCustomers) {
+      const ok = await sendAppleWalletPush(c.apple_push_token!);
+      if (ok) { appleCount++; sent++; }
+    }
+    console.log(`[dispatchCampaign] Apple push envoyé: ${appleCount}/${appleCustomers.length}`);
+  }
+
+  // ── Web push ──────────────────────────────────────────────────────────────
+  if (webPushContent && webPushSubMap.size > 0) {
+    const title = injectVars(webPushContent.title, { firstName: "", shopName, points: "0", visitCount: "0", reward: "", unsubscribeUrl: "" });
+    const body  = injectVars(webPushContent.body,  { firstName: "", shopName, points: "0", visitCount: "0", reward: "", unsubscribeUrl: "" });
+    const expiredEndpoints: string[] = [];
+
+    for (const c of customers) {
+      const subs = webPushSubMap.get(c.id);
+      if (!subs?.length) continue;
+      // Priorité : si ce client a déjà reçu Apple push, passer (éviter double notification push)
+      if (applePushContent && !!c.apple_push_token) continue;
+
+      // Injecter les variables perso
+      const personalVars = {
+        firstName: c.first_name ?? "",
+        shopName,
+        points: loyaltyMode === "visits" ? String(c.visit_count ?? 0) : String(c.points_balance ?? 0),
+        visitCount: String(c.visit_count ?? 0),
+        reward: "",
+        unsubscribeUrl: "",
+      };
+      const personalTitle = injectVars(webPushContent.title, personalVars);
+      const personalBody  = injectVars(webPushContent.body,  personalVars);
+
+      for (const sub of subs) {
+        const subscription: WebPushSubscription = {
+          endpoint: sub.endpoint,
+          keys: { p256dh: sub.p256dh, auth: sub.auth },
+        };
+        try {
+          const ok = await sendPushNotification(subscription, {
+            title: personalTitle,
+            body:  personalBody,
+            icon:  "/icon-192.png",
+            url:   appUrl,
+          });
+          if (ok) { sent++; }
+          else { expiredEndpoints.push(sub.endpoint); }
+        } catch (e) {
+          console.error("[dispatchCampaign] web push error", e);
+        }
+      }
+    }
+
+    // Nettoyer les subscriptions expirées (410/404 de web-push)
+    if (expiredEndpoints.length > 0) {
+      await (admin as any)
+        .from("push_subscriptions")
+        .delete()
+        .in("endpoint", expiredEndpoints)
+        .eq("shop_id", shopId);
     }
   }
 

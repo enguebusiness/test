@@ -40,14 +40,18 @@ function customerDisplayName(c: CustomerInfo): string {
 
 export interface QuickCampaignInitialData {
   campaignName?: string;
+  emailBlocks?: Block[];          // null = canal email ignoré
+  applePush?: { title: string; body: string } | null;
+  webPush?: { title: string; body: string } | null;
+  segmentConditions?: SegmentCondition[];
+  segmentOperators?: ("and" | "or")[];
+  specificCustomers?: CustomerInfo[];
+  // Legacy compat
   mode?: "email" | "wallet";
   blocks?: Block[];
   pushTitle?: string;
   pushBody?: string;
-  segmentConditions?: SegmentCondition[];
-  segmentOperators?: ("and" | "or")[];
   channels?: string[];
-  specificCustomers?: CustomerInfo[];
 }
 
 interface Props {
@@ -779,43 +783,50 @@ function CustomerSelector({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreated, initialData }: Props) {
-  const [mode, setMode] = useState<"email" | "wallet">(initialData?.mode ?? "email");
-  const [previewTab, setPreviewTab] = useState<"email" | "apple" | "google">("email");
+  const [step, setStep] = useState(0); // 0=audience, 1=email, 2=apple, 3=web, 4=summary
   const [campaignName, setCampaignName] = useState(initialData?.campaignName ?? "");
-  const [blocks, setBlocks] = useState<Block[]>(
-    initialData?.blocks?.length
-      ? (initialData.blocks as Block[]).map(b => ({ ...b, id: genId() }))
-      : [{ type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." }]
+
+  // Email
+  const [emailBlocks, setEmailBlocks] = useState<Block[]>(
+    initialData?.emailBlocks ?? initialData?.blocks ??
+    [{ type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." }]
+  );
+  const [emailEnabled, setEmailEnabled] = useState(
+    initialData?.emailBlocks != null || initialData?.blocks != null || !initialData?.mode || initialData.mode === "email"
   );
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
 
-  // Wallet Push
-  const [pushTitle, setPushTitle] = useState(initialData?.pushTitle ?? "");
-  const [pushBody, setPushBody] = useState(initialData?.pushBody ?? "");
+  // Apple push
+  const [applePushEnabled, setApplePushEnabled] = useState(initialData?.applePush != null || initialData?.pushTitle != null);
+  const [appleTitle, setAppleTitle] = useState(initialData?.applePush?.title ?? initialData?.pushTitle ?? "");
+  const [appleBody, setAppleBody] = useState(initialData?.applePush?.body ?? initialData?.pushBody ?? "");
 
-  // Compound segment
+  // Web push
+  const [webPushEnabled, setWebPushEnabled] = useState(initialData?.webPush != null);
+  const [webTitle, setWebTitle] = useState(initialData?.webPush?.title ?? "");
+  const [webBody, setWebBody] = useState(initialData?.webPush?.body ?? "");
+
+  // Audience
   const [segmentConditions, setSegmentConditions] = useState<SegmentCondition[]>(initialData?.segmentConditions ?? []);
-  const [segmentOperators, setSegmentOperators] = useState<("and" | "or")[]>(initialData?.segmentOperators ?? []); // per-gap
-
-  // Ciblage spécifique
+  const [segmentOperators, setSegmentOperators] = useState<("and" | "or")[]>(initialData?.segmentOperators ?? []);
   const [targeting, setTargeting] = useState<"segment" | "specific">(
     (initialData?.specificCustomers?.length ?? 0) > 0 ? "specific" : "segment"
   );
-  const [specificCustomers, setSpecificCustomers] = useState<CustomerInfo[]>(
-    initialData?.specificCustomers ?? []
-  );
-
-  // Dispatcher
-  const [channels, setChannels] = useState<string[]>(initialData?.channels ?? ["email"]);
-  const [timing, setTiming] = useState<"immediate" | "scheduled">("immediate");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [specificCustomers, setSpecificCustomers] = useState<CustomerInfo[]>(initialData?.specificCustomers ?? []);
   const [estimate, setEstimate] = useState<number | null>(null);
   const [estimating, setEstimating] = useState(false);
+
+  // Summary / send
+  const [channelPreview, setChannelPreview] = useState<{
+    total: number; email: number; apple: number; web: number; none: number;
+  } | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
-  /** For the estimate we use the majority operator (or "and" by default). */
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
   const effectiveOperator = (ops: ("and" | "or")[]): "and" | "or" => {
     const orCount = ops.filter(o => o === "or").length;
     return orCount > ops.length / 2 ? "or" : "and";
@@ -859,15 +870,15 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   const addBlock = (type: BlockType) => {
     const newBlock = { ...BLOCK_DEFAULTS[type], id: genId() } as Block;
-    setBlocks(prev => [...prev, newBlock]);
+    setEmailBlocks(prev => [...prev, newBlock]);
     setSelectedBlockId(newBlock.id);
     setShowAddMenu(false);
   };
 
-  const updateBlock = (updated: Block) => setBlocks(prev => prev.map(b => b.id === updated.id ? updated : b));
+  const updateBlock = (updated: Block) => setEmailBlocks(prev => prev.map(b => b.id === updated.id ? updated : b));
 
   const deleteBlock = (id: string) => {
-    setBlocks(prev => {
+    setEmailBlocks(prev => {
       const next = prev.filter(b => b.id !== id);
       if (selectedBlockId === id) setSelectedBlockId(next[0]?.id ?? null);
       return next;
@@ -875,7 +886,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   };
 
   const moveBlock = (id: string, dir: -1 | 1) => {
-    setBlocks(prev => {
+    setEmailBlocks(prev => {
       const idx = prev.findIndex(b => b.id === id);
       if (idx < 0) return prev;
       const next = [...prev];
@@ -886,51 +897,75 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     });
   };
 
-  const toggleChannel = (ch: string) =>
-    setChannels(prev => prev.includes(ch) ? prev.filter(c => c !== ch) : [...prev, ch]);
+  const buildSegmentParams = () => {
+    const isSpecific = targeting === "specific";
+    if (isSpecific) {
+      return { segment_type: "specific", segment_rules: { customer_ids: specificCustomers.map(c => c.id) } };
+    }
+    const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
+    const segment_type = segmentConditions.length === 0
+      ? "tous"
+      : segmentConditions.length === 1 && segmentConditions[0].type === "rfm"
+        ? segmentConditions[0].value
+        : "custom";
+    const segment_rules = hasCompound
+      ? {
+          conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })),
+          operators: segmentOperators,
+          operator: effectiveOperator(segmentOperators),
+        }
+      : null;
+    return { segment_type, segment_rules };
+  };
 
-  const isSpecific = targeting === "specific";
-  const effectiveEstimate = isSpecific ? specificCustomers.length : estimate;
+  const fetchChannelPreview = async () => {
+    setLoadingPreview(true);
+    setChannelPreview(null);
+    try {
+      const { segment_type, segment_rules } = buildSegmentParams();
+      const res = await fetch("/api/admin/campaigns/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          segment_type,
+          segment_rules,
+          has_email: emailEnabled,
+          has_apple: applePushEnabled,
+          has_web: webPushEnabled,
+        }),
+      });
+      const data = await res.json() as { total: number; email: number; apple: number; web: number; none: number };
+      setChannelPreview(data);
+    } catch { /* ignore */ }
+    setLoadingPreview(false);
+  };
 
-  const canSend =
-    (isSpecific ? specificCustomers.length > 0 : true) &&
-    (channels.includes("email") ? blocks.length > 0 : true) &&
-    (channels.some(c => c !== "email") ? pushTitle.trim().length > 0 : true) &&
-    channels.length > 0;
+  useEffect(() => {
+    if (step === 4) { fetchChannelPreview(); }
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSend = async () => {
     setSaving(true);
     setSendError(null);
+
     const offer = {
-      blocks,
-      pushTitle,
-      pushBody,
-      mode: channels.includes("email") && channels.some(c => c !== "email")
-        ? "both"
-        : channels.includes("email") ? "email" : "wallet",
+      ...(emailEnabled && emailBlocks.length > 0 ? { email: { blocks: emailBlocks } } : {}),
+      ...(applePushEnabled && appleTitle.trim() ? { apple_push: { title: appleTitle.trim(), body: appleBody.trim() } } : {}),
+      ...(webPushEnabled && webTitle.trim() ? { web_push: { title: webTitle.trim(), body: webBody.trim() } } : {}),
+      // Legacy compat
+      mode: emailEnabled ? "email" : "wallet",
+      blocks: emailEnabled ? emailBlocks : [],
+      pushTitle: applePushEnabled ? appleTitle : webTitle,
+      pushBody: applePushEnabled ? appleBody : webBody,
     };
 
-    let segmentType: string;
-    let segmentRules: object | null;
+    const channels = [
+      ...(emailEnabled && emailBlocks.length > 0 ? ["email"] : []),
+      ...(applePushEnabled && appleTitle.trim() ? ["apple_wallet"] : []),
+      ...(webPushEnabled && webTitle.trim() ? ["web_push"] : []),
+    ];
 
-    if (isSpecific) {
-      segmentType = "specific";
-      segmentRules = { customer_ids: specificCustomers.map(c => c.id) };
-    } else {
-      const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
-      segmentType = segmentConditions.length === 0
-        ? "tous"
-        : segmentConditions.length === 1 && segmentConditions[0].type === "rfm"
-          ? segmentConditions[0].value
-          : "custom";
-      segmentRules = hasCompound
-        ? {
-            conditions: segmentConditions.map(c => ({ type: c.type, value: c.value })),
-            operators: segmentOperators,
-            operator: effectiveOperator(segmentOperators),
-          }
-        : null;
-    }
+    const { segment_type, segment_rules } = buildSegmentParams();
 
     try {
       const res = await fetch("/api/admin/campaigns", {
@@ -940,12 +975,12 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           name: campaignName.trim() || "Nouveau message",
           type: "ponctuelle",
           objective: "promouvoir",
-          status: timing === "immediate" ? "active" : "draft",
-          segment_type: segmentType,
-          segment_rules: segmentRules,
+          status: "active",
+          segment_type,
+          segment_rules,
           offer,
           channels,
-          timing: timing === "immediate" ? { immediate: true } : { scheduled_at: scheduledAt },
+          timing: { immediate: true },
         }),
       });
       const data = await res.json();
@@ -962,250 +997,576 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
+  const canSendFinal =
+    !saving &&
+    (emailEnabled || applePushEnabled || webPushEnabled) &&
+    (emailEnabled ? emailBlocks.length > 0 : true) &&
+    (applePushEnabled ? appleTitle.trim().length > 0 : true) &&
+    (webPushEnabled ? webTitle.trim().length > 0 : true);
 
-      {/* ── Top bar ── */}
+  // ── Step progress bar (steps 1–3) ────────────────────────────────────────
+
+  const StepProgressBar = ({ current }: { current: 1 | 2 | 3 }) => {
+    const steps = [
+      { n: 1, label: "Email" },
+      { n: 2, label: "Apple" },
+      { n: 3, label: "Web" },
+    ];
+    return (
+      <div className="flex items-center justify-center gap-2 mb-6">
+        {steps.map((s, i) => (
+          <span key={s.n} className="contents">
+            {i > 0 && (
+              <div className="h-px w-8" style={{ background: current > s.n - 1 ? ACCENT : "#E5E5EA" }} />
+            )}
+            <div
+              className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+              style={
+                s.n === current
+                  ? { background: ACCENT, color: "#fff" }
+                  : s.n < current
+                    ? { background: "#EEF0FF", color: ACCENT }
+                    : { background: "#F2F2F7", color: T.textTer }
+              }
+            >
+              {s.n < current && <Check className="h-3 w-3" />}
+              {s.label}
+            </div>
+          </span>
+        ))}
+      </div>
+    );
+  };
+
+  // ── Shared layout wrappers ────────────────────────────────────────────────
+
+  const FullScreenShell = ({ children }: { children: React.ReactNode }) => (
+    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
+      {/* Top bar */}
       <div className="flex items-center gap-3 px-5 py-3 shrink-0"
         style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
         <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
           style={{ background: "#F2F2F7" }}>
           <X className="h-4 w-4" style={{ color: T.textTer }} />
         </button>
-        <input
-          type="text" value={campaignName} onChange={e => setCampaignName(e.target.value)}
-          placeholder="Nom de la campagne…"
-          className="flex-1 text-sm font-semibold outline-none bg-transparent"
-          style={{ color: T.text }}
-        />
-        <button onClick={handleSend} disabled={saving || !canSend}
-          className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
-          style={{ background: "#34C759" }}>
-          <Send className="h-4 w-4" />
-          {saving ? "Envoi…" : timing === "immediate"
-            ? `Envoyer${effectiveEstimate !== null ? ` (${effectiveEstimate})` : ""}`
-            : "Programmer"}
-        </button>
+        <p className="flex-1 text-sm font-semibold truncate" style={{ color: T.text }}>
+          {campaignName.trim() || "Nouvelle campagne"}
+        </p>
       </div>
+      {children}
+    </div>
+  );
 
-      {/* Send error banner */}
-      {sendError && (
-        <div className="flex items-center justify-between gap-3 px-5 py-2.5 shrink-0"
-          style={{ background: "#FFE5E5", borderBottom: "1px solid #FECACA" }}>
-          <p className="text-sm font-medium" style={{ color: "#DC2626" }}>{sendError}</p>
-          <button onClick={() => setSendError(null)} style={{ color: "#DC2626" }}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* ── Mode toggle ── */}
-      <div className="flex justify-center gap-2 px-5 py-2.5 shrink-0"
-        style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
-        <button onClick={() => setMode("email")}
-          className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all"
-          style={mode === "email" ? { background: ACCENT, color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
-          <Mail className="h-4 w-4" /> Email
-        </button>
-        <button onClick={() => setMode("wallet")}
-          className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all"
-          style={mode === "wallet" ? { background: ACCENT, color: "#fff" } : { background: "#F2F2F7", color: T.textTer }}>
-          <Bell className="h-4 w-4" /> Wallet Push
-        </button>
-      </div>
-
-      {/* ── 2-column body ── */}
-      <div className="flex flex-1 min-h-0">
-
-        {/* LEFT: Editor + Dispatcher */}
-        <div className="flex flex-col overflow-y-auto shrink-0"
-          style={{ width: 360, borderRight: "1px solid #E5E5EA", background: "#FFFFFF" }}>
-
-          {/* Blocks / Wallet inputs */}
-          <div className="flex-1 p-4 space-y-2.5">
-            {mode === "email" ? (
-              <>
-                {blocks.map((block, idx) => (
-                  <BlockRow
-                    key={block.id} block={block}
-                    isSelected={selectedBlockId === block.id}
-                    isFirst={idx === 0} isLast={idx === blocks.length - 1}
-                    onSelect={() => setSelectedBlockId(selectedBlockId === block.id ? null : block.id)}
-                    onChange={updateBlock}
-                    onDelete={() => deleteBlock(block.id)}
-                    onMoveUp={() => moveBlock(block.id, -1)}
-                    onMoveDown={() => moveBlock(block.id, 1)}
-                  />
-                ))}
-                <div className="relative">
-                  <button onClick={() => setShowAddMenu(v => !v)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold"
-                    style={{ border: `2px dashed ${showAddMenu ? ACCENT : "#C7C7CC"}`, color: showAddMenu ? ACCENT : T.textTer }}>
-                    <Plus className="h-4 w-4" /> Ajouter un bloc
-                  </button>
-                  {showAddMenu && (
-                    <div className="absolute left-0 right-0 top-full z-10 mt-1 rounded-xl overflow-hidden"
-                      style={{ border: "1px solid #E5E5EA", background: "#FFFFFF", boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}>
-                      {ADD_BLOCKS.map(({ type, label, icon }) => (
-                        <button key={type} onClick={() => addBlock(type)}
-                          className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-left transition-colors hover:bg-gray-50"
-                          style={{ color: T.text }}>
-                          <span className="w-5 text-center text-base">{icon}</span>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Titre de la notification</label>
-                  <input type="text" value={pushTitle} onChange={e => setPushTitle(e.target.value)}
-                    placeholder="Votre offre exclusive" autoFocus
-                    className="w-full mt-1 rounded-xl px-3 py-2.5 text-sm outline-none"
-                    style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Corps de la notification</label>
-                  <textarea value={pushBody} onChange={e => setPushBody(e.target.value)}
-                    placeholder="Bonjour {firstName}, votre récompense vous attend…"
-                    rows={3}
-                    className="w-full mt-1 rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
-                    style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
-                </div>
-                <p className="text-xs" style={{ color: "#AEAEB2" }}>
-                  Variables : {"{firstName}"} {"{points}"} {"{reward}"}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* ── Dispatcher ── */}
-          <div className="shrink-0 p-4 space-y-4" style={{ borderTop: "1px solid #F2F2F7", background: "#FAFAFA" }}>
-
-            {/* Audience — toggle segment / clients spécifiques */}
-            <div>
-              <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Audience</p>
-              <div className="flex gap-1.5 mb-3">
-                <button
-                  onClick={() => setTargeting("segment")}
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                  style={targeting === "segment"
-                    ? { background: ACCENT, color: "#fff" }
-                    : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}
-                >
-                  <Users className="h-3 w-3" /> Par segment
-                </button>
-                <button
-                  onClick={() => setTargeting("specific")}
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                  style={targeting === "specific"
-                    ? { background: ACCENT, color: "#fff" }
-                    : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}
-                >
-                  <Search className="h-3 w-3" /> Clients spécifiques
-                </button>
-              </div>
-
-              {targeting === "segment" ? (
-                <SegmentBuilder
-                  conditions={segmentConditions}
-                  operators={segmentOperators}
-                  visitTags={visitTags}
-                  customSegments={customSegments}
-                  onChange={handleConditionsChange}
-                  onOperatorToggle={handleOperatorToggle}
-                  estimate={estimate}
-                  estimating={estimating}
-                />
-              ) : (
-                <>
-                  <CustomerSelector
-                    selected={specificCustomers}
-                    onAdd={c => setSpecificCustomers(prev => [...prev, c])}
-                    onRemove={id => setSpecificCustomers(prev => prev.filter(c => c.id !== id))}
-                  />
-                  <p className="text-xs mt-1" style={{ color: ACCENT, minHeight: 16 }}>
-                    {specificCustomers.length > 0
-                      ? `${specificCustomers.length} client${specificCustomers.length > 1 ? "s" : ""} sélectionné${specificCustomers.length > 1 ? "s" : ""}`
-                      : ""}
-                  </p>
-                </>
-              )}
-            </div>
-
-            {/* Canal */}
-            <div>
-              <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Canal</p>
-              <div className="flex gap-2">
-                {[
-                  { id: "email", label: "Email" },
-                  { id: "apple_wallet", label: "Apple" },
-                  { id: "google_wallet", label: "Google" },
-                ].map(ch => {
-                  const active = channels.includes(ch.id);
-                  return (
-                    <button key={ch.id} onClick={() => toggleChannel(ch.id)}
-                      className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                      style={active
-                        ? { background: ACCENT, color: "#fff" }
-                        : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}>
-                      {active && <Check className="h-3 w-3" />}
-                      {ch.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Timing */}
-            <div>
-              <p className="text-xs font-semibold mb-2" style={{ color: T.textTer }}>Envoi</p>
-              <div className="flex gap-2">
-                {(["immediate", "scheduled"] as const).map(t => (
-                  <button key={t} onClick={() => setTiming(t)}
-                    className="rounded-lg px-3 py-1.5 text-xs font-semibold"
-                    style={timing === t
-                      ? { background: ACCENT, color: "#fff" }
-                      : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}>
-                    {t === "immediate" ? "Maintenant" : "Programmer"}
-                  </button>
-                ))}
-              </div>
-              {timing === "scheduled" && (
-                <input type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)}
-                  className="mt-2 w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }} />
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT: Live preview */}
-        <div className="flex-1 flex flex-col items-center justify-center p-8 overflow-y-auto">
-          {/* Preview tab selector */}
-          <div className="flex justify-center gap-1 mb-6">
-            {([
-              { id: "email" as const, label: "📧 Email" },
-              { id: "apple" as const, label: "🍎 Apple" },
-              { id: "google" as const, label: "🤖 Google" },
-            ]).map(tab => (
-              <button key={tab.id} onClick={() => setPreviewTab(tab.id)}
-                className="rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
-                style={previewTab === tab.id
-                  ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }
-                  : { background: "transparent", color: "#8E8E93" }
-                }>
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          {previewTab === "email" && <EmailPreview blocks={blocks} campaignName={campaignName} />}
-          {(previewTab === "apple" || previewTab === "google") && <WalletPushPreview pushTitle={pushTitle} pushBody={pushBody} />}
-        </div>
+  const CenteredBody = ({ children }: { children: React.ReactNode }) => (
+    <div className="flex flex-1 items-start justify-center overflow-y-auto py-10 px-4">
+      <div className="w-full max-w-2xl">
+        {children}
       </div>
     </div>
+  );
+
+  const BottomBar = ({ children }: { children: React.ReactNode }) => (
+    <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4"
+      style={{ background: "#FFFFFF", borderTop: "1px solid #E5E5EA" }}>
+      {children}
+    </div>
+  );
+
+  const BtnBack = ({ onClick }: { onClick: () => void }) => (
+    <button onClick={onClick}
+      className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
+      style={{ background: "#F2F2F7", color: T.text }}>
+      ← Retour
+    </button>
+  );
+
+  const BtnSkip = ({ onClick }: { onClick: () => void }) => (
+    <button onClick={onClick}
+      className="rounded-xl px-4 py-2 text-sm font-semibold"
+      style={{ color: T.textTer }}>
+      Passer cette étape
+    </button>
+  );
+
+  const BtnNext = ({ onClick, label = "Continuer →" }: { onClick: () => void; label?: string }) => (
+    <button onClick={onClick}
+      className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold text-white"
+      style={{ background: "#34C759" }}>
+      {label}
+    </button>
+  );
+
+  // ── Step 0 — Audience ─────────────────────────────────────────────────────
+
+  if (step === 0) {
+    return (
+      <FullScreenShell>
+        <CenteredBody>
+          <h2 className="text-2xl font-bold mb-1" style={{ color: T.text }}>À qui envoyer ?</h2>
+          <p className="text-sm mb-6" style={{ color: T.textTer }}>Définissez le nom et l&apos;audience de votre campagne.</p>
+
+          {/* Campaign name */}
+          <div className="mb-6">
+            <label className="text-xs font-semibold block mb-1.5" style={{ color: T.textTer }}>Nom de la campagne</label>
+            <input
+              type="text"
+              value={campaignName}
+              onChange={e => setCampaignName(e.target.value)}
+              placeholder="Ex : Promo printemps 2026…"
+              autoFocus
+              className="w-full rounded-xl px-4 py-3 text-sm outline-none"
+              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.text }}
+            />
+          </div>
+
+          {/* Audience toggle */}
+          <div className="rounded-2xl p-5" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+            <div className="flex gap-2 mb-4">
+              <button
+                onClick={() => setTargeting("segment")}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                style={targeting === "segment"
+                  ? { background: ACCENT, color: "#fff" }
+                  : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}
+              >
+                <Users className="h-3 w-3" /> Par segment
+              </button>
+              <button
+                onClick={() => setTargeting("specific")}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                style={targeting === "specific"
+                  ? { background: ACCENT, color: "#fff" }
+                  : { background: "#F2F2F7", color: T.textTer, border: "1px solid #E5E5EA" }}
+              >
+                <Search className="h-3 w-3" /> Clients spécifiques
+              </button>
+            </div>
+
+            {targeting === "segment" ? (
+              <SegmentBuilder
+                conditions={segmentConditions}
+                operators={segmentOperators}
+                visitTags={visitTags}
+                customSegments={customSegments}
+                onChange={handleConditionsChange}
+                onOperatorToggle={handleOperatorToggle}
+                estimate={estimate}
+                estimating={estimating}
+              />
+            ) : (
+              <>
+                <CustomerSelector
+                  selected={specificCustomers}
+                  onAdd={c => setSpecificCustomers(prev => [...prev, c])}
+                  onRemove={id => setSpecificCustomers(prev => prev.filter(c => c.id !== id))}
+                />
+                <p className="text-xs mt-1" style={{ color: ACCENT, minHeight: 16 }}>
+                  {specificCustomers.length > 0
+                    ? `${specificCustomers.length} client${specificCustomers.length > 1 ? "s" : ""} sélectionné${specificCustomers.length > 1 ? "s" : ""}`
+                    : ""}
+                </p>
+              </>
+            )}
+          </div>
+        </CenteredBody>
+        <BottomBar>
+          <div />
+          <BtnNext onClick={() => setStep(1)} label="Suivant →" />
+        </BottomBar>
+      </FullScreenShell>
+    );
+  }
+
+  // ── Step 1 — Email ────────────────────────────────────────────────────────
+
+  if (step === 1) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
+        {/* Top bar */}
+        <div className="flex items-center gap-3 px-5 py-3 shrink-0"
+          style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
+          <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+            style={{ background: "#F2F2F7" }}>
+            <X className="h-4 w-4" style={{ color: T.textTer }} />
+          </button>
+          <p className="flex-1 text-sm font-semibold truncate" style={{ color: T.text }}>
+            {campaignName.trim() || "Nouvelle campagne"}
+          </p>
+          <StepProgressBar current={1} />
+        </div>
+
+        {/* 2-column body */}
+        <div className="flex flex-1 min-h-0">
+          {/* LEFT: Block builder */}
+          <div className="flex flex-col overflow-y-auto shrink-0"
+            style={{ width: 360, borderRight: "1px solid #E5E5EA", background: "#FFFFFF" }}>
+            <div className="flex-1 p-4 space-y-2.5">
+              {emailBlocks.map((block, idx) => (
+                <BlockRow
+                  key={block.id} block={block}
+                  isSelected={selectedBlockId === block.id}
+                  isFirst={idx === 0} isLast={idx === emailBlocks.length - 1}
+                  onSelect={() => setSelectedBlockId(selectedBlockId === block.id ? null : block.id)}
+                  onChange={updateBlock}
+                  onDelete={() => deleteBlock(block.id)}
+                  onMoveUp={() => moveBlock(block.id, -1)}
+                  onMoveDown={() => moveBlock(block.id, 1)}
+                />
+              ))}
+              <div className="relative">
+                <button onClick={() => setShowAddMenu(v => !v)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold"
+                  style={{ border: `2px dashed ${showAddMenu ? ACCENT : "#C7C7CC"}`, color: showAddMenu ? ACCENT : T.textTer }}>
+                  <Plus className="h-4 w-4" /> Ajouter un bloc
+                </button>
+                {showAddMenu && (
+                  <div className="absolute left-0 right-0 top-full z-10 mt-1 rounded-xl overflow-hidden"
+                    style={{ border: "1px solid #E5E5EA", background: "#FFFFFF", boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}>
+                    {ADD_BLOCKS.map(({ type, label, icon }) => (
+                      <button key={type} onClick={() => addBlock(type)}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-left transition-colors hover:bg-gray-50"
+                        style={{ color: T.text }}>
+                        <span className="w-5 text-center text-base">{icon}</span>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: Preview */}
+          <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
+            <EmailPreview blocks={emailBlocks} campaignName={campaignName} />
+          </div>
+        </div>
+
+        <BottomBar>
+          <BtnBack onClick={() => setStep(0)} />
+          <div className="flex items-center gap-2">
+            <BtnSkip onClick={() => { setEmailEnabled(false); setStep(2); }} />
+            <BtnNext onClick={() => { setEmailEnabled(true); setStep(2); }} />
+          </div>
+        </BottomBar>
+      </div>
+    );
+  }
+
+  // ── Step 2 — Apple Wallet Push ────────────────────────────────────────────
+
+  if (step === 2) {
+    return (
+      <FullScreenShell>
+        <CenteredBody>
+          <div className="flex items-center gap-2 mb-4">
+            <span className="rounded-full px-3 py-1 text-xs font-bold" style={{ background: "#EEF0FF", color: ACCENT }}>
+              Étape 2/3
+            </span>
+          </div>
+
+          <StepProgressBar current={2} />
+
+          <div className="rounded-xl px-4 py-3 mb-6 text-sm font-medium"
+            style={{ background: "#FFF8ED", border: "1px solid #FECF7A", color: "#92400E" }}>
+            🍎 Notification sur l&apos;écran de verrouillage des clients iPhone qui ont installé leur carte
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Form */}
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Titre</label>
+                  <span className="text-xs tabular-nums" style={{ color: appleTitle.length > 60 ? "#FF3B30" : T.textTer }}>
+                    {appleTitle.length}/60
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={appleTitle}
+                  onChange={e => setAppleTitle(e.target.value.slice(0, 60))}
+                  placeholder="Votre offre exclusive…"
+                  className="w-full rounded-xl px-4 py-2.5 text-sm outline-none"
+                  style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Message</label>
+                  <span className="text-xs tabular-nums" style={{ color: appleBody.length > 180 ? "#FF3B30" : T.textTer }}>
+                    {appleBody.length}/180
+                  </span>
+                </div>
+                <textarea
+                  value={appleBody}
+                  onChange={e => setAppleBody(e.target.value.slice(0, 180))}
+                  placeholder="Bonjour {firstName}, votre récompense vous attend…"
+                  rows={4}
+                  className="w-full rounded-xl px-4 py-2.5 text-sm outline-none resize-none"
+                  style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
+              <p className="text-xs" style={{ color: "#AEAEB2" }}>
+                Variables : {"{firstName}"} {"{points}"}
+              </p>
+            </div>
+
+            {/* Preview */}
+            <div className="flex justify-center">
+              <WalletPushPreview pushTitle={appleTitle} pushBody={appleBody} />
+            </div>
+          </div>
+        </CenteredBody>
+        <BottomBar>
+          <BtnBack onClick={() => setStep(1)} />
+          <div className="flex items-center gap-2">
+            <BtnSkip onClick={() => { setApplePushEnabled(false); setStep(3); }} />
+            <BtnNext onClick={() => { setApplePushEnabled(true); setStep(3); }} />
+          </div>
+        </BottomBar>
+      </FullScreenShell>
+    );
+  }
+
+  // ── Step 3 — Web Push ─────────────────────────────────────────────────────
+
+  if (step === 3) {
+    return (
+      <FullScreenShell>
+        <CenteredBody>
+          <div className="flex items-center gap-2 mb-4">
+            <span className="rounded-full px-3 py-1 text-xs font-bold" style={{ background: "#EEF0FF", color: ACCENT }}>
+              Étape 3/3
+            </span>
+          </div>
+
+          <StepProgressBar current={3} />
+
+          <div className="rounded-xl px-4 py-3 mb-6 text-sm font-medium"
+            style={{ background: "#F0F9FF", border: "1px solid #BAE6FD", color: "#075985" }}>
+            📲 Notification navigateur (Android Chrome, desktop) pour les clients qui ont activé les notifications
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Form */}
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Titre</label>
+                  <span className="text-xs tabular-nums" style={{ color: webTitle.length > 60 ? "#FF3B30" : T.textTer }}>
+                    {webTitle.length}/60
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={webTitle}
+                  onChange={e => setWebTitle(e.target.value.slice(0, 60))}
+                  placeholder="Votre offre exclusive…"
+                  className="w-full rounded-xl px-4 py-2.5 text-sm outline-none"
+                  style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold" style={{ color: T.textTer }}>Message</label>
+                  <span className="text-xs tabular-nums" style={{ color: webBody.length > 180 ? "#FF3B30" : T.textTer }}>
+                    {webBody.length}/180
+                  </span>
+                </div>
+                <textarea
+                  value={webBody}
+                  onChange={e => setWebBody(e.target.value.slice(0, 180))}
+                  placeholder="Bonjour {firstName}, votre récompense vous attend…"
+                  rows={4}
+                  className="w-full rounded-xl px-4 py-2.5 text-sm outline-none resize-none"
+                  style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
+              <p className="text-xs" style={{ color: "#AEAEB2" }}>
+                Variables : {"{firstName}"} {"{points}"}
+              </p>
+            </div>
+
+            {/* Preview — web push uses bell icon */}
+            <div className="flex justify-center">
+              <div style={{ width: "100%", maxWidth: 320, background: "#1C1C1E", borderRadius: 40, overflow: "hidden", boxShadow: "0 8px 40px rgba(0,0,0,0.4)", padding: "40px 20px 28px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20, padding: "0 4px" }}>
+                  <span style={{ color: "#fff", fontSize: 13, fontWeight: 600, fontFamily: "system-ui, sans-serif" }}>9:41</span>
+                  <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, fontFamily: "system-ui, sans-serif" }}>●●● 100%</span>
+                </div>
+                <div style={{ textAlign: "center", marginBottom: 24 }}>
+                  <p style={{ margin: 0, color: "#fff", fontSize: 60, fontWeight: 200, fontFamily: "system-ui, sans-serif", letterSpacing: -2, lineHeight: 1 }}>9:41</p>
+                  <p style={{ margin: "6px 0 0", color: "rgba(255,255,255,0.55)", fontSize: 14, fontFamily: "system-ui, sans-serif" }}>
+                    {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+                  </p>
+                </div>
+                <div style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(20px)", borderRadius: 16, padding: "12px 14px", border: "1px solid rgba(255,255,255,0.18)" }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                    <div style={{ width: 36, height: 36, borderRadius: 9, background: "#34C759", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 18 }}>🔔</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif" }}>Ma Boutique</p>
+                        <p style={{ margin: 0, fontSize: 10, color: "rgba(255,255,255,0.45)", fontFamily: "system-ui, sans-serif" }}>À l&apos;instant</p>
+                      </div>
+                      <p style={{ margin: "3px 0 0", fontSize: 13, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif", lineHeight: 1.3 }}>
+                        {injectVars(webTitle) || <span style={{ color: "rgba(255,255,255,0.35)" }}>Titre de la notification</span>}
+                      </p>
+                      {webBody && <p style={{ margin: "3px 0 0", fontSize: 12, color: "rgba(255,255,255,0.72)", fontFamily: "system-ui, sans-serif", lineHeight: 1.4 }}>{injectVars(webBody)}</p>}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ width: 120, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.35)", margin: "24px auto 0" }} />
+              </div>
+            </div>
+          </div>
+        </CenteredBody>
+        <BottomBar>
+          <BtnBack onClick={() => setStep(2)} />
+          <div className="flex items-center gap-2">
+            <BtnSkip onClick={() => { setWebPushEnabled(false); setStep(4); }} />
+            <BtnNext onClick={() => { setWebPushEnabled(true); setStep(4); }} label="Voir le récapitulatif →" />
+          </div>
+        </BottomBar>
+      </FullScreenShell>
+    );
+  }
+
+  // ── Step 4 — Récapitulatif ────────────────────────────────────────────────
+
+  return (
+    <FullScreenShell>
+      <CenteredBody>
+        <h2 className="text-2xl font-bold mb-1" style={{ color: T.text }}>Récapitulatif</h2>
+        <p className="text-sm mb-6" style={{ color: T.textTer }}>Vérifiez avant d&apos;envoyer.</p>
+
+        {/* Campaign name */}
+        <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <p className="text-xs font-semibold mb-1" style={{ color: T.textTer }}>Campagne</p>
+          <p className="text-base font-bold" style={{ color: T.text }}>{campaignName.trim() || "Nouveau message"}</p>
+        </div>
+
+        {/* Canaux */}
+        <div className="rounded-2xl p-5 mb-4 space-y-3" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <p className="text-xs font-semibold" style={{ color: T.textTer }}>Contenu</p>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm">
+              {emailEnabled ? (
+                <span className="text-green-500 font-bold">✅</span>
+              ) : (
+                <span style={{ color: T.textTer }}>⏭️</span>
+              )}
+              <span style={{ color: emailEnabled ? T.text : T.textTer }}>
+                Email {!emailEnabled && "(ignoré)"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              {applePushEnabled ? (
+                <span className="text-green-500 font-bold">✅</span>
+              ) : (
+                <span style={{ color: T.textTer }}>⏭️</span>
+              )}
+              <span style={{ color: applePushEnabled ? T.text : T.textTer }}>
+                Apple Wallet push {!applePushEnabled && "(ignoré)"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              {webPushEnabled ? (
+                <span className="text-green-500 font-bold">✅</span>
+              ) : (
+                <span style={{ color: T.textTer }}>⏭️</span>
+              )}
+              <span style={{ color: webPushEnabled ? T.text : T.textTer }}>
+                Notification web {!webPushEnabled && "(ignorée)"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Channel preview */}
+        <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Portée estimée</p>
+          {loadingPreview ? (
+            <div className="flex items-center gap-2 py-4 justify-center">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
+                style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
+              <span className="text-sm" style={{ color: T.textTer }}>Calcul en cours…</span>
+            </div>
+          ) : channelPreview ? (
+            <div className="space-y-1.5 text-sm">
+              {emailEnabled && (
+                <div className="flex items-center justify-between py-1.5"
+                  style={{ borderBottom: "1px solid #F2F2F7" }}>
+                  <span style={{ color: T.text }}>📧 Email</span>
+                  <span className="font-semibold tabular-nums" style={{ color: T.text }}>
+                    {channelPreview.email} client{channelPreview.email !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              )}
+              {applePushEnabled && (
+                <div className="flex items-center justify-between py-1.5"
+                  style={{ borderBottom: "1px solid #F2F2F7" }}>
+                  <span style={{ color: T.text }}>🍎 Apple push</span>
+                  <span className="font-semibold tabular-nums" style={{ color: T.text }}>
+                    {channelPreview.apple} client{channelPreview.apple !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              )}
+              {webPushEnabled && (
+                <div className="flex items-center justify-between py-1.5"
+                  style={{ borderBottom: "1px solid #F2F2F7" }}>
+                  <span style={{ color: T.text }}>📲 Web push</span>
+                  <span className="font-semibold tabular-nums" style={{ color: T.text }}>
+                    {channelPreview.web} client{channelPreview.web !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              )}
+              {channelPreview.none > 0 && (
+                <div className="flex items-center justify-between py-1.5"
+                  style={{ borderBottom: "1px solid #F2F2F7" }}>
+                  <span style={{ color: "#FF9500" }}>⚠️ Injoignables</span>
+                  <span className="font-semibold tabular-nums" style={{ color: "#FF9500" }}>
+                    {channelPreview.none} client{channelPreview.none !== 1 ? "s" : ""}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-2">
+                <span className="font-bold" style={{ color: T.text }}>Total</span>
+                <span className="font-bold tabular-nums" style={{ color: T.text }}>
+                  {channelPreview.total} client{channelPreview.total !== 1 ? "s" : ""}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm py-2 text-center" style={{ color: T.textTer }}>
+              Impossible de charger l&apos;estimation.
+            </p>
+          )}
+        </div>
+
+        {/* Error banner */}
+        {sendError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 mb-4"
+            style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
+            <p className="text-sm font-medium" style={{ color: "#DC2626" }}>{sendError}</p>
+            <button onClick={() => setSendError(null)} style={{ color: "#DC2626" }}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </CenteredBody>
+      <BottomBar>
+        <BtnBack onClick={() => setStep(3)} />
+        <button
+          onClick={handleSend}
+          disabled={!canSendFinal}
+          className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold text-white disabled:opacity-40"
+          style={{ background: "#34C759" }}
+        >
+          <Send className="h-4 w-4" />
+          {saving ? "Envoi…" : "Envoyer la campagne"}
+        </button>
+      </BottomBar>
+    </FullScreenShell>
   );
 }
