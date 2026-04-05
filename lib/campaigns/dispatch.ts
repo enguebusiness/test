@@ -301,8 +301,9 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (!blocks.length) return { sent: 0, skipped: 0 };
 
   // Fetch shop info
-  const { data: shop } = await admin.from("shops").select("name").eq("id", shopId).single();
+  const { data: shop } = await admin.from("shops").select("name, loyalty_mode").eq("id", shopId).single();
   const shopName = (shop as { name?: string } | null)?.name ?? "Ma Boutique";
+  const loyaltyMode: "visits" | "points" = (shop as any)?.loyalty_mode === "points" ? "points" : "visits";
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 
   // Resolve audience
@@ -333,10 +334,15 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   for (let i = 0; i < customers.length; i += BATCH) {
     const batch = customers.slice(i, i + BATCH);
     const emails = batch.map(c => {
+      // En mode "visits", {points} = nombre de passages (visit_count)
+      // En mode "points", {points} = solde de points (points_balance)
+      const loyaltyBalance = loyaltyMode === "visits"
+        ? String(c.visit_count ?? 0)
+        : String(c.points_balance ?? 0);
       const vars = {
         firstName:  c.first_name ?? "",
         shopName,
-        points:     String(c.points_balance ?? 0),
+        points:     loyaltyBalance,
         visitCount: String(c.visit_count ?? 0),
         reward:     "",
         unsubscribeUrl: `${appUrl}/unsubscribe?cid=${c.id}`,

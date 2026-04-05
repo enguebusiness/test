@@ -2,6 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
+export async function GET() {
+  const supabase = await getSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+
+  const shopId = await getShopId();
+  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+
+  const admin = getSupabaseAdminClient();
+  const { data } = await admin.from("shops").select("loyalty_mode").eq("id", shopId).single();
+  const loyaltyMode: "visits" | "points" = (data as any)?.loyalty_mode === "points" ? "points" : "visits";
+  return NextResponse.json({ loyaltyMode });
+}
+
 export async function PATCH(request: NextRequest) {
   const supabase = await getSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();

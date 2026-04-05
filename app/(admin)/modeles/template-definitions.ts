@@ -1,5 +1,8 @@
 import type { TemplateConfig } from "./TemplateEditor";
 
+// Templates marqués loyaltyOnly: "points" sont masqués en mode visites
+// Templates marqués loyaltyOnly: "visits" sont masqués en mode points
+
 /** 8 modèles par défaut — les champs spécifiques varient par type */
 export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   // ── EMAIL ──────────────────────────────────────────────────────────────────
@@ -103,6 +106,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
     name: "Points bientôt expirés",
     icon: "⚠️",
     category: "email",
+    loyaltyOnly: "points",
     trigger: "Points de fidélité arrivent à expiration",
     description: "Incite le client à utiliser ses points avant perte",
     subject: "⚠️ Vos points expirent bientôt, {firstName}",
@@ -122,6 +126,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
     name: "Palier presque atteint",
     icon: "🏆",
     category: "email",
+    loyaltyOnly: "points",
     trigger: "Client proche du prochain palier fidélité",
     description: "Motive un achat de complément pour débloquer la prochaine récompense",
     subject: "🏆 Plus que quelques points, {firstName} !",
@@ -143,6 +148,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
     name: "Nouveau solde de points",
     icon: "💳",
     category: "wallet",
+    loyaltyOnly: "points",
     trigger: "Après chaque visite (mise à jour carte)",
     description: "Notification courte sur le nouveau solde après un achat",
     subject: "",

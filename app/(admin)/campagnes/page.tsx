@@ -219,6 +219,7 @@ export default function CampagnesPage() {
   const [shopName, setShopName] = useState("Ma Boutique");
   const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
   const [customSegments, setCustomSegments] = useState<import("../segments/segment-definitions").CustomSegmentDef[]>([]);
+  const [loyaltyMode, setLoyaltyMode] = useState<"visits" | "points">("visits");
 
   const searchParams = useSearchParams();
 
@@ -278,6 +279,12 @@ export default function CampagnesPage() {
 
   useEffect(() => {
     fetchCampaigns();
+
+    // Load loyalty mode
+    fetch("/api/admin/loyalty/mode")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.loyaltyMode) setLoyaltyMode(data.loyaltyMode); })
+      .catch(() => null);
 
     // Load template configs from Supabase (with localStorage fallback)
     fetch("/api/admin/template-configs")
@@ -360,7 +367,11 @@ export default function CampagnesPage() {
   const ponctuelle = campaigns.filter(c => c.type !== "automatique");
   const visiblePonctuelle = showAll ? ponctuelle : ponctuelle.slice(0, PAGE_SIZE);
   const hiddenCount = ponctuelle.length - PAGE_SIZE;
-  const autoTemplates = templates.filter(t => t.category === "email");
+  // Filtrer les templates selon le mode fidélité de la boutique
+  const autoTemplates = templates.filter(t =>
+    t.category === "email" &&
+    (!t.loyaltyOnly || t.loyaltyOnly === loyaltyMode)
+  );
 
   return (
     <div className="max-w-2xl mx-auto py-8 px-6 space-y-8">
@@ -544,6 +555,7 @@ export default function CampagnesPage() {
           template={editingAuto}
           shopName={shopName}
           shopTiers={shopTiers}
+          loyaltyMode={loyaltyMode}
           onClose={() => setEditingAuto(null)}
           onSave={handleSaveTemplate}
         />

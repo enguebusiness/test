@@ -60,6 +60,8 @@ export interface TemplateConfig {
   // Block-based email builder
   emailMode?: "classic" | "blocks";
   blocks?: import("./BlockEmailEditor").Block[];
+  // Filtre mode fidélité : masquer ce template si le mode ne correspond pas
+  loyaltyOnly?: "points" | "visits";
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -619,10 +621,29 @@ interface Props {
   shopTiers: LoyaltyTier[];
   onClose: () => void;
   onSave: (template: TemplateConfig) => Promise<void>;
+  loyaltyMode?: "visits" | "points";
 }
 
-export function TemplateEditor({ template: initial, shopName: shopNameProp, shopTiers, onClose, onSave }: Props) {
+export function TemplateEditor({ template: initial, shopName: shopNameProp, shopTiers, onClose, onSave, loyaltyMode = "visits" }: Props) {
   const shopName = shopNameProp || "Ma Boutique";
+  // Variables adaptées au mode fidélité
+  const LOYALTY_VARIABLES = loyaltyMode === "visits"
+    ? [
+        { tag: "{firstName}", label: "Prénom" },
+        { tag: "{shopName}", label: "Boutique" },
+        { tag: "{visitCount}", label: "Nb passages" },
+        { tag: "{reward}", label: "Récompense" },
+        { tag: "{daysSince}", label: "Jours d'inactivité" },
+      ]
+    : [
+        { tag: "{firstName}", label: "Prénom" },
+        { tag: "{petName}", label: "Animal" },
+        { tag: "{shopName}", label: "Boutique" },
+        { tag: "{points}", label: "Points" },
+        { tag: "{visitCount}", label: "Nb passages" },
+        { tag: "{reward}", label: "Récompense" },
+        { tag: "{daysSince}", label: "Jours d'inactivité" },
+      ];
   const [t, setT] = useState<TemplateConfig>({ ...DEFAULTS, ...initial });
   const [previewTab, setPreviewTab] = useState<PreviewTab>("email");
   const [openSection, setOpenSection] = useState<string>("body");
@@ -824,7 +845,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                         onChange={blocks => update({ blocks })}
                       />
                       <p className="text-[10px]" style={{ color: "#AEAEB2" }}>
-                        Variables : {"{firstName}"} {"{shopName}"} {"{points}"} {"{reward}"}
+                        Variables : {"{firstName}"} {"{shopName}"} {loyaltyMode === "visits" ? "{visitCount}" : "{points}"} {"{reward}"}
                       </p>
                     </div>
                   )}
@@ -866,7 +887,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                       <div>
                         <p className="text-[10px] font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Variables</p>
                         <div className="flex flex-wrap gap-1.5">
-                          {VARIABLES.map(v => (
+                          {LOYALTY_VARIABLES.map(v => (
                             <button key={v.tag} onClick={() => {
                               if (t.category === "wallet") update({ shortMessage: (t.shortMessage ?? "") + v.tag });
                               else update({ message: t.message + v.tag });
