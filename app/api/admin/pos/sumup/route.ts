@@ -26,7 +26,7 @@ export async function GET() {
     response_type: "code",
     client_id: clientId,
     redirect_uri: redirectUri,
-    scope: "transactions.history payments user.app-settings",
+    scope: "transactions.history user.app-settings user.profile_readonly",
     state: shopId, // permet de retrouver le shop dans le callback
   });
 
