@@ -289,14 +289,20 @@ function PointsTierCard({
   );
 }
 
-export function WelcomeContent({ vapidPublicKey = "" }: { vapidPublicKey?: string }) {
+export function WelcomeContent({
+  vapidPublicKey = "",
+  cookieToken = "",
+}: {
+  vapidPublicKey?: string;
+  cookieToken?: string;
+}) {
   const searchParams = useSearchParams();
   const tokenFromUrl = searchParams.get("token");
   const optin  = searchParams.get("optin");
   const error  = searchParams.get("error");
 
-  // Fallback localStorage pour la PWA ouverte depuis l'écran d'accueil sans token dans l'URL
-  const [token, setToken] = useState<string | null>(tokenFromUrl);
+  // Priorité : token URL > cookie HTTP (posé par le serveur, partagé Safari/PWA iOS)
+  const token = tokenFromUrl ?? (cookieToken || null);
 
   const [shop, setShop] = useState<ShopInfo | null>(null);
 
@@ -310,27 +316,20 @@ export function WelcomeContent({ vapidPublicKey = "" }: { vapidPublicKey?: strin
   const googleWalletUrl = token ? `/api/wallet/google?token=${token}` : null;
 
   useEffect(() => {
+    if (!token) return;
+    // Si le token vient de l'URL, poser le cookie HTTP (partagé Safari/PWA)
     if (tokenFromUrl) {
-      // Sauvegarder le token frais et charger les infos boutique
-      try { localStorage.setItem("rcc_token", tokenFromUrl); } catch {}
-      fetch(`/api/customers/shop-info?token=${tokenFromUrl}`)
-        .then((r) => r.json())
-        .then((d) => { if (d.shopName) setShop(d); })
-        .catch(() => {});
-    } else {
-      // PWA lancée sans token dans l'URL : tenter de récupérer depuis localStorage
-      try {
-        const saved = localStorage.getItem("rcc_token");
-        if (saved) {
-          setToken(saved);
-          fetch(`/api/customers/shop-info?token=${saved}`)
-            .then((r) => r.json())
-            .then((d) => { if (d.shopName) setShop(d); })
-            .catch(() => {});
-        }
-      } catch {}
+      fetch("/api/customers/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: tokenFromUrl }),
+      }).catch(() => {});
     }
-  }, [tokenFromUrl]);
+    fetch(`/api/customers/shop-info?token=${token}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.shopName) setShop(d); })
+      .catch(() => {});
+  }, [token, tokenFromUrl]);
 
   const handleSaveBirthday = async () => {
     if (!birthDay || !birthMonth || !token) return;
