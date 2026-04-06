@@ -50,9 +50,12 @@ export default async function CaissePage() {
     ? JSON.parse(shopRow.visit_tags)
     : ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Lingerie"];
 
-  const posConnection = db.prepare(
-    "SELECT provider, active, merchant_id, last_synced_at FROM pos_connections WHERE shop_id = ? AND active = 1 LIMIT 1"
-  ).get(shopId) as any ?? null;
+  const allConnections = db.prepare(
+    "SELECT provider, active, merchant_id, last_synced_at FROM pos_connections WHERE shop_id = ? AND active = 1"
+  ).all(shopId) as any[];
+
+  const connections: Record<string, any> = {};
+  for (const c of allConnections) connections[c.provider] = c;
 
   return (
     <PageWrapper className="max-w-xl space-y-8">
@@ -67,7 +70,7 @@ export default async function CaissePage() {
       </div>
 
       <SubSection number="1" title="Connexion caisse" description="Connectez votre caisse pour importer automatiquement les ventes.">
-        <PosConnectionCard connection={posConnection} />
+        <PosConnectionCard connections={connections} />
       </SubSection>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />

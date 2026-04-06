@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Check, X, Upload, AlertCircle } from "lucide-react";
+import { Check, Upload } from "lucide-react";
 
 interface PosConnection {
   provider: string;
@@ -10,20 +10,35 @@ interface PosConnection {
   last_synced_at: string | null;
 }
 
-export function PosConnectionCard({ connection }: { connection: PosConnection | null }) {
-  const [disconnecting, setDisconnecting] = useState(false);
-  const [csvUploading, setCsvUploading] = useState(false);
-  const [csvResult, setCsvResult] = useState<string | null>(null);
+interface ProviderRow {
+  key: string;
+  label: string;
+  initial: string;
+  connectHref: string;
+}
+
+const PROVIDERS: ProviderRow[] = [
+  { key: "sumup",  label: "SumUp",  initial: "S", connectHref: "/api/admin/pos/sumup"   },
+  { key: "zettle", label: "Zettle", initial: "Z", connectHref: "/api/admin/pos/zettle"  },
+  { key: "square", label: "Square", initial: "Q", connectHref: "/api/admin/pos/square"  },
+];
+
+export function PosConnectionCard({
+  connections,
+}: {
+  connections: Record<string, PosConnection | null>;
+}) {
+  const [disconnecting, setDisconnecting] = useState<string | null>(null);
+  const [csvUploading, setCsvUploading]   = useState(false);
+  const [csvResult, setCsvResult]         = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const connected = connection?.active ?? false;
-
-  const disconnect = async () => {
-    setDisconnecting(true);
+  const disconnect = async (provider: string) => {
+    setDisconnecting(provider);
     await fetch("/api/admin/pos/disconnect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider: connection?.provider ?? "sumup" }),
+      body: JSON.stringify({ provider }),
     });
     window.location.reload();
   };
@@ -51,46 +66,53 @@ export function PosConnectionCard({ connection }: { connection: PosConnection | 
 
   return (
     <div className="space-y-3">
-      {/* SumUp connection */}
-      <div
-        className="flex items-center justify-between rounded-2xl px-4 py-3"
-        style={{ background: "#FFFFFF", border: `1px solid ${connected ? "#BBF7D0" : "#E5E5EA"}` }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
+      {PROVIDERS.map(({ key, label, initial, connectHref }) => {
+        const conn = connections[key] ?? null;
+        const connected = conn?.active ?? false;
+
+        return (
           <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
-            style={{ background: connected ? "#E8F8EE" : "#F2F2F7", color: connected ? "#15803D" : "#8E8E93" }}
+            key={key}
+            className="flex items-center justify-between rounded-2xl px-4 py-3"
+            style={{ background: "#FFFFFF", border: `1px solid ${connected ? "#BBF7D0" : "#E5E5EA"}` }}
           >
-            {connected ? <Check className="h-4 w-4" /> : "S"}
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+                style={{ background: connected ? "#E8F8EE" : "#F2F2F7", color: connected ? "#15803D" : "#8E8E93" }}
+              >
+                {connected ? <Check className="h-4 w-4" /> : initial}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate" style={{ color: "#1C1C1E" }}>{label}</p>
+                <p className="text-[11px] truncate" style={{ color: "#8E8E93" }}>
+                  {connected
+                    ? `Connecté${conn?.merchant_id ? ` · ${conn.merchant_id}` : ""}`
+                    : "Non connecté"}
+                </p>
+              </div>
+            </div>
+            {connected ? (
+              <button
+                onClick={() => disconnect(key)}
+                disabled={disconnecting === key}
+                className="shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
+                style={{ background: "#FFF5F5", color: "#DC2626" }}
+              >
+                {disconnecting === key ? "…" : "Déconnecter"}
+              </button>
+            ) : (
+              <a
+                href={connectHref}
+                className="shrink-0 rounded-xl px-4 py-1.5 text-[12px] font-semibold"
+                style={{ background: "#5865F2", color: "#FFFFFF" }}
+              >
+                Connecter
+              </a>
+            )}
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold truncate" style={{ color: "#1C1C1E" }}>SumUp</p>
-            <p className="text-[11px] truncate" style={{ color: "#8E8E93" }}>
-              {connected
-                ? `Connecté${connection?.merchant_id ? ` · ${connection.merchant_id}` : ""}`
-                : "Non connecté"}
-            </p>
-          </div>
-        </div>
-        {connected ? (
-          <button
-            onClick={disconnect}
-            disabled={disconnecting}
-            className="shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-semibold disabled:opacity-50"
-            style={{ background: "#FFF5F5", color: "#DC2626" }}
-          >
-            {disconnecting ? "…" : "Déconnecter"}
-          </button>
-        ) : (
-          <a
-            href="/api/admin/pos/sumup"
-            className="shrink-0 rounded-xl px-4 py-1.5 text-[12px] font-semibold"
-            style={{ background: "#5865F2", color: "#FFFFFF" }}
-          >
-            Connecter
-          </a>
-        )}
-      </div>
+        );
+      })}
 
       {/* CSV import */}
       <div
@@ -108,7 +130,7 @@ export function PosConnectionCard({ connection }: { connection: PosConnection | 
             <div className="min-w-0">
               <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Import CSV</p>
               <p className="text-[11px]" style={{ color: "#8E8E93" }}>
-                Pour les caisses sans API (DISH, etc.)
+                Pour les caisses sans API (DISH, TopOrder, etc.)
               </p>
             </div>
           </div>
