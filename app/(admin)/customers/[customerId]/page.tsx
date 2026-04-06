@@ -272,8 +272,19 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     refunded_items: v.refunded_items ? JSON.parse(v.refunded_items) : null,
   }));
 
-  // Visites "actives" (non remboursées totalement) pour les stats
-  const activeVisits = visits.filter(v => !v.refunded_amount || v.refunded_amount <= 0);
+  // Visites "actives" : exclure les visites entièrement remboursées.
+  // Une visite partiellement remboursée reste active — seuls les articles remboursés sont ignorés.
+  const activeVisits = visits.filter(v => {
+    if (!v.refunded_amount || v.refunded_amount <= 0) return true;
+    // Partiel : au moins un tag non remboursé → toujours active
+    const refSet = new Set((v.refunded_items as string[] | null ?? []).map((s: string) => s.toLowerCase()));
+    const tags = (v.tags as string[] | null) ?? [];
+    if (tags.length === 0) return false; // full refund sans tags
+    return tags.some((t: string) => {
+      const leaf = t.split(/\s*>\s*/).pop()?.trim().toLowerCase() ?? "";
+      return !refSet.has(leaf);
+    });
+  });
 
   // Vouchers
   const vouchers = db.prepare(
@@ -351,9 +362,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
   const tagCount: Record<string, number> = {};
   for (const visit of activeVisits) {
+    const refSet = new Set((visit.refunded_items as string[] | null ?? []).map((s: string) => s.toLowerCase()));
     for (const tag of (visit.tags as string[] | null) ?? []) {
       const parts = tag.split(/\s*>\s*/);
       const leaf = parts[parts.length - 1].trim();
+      if (refSet.has(leaf.toLowerCase())) continue; // article remboursé — ne pas comptabiliser
       tagCount[leaf] = (tagCount[leaf] ?? 0) + 1;
     }
   }

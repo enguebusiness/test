@@ -83,18 +83,17 @@ function groupSessions(visits: Visit[]): Session[] {
 function TagBadges({ tags, refundedItems }: { tags: string[]; refundedItems?: string[] | null }) {
   const refunded = new Set((refundedItems ?? []).map(s => s.toLowerCase()));
   const leaves = tags.map(leafTag);
-  const shown = leaves.slice(0, 3);
-  const extra = leaves.length - 3;
+  // Montrer tous les tags (pas de cap à 3) pour que le remboursement partiel soit lisible
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
-      {shown.map((t, i) => {
+      {leaves.map((t, i) => {
         const isRefunded = refunded.has(t.toLowerCase());
         return (
           <span
             key={i}
             className="rounded-full px-2 py-0.5 text-[11px] font-medium"
             style={isRefunded
-              ? { background: "#FFF0F0", color: "#D0021B", border: "1px solid #FFCDD2", textDecoration: "line-through" }
+              ? { background: "#FFF0F0", color: "#D0021B", border: "1px solid #FFCDD2", textDecoration: "line-through", opacity: 0.7 }
               : { background: T.accentLight, color: T.accent }
             }
           >
@@ -102,9 +101,6 @@ function TagBadges({ tags, refundedItems }: { tags: string[]; refundedItems?: st
           </span>
         );
       })}
-      {extra > 0 && (
-        <span className="text-[11px] self-center" style={{ color: T.textQ }}>+{extra}</span>
-      )}
     </div>
   );
 }
@@ -187,7 +183,9 @@ export function VisitTimelineClient({
             const v = session.visits[0];
             const pts = isGrooming ? parsePoints(v.spend_range) : 0;
             const isRefunded = (v.refunded_amount ?? 0) > 0;
-            const isFullRefund = isRefunded && !v.tags?.length;
+            const refSet = new Set((v.refunded_items ?? []).map((s: string) => s.toLowerCase()));
+            const allLeaves = (v.tags ?? []).map(leafTag);
+            const isFullRefund = isRefunded && (allLeaves.length === 0 || allLeaves.every(t => refSet.has(t.toLowerCase())));
             return (
               <motion.div key={v.id} variants={listItem} className="flex gap-3 relative">
                 {showLine && (
