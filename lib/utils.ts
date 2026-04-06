@@ -6,6 +6,22 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Retourne l'URL de base de l'application (sans slash final).
+ * Priorité : NEXT_PUBLIC_APP_URL → VERCEL_URL → warning
+ */
+export function getAppUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_APP_URL;
+  if (explicit) return explicit.replace(/\/$/, "");
+  const vercel = process.env.VERCEL_URL;
+  if (vercel) return `https://${vercel}`;
+  if (process.env.NODE_ENV !== "production") {
+    return "http://localhost:3000";
+  }
+  console.warn("[getAppUrl] NEXT_PUBLIC_APP_URL n'est pas défini en production — les liens email seront cassés.");
+  return "";
+}
+
+/**
  * Formate le nom complet d'un client.
  * Format : "OZANO Enguerrand" (nom en majuscules + prénom)
  * Valeurs déjà normalisées en base via trigger.

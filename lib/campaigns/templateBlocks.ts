@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { buildEmailHtml } from "./dispatch";
+import { getAppUrl } from "@/lib/utils";
 
 /** Retourne le sujet configuré pour un template, ou null si non défini. */
 export function getTemplateSubject(shopId: string, templateId: string): string | null {
@@ -30,7 +31,7 @@ export async function renderTemplateBlockEmail(
   }
 ): Promise<string | null> {
   const db = getDb(shopId);
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const appUrl = getAppUrl();
 
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
   if (!shop) return null;

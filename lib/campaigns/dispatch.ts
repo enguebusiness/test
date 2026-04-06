@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken, getAppUrl } from "@/lib/utils";
 import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -390,7 +390,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
   const shopName: string = shop?.name ?? "Ma Boutique";
   const loyaltyMode: "visits" | "points" = shop?.loyalty_mode === "points" ? "points" : "visits";
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const appUrl = getAppUrl();
 
   // Resolve audience
   const audienceIds = resolveAudience(db, shopId, campaign);
