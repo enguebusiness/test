@@ -15,10 +15,15 @@ export interface WebPushSubscription {
 function getWebPush(): typeof webpushType {
   // Lazy-init : évite l'erreur au build (clés VAPID non définies hors runtime)
   const webpush = require("web-push") as typeof webpushType;
+  const vapidPublicKey = process.env.VAPID_PUBLIC_KEY ?? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    throw new Error("[push] VAPID_PUBLIC_KEY ou VAPID_PRIVATE_KEY non configurés");
+  }
   webpush.setVapidDetails(
     `mailto:${process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr"}`,
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-    process.env.VAPID_PRIVATE_KEY!
+    vapidPublicKey,
+    vapidPrivateKey
   );
   return webpush;
 }

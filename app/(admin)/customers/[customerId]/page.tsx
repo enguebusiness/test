@@ -335,6 +335,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     "SELECT id, name, points_cost FROM loyalty_rewards WHERE shop_id=? AND active=1 ORDER BY points_cost ASC"
   ).all(shopId) as Array<{ id: string; name: string; points_cost: number }>;
 
+  // Web push subscriptions
+  const webPushCount = (db.prepare(
+    "SELECT COUNT(*) as cnt FROM push_subscriptions WHERE customer_id=? AND shop_id=?"
+  ).get(customerId, shopId) as { cnt: number })?.cnt ?? 0;
+
   // POS refunds
   const refundsRaw = db.prepare(
     "SELECT id, amount_cents, currency, transacted_at, items, type FROM pos_transactions WHERE customer_id=? AND shop_id=? AND type IN ('refund_full','refund_partial') ORDER BY transacted_at DESC LIMIT 20"
@@ -461,7 +466,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Google Wallet
               </span>
             )}
-            {!customer.apple_push_token && !customer.google_wallet_object_id && (
+            {webPushCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFF" }}>
+                🔔 Notifications web
+              </span>
+            )}
+            {!customer.apple_push_token && !customer.google_wallet_object_id && webPushCount === 0 && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: "#8E8E93", border: "1px solid #E5E5EA" }}>
                 <Mail className="h-2.5 w-2.5" aria-hidden="true" />Email uniquement
               </span>
