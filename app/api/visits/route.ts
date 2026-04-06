@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db/client";
 import { shopKey, decrypt, decryptRow, encryptRow } from "@/lib/db/crypto";
 import { checkAntiFraud } from "@/lib/anti-fraud";
 import { sendVoucherEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { logAdminAction } from "@/lib/audit";
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
             discountPct,
             expiresAt: voucher.expires_at,
             unsubscribeToken: unsubToken,
-            appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+            appUrl: getAppUrl(),
             rewardType: bestRule.reward_type === "gift" ? "gift" : "voucher_pct",
             rewardLabel,
             visitThreshold: bestRule.visit_threshold,

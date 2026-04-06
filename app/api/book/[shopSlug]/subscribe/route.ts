@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { getShopBySlug } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
@@ -64,7 +65,7 @@ export async function POST(
     return NextResponse.json({ error: "Ce plan n'est pas encore configuré pour le paiement en ligne." }, { status: 400 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
+  const appUrl = getAppUrl();
   const stripe = getStripeForShop(shopSettings.stripe_secret_key);
 
   const session = await stripe.checkout.sessions.create({

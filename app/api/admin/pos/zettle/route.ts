@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
@@ -16,7 +17,7 @@ export async function GET() {
   const clientId = process.env.ZETTLE_CLIENT_ID;
   if (!clientId) return NextResponse.json({ error: "ZETTLE_CLIENT_ID non configuré" }, { status: 500 });
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://hooklab.eu";
+  const appUrl = getAppUrl();
   const redirectUri = `${appUrl}/api/admin/pos/zettle/callback`;
 
   const nonce = randomBytes(16).toString("hex");

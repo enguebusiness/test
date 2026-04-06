@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { requireAdmin } from "@/lib/auth-guards";
@@ -36,7 +37,7 @@ function injectVars(text: string, vars: Record<string, string>): string {
 function toAbsoluteUrl(url: string): string {
   if (!url) return "";
   if (url.startsWith("http://") || url.startsWith("https://")) return url;
-  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const base = getAppUrl();
   return base ? `${base}${url}` : url;
 }
 
@@ -207,7 +208,7 @@ export async function POST(request: NextRequest) {
   }
 
   const subject = `[TEST] ${body.config.subject || body.config.name}`;
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const appUrl = getAppUrl();
 
   // Mode blocs : utiliser le renderer partagé de dispatch.ts
   let html: string;

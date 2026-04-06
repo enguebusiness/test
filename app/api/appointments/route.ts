@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { randomBytes, createHash } from "crypto";
 import { sendAppointmentConfirmEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 
 function opaqueId() {
   return createHash("md5").update(randomBytes(16)).digest("hex");
@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
     let unsubscribeUrl: string | null = null;
     if (isGrooming) {
       const token = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+      const appUrl = getAppUrl();
       unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
     }
     sendAppointmentConfirmEmail({

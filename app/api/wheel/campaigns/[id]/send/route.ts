@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
@@ -90,7 +91,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   // Envoyer les emails en batch
   const resend   = new Resend(process.env.RESEND_API_KEY ?? "");
   const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
-  const appUrl   = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl   = getAppUrl();
   const shopName = shopRow?.name ?? "";
 
   const emailResults = await Promise.allSettled(

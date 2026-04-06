@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getShop } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
-import { formatDateShort } from "@/lib/utils";
+import { formatDateShort , getAppUrl} from "@/lib/utils";
 import Link from "next/link";
 import { ShopDetailActions } from "./ShopDetailActions";
 import { EmailConfigForm } from "./EmailConfigForm";
@@ -35,7 +35,7 @@ export default async function ShopDetailPage({ params }: PageProps) {
   const pendingAdminToken = tokens.find(
     (t) => t.role === "admin" && !t.used_at && t.expires_at && new Date(t.expires_at) > new Date()
   );
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   const registrationUrl = pendingAdminToken
     ? `${appUrl}/register?token=${pendingAdminToken.token}`
     : null;

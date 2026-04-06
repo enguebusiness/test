@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-guards";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
       const resend   = getResend();
       const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
       const openToken = Buffer.from(campaignId).toString("base64url");
-      const appUrl    = process.env.NEXT_PUBLIC_APP_URL ?? "";
+      const appUrl    = getAppUrl();
 
       const emailResults = await Promise.allSettled(
         customerRows.map((raw) => {

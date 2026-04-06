@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { getShop } from "@/lib/db/superadmin";
@@ -41,7 +42,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
       VALUES (?, ?, ?, 'admin', ?)
     `).run(makeId(), shopId, token, expiresAt);
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const appUrl = getAppUrl();
     return NextResponse.json({
       registrationUrl: `${appUrl}/register?token=${token}`,
     });

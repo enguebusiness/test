@@ -1,4 +1,4 @@
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken, getAppUrl } from "@/lib/utils";
 import { sendVoucherEmail } from "@/lib/email/resend";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
 import { randomBytes, createHash } from "crypto";
@@ -59,7 +59,7 @@ export async function issueVoucherForPromo(
       discountPct: voucher.discount_pct,
       expiresAt: voucher.expires_at,
       unsubscribeToken: unsubToken,
-      appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+      appUrl: getAppUrl(),
       rewardType: ((promo.discount_pct ?? 0) > 0 ? "voucher_pct" : "gift") as "voucher_pct" | "gift",
       rewardLabel: promo.reward_label ?? null,
       visitThreshold: promo.trigger_at_visit ?? shop.visit_reward_threshold ?? 10,

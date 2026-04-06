@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { shopKey, encrypt, decryptRow } from "@/lib/db/crypto";
-import { verifyOptinToken } from "@/lib/utils";
+import { verifyOptinToken , getAppUrl} from "@/lib/utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 /**
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const proto     = request.headers.get("x-forwarded-proto") ?? "https";
   const baseUrl   = forwarded
     ? `${proto}://${forwarded}`
-    : (process.env.NEXT_PUBLIC_APP_URL ?? "");
+    : (getAppUrl());
 
   const redirect = (path: string) => NextResponse.redirect(`${baseUrl}${path}`);
 

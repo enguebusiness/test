@@ -3,7 +3,7 @@ import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendPetBirthdayEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { parisYMD } from "@/lib/paris-date";
 import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
 import { Resend } from "resend";
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
       const petAge  = thisYear - bdate.getFullYear();
 
       try {
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+        const appUrl = getAppUrl();
         const optinToken = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
         const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
 

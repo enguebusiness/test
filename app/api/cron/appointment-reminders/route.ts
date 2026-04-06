@@ -4,7 +4,7 @@ import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendAppointmentReminderEmail } from "@/lib/email/resend";
 import { sendSms } from "@/lib/sms/send";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { parisYMD, parisMidnight, PARIS_TZ } from "@/lib/paris-date";
 
 /**
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
 
       try {
         if (customerEmail && !rawCustomer.unsubscribed_at) {
-          const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+          const appUrl = getAppUrl();
           const optinToken = await signOptinToken(shop.id, customerEmail, process.env.OPTIN_SECRET ?? "");
           await sendAppointmentReminderEmail({
             to:             customerEmail,

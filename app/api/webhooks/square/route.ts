@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, createHash, randomBytes, timingSafeEqual as cryptoSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   const signature  = request.headers.get("x-square-hmacsha256-signature") ?? "";
 
   // Reconstituer l'URL complète telle qu'envoyée par Square
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://hooklab.eu";
+  const appUrl = getAppUrl();
   const notificationUrl = `${appUrl}/api/webhooks/square`;
 
   // Chercher la connexion Square avec signature_key valide

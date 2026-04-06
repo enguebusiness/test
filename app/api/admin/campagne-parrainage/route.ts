@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
@@ -113,8 +114,7 @@ export async function POST(request: NextRequest) {
   const shopRaw = db.prepare("SELECT name, slug FROM shops WHERE id = ?").get(shopId) as any;
   const shopName = shopRaw?.name ?? "Votre boutique";
   const shopSlug = shopRaw?.slug ?? "";
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL
-    ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://app.hooklab.fr");
+  const appUrl = getAppUrl();
 
   // Clients éligibles
   const rawCustomers = db

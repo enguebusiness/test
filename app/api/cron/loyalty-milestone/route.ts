@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -22,7 +23,7 @@ export async function GET(request: import("next/server").NextRequest) {
 
   const resend = getResend();
   const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   let sent = 0;
 
   const shopIds = allShopIds();

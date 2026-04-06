@@ -3,7 +3,7 @@ import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendGroomingReengagementEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { renderTemplateBlockEmail } from "@/lib/campaigns/templateBlocks";
 import { Resend } from "resend";
 
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   }
 
   const shopIds = allShopIds();
-  const appUrl  = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl  = getAppUrl();
   let totalSent = 0;
   const errors: string[] = [];
   const now = Date.now();

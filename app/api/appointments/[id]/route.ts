@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { randomBytes, createHash } from "crypto";
 import { sendReferralRewardEmail, sendReferralWelcomeEmail, sendSubscriptionRebookEmail, sendAppointmentRescheduledEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 
 function opaqueId() {
   return createHash("md5").update(randomBytes(16)).digest("hex");
@@ -111,7 +111,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           const isGrooming = shopRow?.shop_type === "grooming";
           let unsubscribeUrl: string | null = null;
           if (isGrooming) {
-            const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+            const appUrl = getAppUrl();
             const token  = await signOptinToken(shopId, customerEmail, process.env.OPTIN_SECRET ?? "");
             unsubscribeUrl = `${appUrl}/unsubscribe?token=${token}`;
           }
@@ -225,7 +225,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const intervalWeeks: number = planRow?.interval_weeks ?? 6;
         const shopName:      string = shopRow?.name ?? "";
         const shopSlug:      string = shopRow?.slug ?? "";
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
+        const appUrl = getAppUrl();
         const bookingUrl = `${appUrl}/book/${shopSlug}`;
 
         const customerEmail = decryptedCustomer?.email;

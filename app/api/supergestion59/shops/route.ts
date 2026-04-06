@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { listShops, getShop, registerShop } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   const registrationUrl = `${appUrl}/register?token=${token}`;
 
   // 4. Envoyer l'email d'invitation si l'email est renseigné

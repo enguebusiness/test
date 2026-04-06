@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
 import { shopKey, encrypt, decryptRow } from "@/lib/db/crypto";
 import { sendWelcomeEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken, getAppUrl } from "@/lib/utils";
 import { logAdminAction } from "@/lib/audit";
 import { rateLimitRegister } from "@/lib/rate-limit";
 import { randomBytes, createHash } from "crypto";
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       shopName: shop.name,
       shopId,
       optinToken,
-      appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+      appUrl: getAppUrl(),
       visitThreshold: shop.visit_reward_threshold ?? 10,
       discountPct: shop.visit_reward_discount_pct ?? 20,
       headerBgColor: shop.email_header_bg_color ?? shop.wallet_bg_color ?? null,

@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { getShopBySlug } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
@@ -107,8 +108,7 @@ export async function POST(
 
   const modificationToken = (db.prepare("SELECT modification_token FROM appointments WHERE id = ?").get(apptId) as any)?.modification_token ?? "";
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL
-    ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://app.hooklab.fr");
+  const appUrl = getAppUrl();
 
   const stripe  = getStripeForShop(shopSettings.stripe_secret_key);
 

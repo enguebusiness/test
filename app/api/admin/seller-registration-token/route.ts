@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
@@ -38,7 +39,7 @@ export async function POST() {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   return NextResponse.json({
     registrationUrl: `${appUrl}/register?token=${token}`,
   });

@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { render } from "@react-email/render";
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
     headerBannerUrl: s?.email_header_banner_url ?? null,
   };
   const phone = s?.rebooking_phone ?? null;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://hooklab.eu";
+  const appUrl = getAppUrl();
 
   // ── Client réel ou fictif ──────────────────────────────────────────────
   let firstName = "Marie";

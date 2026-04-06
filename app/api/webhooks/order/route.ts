@@ -3,7 +3,7 @@ import { randomBytes, createHash } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, encrypt, decrypt } from "@/lib/db/crypto";
 import { sendWelcomeEmail, sendVoucherEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loyalty/evaluate-rules";
 
 /**
@@ -200,7 +200,7 @@ export async function POST(request: NextRequest) {
               discountPct,
               expiresAt,
               unsubscribeToken: unsubToken,
-              appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
+              appUrl:        getAppUrl(),
               rewardType:    bestRule.reward_type === "gift" ? "gift"
                              : bestRule.reward_type === "voucher_fixed" ? "voucher_fixed"
                              : "voucher_pct",
@@ -231,7 +231,7 @@ export async function POST(request: NextRequest) {
           shopName:      shopRow.name,
           shopId,
           optinToken,
-          appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
+          appUrl:        getAppUrl(),
           visitThreshold: defaultRule?.visit_threshold ?? shopRow.visit_reward_threshold ?? 10,
           discountPct:   defaultRule?.reward_pct ?? shopRow.visit_reward_discount_pct ?? 20,
           rewardType:    defaultRule?.reward_type ?? shopRow.reward_type ?? "voucher_pct",

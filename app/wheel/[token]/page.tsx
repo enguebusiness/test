@@ -9,7 +9,7 @@ interface PageProps {
 export default async function WheelSpinPage({ params }: PageProps) {
   const { token } = await params;
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   const res = await fetch(`${appUrl}/api/wheel/spin/${token}`, { cache: "no-store" });
 
   if (!res.ok) {

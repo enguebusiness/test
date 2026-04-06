@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { randomBytes, createHash } from "crypto";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { sendVoucherEmail } from "@/lib/email/resend";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
 
@@ -62,7 +62,7 @@ async function issueVoucher(
       discountPct:      voucher.discount_pct,
       expiresAt:        voucher.expires_at,
       unsubscribeToken: unsubToken,
-      appUrl:           process.env.NEXT_PUBLIC_APP_URL ?? "",
+      appUrl:           getAppUrl(),
       rewardType:       ((promo.discount_pct ?? 0) > 0 ? "voucher_pct" : "gift") as "voucher_pct" | "gift",
       rewardLabel:      promo.reward_label ?? null,
       visitThreshold:   promo.trigger_at_visit ?? shopRow.visit_reward_threshold ?? 10,

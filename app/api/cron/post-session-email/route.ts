@@ -3,7 +3,7 @@ import { timingSafeEqual, randomBytes, createHash } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
 import { sendPostSessionEmail } from "@/lib/email/resend";
-import { signOptinToken } from "@/lib/utils";
+import { signOptinToken , getAppUrl} from "@/lib/utils";
 
 /**
  * GET /api/cron/post-session-email
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
   let totalSent = 0;
   const errors: string[] = [];
   const now    = Date.now();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.hooklab.fr";
+  const appUrl = getAppUrl();
 
   for (const shopId of shopIds) {
     const db  = getDb(shopId);

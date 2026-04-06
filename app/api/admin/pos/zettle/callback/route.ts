@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { requireAdmin } from "@/lib/auth-guards";
@@ -17,7 +18,7 @@ function opaqueId() {
 }
 
 export async function GET(request: NextRequest) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://hooklab.eu";
+  const appUrl = getAppUrl();
 
   const { error: authError, ctx } = await requireAdmin();
   if (authError) {

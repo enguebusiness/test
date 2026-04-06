@@ -1,3 +1,4 @@
+import { getAppUrl } from "@/lib/utils";
 import QRCode from "qrcode";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
@@ -25,7 +26,7 @@ export async function POST() {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   const connectUrl = `${appUrl}/connect?session=${sessionToken}`;
   const qrDataUrl = await QRCode.toDataURL(connectUrl, {
     width: 280,

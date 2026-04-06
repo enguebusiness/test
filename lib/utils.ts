@@ -7,17 +7,18 @@ export function cn(...inputs: ClassValue[]) {
 
 /**
  * Retourne l'URL de base de l'application (sans slash final).
- * Priorité : NEXT_PUBLIC_APP_URL → VERCEL_URL → warning
+ * Priorité : APP_URL (serveur, runtime) → NEXT_PUBLIC_APP_URL (build-time) → localhost en dev
+ * APP_URL est lu à runtime et ne jamais inliné par Next.js — à préférer pour le code serveur.
  */
 export function getAppUrl(): string {
-  const explicit = process.env.NEXT_PUBLIC_APP_URL;
-  if (explicit) return explicit.replace(/\/$/, "");
-  const vercel = process.env.VERCEL_URL;
-  if (vercel) return `https://${vercel}`;
+  const runtime = process.env.APP_URL;
+  if (runtime) return runtime.replace(/\/$/, "");
+  const buildTime = process.env.NEXT_PUBLIC_APP_URL;
+  if (buildTime) return buildTime.replace(/\/$/, "");
   if (process.env.NODE_ENV !== "production") {
     return "http://localhost:3000";
   }
-  console.warn("[getAppUrl] NEXT_PUBLIC_APP_URL n'est pas défini en production — les liens email seront cassés.");
+  console.warn("[getAppUrl] APP_URL n'est pas défini en production — les liens email seront cassés.");
   return "";
 }
 
