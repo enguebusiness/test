@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
+import { getPlatformConfig } from "@/lib/db/superadmin";
 import { AdminSidebar } from "./AdminSidebar";
 import { SellerNav } from "./SellerNav";
 import { InactivityGuard } from "./InactivityGuard";
@@ -26,6 +27,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const db   = getDb(shopId);
   const shop = db.prepare("SELECT id, name, active, shop_type FROM shops WHERE id = ? LIMIT 1")
     .get(shopId) as ShopRow | undefined;
+
+  const platformLogoUrl = getPlatformConfig("recurrence_logo_url");
 
   if (!shop) redirect("/login?error=shop-not-found");
   if (!shop.active) redirect("/login?error=suspended");
@@ -61,7 +64,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 {children}
               </div>
             </main>
-            <footer className="mt-auto px-4 py-4 text-center">
+            <footer className="mt-auto px-4 py-4 text-center space-y-2">
+              {platformLogoUrl && (
+                <a href="https://hooklab.eu" target="_blank" rel="noopener" className="inline-block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={platformLogoUrl}
+                    alt="Récurrence"
+                    style={{ maxHeight: 32, maxWidth: 120, objectFit: "contain", opacity: 0.4, display: "block", margin: "0 auto" }}
+                  />
+                </a>
+              )}
               <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
                 <a href="/politique-confidentialite" style={{ color: "#AEAEB2" }} className="hover:underline">Confidentialité</a>
                 {" · "}

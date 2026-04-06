@@ -10,6 +10,7 @@ import {
   TrendingUp,
   LogOut,
   ShieldCheck,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ const navItems = [
   { href: "/supergestion59/monitoring",label: "Monitoring",       icon: Monitor },
   { href: "/supergestion59/flags",     label: "Feature flags",    icon: ToggleLeft },
   { href: "/supergestion59/insights",  label: "Tendances",        icon: TrendingUp },
+  { href: "/supergestion59/settings",  label: "Paramètres",       icon: Settings },
 ];
 
 export function SuperSidebar() {

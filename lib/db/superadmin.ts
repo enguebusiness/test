@@ -454,6 +454,21 @@ export function registerShop(shop: Omit<ShopRegistryRow, "created_at">): void {
      shop.db_path, shop.shop_type, shop.setup_paid, shop.plan_price_cents, shop.loyalty_mode);
 }
 
+// ─── Config globale de la plateforme ─────────────────────────────────────────
+
+export function getPlatformConfig(key: string): string | null {
+  const row = getSuperadminDb().prepare("SELECT value FROM platform_config WHERE key = ?").get(key) as { value: string | null } | undefined;
+  return row?.value ?? null;
+}
+
+export function setPlatformConfig(key: string, value: string | null): void {
+  getSuperadminDb().prepare(`
+    INSERT INTO platform_config (key, value, updated_at)
+    VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+  `).run(key, value);
+}
+
 export function updateShop(shopId: string, fields: Partial<ShopRegistryRow>): void {
   const allowed = [
     "active","setup_paid","notes","plan_price_cents","admin_email","loyalty_mode",

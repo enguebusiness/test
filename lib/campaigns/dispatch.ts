@@ -4,6 +4,7 @@ import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 import { signOptinToken, getAppUrl } from "@/lib/utils";
+import { getPlatformConfig } from "@/lib/db/superadmin";
 import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -91,7 +92,7 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${b.url ?? "#"}" style="display:inline-block;background:${b.color ?? "#5865F2"};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${b.label ?? "Voir l'offre"}</a></td></tr>`;
     }
     case "smart_cta": {
-      const b = block as unknown as { action: string; label: string; color: string; radius: number; align: string };
+      const b = block as unknown as { action: string; label: string; icon?: string; color: string; radius: number; align: string };
       const defaultLabels: Record<string, string> = {
         optin:        "Confirmer mon inscription",
         apple_wallet: "Ajouter à Apple Wallet",
@@ -100,6 +101,9 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       };
       const defaultColors: Record<string, string> = {
         optin: "#22C55E", apple_wallet: "#1C1C1E", google_wallet: "#4285F4", web_push: "#5865F2",
+      };
+      const defaultIcons: Record<string, string> = {
+        optin: "✅", apple_wallet: "🍎", google_wallet: "🤖", web_push: "🔔",
       };
       const token = vars.optinToken ?? "";
       const urlMap: Record<string, string> = {
@@ -111,7 +115,9 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       const label = b.label || defaultLabels[b.action] || "Cliquez ici";
       const color = b.color || defaultColors[b.action] || "#5865F2";
       const url   = urlMap[b.action] || "#";
-      return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${url}" style="display:inline-block;background:${color};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${label}</a></td></tr>`;
+      const icon  = b.icon !== undefined ? b.icon : (defaultIcons[b.action] ?? "");
+      const buttonText = icon ? `${icon} ${label}` : label;
+      return `<tr><td align="${b.align ?? "center"}" style="padding:0 24px 16px;"><a href="${url}" style="display:inline-block;background:${color};color:#fff;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:${b.radius ?? 8}px;">${buttonText}</a></td></tr>`;
     }
     case "spacer": {
       const b = block as unknown as { height: number };
@@ -134,15 +140,15 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
         youtube: "#FF0000", twitter: "#000000", pinterest: "#E60023",
         linkedin: "#0077B5", snapchat: "#FFFC00",
       };
-      const platformEmoji: Record<string, string> = {
-        instagram: "📸", facebook: "f", tiktok: "♪", youtube: "▶",
-        twitter: "𝕏", pinterest: "P", linkedin: "in", snapchat: "👻",
+      const platformInitials: Record<string, string> = {
+        instagram: "IG", facebook: "f", tiktok: "TT", youtube: "▶",
+        twitter: "X", pinterest: "P", linkedin: "in", snapchat: "SC",
       };
       const icons = (b.links ?? []).filter(l => l.url).map(l => {
         const bg = platformColors[l.platform] ?? "#888";
         const fg = l.platform === "snapchat" ? "#000" : "#fff";
-        const icon = platformEmoji[l.platform] ?? l.platform[0].toUpperCase();
-        return `<a href="${l.url}" style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;background:${bg};color:${fg};text-align:center;line-height:${size}px;font-family:Arial,sans-serif;font-size:${Math.round(size*0.42)}px;font-weight:700;text-decoration:none;margin:0 4px;">${icon}</a>`;
+        const initials = platformInitials[l.platform] ?? l.platform.slice(0, 2).toUpperCase();
+        return `<a href="${l.url}" style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;background:${bg};color:${fg};text-align:center;line-height:${size}px;font-family:Arial,sans-serif;font-size:${Math.round(size*0.38)}px;font-weight:700;text-decoration:none;margin:0 4px;">${initials}</a>`;
       }).join("");
       return `<tr><td align="${b.align ?? "center"}" style="padding:8px 24px 16px;">${icons}</td></tr>`;
     }
@@ -187,7 +193,7 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
   }
 }
 
-export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string): string {
+export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string, platformLogoUrl?: string): string {
   const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -204,7 +210,7 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
         </td></tr>
         <tr><td style="padding:0 24px 28px;text-align:center;">
           <a href="https://hooklab.eu" style="display:inline-block;text-decoration:none;">
-            <img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="48" height="48" style="display:block;margin:0 auto;opacity:0.45;border:none;" />
+            ${platformLogoUrl ? `<img src="${platformLogoUrl}" alt="Récurrence" style="display:block;margin:0 auto;opacity:0.45;border:none;max-height:48px;max-width:180px;object-fit:contain;" />` : `<img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="48" height="48" style="display:block;margin:0 auto;opacity:0.45;border:none;" />`}
             <span style="display:block;font-family:Arial,sans-serif;font-size:9px;color:#c0bfbb;letter-spacing:0.08em;margin-top:4px;">Propulsé par Récurrence · hooklab.eu</span>
           </a>
         </td></tr>
@@ -519,6 +525,8 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
     );
 
+    const platformLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
+
     for (let i = 0; i < emailCustomers.length; i += BATCH) {
       const batch = emailCustomers.slice(i, i + BATCH);
       const emails = batch.map(c => {
@@ -538,7 +546,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           from,
           to: c.email,
           subject,
-          html: buildEmailHtml(emailContent, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
+          html: buildEmailHtml(emailContent, shopName, vars, appUrl, platformLogoUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
         };
       });
 
