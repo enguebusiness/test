@@ -696,22 +696,9 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
           {/* Left: config */}
           <div className="w-80 xl:w-96 shrink-0 overflow-y-auto flex flex-col" style={{ borderRight: "1px solid #F2F2F7" }}>
 
-            {/* ══ BLOCKS MODE : builder directement visible ══ */}
-            {t.category === "email" && (t.emailMode ?? "classic") === "blocks" ? (
+            {/* ══ EMAIL : éditeur de blocs ══ */}
+            {t.category === "email" ? (
               <div className="flex flex-col flex-1 p-4 gap-3">
-
-                {/* Mode toggle */}
-                <div className="flex gap-1 p-1 rounded-xl shrink-0" style={{ background: "#F2F2F7" }}>
-                  <button onClick={() => update({ emailMode: "classic" })}
-                    className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
-                    style={{ background: "transparent", color: "#8E8E93" }}>
-                    Classique
-                  </button>
-                  <button className="flex-1 rounded-lg py-1.5 text-xs font-semibold"
-                    style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }}>
-                    ✦ Blocs
-                  </button>
-                </div>
 
                 {/* Objet */}
                 <div className="shrink-0">
@@ -720,7 +707,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                     className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
                 </div>
 
-                {/* Template picker trigger */}
+                {/* Template picker */}
                 <button
                   onClick={() => setShowTemplatePicker(true)}
                   className="shrink-0 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
@@ -728,11 +715,11 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                   ✦ {(t.blocks?.length ?? 0) > 1 ? "Changer de modèle" : "Choisir un modèle"}
                 </button>
 
-                {/* Block editor — prend tout l'espace */}
+                {/* Block editor */}
                 <div className="flex-1 min-h-0 overflow-y-auto">
                   <BlockEmailEditor
-                    blocks={t.blocks ?? [{ ...BLOCK_DEFAULTS.text, id: genBlockId() } as Block]}
-                    onChange={blocks => update({ blocks })}
+                    blocks={t.blocks?.length ? t.blocks : [{ ...BLOCK_DEFAULTS.text, id: genBlockId() } as Block]}
+                    onChange={blocks => update({ blocks, emailMode: "blocks" })}
                   />
                 </div>
 
@@ -746,35 +733,79 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                   ))}
                 </div>
 
+                {/* Délai d'envoi */}
+                {t.delayHours !== "" && (
+                  <div className="shrink-0 rounded-xl p-3 space-y-1.5" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+                    <label className="text-xs font-semibold" style={{ color: "#8E8E93" }}>Délai d&apos;envoi</label>
+                    <div className="flex items-center gap-2">
+                      <input type="number" min="0" value={t.delayHours} onChange={e => update({ delayHours: e.target.value })}
+                        className="w-20 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
+                      <span className="text-xs" style={{ color: "#8E8E93" }}>heures après le déclencheur</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Options avancées (champs spécifiques au template) */}
+                {t.fields.length > 0 && (
+                  <details className="shrink-0 group rounded-xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
+                    <summary className="flex items-center justify-between px-3 py-2.5 cursor-pointer list-none select-none"
+                      style={{ background: "#F8F9FA" }}>
+                      <span className="text-xs font-semibold" style={{ color: "#1C1C1E" }}>Options avancées</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" style={{ color: "#8E8E93" }} />
+                    </summary>
+                    <div className="p-3 space-y-3" style={{ borderTop: "1px solid #E5E5EA" }}>
+                      {t.fields.map(f => (
+                        <div key={f.key}>
+                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>{f.label}</label>
+                          {f.type === "textarea" ? (
+                            <textarea value={(t as unknown as Record<string, unknown>)[f.key] as string ?? ""}
+                              onChange={e => update({ [f.key]: e.target.value } as Partial<TemplateConfig>)}
+                              placeholder={f.placeholder} rows={2}
+                              className={`${inputCls} resize-none`} style={inputStyle} />
+                          ) : f.type === "select" ? (
+                            <select value={(t as unknown as Record<string, unknown>)[f.key] as string ?? ""}
+                              onChange={e => update({ [f.key]: e.target.value } as Partial<TemplateConfig>)}
+                              className={inputCls} style={inputStyle}>
+                              {f.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            </select>
+                          ) : (
+                            <input type={f.type}
+                              value={(t as unknown as Record<string, unknown>)[f.key] as string ?? ""}
+                              onChange={e => update({ [f.key]: e.target.value } as Partial<TemplateConfig>)}
+                              placeholder={f.placeholder} className={inputCls} style={inputStyle} />
+                          )}
+                          {f.hint && <p className="mt-1 text-[10px]" style={{ color: "#AEAEB2" }}>{f.hint}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
+                {/* Paliers de fidélité */}
+                {shopTiers.length > 0 && (
+                  <details className="shrink-0 group rounded-xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
+                    <summary className="flex items-center justify-between px-3 py-2.5 cursor-pointer list-none select-none"
+                      style={{ background: "#F8F9FA" }}>
+                      <span className="text-xs font-semibold" style={{ color: "#1C1C1E" }}>Paliers de fidélité</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" style={{ color: "#8E8E93" }} />
+                    </summary>
+                    <div className="rounded-xl overflow-hidden" style={{ borderTop: "1px solid #E5E5EA" }}>
+                      {[...shopTiers].sort((a, b) => a.points_cost - b.points_cost).map((tier, i, arr) => (
+                        <div key={tier.id} className="flex items-center justify-between px-3 py-2"
+                          style={{ borderBottom: i < arr.length - 1 ? "1px solid #F2F2F7" : "none", background: "#FAFAFA" }}>
+                          <span className="text-xs" style={{ color: "#1C1C1E" }}>{tier.name}</span>
+                          <span className="text-[11px] font-semibold" style={{ color: "#5865F2" }}>{tier.points_cost} pts</span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
               </div>
 
             ) : (
-              /* ══ CLASSIC MODE / WALLET : accordéon ══ */
+              /* ══ WALLET : accordéon classique ══ */
               <div className="p-4 space-y-0.5">
-
-              {/* Mode toggle (email seulement) */}
-              {t.category === "email" && (
-                <div className="flex gap-1 p-1 rounded-xl mb-2" style={{ background: "#F2F2F7" }}>
-                  <button className="flex-1 rounded-lg py-1.5 text-xs font-semibold"
-                    style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }}>
-                    Classique
-                  </button>
-                  <button onClick={() => {
-                    const newBlocks = (t.blocks?.length) ? t.blocks : [
-                      { type: "image" as const, id: genBlockId(), url: t.bannerUrl ?? "", alt: "Bannière", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
-                      { type: "title" as const, id: genBlockId(), level: "h1" as const, text: "{shopName}", align: "center" as const, color: t.primaryColor ?? "#5865F2" },
-                      { type: "text" as const, id: genBlockId(), content: `Bonjour {firstName},\n\n${t.message || "Votre message ici."}` },
-                      { type: "reward_badge" as const, id: genBlockId(), text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
-                      { type: "cta" as const, id: genBlockId(), label: t.ctaLabel || "Voir mes avantages", url: t.ctaUrl || "#", color: t.primaryColor ?? "#5865F2", radius: 8, align: "center" as const },
-                    ];
-                    update({ emailMode: "blocks", blocks: newBlocks });
-                  }}
-                    className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
-                    style={{ background: "transparent", color: "#8E8E93" }}>
-                    ✦ Blocs
-                  </button>
-                </div>
-              )}
 
               {/* ── Thème ── */}
               <SectionToggle id="theme" open={openSection === "theme"} icon={Palette} label="Thème global" onToggle={() => toggleSection("theme")} />
@@ -803,32 +834,30 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                 </div>
               )}
 
-              {/* ── En-tête ── */}
-              <SectionToggle id="header" open={openSection === "header"} icon={Layout} label="En-tête" onToggle={() => toggleSection("header")} />
-              {openSection === "header" && (
+              {/* ── Thème (wallet) ── */}
+              <SectionToggle id="theme" open={openSection === "theme"} icon={Palette} label="Thème global" onToggle={() => toggleSection("theme")} />
+              {openSection === "theme" && (
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher l&apos;en-tête</span>
-                    <Toggle value={t.headerEnabled ?? DEFAULTS.headerEnabled} onChange={v => update({ headerEnabled: v })} />
+                  <div>
+                    <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Couleur primaire</label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <input type="color" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
+                        className="h-9 w-9 rounded-xl cursor-pointer border-0 p-0.5" style={{ background: "none" }} />
+                      <input type="text" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
+                        className={inputCls} style={inputStyle} placeholder="#5865F2" maxLength={7} />
+                    </div>
                   </div>
-                  {(t.headerEnabled ?? DEFAULTS.headerEnabled) && (
+                  <ImageUploader value={t.stripUrl ?? ""} onChange={url => update({ stripUrl: url })} type="strip" label="Bannière Wallet (strip)" hint="Apple Wallet : 1125×432 px" aspectClass="h-24" />
+                  {t.delayHours !== "" && (
                     <div>
-                      <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Titre (optionnel)</label>
-                      <input type="text" value={t.headerTitle ?? ""} onChange={e => update({ headerTitle: e.target.value })}
-                        className={inputCls} style={inputStyle} placeholder={`Laisser vide pour afficher "${shopName}"`} />
+                      <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Délai d&apos;envoi</label>
+                      <div className="flex items-center gap-2 mt-1">
+                        <input type="number" min="0" value={t.delayHours} onChange={e => update({ delayHours: e.target.value })}
+                          className="w-20 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
+                        <span className="text-xs" style={{ color: "#8E8E93" }}>heures après le déclencheur</span>
+                      </div>
                     </div>
                   )}
-                </div>
-              )}
-
-              {/* ── Images ── */}
-              <SectionToggle id="images" open={openSection === "images"} icon={ImagePlus} label="Images" onToggle={() => toggleSection("images")} />
-              {openSection === "images" && (
-                <div className="pb-4 pt-2 space-y-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  {t.category === "email" && (
-                    <ImageUploader value={t.bannerUrl ?? ""} onChange={url => update({ bannerUrl: url })} type="banner" label="Bannière email (en-tête)" hint="Idéal : 1200×400 px · s'affiche en haut du mail" aspectClass="h-24" />
-                  )}
-                  <ImageUploader value={t.stripUrl ?? ""} onChange={url => update({ stripUrl: url })} type="strip" label={t.category === "email" ? "Bannière Wallet (strip)" : "Bannière (strip)"} hint="Apple Wallet : 1125×432 px · remplace le fond coloré" aspectClass="h-24" />
                 </div>
               )}
 
@@ -836,133 +865,43 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
               <SectionToggle id="body" open={openSection === "body"} icon={AlignLeft} label="Corps du message" onToggle={() => toggleSection("body")} />
               {openSection === "body" && (
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher le corps</span>
-                    <Toggle value={t.bodyEnabled ?? DEFAULTS.bodyEnabled} onChange={v => update({ bodyEnabled: v })} />
+                  <div>
+                    <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Message court (≤ 80 car.)</label>
+                    <textarea
+                      value={t.shortMessage}
+                      onChange={e => update({ shortMessage: e.target.value })}
+                      rows={2}
+                      className={`${inputCls} resize-none`}
+                      style={inputStyle}
+                      placeholder="Votre message personnalisé..."
+                    />
+                    <p className="mt-1 text-[10px]" style={{ color: (t.shortMessage?.length ?? 0) > 80 ? "#FF3B30" : "#AEAEB2" }}>
+                      {t.shortMessage?.length ?? 0}/80
+                    </p>
                   </div>
-                  {(t.bodyEnabled ?? DEFAULTS.bodyEnabled) && (
-                    <>
-                      {t.category === "email" && (
-                        <div>
-                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Objet de l&apos;email</label>
-                          <input type="text" value={t.subject} onChange={e => update({ subject: e.target.value })}
-                            className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
-                        </div>
-                      )}
-                      <div>
-                        <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>
-                          {t.category === "wallet" ? "Message court (≤ 80 car.)" : "Message"}
-                        </label>
-                        <textarea
-                          value={t.category === "wallet" ? t.shortMessage : t.message}
-                          onChange={e => update(t.category === "wallet" ? { shortMessage: e.target.value } : { message: e.target.value })}
-                          rows={t.category === "wallet" ? 2 : 5}
-                          className={`${inputCls} resize-none`}
-                          style={inputStyle}
-                          placeholder="Votre message personnalisé..."
-                        />
-                        {t.category === "wallet" && (
-                          <p className="mt-1 text-[10px]" style={{ color: (t.shortMessage?.length ?? 0) > 80 ? "#FF3B30" : "#AEAEB2" }}>
-                            {t.shortMessage?.length ?? 0}/80
-                          </p>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Variables</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {LOYALTY_VARIABLES.map(v => (
-                            <button key={v.tag} onClick={() => {
-                              if (t.category === "wallet") update({ shortMessage: (t.shortMessage ?? "") + v.tag });
-                              else update({ message: t.message + v.tag });
-                            }} className="rounded-lg px-2 py-1 text-[10px] font-mono" style={{ background: "#EEF0FF", color: "#5865F2" }}>
-                              {v.tag}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <div className="flex-1">
-                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Offre / avantage</label>
-                          <input type="text" value={t.offerValue} onChange={e => update({ offerValue: e.target.value })}
-                            className={inputCls} style={inputStyle} placeholder="-10%, cadeau, 5 pts" />
-                        </div>
-                        <div className="w-24">
-                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Validité (j)</label>
-                          <input type="number" min="0" value={t.offerValidityDays} onChange={e => update({ offerValidityDays: e.target.value })}
-                            className={inputCls} style={inputStyle} placeholder="30" />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* ── CTA ── */}
-              {t.category === "email" && (
-                <>
-                  <SectionToggle id="cta" open={openSection === "cta"} icon={MousePointer} label="Bouton d'action (CTA)" onToggle={() => toggleSection("cta")} />
-                  {openSection === "cta" && (
-                    <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher le bouton</span>
-                        <Toggle value={t.ctaEnabled ?? DEFAULTS.ctaEnabled} onChange={v => update({ ctaEnabled: v })} />
-                      </div>
-                      {(t.ctaEnabled ?? DEFAULTS.ctaEnabled) && (
-                        <>
-                          <div>
-                            <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Texte du bouton</label>
-                            <input type="text" value={t.ctaLabel} onChange={e => update({ ctaLabel: e.target.value })}
-                              className={inputCls} style={inputStyle} placeholder="Voir mes avantages" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Lien (URL)</label>
-                            <input type="url" value={t.ctaUrl ?? ""} onChange={e => update({ ctaUrl: e.target.value })}
-                              className={inputCls} style={inputStyle} placeholder="https://..." />
-                          </div>
-                          <div>
-                            <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>
-                              Arrondi : {t.ctaBorderRadius ?? DEFAULTS.ctaBorderRadius}px
-                            </label>
-                            <input type="range" min="0" max="32" step="2" value={t.ctaBorderRadius ?? DEFAULTS.ctaBorderRadius}
-                              onChange={e => update({ ctaBorderRadius: e.target.value })} className="w-full mt-1 accent-[#5865F2]" />
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* ── Paliers de fidélité ── */}
-              <SectionToggle id="tiers" open={openSection === "tiers"} icon={BarChart2} label="Paliers de fidélité" onToggle={() => toggleSection("tiers")} />
-              {openSection === "tiers" && (
-                <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher le tableau des paliers</span>
-                    <Toggle value={t.tiersEnabled ?? DEFAULTS.tiersEnabled} onChange={v => update({ tiersEnabled: v })} />
-                  </div>
-                  {/* Read-only list from shop loyalty_rewards */}
-                  {shopTiers.length > 0 ? (
-                    <div className="rounded-xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
-                      {[...shopTiers].sort((a, b) => a.points_cost - b.points_cost).map((tier, i, arr) => (
-                        <div
-                          key={tier.id}
-                          className="flex items-center justify-between px-3 py-2"
-                          style={{ borderBottom: i < arr.length - 1 ? "1px solid #F2F2F7" : "none", background: "#FAFAFA" }}
-                        >
-                          <span className="text-xs" style={{ color: "#1C1C1E" }}>{tier.name}</span>
-                          <span className="text-[11px] font-semibold" style={{ color: "#5865F2" }}>{tier.points_cost} pts</span>
-                        </div>
+                  <div>
+                    <p className="text-[10px] font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Variables</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {LOYALTY_VARIABLES.map(v => (
+                        <button key={v.tag} onClick={() => update({ shortMessage: (t.shortMessage ?? "") + v.tag })}
+                          className="rounded-lg px-2 py-1 text-[10px] font-mono" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                          {v.tag}
+                        </button>
                       ))}
                     </div>
-                  ) : (
-                    <p className="text-[11px]" style={{ color: "#AEAEB2" }}>
-                      Aucun palier configuré pour cette boutique.
-                    </p>
-                  )}
-                  <p className="text-[10px]" style={{ color: "#AEAEB2" }}>
-                    Les paliers sont définis dans les <span style={{ textDecoration: "underline", color: "#5865F2" }}>Paramètres → Fidélité</span>.
-                  </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="flex-1">
+                      <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Offre / avantage</label>
+                      <input type="text" value={t.offerValue} onChange={e => update({ offerValue: e.target.value })}
+                        className={inputCls} style={inputStyle} placeholder="-10%, cadeau, 5 pts" />
+                    </div>
+                    <div className="w-24">
+                      <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Validité (j)</label>
+                      <input type="number" min="0" value={t.offerValidityDays} onChange={e => update({ offerValidityDays: e.target.value })}
+                        className={inputCls} style={inputStyle} placeholder="30" />
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1030,8 +969,16 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                     minHeight: 520,
                   }}>
                   <div className="pt-2">
-                    {t.emailMode === "blocks" && (t.blocks?.length ?? 0) > 0
-                      ? <BlockEmailPreview blocks={t.blocks!} campaignName={t.subject || t.name} />
+                    {t.category === "email"
+                      ? (t.blocks?.length ?? 0) > 0
+                        ? <BlockEmailPreview blocks={t.blocks!} campaignName={t.subject || t.name} />
+                        : (
+                          <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+                            <div className="text-3xl">✦</div>
+                            <p className="text-xs font-semibold" style={{ color: "#1C1C1E" }}>Choisissez un modèle</p>
+                            <p className="text-[10px]" style={{ color: "#8E8E93" }}>Utilisez le bouton dans le panneau gauche pour sélectionner un modèle de départ</p>
+                          </div>
+                        )
                       : <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />
                     }
                   </div>
