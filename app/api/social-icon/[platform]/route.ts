@@ -5,7 +5,7 @@
  * Sharp rasterise le SVG côté serveur — pas de data: URI ni de SVG inline dans l'email.
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import sharp from "sharp";
 
 const PLATFORM_COLORS: Record<string, string> = {
@@ -54,7 +54,7 @@ export async function GET(
 
   const png = await sharp(Buffer.from(svg)).png().toBuffer();
 
-  return new NextResponse(png, {
+  return new Response(png.buffer as ArrayBuffer, {
     headers: {
       "Content-Type": "image/png",
       "Cache-Control": "public, max-age=86400",
