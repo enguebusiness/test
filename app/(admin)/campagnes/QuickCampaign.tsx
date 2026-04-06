@@ -22,7 +22,7 @@ interface SeparatorBlock   { type: "separator";   id: string; color: string; thi
 interface SocialLinksBlock { type: "social_links"; id: string; links: { platform: string; url: string }[]; align: "left" | "center" | "right"; size: number; }
 interface DiscountCodeBlock { type: "discount_code"; id: string; title: string; code: string; description: string; bgColor: string; borderColor: string; codeColor: string; textColor: string; }
 interface RewardBadgeBlock  { type: "reward_badge"; id: string; text: string; bgColor: string; textColor: string; }
-interface SmartCtaBlock     { type: "smart_cta";    id: string; action: string; label: string; color: string; radius: number; align: "left" | "center" | "right"; }
+interface SmartCtaBlock     { type: "smart_cta";    id: string; action: string; label: string; icon?: string; color: string; radius: number; align: "left" | "center" | "right"; }
 type ColumnSide = { kind: "text"; content: string; color: string } | { kind: "image"; url: string; alt: string };
 interface ColumnsBlock      { type: "columns"; id: string; left: ColumnSide; right: ColumnSide; bgColorLeft: string; bgColorRight: string; }
 interface HeroBlock         { type: "hero"; id: string; imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: "outline" | "filled"; ctaColor: string; textColor: string; overlayColor: string; minHeight: number; }
@@ -302,10 +302,13 @@ function BlockPreview({ block }: { block: Block }) {
     );
   }
   if (block.type === "smart_cta") {
+    const defaultIcons: Record<string, string> = { optin: "✅", apple_wallet: "🍎", google_wallet: "🤖", web_push: "🔔" };
+    const icon = block.icon !== undefined ? block.icon : (defaultIcons[block.action] ?? "");
+    const label = block.label || "Action";
     return (
       <div style={{ textAlign: block.align }}>
         <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "10px 22px", borderRadius: block.radius, fontSize: 13, fontWeight: 700, fontFamily: "Arial, sans-serif" }}>
-          {block.label || "Action"}
+          {icon ? `${icon} ` : ""}{label}
         </span>
       </div>
     );
@@ -618,10 +621,23 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
     );
   }
   if (block.type === "smart_cta") {
+    const defaultIcons: Record<string, string> = { optin: "✅", apple_wallet: "🍎", google_wallet: "🤖", web_push: "🔔" };
     return (
       <div className="space-y-2 pt-2">
         <input type="text" value={block.label} onChange={e => onChange({ ...block, label: e.target.value })}
           placeholder="Texte du bouton" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={block.icon !== undefined ? block.icon : (defaultIcons[block.action] ?? "")}
+            onChange={e => onChange({ ...block, icon: e.target.value })}
+            placeholder="Emoji"
+            className={inputClass}
+            style={{ ...inputStyle, width: 52, textAlign: "center", fontSize: 16 }}
+          />
+          <button onClick={() => onChange({ ...block, icon: "" })} className="text-xs px-2 py-1 rounded-lg" style={{ background: "#F2F2F7", color: "#8E8E93" }}>Supprimer</button>
+          <button onClick={() => onChange({ ...block, icon: undefined })} className="text-xs px-2 py-1 rounded-lg" style={{ background: "#F2F2F7", color: "#8E8E93" }}>Défaut</button>
+        </div>
         <div className="flex items-center gap-2">
           <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
             className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />

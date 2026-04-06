@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useRef } from "react";
+import { Upload, X } from "lucide-react";
 
 interface Props {
   shopId: string;
@@ -17,6 +18,24 @@ export function EmailConfigForm({ shopId, shopName, initial }: Props) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const uploadLogo = async (file: File) => {
+    setUploading(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/supergestion59/shops/${shopId}/upload-logo`, { method: "POST", body: fd });
+      const d = await res.json();
+      if (!res.ok) { setError(d.error ?? "Erreur upload"); return; }
+      setHeaderLogoUrl(d.url);
+      setSaved(false);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const save = () => {
     setError(null);
@@ -65,13 +84,49 @@ export function EmailConfigForm({ shopId, shopName, initial }: Props) {
             </div>
           </div>
           <div>
-            <label className={labelClass}>URL du logo (PNG, 160×52 conseillé)</label>
+            <label className={labelClass}>Logo (PNG recommandé, 400×130 max)</label>
+            {headerLogoUrl ? (
+              <div className="flex items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={headerLogoUrl}
+                  alt="Logo"
+                  className="rounded border border-gray-700"
+                  style={{ maxHeight: 40, maxWidth: 160, objectFit: "contain", background: headerBgColor }}
+                />
+                <button
+                  type="button"
+                  onClick={() => { setHeaderLogoUrl(""); setSaved(false); }}
+                  className="rounded p-1 text-gray-500 hover:text-red-400 hover:bg-gray-800 transition-colors"
+                  title="Supprimer le logo"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
+                >
+                  Changer
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+                className="flex items-center gap-2 rounded border border-dashed border-gray-700 px-4 py-3 text-sm text-gray-500 hover:border-gray-500 hover:text-gray-300 transition-colors w-full justify-center disabled:opacity-50"
+              >
+                <Upload className="h-4 w-4 shrink-0" />
+                {uploading ? "Envoi…" : "Importer un logo"}
+              </button>
+            )}
             <input
-              type="url"
-              value={headerLogoUrl}
-              onChange={(e) => { setHeaderLogoUrl(e.target.value); setSaved(false); }}
-              placeholder="https://..."
-              className={inputClass}
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={e => { const f = e.target.files?.[0]; if (f) uploadLogo(f); e.target.value = ""; }}
             />
             <p className="mt-1 text-[10px] text-gray-600">
               Si vide, le nom de la boutique s'affiche à la place.

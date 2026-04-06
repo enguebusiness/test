@@ -19,7 +19,7 @@ export interface ImageBlock  { type: "image";  id: string; url: string; alt: str
 export interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
 export interface SpacerBlock { type: "spacer"; id: string; height: number; }
 export interface RewardBadgeBlock { type: "reward_badge"; id: string; text: string; bgColor: string; textColor: string; }
-export interface SmartCtaBlock { type: "smart_cta"; id: string; action: SmartCtaAction; label: string; color: string; radius: number; align: "left" | "center" | "right"; }
+export interface SmartCtaBlock { type: "smart_cta"; id: string; action: SmartCtaAction; label: string; icon?: string; color: string; radius: number; align: "left" | "center" | "right"; }
 export interface SeparatorBlock { type: "separator"; id: string; color: string; thickness: number; margin: number; lineStyle: "solid" | "dashed" | "dotted"; }
 export interface SocialLink { platform: SocialPlatform; url: string; }
 export interface SocialLinksBlock { type: "social_links"; id: string; links: SocialLink[]; align: "left" | "center" | "right"; size: number; }
@@ -182,10 +182,11 @@ function BlockPreview({ block }: { block: Block }) {
   if (block.type === "smart_cta") {
     const def = SMART_CTA_ACTIONS[block.action];
     const label = block.label || def.label;
+    const icon = block.icon !== undefined ? block.icon : def.icon;
     return (
       <div style={{ textAlign: block.align }}>
         <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "11px 24px", borderRadius: block.radius, fontSize: 14, fontWeight: 700, fontFamily: "Arial, sans-serif", opacity: 0.95 }}>
-          {def.icon} {label}
+          {icon ? `${icon} ` : ""}{label}
         </span>
         <p style={{ margin: "4px 0 0", fontSize: 10, color: "#8E8E93", fontFamily: "Arial, sans-serif" }}>
           {def.description} — URL personnalisée par client à l&apos;envoi
@@ -564,14 +565,14 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           {actions.map(([key, def]) => (
             <button
               key={key}
-              onClick={() => onChange({ ...block, action: key, color: block.color === SMART_CTA_ACTIONS[block.action].color ? def.color : block.color })}
+              onClick={() => onChange({ ...block, action: key, label: "", icon: "", color: block.color === SMART_CTA_ACTIONS[block.action].color ? def.color : block.color })}
               className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-left transition-all"
               style={block.action === key
                 ? { background: def.color, color: "#fff" }
                 : { background: "#F2F2F7", color: T.text }}
             >
               <span className="text-sm shrink-0">{def.icon}</span>
-              <span className="text-xs font-semibold truncate">{def.description}</span>
+              <span className="text-xs font-semibold truncate">{def.label}</span>
             </button>
           ))}
         </div>
@@ -585,6 +586,28 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           style={inputStyle}
         />
         <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Laisser vide pour le texte par défaut</p>
+        {/* Icon override */}
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={block.icon ?? ""}
+            onChange={e => onChange({ ...block, icon: e.target.value })}
+            placeholder="Emoji"
+            className={inputClass}
+            style={{ ...inputStyle, width: 64, textAlign: "center", fontSize: 18 }}
+          />
+          <button
+            onClick={() => onChange({ ...block, icon: "" })}
+            className="text-xs px-2 py-1 rounded-lg"
+            style={{ background: "#F2F2F7", color: "#8E8E93" }}
+          >Supprimer</button>
+          <button
+            onClick={() => onChange({ ...block, icon: undefined })}
+            className="text-xs px-2 py-1 rounded-lg"
+            style={{ background: "#F2F2F7", color: "#8E8E93" }}
+          >Défaut</button>
+        </div>
+        <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Icône du bouton — vide pour le masquer, ou &quot;Défaut&quot; pour l&apos;icône automatique</p>
         {/* Color + radius + align */}
         <div className="flex items-center gap-2">
           <input type="color" value={block.color}

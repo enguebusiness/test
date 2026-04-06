@@ -59,6 +59,8 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams) {
       firstName: params.firstName,
       shopName: params.shopName,
       unsubscribeUrl: `${appUrl}/unsubscribe`,
+      optinToken: params.optinToken,
+      appUrl,
     }).catch(() => null);
 
     if (html) {

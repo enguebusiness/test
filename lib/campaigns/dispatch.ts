@@ -159,7 +159,7 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
         const svgPath = platformSvg[l.platform];
         const margin = Math.round((size - iconSize) / 2);
         const inner = svgPath
-          ? `<img src="data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}"><path fill="${fg}" d="${svgPath}"/></svg>`)}" width="${iconSize}" height="${iconSize}" style="display:inline-block;vertical-align:middle;" alt="${l.platform}" />`
+          ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" style="display:inline-block;vertical-align:middle;"><path fill="${fg}" d="${svgPath}"/></svg>`
           : `<span style="font-family:Arial,sans-serif;font-size:${Math.round(size*0.38)}px;font-weight:700;color:${fg};">${l.platform.slice(0, 2).toUpperCase()}</span>`;
         return `<a href="${l.url}" style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;background-color:${bg};text-align:center;line-height:${size}px;text-decoration:none;margin:0 4px;vertical-align:middle;">${inner}</a>`;
       }).join("");
@@ -538,7 +538,10 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
     );
 
-    const platformLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
+    const rawLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
+    const platformLogoUrl = rawLogoUrl
+      ? (rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`)
+      : undefined;
 
     for (let i = 0; i < emailCustomers.length; i += BATCH) {
       const batch = emailCustomers.slice(i, i + BATCH);

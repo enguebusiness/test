@@ -29,10 +29,12 @@ export async function renderTemplateBlockEmail(
     visitCount?: string;
     reward?: string;
     unsubscribeUrl?: string;
+    optinToken?: string;
+    appUrl?: string;
   }
 ): Promise<string | null> {
   const db = getDb(shopId);
-  const appUrl = getAppUrl();
+  const appUrl = (vars.appUrl ?? getAppUrl()).replace(/\/$/, "");
 
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
   if (!shop) return null;
@@ -56,9 +58,14 @@ export async function renderTemplateBlockEmail(
     visitCount: vars.visitCount ?? "0",
     reward: vars.reward ?? "",
     unsubscribeUrl: vars.unsubscribeUrl ?? `${appUrl}/unsubscribe`,
+    optinToken: vars.optinToken ?? "",
   };
 
-  const platformLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
+  const rawLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
+  const platformLogoUrl = rawLogoUrl
+    ? (rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`)
+    : undefined;
+
   return buildEmailHtml(blocks as Parameters<typeof buildEmailHtml>[0], shopName, fullVars, appUrl, platformLogoUrl)
     .replace(/\{unsubscribeUrl\}/g, fullVars.unsubscribeUrl);
 }
