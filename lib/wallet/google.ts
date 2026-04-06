@@ -119,7 +119,7 @@ export async function generateGoogleWalletUrl(
   const classId = GLOBAL_CLASS_ID();
   const objectId = `${ISSUER_ID}.${customer.id}`;
   const threshold = shop.visit_reward_threshold ?? 10;
-  const { bgColor: primaryColor, logoUrl, stripUrl, discountPct, rewardText } = shopWalletFields(shop);
+  const { bgColor: primaryColor, logoUrl, stripUrl, programName, discountPct, rewardText } = shopWalletFields(shop);
   const remaining = threshold - (visitCount % threshold);
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
 
