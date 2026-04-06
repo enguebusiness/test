@@ -81,13 +81,18 @@ export function TransactionalBase({
             <Text style={footerText}>
               © {new Date().getFullYear()} {shopName}
             </Text>
-            <Img
-              src={`${process.env.NEXT_PUBLIC_APP_URL ?? ""}/logo-recurrence.png`}
-              alt="Récurrence"
-              width="88"
-              height="20"
-              style={{ display: "block", margin: "10px auto 0", opacity: 0.35 }}
-            />
+            <Link href="https://hooklab.eu" style={{ display: "block", textDecoration: "none", marginTop: "12px" }}>
+              <Img
+                src={`${process.env.NEXT_PUBLIC_APP_URL ?? ""}/logo-recurrence.png`}
+                alt="Récurrence — Fidélisation client simplifiée"
+                width="64"
+                height="64"
+                style={{ display: "block", margin: "0 auto", opacity: 0.55 }}
+              />
+              <Text style={{ color: "#c0bfbb", fontSize: "9px", textAlign: "center", margin: "4px 0 0", letterSpacing: "0.08em", fontFamily: "Helvetica Neue, Arial, sans-serif" }}>
+                Propulsé par Récurrence · hooklab.eu
+              </Text>
+            </Link>
           </Section>
         </Container>
       </Body>

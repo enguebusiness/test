@@ -138,9 +138,15 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
       <table cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
         <tr><td style="padding:24px 24px 8px;">&nbsp;</td></tr>
         ${rows}
-        <tr><td style="padding:20px 24px 28px;text-align:center;font-family:Arial,sans-serif;font-size:11px;color:#aeaeb2;">
+        <tr><td style="padding:20px 24px 8px;text-align:center;font-family:Arial,sans-serif;font-size:11px;color:#aeaeb2;">
           Vous recevez ce message car vous êtes client(e) de ${shopName}.<br/>
           <a href="{unsubscribeUrl}" style="color:#aeaeb2;">Se désabonner</a>
+        </td></tr>
+        <tr><td style="padding:0 24px 28px;text-align:center;">
+          <a href="https://hooklab.eu" style="display:inline-block;text-decoration:none;">
+            <img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="48" height="48" style="display:block;margin:0 auto;opacity:0.45;border:none;" />
+            <span style="display:block;font-family:Arial,sans-serif;font-size:9px;color:#c0bfbb;letter-spacing:0.08em;margin-top:4px;">Propulsé par Récurrence · hooklab.eu</span>
+          </a>
         </td></tr>
       </table>
     </td></tr>
