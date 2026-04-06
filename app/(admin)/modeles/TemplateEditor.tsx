@@ -648,6 +648,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const [isDirty, setIsDirty] = useState(false);
   const [previewTab, setPreviewTab] = useState<PreviewTab>("email");
   const [openSection, setOpenSection] = useState<string>("body");
+  const [showSettings, setShowSettings] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -723,8 +724,122 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
         <div className="flex-1 overflow-hidden flex">
 
           {/* Left: config */}
-          <div className="w-80 xl:w-96 shrink-0 overflow-y-auto" style={{ borderRight: "1px solid #F2F2F7" }}>
-            <div className="p-4 space-y-0.5">
+          <div className="w-80 xl:w-96 shrink-0 overflow-y-auto flex flex-col" style={{ borderRight: "1px solid #F2F2F7" }}>
+
+            {/* ══ BLOCKS MODE : builder directement visible ══ */}
+            {t.category === "email" && (t.emailMode ?? "classic") === "blocks" ? (
+              <div className="flex flex-col flex-1 p-4 gap-3">
+
+                {/* Mode toggle */}
+                <div className="flex gap-1 p-1 rounded-xl shrink-0" style={{ background: "#F2F2F7" }}>
+                  <button onClick={() => update({ emailMode: "classic" })}
+                    className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
+                    style={{ background: "transparent", color: "#8E8E93" }}>
+                    Classique
+                  </button>
+                  <button className="flex-1 rounded-lg py-1.5 text-xs font-semibold"
+                    style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }}>
+                    ✦ Blocs
+                  </button>
+                </div>
+
+                {/* Objet */}
+                <div className="shrink-0">
+                  <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Objet de l&apos;email</label>
+                  <input type="text" value={t.subject} onChange={e => update({ subject: e.target.value })}
+                    className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
+                </div>
+
+                {/* Block editor — prend tout l'espace */}
+                <div className="flex-1 min-h-0 overflow-y-auto">
+                  <BlockEmailEditor
+                    blocks={t.blocks ?? [{ ...BLOCK_DEFAULTS.text, id: genBlockId() } as Block]}
+                    onChange={blocks => update({ blocks })}
+                  />
+                </div>
+
+                {/* Variables */}
+                <div className="shrink-0 flex flex-wrap gap-1.5">
+                  {LOYALTY_VARIABLES.map(v => (
+                    <span key={v.tag} className="rounded-md px-1.5 py-0.5 text-[10px] font-mono font-semibold"
+                      style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                      {v.tag}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Paramètres discrets (couleur, logo, délai, strip, paliers) */}
+                <div className="shrink-0" style={{ borderTop: "1px solid #F2F2F7" }}>
+                  <button
+                    onClick={() => setShowSettings(v => !v)}
+                    className="w-full flex items-center justify-between py-3 text-xs font-semibold"
+                    style={{ color: "#8E8E93" }}
+                  >
+                    <span>⚙ Paramètres</span>
+                    <ChevronDown className="h-3.5 w-3.5 transition-transform" style={{ transform: showSettings ? "rotate(180deg)" : "rotate(0deg)" }} />
+                  </button>
+                  {showSettings && (
+                    <div className="pb-3 space-y-3">
+                      {/* Couleur + Logo */}
+                      <div>
+                        <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Couleur primaire</label>
+                        <div className="flex items-center gap-2 mt-1">
+                          <input type="color" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
+                            className="h-8 w-8 rounded-lg cursor-pointer border-0 p-0.5" style={{ background: "none" }} />
+                          <input type="text" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
+                            className={inputCls} style={inputStyle} placeholder="#5865F2" maxLength={7} />
+                        </div>
+                      </div>
+                      <ImageUploader value={t.logoUrl ?? ""} onChange={url => update({ logoUrl: url })} type="logo" label="Logo boutique" aspectClass="h-14" />
+                      {t.stripUrl !== undefined && (
+                        <ImageUploader value={t.stripUrl ?? ""} onChange={url => update({ stripUrl: url })} type="strip" label="Bannière Wallet" hint="Apple Wallet : 1125×432 px" aspectClass="h-16" />
+                      )}
+                      {t.delayHours !== "" && (
+                        <div>
+                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Délai d&apos;envoi</label>
+                          <div className="flex items-center gap-2 mt-1">
+                            <input type="number" min="0" value={t.delayHours} onChange={e => update({ delayHours: e.target.value })}
+                              className="w-20 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
+                            <span className="text-xs" style={{ color: "#8E8E93" }}>h après le déclencheur</span>
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher les paliers</span>
+                        <Toggle value={t.tiersEnabled ?? DEFAULTS.tiersEnabled} onChange={v => update({ tiersEnabled: v })} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            ) : (
+              /* ══ CLASSIC MODE / WALLET : accordéon ══ */
+              <div className="p-4 space-y-0.5">
+
+              {/* Mode toggle (email seulement) */}
+              {t.category === "email" && (
+                <div className="flex gap-1 p-1 rounded-xl mb-2" style={{ background: "#F2F2F7" }}>
+                  <button className="flex-1 rounded-lg py-1.5 text-xs font-semibold"
+                    style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }}>
+                    Classique
+                  </button>
+                  <button onClick={() => {
+                    const newBlocks = (t.blocks?.length) ? t.blocks : [
+                      { type: "image" as const, id: genBlockId(), url: t.bannerUrl ?? "", alt: "Bannière", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
+                      { type: "title" as const, id: genBlockId(), level: "h1" as const, text: "{shopName}", align: "center" as const, color: t.primaryColor ?? "#5865F2" },
+                      { type: "text" as const, id: genBlockId(), content: `Bonjour {firstName},\n\n${t.message || "Votre message ici."}` },
+                      { type: "reward_badge" as const, id: genBlockId(), text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
+                      { type: "cta" as const, id: genBlockId(), label: t.ctaLabel || "Voir mes avantages", url: t.ctaUrl || "#", color: t.primaryColor ?? "#5865F2", radius: 8, align: "center" as const },
+                    ];
+                    update({ emailMode: "blocks", blocks: newBlocks });
+                  }}
+                    className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
+                    style={{ background: "transparent", color: "#8E8E93" }}>
+                    ✦ Blocs
+                  </button>
+                </div>
+              )}
 
               {/* ── Thème ── */}
               <SectionToggle id="theme" open={openSection === "theme"} icon={Palette} label="Thème global" onToggle={() => toggleSection("theme")} />
@@ -739,17 +854,10 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                         className={inputCls} style={inputStyle} placeholder="#5865F2" maxLength={7} />
                     </div>
                   </div>
-                  <ImageUploader
-                    value={t.logoUrl ?? ""}
-                    onChange={url => update({ logoUrl: url })}
-                    type="logo"
-                    label="Logo boutique"
-                    hint="PNG/SVG transparent recommandé · max 320×160 px"
-                    aspectClass="h-16"
-                  />
+                  <ImageUploader value={t.logoUrl ?? ""} onChange={url => update({ logoUrl: url })} type="logo" label="Logo boutique" hint="PNG/SVG transparent recommandé · max 320×160 px" aspectClass="h-16" />
                   {t.delayHours !== "" && (
                     <div>
-                      <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Délai d'envoi</label>
+                      <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Délai d&apos;envoi</label>
                       <div className="flex items-center gap-2 mt-1">
                         <input type="number" min="0" value={t.delayHours} onChange={e => update({ delayHours: e.target.value })}
                           className="w-20 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
@@ -765,7 +873,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
               {openSection === "header" && (
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher l'en-tête</span>
+                    <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher l&apos;en-tête</span>
                     <Toggle value={t.headerEnabled ?? DEFAULTS.headerEnabled} onChange={v => update({ headerEnabled: v })} />
                   </div>
                   {(t.headerEnabled ?? DEFAULTS.headerEnabled) && (
@@ -783,23 +891,9 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
               {openSection === "images" && (
                 <div className="pb-4 pt-2 space-y-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
                   {t.category === "email" && (
-                    <ImageUploader
-                      value={t.bannerUrl ?? ""}
-                      onChange={url => update({ bannerUrl: url })}
-                      type="banner"
-                      label="Bannière email (en-tête)"
-                      hint="Idéal : 1200×400 px · s'affiche en haut du mail"
-                      aspectClass="h-24"
-                    />
+                    <ImageUploader value={t.bannerUrl ?? ""} onChange={url => update({ bannerUrl: url })} type="banner" label="Bannière email (en-tête)" hint="Idéal : 1200×400 px · s'affiche en haut du mail" aspectClass="h-24" />
                   )}
-                  <ImageUploader
-                    value={t.stripUrl ?? ""}
-                    onChange={url => update({ stripUrl: url })}
-                    type="strip"
-                    label={t.category === "email" ? "Bannière Wallet (strip)" : "Bannière (strip)"}
-                    hint="Apple Wallet : 1125×432 px · remplace le fond coloré"
-                    aspectClass="h-24"
-                  />
+                  <ImageUploader value={t.stripUrl ?? ""} onChange={url => update({ stripUrl: url })} type="strip" label={t.category === "email" ? "Bannière Wallet (strip)" : "Bannière (strip)"} hint="Apple Wallet : 1125×432 px · remplace le fond coloré" aspectClass="h-24" />
                 </div>
               )}
 
@@ -807,62 +901,6 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
               <SectionToggle id="body" open={openSection === "body"} icon={AlignLeft} label="Corps du message" onToggle={() => toggleSection("body")} />
               {openSection === "body" && (
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
-
-                  {/* Mode toggle email only */}
-                  {t.category === "email" && (
-                    <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: "#F2F2F7" }}>
-                      <button
-                        onClick={() => update({ emailMode: "classic" })}
-                        className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
-                        style={(t.emailMode ?? "classic") === "classic"
-                          ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }
-                          : { background: "transparent", color: "#8E8E93" }}
-                      >
-                        Classique
-                      </button>
-                      <button
-                        onClick={() => {
-                          if ((t.emailMode ?? "classic") === "blocks") return;
-                          const newBlocks = (t.blocks?.length) ? t.blocks : [
-                            { type: "image" as const, id: genBlockId(), url: t.bannerUrl ?? "", alt: "Bannière", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
-                            { type: "title" as const, id: genBlockId(), level: "h1" as const, text: "{shopName}", align: "center" as const, color: t.primaryColor ?? "#5865F2" },
-                            { type: "text" as const, id: genBlockId(), content: `Bonjour {firstName},\n\n${t.message || "Votre message ici."}` },
-                            { type: "reward_badge" as const, id: genBlockId(), text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
-                            { type: "cta" as const, id: genBlockId(), label: t.ctaLabel || "Voir mes avantages", url: t.ctaUrl || "#", color: t.primaryColor ?? "#5865F2", radius: 8, align: "center" as const },
-                          ];
-                          update({ emailMode: "blocks", blocks: newBlocks });
-                        }}
-                        className="flex-1 rounded-lg py-1.5 text-xs font-semibold transition-all"
-                        style={(t.emailMode ?? "classic") === "blocks"
-                          ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }
-                          : { background: "transparent", color: "#8E8E93" }}
-                      >
-                        ✦ Blocs
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Blocks mode */}
-                  {t.category === "email" && (t.emailMode ?? "classic") === "blocks" && (
-                    <div className="space-y-2">
-                      <div>
-                        <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Objet de l&apos;email</label>
-                        <input type="text" value={t.subject} onChange={e => update({ subject: e.target.value })}
-                          className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
-                      </div>
-                      <BlockEmailEditor
-                        blocks={t.blocks ?? [{ ...BLOCK_DEFAULTS.text, id: genBlockId() } as Block]}
-                        onChange={blocks => update({ blocks })}
-                      />
-                      <p className="text-[10px]" style={{ color: "#AEAEB2" }}>
-                        Variables : {"{firstName}"} {"{shopName}"} {loyaltyMode === "visits" ? "{visitCount}" : "{points}"} {"{reward}"}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Classic mode */}
-                  {(t.category === "wallet" || (t.emailMode ?? "classic") === "classic") && (
-                    <>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher le corps</span>
                     <Toggle value={t.bodyEnabled ?? DEFAULTS.bodyEnabled} onChange={v => update({ bodyEnabled: v })} />
@@ -919,8 +957,6 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                             className={inputCls} style={inputStyle} placeholder="30" />
                         </div>
                       </div>
-                    </>
-                  )}
                     </>
                   )}
                 </div>
@@ -1030,6 +1066,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
               )}
 
             </div>
+            )}
           </div>
 
           {/* Right: preview */}
