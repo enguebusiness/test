@@ -128,7 +128,7 @@ export async function verifyOptinToken(
     const timestamp = parseInt(timestampStr, 10);
     const age = Date.now() - timestamp;
 
-    if (age > 72 * 60 * 60 * 1000) return null; // Expiré après 72h
+    if (age > 30 * 24 * 60 * 60 * 1000) return null; // Expiré après 30 jours
 
     const payload = `${shopId}:${email}:${timestampStr}`;
     const encoder = new TextEncoder();

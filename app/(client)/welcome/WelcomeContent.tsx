@@ -27,7 +27,7 @@ function detectPlatform() {
 }
 
 // ─── Composant notifications push ────────────────────────────────────────────
-type PushState = "idle" | "loading" | "subscribed" | "denied" | "ios_guide";
+type PushState = "idle" | "loading" | "subscribed" | "denied" | "error" | "ios_guide";
 
 function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string; brandColor: string; vapidKey: string }) {
   const [state, setState] = useState<PushState>("idle");
@@ -74,9 +74,9 @@ function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string
         body: JSON.stringify({ token, subscription: sub.toJSON() }),
       });
 
-      setState(res.ok ? "subscribed" : "idle");
+      setState(res.ok ? "subscribed" : "error");
     } catch {
-      setState("idle");
+      setState("error");
     }
   };
 
@@ -155,6 +155,19 @@ function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string
         <BellOff className="h-4 w-4" />
         Notifications bloquées dans les réglages
       </div>
+    );
+  }
+
+  if (state === "error") {
+    return (
+      <button
+        onClick={handleSubscribe}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity hover:opacity-80"
+        style={{ borderColor: "#FF3B3044", color: "#FF3B30" }}
+      >
+        <Bell className="h-4 w-4" />
+        Réessayer l&apos;activation
+      </button>
     );
   }
 
