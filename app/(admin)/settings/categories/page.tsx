@@ -35,7 +35,7 @@ export default async function CategoriesPage() {
         </Link>
         <div>
           <h1 className="text-xl font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>Catégories d'achat</h1>
-          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Ce que vous vendez — choisies à chaque passage</p>
+          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Étiquettes que vos vendeur(euse)s choisissent à chaque passage et sur lesquelles se basent les segments clients</p>
         </div>
       </div>
       <ShopTagsManager initialTags={visitTags} />

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { verifySession } from "@/lib/db/auth";
-import { getDb } from "@/lib/db/client";
 import { StripeSettings } from "../StripeSettings";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
@@ -17,11 +16,6 @@ export default async function StripePage() {
   if (!token) redirect("/login");
   const session = verifySession(token);
   if (!session) redirect("/login");
-  const { shopId } = session;
-  const db = getDb(shopId);
-
-  const shopRow = db.prepare("SELECT shop_type FROM shops WHERE id = ?").get(shopId) as any;
-  if (shopRow?.shop_type === "grooming") redirect("/admin/settings");
 
   return (
     <PageWrapper className="max-w-xl space-y-6">

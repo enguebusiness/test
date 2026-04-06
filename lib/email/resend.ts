@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { render } from "@react-email/render";
+import { renderTemplateBlockEmail, getTemplateSubject } from "@/lib/campaigns/templateBlocks";
 import { WelcomeEmail } from "@/emails/WelcomeEmail";
 import { VoucherEmail } from "@/emails/VoucherEmail";
 import { MonthlyReportEmail } from "@/emails/MonthlyReportEmail";
@@ -36,6 +37,7 @@ interface WelcomeEmailParams {
   shopName: string;
   optinToken: string;
   appUrl: string;
+  shopId?: string;
   visitThreshold?: number;
   discountPct?: number;
   headerBgColor?: string | null;
@@ -47,27 +49,52 @@ interface WelcomeEmailParams {
 }
 
 export async function sendWelcomeEmail(params: WelcomeEmailParams) {
-  const html = await render(
-    WelcomeEmail({
+  const appUrl = (params.appUrl ?? "").replace(/\/$/, "");
+  let html: string | null = null;
+  let subject = `Bienvenue chez ${params.shopName} — Votre carte de fidélité`;
+
+  // Essaie le template défini dans Scénarios automatiques
+  if (params.shopId) {
+    html = await renderTemplateBlockEmail(params.shopId, "welcome", {
       firstName: params.firstName,
       shopName: params.shopName,
-      optinToken: params.optinToken,
-      appUrl: params.appUrl,
-      visitThreshold: params.visitThreshold,
-      discountPct: params.discountPct,
-      headerBgColor: params.headerBgColor,
-      headerLogoUrl: params.headerLogoUrl,
-      rewardType: params.rewardType,
-      rewardLabel: params.rewardLabel,
-      rewardAmountEuros: params.rewardAmountEuros,
-      rewardMinPurchaseEuros: params.rewardMinPurchaseEuros,
-    })
-  );
+      unsubscribeUrl: `${appUrl}/unsubscribe`,
+    }).catch(() => null);
+
+    if (html) {
+      const tmplSubject = getTemplateSubject(params.shopId, "welcome");
+      if (tmplSubject) {
+        subject = tmplSubject
+          .replace(/\{shopName\}/g, params.shopName)
+          .replace(/\{firstName\}/g, params.firstName);
+      }
+    }
+  }
+
+  // Fallback : template React par défaut
+  if (!html) {
+    html = await render(
+      WelcomeEmail({
+        firstName: params.firstName,
+        shopName: params.shopName,
+        optinToken: params.optinToken,
+        appUrl,
+        visitThreshold: params.visitThreshold,
+        discountPct: params.discountPct,
+        headerBgColor: params.headerBgColor,
+        headerLogoUrl: params.headerLogoUrl,
+        rewardType: params.rewardType,
+        rewardLabel: params.rewardLabel,
+        rewardAmountEuros: params.rewardAmountEuros,
+        rewardMinPurchaseEuros: params.rewardMinPurchaseEuros,
+      })
+    );
+  }
 
   return getResend().emails.send({
     from: buildFrom(params.shopName),
     to: params.to,
-    subject: `Bienvenue chez ${params.shopName} — Votre carte de fidélité`,
+    subject,
     html,
   });
 }

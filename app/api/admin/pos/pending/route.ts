@@ -308,6 +308,36 @@ function processRefund(
     } catch { /* non-fatal */ }
   }
 
+  // Déterminer les articles remboursés (depuis le raw de la transaction originale)
+  let refundedItems: string[] = [];
+  let originalAmountCents = 0;
+  if (originalTx?.id) {
+    const origTxRow = db.prepare("SELECT raw FROM pos_transactions WHERE id = ?").get(originalTx.id) as { raw: string | null } | null;
+    const origRaw = origTxRow?.raw ? JSON.parse(origTxRow.raw) : {};
+    const origItems: { name: string; quantity: number; price_cents: number }[] = origRaw.items ?? [];
+    originalAmountCents = origRaw.amount_cents ?? 0;
+
+    if (origItems.length > 0) {
+      if (amountCents >= originalAmountCents) {
+        // Remboursement total : tous les articles
+        refundedItems = origItems.flatMap(i => Array(i.quantity ?? 1).fill(i.name));
+      } else {
+        // Remboursement partiel : matcher par montant
+        let remaining = amountCents;
+        for (const item of origItems) {
+          const itemCents = Math.round(item.price_cents);
+          if (remaining >= itemCents) {
+            refundedItems.push(item.name);
+            remaining -= itemCents;
+          }
+          if (remaining <= 0) break;
+        }
+      }
+    }
+  }
+
+  const isFullRefund = originalAmountCents > 0 && amountCents >= originalAmountCents;
+
   // Fidélité : déduire points ou visites si client connu
   const shop = db.prepare("SELECT loyalty_mode FROM shops WHERE id = ?").get(shopId) as { loyalty_mode: string } | null;
   const loyaltyMode = shop?.loyalty_mode === "points" ? "points" : "visits";
@@ -327,11 +357,20 @@ function processRefund(
       } catch { /* table may not exist */ }
       loyaltyReversed = `-${pointsToDeduct} pts`;
     } else if (loyaltyMode === "visits" && originalTx?.visit_id) {
-      // Supprimer la visite liée à la transaction originale
-      db.prepare("DELETE FROM visits WHERE id = ? AND shop_id = ?").run(originalTx.visit_id, shopId);
-      // Le trigger SQLite décrémente visit_count automatiquement si défini, sinon on le fait manuellement
-      db.prepare("UPDATE customers SET visit_count = MAX(0, COALESCE(visit_count, 1) - 1) WHERE id = ? AND shop_id = ?").run(customerId, shopId);
-      loyaltyReversed = "-1 visite";
+      // Marquer la visite comme remboursée (ne pas supprimer — conserver l'historique)
+      db.prepare("UPDATE visits SET refunded_amount = ?, refunded_items = ? WHERE id = ? AND shop_id = ?")
+        .run(amountCents / 100, JSON.stringify(refundedItems), originalTx.visit_id, shopId);
+      // Décrémenter visit_count uniquement si remboursement total
+      if (isFullRefund) {
+        db.prepare("UPDATE customers SET visit_count = MAX(0, COALESCE(visit_count, 1) - 1) WHERE id = ? AND shop_id = ?").run(customerId, shopId);
+        // Mettre à jour last_visit_at avec la visite précédente si applicable
+        const prevVisit = db.prepare(
+          "SELECT created_at FROM visits WHERE customer_id = ? AND shop_id = ? AND id != ? AND (refunded_amount IS NULL OR refunded_amount = 0) ORDER BY created_at DESC LIMIT 1"
+        ).get(customerId, shopId, originalTx.visit_id) as { created_at: string } | null;
+        db.prepare("UPDATE customers SET last_visit_at = ? WHERE id = ? AND shop_id = ?")
+          .run(prevVisit?.created_at ?? null, customerId, shopId);
+      }
+      loyaltyReversed = isFullRefund ? "-1 visite" : `-${(amountCents / 100).toFixed(2)}€ remboursés`;
     }
   }
 
@@ -347,6 +386,8 @@ function processRefund(
     transacted_at: tx.timestamp ?? new Date().toISOString(),
     customer_name: customerName,
     loyalty_reversed: loyaltyReversed,
+    refunded_items: refundedItems,
+    is_full_refund: isFullRefund,
   });
 
   db.prepare(

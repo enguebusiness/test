@@ -264,12 +264,16 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
   // Visits
   const visitsRaw = db.prepare(
-    "SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location FROM visits WHERE customer_id=? AND shop_id=? ORDER BY created_at DESC LIMIT 50"
+    "SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location, refunded_amount, refunded_items FROM visits WHERE customer_id=? AND shop_id=? ORDER BY created_at DESC LIMIT 50"
   ).all(customerId, shopId) as any[];
   const visits = visitsRaw.map(v => ({
     ...v,
     tags: v.tags ? JSON.parse(v.tags) : null,
+    refunded_items: v.refunded_items ? JSON.parse(v.refunded_items) : null,
   }));
+
+  // Visites "actives" (non remboursées totalement) pour les stats
+  const activeVisits = visits.filter(v => !v.refunded_amount || v.refunded_amount <= 0);
 
   // Vouchers
   const vouchers = db.prepare(
@@ -332,19 +336,21 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const pointsBalance = customer.points_balance ?? 0;
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const currentVisitCount = visits.length > 0 ? Math.max(...visits.map((v) => v.visit_count)) : (customer.visit_count ?? 0);
+  // visit_count vient du customer (denormalisé, déjà corrigé par processRefund)
+  const currentVisitCount = customer.visit_count ?? 0;
   const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
   const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const activeWheelPrizes = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
   const usedWheelPrizes = wheelSpins.filter((s) => s.redeemed_at);
-  const isPrestige = (customer.visit_count ?? 0) >= 8;
+  const isPrestige = currentVisitCount >= 8;
 
   const absentDays = daysSince(customer.last_visit_at);
   const visitsToReward = rewardThreshold - (currentVisitCount % rewardThreshold);
-  const visitFreqDays = computeVisitFrequency(visits);
+  // Fréquence et stats basées sur les visites actives uniquement
+  const visitFreqDays = computeVisitFrequency(activeVisits);
 
   const tagCount: Record<string, number> = {};
-  for (const visit of visits) {
+  for (const visit of activeVisits) {
     for (const tag of (visit.tags as string[] | null) ?? []) {
       const parts = tag.split(/\s*>\s*/);
       const leaf = parts[parts.length - 1].trim();
@@ -353,16 +359,16 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   }
   const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 6) as [string, number][];
 
-  const avgValueScore = computeValueScore(visits);
-  const hasDecline = detectDecline(visits);
+  const avgValueScore = computeValueScore(activeVisits);
+  const hasDecline = detectDecline(activeVisits);
 
-  const visitsWithSpend = visits.filter((v) => v.spend_range);
+  const visitsWithSpend = activeVisits.filter((v) => v.spend_range);
   const avgBasket = visitsWithSpend.length > 0
     ? Math.round(visitsWithSpend.reduce((s, v) => s + parseSpendVal(v.spend_range!), 0) / visitsWithSpend.length)
     : null;
 
   const locationCount: Record<string, number> = {};
-  for (const v of visits) {
+  for (const v of activeVisits) {
     const loc = (v as { store_location?: string | null }).store_location;
     if (loc) locationCount[loc] = (locationCount[loc] ?? 0) + 1;
   }

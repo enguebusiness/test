@@ -7,7 +7,6 @@ import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import { PosConnectionCard } from "../PosConnectionCard";
 import { ProductMappingRules } from "../ProductMappingRules";
-import { PosTestSimulator } from "../PosTestSimulator";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Caisse enregistreuse" };
@@ -77,11 +76,6 @@ export default async function CaissePage() {
         <ProductMappingRules visitTags={visitTags} />
       </SubSection>
 
-      <div style={{ borderTop: "1px solid #E5E5EA" }} />
-
-      <SubSection number="3" title="Tester un encaissement" description="Simulez un passage caisse pour vérifier mapping et mise à jour de la fiche client.">
-        <PosTestSimulator />
-      </SubSection>
     </PageWrapper>
   );
 }

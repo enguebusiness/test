@@ -229,6 +229,7 @@ export async function POST(request: NextRequest) {
           to:            customerEmail,
           firstName:     customerFirstName ?? "",
           shopName:      shopRow.name,
+          shopId,
           optinToken,
           appUrl:        process.env.NEXT_PUBLIC_APP_URL ?? "",
           visitThreshold: defaultRule?.visit_threshold ?? shopRow.visit_reward_threshold ?? 10,

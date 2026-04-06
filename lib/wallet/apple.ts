@@ -50,11 +50,31 @@ export async function generateApplePass(
     ? (rewardLabelCustom ?? "Bon de réduction")
     : `-${discountPct}% sur votre prochaine visite`;
 
+  // Téléchargement optionnel du logo et de la bannière définis dans les réglages
+  let logoBuffer: Buffer | null = null;
+  if (s.wallet_logo_url) {
+    try {
+      const r = await fetch(s.wallet_logo_url as string);
+      if (r.ok) logoBuffer = Buffer.from(await r.arrayBuffer());
+    } catch { /* logo facultatif */ }
+  }
+
+  let stripBuffer: Buffer | null = null;
+  if (s.wallet_strip_url) {
+    try {
+      const r = await fetch(s.wallet_strip_url as string);
+      if (r.ok) stripBuffer = Buffer.from(await r.arrayBuffer());
+    } catch { /* strip facultatif */ }
+  }
+
+  const emptyIcon = Buffer.alloc(68);
   const pass = new PKPass(
     {
-      // Icônes minimales requises (remplacer par de vrais assets en production)
-      "icon.png": Buffer.alloc(68), // PNG 1x1 vide
-      "icon@2x.png": Buffer.alloc(68),
+      "icon.png":    logoBuffer ?? emptyIcon,
+      "icon@2x.png": logoBuffer ?? emptyIcon,
+      "logo.png":    logoBuffer ?? emptyIcon,
+      "logo@2x.png": logoBuffer ?? emptyIcon,
+      ...(stripBuffer ? { "strip.png": stripBuffer, "strip@2x.png": stripBuffer } : {}),
     },
     {
       wwdr,
@@ -72,7 +92,7 @@ export async function generateApplePass(
       logoText: s.wallet_logo_text ?? programName,
       webServiceURL: `${process.env.NEXT_PUBLIC_APP_URL}/api/wallet/apple/push`,
       authenticationToken: customer.id,
-      backgroundColor: s.wallet_bg_color ? hexToRgbString(s.wallet_bg_color) : "rgb(26, 26, 46)",
+      backgroundColor: (s.wallet_primary_color ?? s.wallet_bg_color) ? hexToRgbString(s.wallet_primary_color ?? s.wallet_bg_color) : "rgb(26, 26, 46)",
       foregroundColor: s.wallet_fg_color ? hexToRgbString(s.wallet_fg_color) : "rgb(255, 255, 255)",
       labelColor: s.wallet_label_color ? hexToRgbString(s.wallet_label_color) : "rgb(232, 197, 71)",
     }

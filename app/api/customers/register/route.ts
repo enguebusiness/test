@@ -135,6 +135,7 @@ export async function POST(request: NextRequest) {
       to: decCustomer.email,
       firstName: decCustomer.first_name ?? "",
       shopName: shop.name,
+      shopId,
       optinToken,
       appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
       visitThreshold: shop.visit_reward_threshold ?? 10,

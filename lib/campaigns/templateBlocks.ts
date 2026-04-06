@@ -1,6 +1,18 @@
 import { getDb } from "@/lib/db/client";
 import { buildEmailHtml } from "./dispatch";
 
+/** Retourne le sujet configuré pour un template, ou null si non défini. */
+export function getTemplateSubject(shopId: string, templateId: string): string | null {
+  try {
+    const db   = getDb(shopId);
+    const shop = db.prepare("SELECT theme FROM shops WHERE id = ? LIMIT 1").get(shopId) as { theme: string | null } | undefined;
+    if (!shop?.theme) return null;
+    const theme = JSON.parse(shop.theme) as Record<string, unknown>;
+    const configs = (theme.template_configs as Record<string, Record<string, unknown>>) ?? {};
+    return (configs[templateId]?.subject as string) ?? null;
+  } catch { return null; }
+}
+
 /**
  * Récupère les blocs d'un template et les rend en HTML email.
  * Retourne null si aucun bloc configuré (le cron peut alors utiliser son template par défaut).
@@ -23,7 +35,9 @@ export async function renderTemplateBlockEmail(
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
   if (!shop) return null;
 
-  const configs = (JSON.parse(shop.template_configs || "null") ?? {}) as Record<string, Record<string, unknown>>;
+  let theme: Record<string, unknown> = {};
+  try { if (shop.theme) theme = JSON.parse(shop.theme); } catch { /* ignore */ }
+  const configs = ((theme.template_configs as Record<string, Record<string, unknown>>) ?? {});
   const templateConfig = configs[templateId];
 
   if (!templateConfig || templateConfig.emailMode !== "blocks") return null;

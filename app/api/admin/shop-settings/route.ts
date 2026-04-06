@@ -159,13 +159,15 @@ export async function PATCH(request: NextRequest) {
 
     // ── Fields not in schema → stored in sms_settings JSON ──
     if (emailHeaderBannerUrl !== undefined) { sms.email_header_banner_url = emailHeaderBannerUrl?.trim() || null; smsModified = true; }
-    if (walletPrimaryColor   !== undefined) { sms.wallet_primary_color    = walletPrimaryColor?.trim()   || null; smsModified = true; }
     if (rebookingPhone       !== undefined) { sms.rebooking_phone         = rebookingPhone?.trim()       || null; smsModified = true; }
-    if (channelAutoEnabled   !== undefined) { sms.channel_auto_enabled    = channelAutoEnabled;                   smsModified = true; }
-    if (channelFallbackHours !== undefined) { sms.channel_fallback_hours  = channelFallbackHours;                 smsModified = true; }
-    if (frequencyCap7d       !== undefined) { sms.frequency_cap_7d        = frequencyCap7d;                       smsModified = true; }
-    if (frequencyCap30d      !== undefined) { sms.frequency_cap_30d       = frequencyCap30d;                      smsModified = true; }
-    if (stopOnPurchaseDays   !== undefined) { sms.stop_on_purchase_days   = stopOnPurchaseDays;                   smsModified = true; }
+
+    // ── Flat columns (previously misrouted to sms_settings) ──
+    if (walletPrimaryColor   !== undefined) set("wallet_primary_color",  walletPrimaryColor?.trim()  || null);
+    if (channelAutoEnabled   !== undefined) set("channel_auto_enabled",  channelAutoEnabled ? 1 : 0);
+    if (channelFallbackHours !== undefined) set("channel_fallback_hours", channelFallbackHours);
+    if (frequencyCap7d       !== undefined) set("frequency_cap_7d",      frequencyCap7d);
+    if (frequencyCap30d      !== undefined) set("frequency_cap_30d",     frequencyCap30d);
+    if (stopOnPurchaseDays   !== undefined) set("stop_on_purchase_days", stopOnPurchaseDays);
 
     // Flush JSON blobs into SET list
     if (themeModified) set("theme",        JSON.stringify(theme));

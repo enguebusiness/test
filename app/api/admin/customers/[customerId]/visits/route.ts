@@ -19,7 +19,8 @@ export async function GET(
   const db = getDb(shopId);
 
   const visits = db.prepare(`
-    SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location
+    SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location,
+           refunded_amount, refunded_items
     FROM visits
     WHERE customer_id = ? AND shop_id = ?
     ORDER BY created_at DESC
@@ -36,6 +37,7 @@ export async function GET(
   const parsed = visits.map(v => ({
     ...v,
     tags: v.tags ? JSON.parse(v.tags) : null,
+    refunded_items: v.refunded_items ? JSON.parse(v.refunded_items) : null,
   }));
 
   return NextResponse.json({

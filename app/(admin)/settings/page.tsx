@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import {
-  Tag, Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet,
+  Tag, Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft,
 } from "lucide-react";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
@@ -88,7 +88,7 @@ export default async function SettingsPage() {
         iconBg: "#EEF0FF",
         iconColor: "#5865F2",
         title: "Catégories d'achat",
-        description: "Définissez ce que vous vendez — vos vendeur(euse)s choisissent la catégorie à chaque passage.",
+        description: "Les étiquettes produit choisies à chaque passage — elles alimentent les segments clients et le mapping caisse.",
       },
       {
         href: "/admin/settings/caisse",
@@ -105,14 +105,6 @@ export default async function SettingsPage() {
         iconColor: "#9B59B6",
         title: "Envoi intelligent",
         description: "Canal automatique, fréquence d'envoi, délai d'arrêt après achat.",
-      },
-      {
-        href: "/admin/settings/stripe",
-        icon: CreditCard,
-        iconBg: "#E8FAF0",
-        iconColor: "#34C759",
-        title: "Paiement Stripe",
-        description: "Clés API et activation du paiement en ligne pour vos prestations.",
       },
       {
         href: "/admin/loyalty",
@@ -236,7 +228,27 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="5" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
+      <SectionCard number="5" title="Paiement Stripe" description="Clés API et tarifs par prestation pour le paiement en ligne à la réservation.">
+        <Link
+          href="/admin/settings/stripe"
+          className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"
+          style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#E8FAF0" }}>
+              <CreditCard className="h-4 w-4" style={{ color: "#34C759" }} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: T.text }}>Configurer Stripe</p>
+              <p className="text-xs" style={{ color: T.textTer }}>Clés API · Tarifs par prestation</p>
+            </div>
+          </div>
+          <ChevronLeft className="h-4 w-4 rotate-180" style={{ color: "#C7C7CC" }} />
+        </Link>
+      </SectionCard>
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
+
+      <SectionCard number="6" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
         <div className="space-y-3">
           <SmsStatsCard />
           <SmsOptinCard />
@@ -244,7 +256,7 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="6" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number="7" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellers} />
           <div className="bento-card p-4">
@@ -257,7 +269,7 @@ export default async function SettingsPage() {
       </SectionCard>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
-      <SectionCard id="rgpd" number="7" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+      <SectionCard id="rgpd" number="8" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
         <div className="space-y-3">
           <a href="/admin/deletion-requests"
             className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"

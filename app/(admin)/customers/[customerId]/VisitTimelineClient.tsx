@@ -58,6 +58,8 @@ interface Visit {
   tags: string[] | null;
   spend_range: string | null;
   created_at: string;
+  refunded_amount?: number | null;
+  refunded_items?: string[] | null;
 }
 
 interface Session {
@@ -78,25 +80,59 @@ function groupSessions(visits: Visit[]): Session[] {
   return sessions;
 }
 
-function TagBadges({ tags }: { tags: string[] }) {
+function TagBadges({ tags, refundedItems }: { tags: string[]; refundedItems?: string[] | null }) {
+  const refunded = new Set((refundedItems ?? []).map(s => s.toLowerCase()));
   const leaves = tags.map(leafTag);
   const shown = leaves.slice(0, 3);
   const extra = leaves.length - 3;
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
-      {shown.map((t, i) => (
-        <span
-          key={i}
-          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
-          style={{ background: T.accentLight, color: T.accent }}
-        >
-          {t}
-        </span>
-      ))}
+      {shown.map((t, i) => {
+        const isRefunded = refunded.has(t.toLowerCase());
+        return (
+          <span
+            key={i}
+            className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+            style={isRefunded
+              ? { background: "#FFF0F0", color: "#D0021B", border: "1px solid #FFCDD2", textDecoration: "line-through" }
+              : { background: T.accentLight, color: T.accent }
+            }
+          >
+            {t}
+          </span>
+        );
+      })}
       {extra > 0 && (
         <span className="text-[11px] self-center" style={{ color: T.textQ }}>+{extra}</span>
       )}
     </div>
+  );
+}
+
+function RefundedItemBadges({ items }: { items: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-1 mt-1.5">
+      {items.map((item, i) => (
+        <span
+          key={i}
+          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+          style={{ background: "#FFF0F0", color: "#D0021B", border: "1px solid #FFCDD2", textDecoration: "line-through" }}
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function RefundBadge({ amount, full }: { amount: number; full: boolean }) {
+  return (
+    <span
+      className="rounded-full px-2 py-0.5 text-[11px] font-semibold shrink-0"
+      style={{ background: "#FFF0F0", color: "#D0021B", border: "1px solid #FFCDD2" }}
+    >
+      {full ? "Remboursé" : `Remboursé −${amount.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`}
+    </span>
   );
 }
 
@@ -150,6 +186,8 @@ export function VisitTimelineClient({
           if (session.visits.length === 1) {
             const v = session.visits[0];
             const pts = isGrooming ? parsePoints(v.spend_range) : 0;
+            const isRefunded = (v.refunded_amount ?? 0) > 0;
+            const isFullRefund = isRefunded && !v.tags?.length;
             return (
               <motion.div key={v.id} variants={listItem} className="flex gap-3 relative">
                 {showLine && (
@@ -157,7 +195,10 @@ export function VisitTimelineClient({
                 )}
                 <div
                   className="relative z-10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-medium"
-                  style={{ background: "#F2F2F7", color: T.textQ, border: "1px solid #E5E5EA" }}
+                  style={isRefunded
+                    ? { background: "#FFF0F0", color: "#D0021B", border: "1px solid #FFCDD2" }
+                    : { background: "#F2F2F7", color: T.textQ, border: "1px solid #E5E5EA" }
+                  }
                 >
                   {v.visit_count}
                 </div>
@@ -165,7 +206,10 @@ export function VisitTimelineClient({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm" style={{ color: T.textSec }}>Visite n°{v.visit_count}</p>
+                        <p className="text-sm" style={{ color: isRefunded ? "#D0021B" : T.textSec }}>Visite n°{v.visit_count}</p>
+                        {isRefunded && (
+                          <RefundBadge amount={v.refunded_amount!} full={isFullRefund} />
+                        )}
                         {isGrooming && pts > 0 && (
                           <span className="text-[11px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
                         )}
@@ -178,7 +222,12 @@ export function VisitTimelineClient({
                           </span>
                         )}
                       </div>
-                      {(v.tags?.length ?? 0) > 0 && <TagBadges tags={v.tags!} />}
+                      {(v.tags?.length ?? 0) > 0 && (
+                        <TagBadges tags={v.tags!} refundedItems={v.refunded_items} />
+                      )}
+                      {isRefunded && (v.refunded_items?.length ?? 0) > 0 && (v.tags?.length ?? 0) === 0 && (
+                        <RefundedItemBadges items={v.refunded_items!} />
+                      )}
                     </div>
                     <p className="text-xs shrink-0" style={{ color: T.textQ }}>{relativeTime(v.created_at)}</p>
                   </div>
@@ -218,12 +267,17 @@ export function VisitTimelineClient({
                     <div className="mt-2 space-y-2 pl-3" style={{ borderLeft: "2px solid #EEF0FF" }}>
                       {session.visits.map((v) => {
                         const pts = isGrooming ? parsePoints(v.spend_range) : 0;
+                        const isRefunded = (v.refunded_amount ?? 0) > 0;
+                        const isFullRefund = isRefunded && !v.tags?.length;
                         return (
                           <div key={v.id}>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-medium" style={{ color: T.textSec }}>
+                              <span className="text-xs font-medium" style={{ color: isRefunded ? "#D0021B" : T.textSec }}>
                                 n°{v.visit_count}
                               </span>
+                              {isRefunded && (
+                                <RefundBadge amount={v.refunded_amount!} full={isFullRefund} />
+                              )}
                               {isGrooming && pts > 0 && (
                                 <span className="text-[11px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
                               )}
@@ -236,7 +290,12 @@ export function VisitTimelineClient({
                                 </span>
                               )}
                             </div>
-                            {(v.tags?.length ?? 0) > 0 && <TagBadges tags={v.tags!} />}
+                            {(v.tags?.length ?? 0) > 0 && (
+                              <TagBadges tags={v.tags!} refundedItems={v.refunded_items} />
+                            )}
+                            {isRefunded && (v.refunded_items?.length ?? 0) > 0 && (v.tags?.length ?? 0) === 0 && (
+                              <RefundedItemBadges items={v.refunded_items!} />
+                            )}
                           </div>
                         );
                       })}

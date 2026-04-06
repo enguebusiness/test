@@ -4,6 +4,13 @@ import type { Shop } from "@/types/database";
 const GOOGLE_WALLET_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const ISSUER_ID = process.env.GOOGLE_WALLET_ISSUER_ID!;
 
+/**
+ * Identifiant de la classe globale unique partagée par toutes les boutiques.
+ * Une seule classe = une seule review Google.
+ * Les données boutique (couleur, image, nom) passent au niveau de l'objet.
+ */
+const GLOBAL_CLASS_ID = () => `${ISSUER_ID}.recurrence_loyalty_v1`;
+
 interface CustomerForWallet {
   id: string;
   first_name: string | null;
@@ -22,10 +29,6 @@ function getGoogleAuth() {
   });
 }
 
-/**
- * Crée ou met à jour la LoyaltyClass pour une boutique (une seule fois par shop).
- * Sur mise à jour : PATCH uniquement les champs visuels, sans toucher reviewStatus.
- */
 function shopWalletFields(shop: Shop) {
   const s = shop as any;
   const themeJson = shop.theme as Record<string, unknown> | null;
@@ -38,10 +41,10 @@ function shopWalletFields(shop: Shop) {
     ? (rewardLabelCustom ?? "Bon de réduction")
     : `-${discountPct}% sur votre prochaine visite`;
   return {
-    bgColor:      (s.wallet_bg_color    as string | undefined) ?? (themeJson?.primaryColor as string | undefined) ?? "#1a1a2e",
-    logoUrl:      (s.wallet_logo_url    as string | undefined) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
-    stripUrl:     (s.wallet_strip_url   as string | undefined) ?? null,
-    programName:  (s.wallet_program_name as string | undefined) ?? shop.name,
+    bgColor:     (s.wallet_primary_color as string | undefined) ?? (s.wallet_bg_color as string | undefined) ?? "#1a1a2e",
+    logoUrl:     (s.wallet_logo_url   as string | undefined) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
+    stripUrl:    (s.wallet_strip_url  as string | undefined) ?? null,
+    programName: (s.wallet_program_name as string | undefined) ?? shop.name,
     discountPct,
     rewardText,
   };
@@ -53,71 +56,50 @@ function progressBar(count: number, threshold: number): string {
   return "▓".repeat(filled) + "░".repeat(bars - filled) + `  ${count % threshold}/${threshold}`;
 }
 
-export async function upsertLoyaltyClass(shop: Shop) {
+/**
+ * Garantit l'existence de la classe globale unique.
+ * Appelée une fois par requête — idempotente (ne fait rien si la classe existe déjà).
+ * Aucune mise à jour de la classe existante pour ne pas déclencher une re-review.
+ */
+export async function ensureGlobalClass(): Promise<string> {
+  const classId = GLOBAL_CLASS_ID();
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
-  const classId = `${ISSUER_ID}.${shop.id}`;
-  const { bgColor: primaryColor, logoUrl: shopLogoUrl, stripUrl, programName } = shopWalletFields(shop);
-
-  if (!shopLogoUrl) throw new Error("GOOGLE_WALLET_LOGO_URL non configuré (requis par Google Wallet)");
-  const programLogo = {
-    sourceUri: { uri: shopLogoUrl },
-    contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
-  };
-
-  const classBase: Record<string, unknown> = {
-    issuerName: shop.name,
-    programName,
-    programLogo,
-    rewardsTierLabel: "Visites",
-    rewardsTier: "Fidélité",
-    hexBackgroundColor: primaryColor,
-  };
-
-  if (stripUrl) {
-    classBase.heroImage = {
-      sourceUri: { uri: stripUrl },
-      contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
-    };
-  }
 
   try {
-    await client.request({
-      url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
-      method: "GET",
-    });
-    // Mise à jour des champs visuels uniquement.
-    // Si la classe est déjà APPROVED, Google rejette tout PATCH → on ignore silencieusement
-    // car la classe est déjà fonctionnelle et approuvée.
-    const visualPatch: Record<string, unknown> = {
-      hexBackgroundColor: classBase.hexBackgroundColor,
-      programLogo: classBase.programLogo,
-    };
-    if (classBase.heroImage) visualPatch.heroImage = classBase.heroImage;
-    try {
-      await client.request({
-        url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`,
-        method: "PATCH",
-        data: visualPatch,
-      });
-    } catch (patchErr: any) {
-      const msg: string = patchErr?.message ?? patchErr?.response?.data?.error?.message ?? "";
-      // "Invalid review status" = classe APPROVED → non modifiable sans re-révision, c'est OK
-      if (!msg.includes("Invalid review status")) throw patchErr;
-    }
+    await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "GET" });
+    return classId; // existe déjà
   } catch (err: any) {
-    if (err?.response?.status === 404) {
-      await client.request({
-        url: `${GOOGLE_WALLET_BASE}/loyaltyClass`,
-        method: "POST",
-        data: { id: classId, ...classBase, reviewStatus: "UNDER_REVIEW" },
-      });
-    } else {
-      throw err;
-    }
+    if (err?.response?.status !== 404) throw err;
   }
 
+  const platformLogoUrl = process.env.GOOGLE_WALLET_LOGO_URL;
+  if (!platformLogoUrl) throw new Error("GOOGLE_WALLET_LOGO_URL requis pour créer la classe Google Wallet");
+
+  await client.request({
+    url: `${GOOGLE_WALLET_BASE}/loyaltyClass`,
+    method: "POST",
+    data: {
+      id: classId,
+      issuerName: "Récurrence",
+      programName: "Fidélité",
+      programLogo: {
+        sourceUri: { uri: platformLogoUrl },
+        contentDescription: { defaultValue: { language: "fr-FR", value: "Récurrence" } },
+      },
+      rewardsTierLabel: "Visites",
+      rewardsTier: "Programme fidélité",
+      hexBackgroundColor: "#5865F2",
+      reviewStatus: "UNDER_REVIEW",
+    },
+  });
+
   return classId;
+}
+
+/** @deprecated Utiliser ensureGlobalClass() — conservé pour compatibilité ascendante */
+export async function upsertLoyaltyClass(_shop: Shop): Promise<string> {
+  return ensureGlobalClass();
 }
 
 /**
@@ -133,7 +115,8 @@ export async function generateGoogleWalletUrl(
   const serviceAccount = getServiceAccount();
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
-  const classId = `${ISSUER_ID}.${shop.id}`;
+  // Classe globale unique — toutes les boutiques partagent la même
+  const classId = GLOBAL_CLASS_ID();
   const objectId = `${ISSUER_ID}.${customer.id}`;
   const threshold = shop.visit_reward_threshold ?? 10;
   const { bgColor: primaryColor, logoUrl, stripUrl, discountPct, rewardText } = shopWalletFields(shop);
@@ -141,6 +124,13 @@ export async function generateGoogleWalletUrl(
   const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
 
   const textModulesData: { header: string; body: string; id: string }[] = [];
+
+  // Nom de la boutique en premier — essentiel car la classe est générique
+  textModulesData.push({
+    header: "BOUTIQUE",
+    body: programName,
+    id: "shop_name",
+  });
 
   if (activeVoucherLabel) {
     textModulesData.push({
@@ -189,16 +179,25 @@ export async function generateGoogleWalletUrl(
     hexBackgroundColor: primaryColor,
   };
 
+  // Logo de la boutique — défini au niveau de l'objet pour varier par boutique
   if (logoUrl) {
-    loyaltyObject.heroImage = {
+    loyaltyObject.logo = {
       sourceUri: { uri: logoUrl },
-      contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+      contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
     };
   }
+
+  // Bannière (strip) de la boutique en heroImage si disponible
   if (stripUrl) {
     loyaltyObject.heroImage = {
       sourceUri: { uri: stripUrl },
-      contentDescription: { defaultValue: { language: "fr-FR", value: shop.name } },
+      contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
+    };
+  } else if (logoUrl) {
+    // Fallback : logo aussi en heroImage pour un rendu visuel plus riche
+    loyaltyObject.heroImage = {
+      sourceUri: { uri: logoUrl },
+      contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
     };
   }
 
