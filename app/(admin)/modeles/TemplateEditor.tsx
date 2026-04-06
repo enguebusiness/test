@@ -7,6 +7,7 @@ import {
   Layout, ImagePlus, Loader2,
 } from "lucide-react";
 import { BlockEmailEditor, BlockEmailPreview, BLOCK_DEFAULTS, genBlockId, type Block } from "./BlockEmailEditor";
+import { TemplatePickerModal } from "../campagnes/TemplatePickerModal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -622,6 +623,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const [tested, setTested] = useState(false);
   const [showTestInput, setShowTestInput] = useState(false);
   const [testEmail, setTestEmail] = useState("");
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
 
   const update = (patch: Partial<TemplateConfig>) => {
     setT(prev => ({ ...prev, ...patch }));
@@ -666,6 +668,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" };
 
   return (
+    <>
     <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "rgba(0,0,0,0.5)" }} onClick={e => { if (e.target === e.currentTarget) handleClose(); }}>
       <div className="flex flex-col flex-1 overflow-hidden m-3 rounded-3xl" style={{ background: "#FFFFFF" }}>
 
@@ -716,6 +719,14 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                   <input type="text" value={t.subject} onChange={e => update({ subject: e.target.value })}
                     className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
                 </div>
+
+                {/* Template picker trigger */}
+                <button
+                  onClick={() => setShowTemplatePicker(true)}
+                  className="shrink-0 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
+                  style={{ background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }}>
+                  ✦ {(t.blocks?.length ?? 0) > 1 ? "Changer de modèle" : "Choisir un modèle"}
+                </button>
 
                 {/* Block editor — prend tout l'espace */}
                 <div className="flex-1 min-h-0 overflow-y-auto">
@@ -1072,5 +1083,13 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
         </div>
       </div>
     </div>
+
+    {showTemplatePicker && (
+      <TemplatePickerModal
+        onSelect={blocks => { update({ blocks: blocks as Block[], emailMode: "blocks" }); }}
+        onClose={() => setShowTemplatePicker(false)}
+      />
+    )}
+    </>
   );
 }
