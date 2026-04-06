@@ -8,18 +8,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
-import { verifyOptinToken } from "@/lib/utils";
+import { verifyOptinToken, getAppUrl } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
+  const appUrl = getAppUrl();
 
   if (!token) {
-    return NextResponse.redirect(new URL("/welcome?error=token-manquant", request.url));
+    return NextResponse.redirect(new URL("/welcome?error=token-manquant", appUrl));
   }
 
   const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
   if (!payload) {
-    return NextResponse.redirect(new URL("/welcome?error=lien-expire", request.url));
+    return NextResponse.redirect(new URL("/welcome?error=lien-expire", appUrl));
   }
 
   const { shopId, email } = payload;
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Rediriger vers la page d'accueil client avec confirmation visuelle
-  const welcomeUrl = new URL("/welcome", request.url);
+  const welcomeUrl = new URL("/welcome", appUrl);
   welcomeUrl.searchParams.set("token", token);
   welcomeUrl.searchParams.set("optin", "ok");
 
