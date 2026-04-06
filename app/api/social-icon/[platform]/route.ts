@@ -36,7 +36,7 @@ export async function GET(
   const { platform } = await params;
   const svgPath = PLATFORM_SVG[platform];
   if (!svgPath) {
-    return new NextResponse("Not found", { status: 404 });
+    return new Response("Not found", { status: 404 });
   }
 
   const bg = PLATFORM_COLORS[platform] ?? "888888";
