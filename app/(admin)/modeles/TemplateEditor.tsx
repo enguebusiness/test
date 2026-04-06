@@ -98,7 +98,6 @@ const DEMO = {
   points: 120,
 };
 
-type PreviewTab = "email" | "notifications";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -582,39 +581,6 @@ function GoogleWalletPreview({ t, shopName, shopTiers }: { t: TemplateConfig; sh
 
 // ─── Notifications Preview ────────────────────────────────────────────────────
 
-function NotificationsPreview({ title, body, shopName }: { title: string; body: string; shopName: string }) {
-  const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const NOTIF_ACCENT = "#5865F2";
-  return (
-    <div style={{ width: "100%", background: "#1C1C1E", borderRadius: 28, overflow: "hidden", boxShadow: "0 8px 40px rgba(0,0,0,0.4)", padding: "36px 16px 24px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16, padding: "0 4px" }}>
-        <span style={{ color: "#fff", fontSize: 12, fontWeight: 600, fontFamily: "system-ui, sans-serif" }}>9:41</span>
-        <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 10, fontFamily: "system-ui, sans-serif" }}>●●● 100%</span>
-      </div>
-      <div style={{ textAlign: "center", marginBottom: 20 }}>
-        <p style={{ margin: 0, color: "#fff", fontSize: 52, fontWeight: 200, fontFamily: "system-ui, sans-serif", letterSpacing: -2, lineHeight: 1 }}>9:41</p>
-        <p style={{ margin: "4px 0 0", color: "rgba(255,255,255,0.55)", fontSize: 12, fontFamily: "system-ui, sans-serif" }}>{today}</p>
-      </div>
-      <div style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(20px)", borderRadius: 14, padding: "10px 12px", border: "1px solid rgba(255,255,255,0.18)" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: NOTIF_ACCENT, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 16 }}>🎁</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <p style={{ margin: 0, fontSize: 11, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif" }}>{shopName}</p>
-              <p style={{ margin: 0, fontSize: 9, color: "rgba(255,255,255,0.45)", fontFamily: "system-ui, sans-serif" }}>À l&apos;instant</p>
-            </div>
-            <p style={{ margin: "2px 0 0", fontSize: 12, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif", lineHeight: 1.3 }}>
-              {title || <span style={{ color: "rgba(255,255,255,0.35)" }}>Objet de l&apos;email</span>}
-            </p>
-            {body && <p style={{ margin: "2px 0 0", fontSize: 11, color: "rgba(255,255,255,0.72)", fontFamily: "system-ui, sans-serif", lineHeight: 1.4 }}>{body.slice(0, 80)}</p>}
-          </div>
-        </div>
-      </div>
-      <div style={{ width: 100, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.35)", margin: "20px auto 0" }} />
-    </div>
-  );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
@@ -648,7 +614,6 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
       ];
   const [t, setT] = useState<TemplateConfig>({ ...DEFAULTS, ...initial });
   const [isDirty, setIsDirty] = useState(false);
-  const [previewTab, setPreviewTab] = useState<PreviewTab>("email");
   const [openSection, setOpenSection] = useState<string>("body");
   const [showSettings, setShowSettings] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1031,56 +996,35 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
           {/* Right: preview */}
           <div className="flex-1 overflow-y-auto flex flex-col" style={{ background: "#F5F5F7" }}>
 
-            {/* Tab switcher */}
+            {/* Tab switcher — email only (automatic campaigns don't send push notifications) */}
             <div className="sticky top-0 z-10 flex items-center justify-center gap-1 px-4 py-3"
               style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA" }}>
-              {(["email", ...(t.emailOnly ? [] : ["notifications"])] as PreviewTab[]).map(tab => {
-                const labels: Record<PreviewTab, string> = {
-                  email: "📧 Email",
-                  notifications: "🔔 Notifications",
-                };
-                const active = previewTab === tab;
-                return (
-                  <button key={tab} onClick={() => setPreviewTab(tab)}
-                    className="rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
-                    style={active
-                      ? { background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }
-                      : { background: "transparent", color: "#8E8E93" }
-                    }>
-                    {labels[tab]}
-                  </button>
-                );
-              })}
+              <div className="rounded-xl px-3 py-1.5 text-xs font-semibold"
+                style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }}>
+                📧 Email
+              </div>
             </div>
 
             {/* Phone frame */}
             <div className="flex-1 flex items-start justify-center py-6 px-4">
               <div className="w-full max-w-sm">
                 <div className="mx-auto w-64 h-5 rounded-t-3xl"
-                  style={{ background: previewTab === "notifications" ? "#1C1C1E" : "#FFFFFF", border: "2px solid #D1D1D6", borderBottom: "none" }} />
+                  style={{ background: "#FFFFFF", border: "2px solid #D1D1D6", borderBottom: "none" }} />
                 <div className="rounded-b-3xl overflow-hidden"
                   style={{
                     border: "2px solid #D1D1D6",
                     borderTop: "none",
-                    background: previewTab === "notifications" ? "#111111" : "#F0F0F0",
+                    background: "#F0F0F0",
                     padding: "0 12px 16px",
                     minHeight: 520,
                   }}>
                   <div className="pt-2">
-                    {previewTab === "email" && (t.emailMode === "blocks" && (t.blocks?.length ?? 0) > 0
+                    {t.emailMode === "blocks" && (t.blocks?.length ?? 0) > 0
                       ? <BlockEmailPreview blocks={t.blocks!} campaignName={t.subject || t.name} />
                       : <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />
-                    )}
-                    {previewTab === "notifications" && (
-                      <NotificationsPreview
-                        title={t.subject || t.name}
-                        body={t.shortMessage || t.message?.slice(0, 100) || ""}
-                        shopName={shopName}
-                      />
-                    )}
+                    }
                   </div>
-                  <p className="mt-3 text-center text-[9px]"
-                    style={{ color: previewTab === "notifications" ? "rgba(255,255,255,0.25)" : "#C7C7CC" }}>
+                  <p className="mt-3 text-center text-[9px]" style={{ color: "#C7C7CC" }}>
                     Aperçu simulé · iPhone 15
                   </p>
                 </div>

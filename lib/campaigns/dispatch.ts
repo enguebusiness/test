@@ -9,7 +9,7 @@ import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/s
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Block {
-  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta";
+  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta" | "separator" | "social_links" | "discount_code" | "columns" | "hero" | "product_grid";
   id: string;
   [key: string]: unknown;
 }
@@ -121,6 +121,66 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       const b = block as unknown as { text: string; bgColor: string; textColor: string };
       const html = injectVars(b.text ?? "✅ Récompense disponible", vars);
       return `<tr><td style="padding:0 24px 16px;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr><td style="background:${b.bgColor ?? "#F0FDF4"};border-radius:10px;padding:10px 14px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:${b.textColor ?? "#15803D"};">${html}</td></tr></table></td></tr>`;
+    }
+    case "separator": {
+      const b = block as unknown as { color: string; thickness: number; margin: number; lineStyle: string };
+      return `<tr><td style="padding:${b.margin ?? 16}px 24px;"><hr style="border:none;border-top:${b.thickness ?? 1}px ${b.lineStyle ?? "solid"} ${b.color ?? "#E5E5EA"};margin:0;" /></td></tr>`;
+    }
+    case "social_links": {
+      const b = block as unknown as { links: { platform: string; url: string }[]; align: string; size: number };
+      const size = b.size ?? 32;
+      const platformColors: Record<string, string> = {
+        instagram: "#E4405F", facebook: "#1877F2", tiktok: "#010101",
+        youtube: "#FF0000", twitter: "#000000", pinterest: "#E60023",
+        linkedin: "#0077B5", snapchat: "#FFFC00",
+      };
+      const platformEmoji: Record<string, string> = {
+        instagram: "📸", facebook: "f", tiktok: "♪", youtube: "▶",
+        twitter: "𝕏", pinterest: "P", linkedin: "in", snapchat: "👻",
+      };
+      const icons = (b.links ?? []).filter(l => l.url).map(l => {
+        const bg = platformColors[l.platform] ?? "#888";
+        const fg = l.platform === "snapchat" ? "#000" : "#fff";
+        const icon = platformEmoji[l.platform] ?? l.platform[0].toUpperCase();
+        return `<a href="${l.url}" style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;background:${bg};color:${fg};text-align:center;line-height:${size}px;font-family:Arial,sans-serif;font-size:${Math.round(size*0.42)}px;font-weight:700;text-decoration:none;margin:0 4px;">${icon}</a>`;
+      }).join("");
+      return `<tr><td align="${b.align ?? "center"}" style="padding:8px 24px 16px;">${icons}</td></tr>`;
+    }
+    case "hero": {
+      const b = block as unknown as { imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: string; ctaColor: string; textColor: string; overlayColor: string; minHeight: number };
+      const src = b.imageUrl ? absoluteUrl(b.imageUrl, appUrl) : "";
+      const eyebrowHtml = b.eyebrow ? `<p style="margin:0 0 10px;font-family:Arial,sans-serif;font-size:11px;font-weight:600;color:${b.textColor ?? "#1c1c1e"};letter-spacing:0.14em;text-transform:uppercase;">${injectVars(b.eyebrow, vars)}</p>` : "";
+      const titleHtml = `<p style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:36px;font-weight:900;color:${b.textColor ?? "#1c1c1e"};line-height:1.1;">${injectVars(b.title ?? "", vars)}</p>`;
+      const ctaHtml = b.ctaLabel ? `<a href="${b.ctaUrl ?? "#"}" style="display:inline-block;padding:12px 28px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.06em;text-decoration:none;${b.ctaStyle === "outline" ? `border:2px solid ${b.ctaColor ?? "#1c1c1e"};color:${b.ctaColor ?? "#1c1c1e"};background:rgba(255,255,255,0.25);border-radius:4px;` : `background:${b.ctaColor ?? "#1c1c1e"};color:#fff;border-radius:4px;`}">${b.ctaLabel}</a>` : "";
+      const innerStyle = `padding:60px 40px;text-align:center;${src ? `background-image:url(${src});background-size:cover;background-position:center;` : "background:#E8D5D5;"}min-height:${b.minHeight ?? 280}px;`;
+      return `<tr><td style="${innerStyle}"><div style="background:${b.overlayColor ?? "rgba(255,255,255,0.1)"};margin:-60px -40px;padding:60px 40px;">${eyebrowHtml}${titleHtml}${ctaHtml}</div></td></tr>`;
+    }
+    case "product_grid": {
+      const b = block as unknown as { cards: { imageUrl: string; title: string; price: string; ctaLabel: string; ctaUrl: string }[]; ctaBorderColor: string; ctaTextColor: string; bgColor: string };
+      const cells = (b.cards ?? []).slice(0, 2).map(card => {
+        const imgSrc = card.imageUrl ? absoluteUrl(card.imageUrl, appUrl) : "";
+        const imgHtml = imgSrc ? `<img src="${imgSrc}" alt="${card.title ?? ""}" width="280" style="display:block;width:100%;height:auto;border:0;" />` : `<div style="background:#f2f2f7;height:200px;">&nbsp;</div>`;
+        const priceHtml = card.price ? `<p style="margin:4px 0 8px;font-family:Arial,sans-serif;font-size:13px;color:#8e8e93;">${card.price}</p>` : "";
+        const ctaHtml = card.ctaLabel ? `<a href="${card.ctaUrl ?? "#"}" style="display:inline-block;border:1.5px solid ${b.ctaBorderColor ?? "#D4A0A0"};color:${b.ctaTextColor ?? "#1c1c1e"};padding:8px 16px;font-family:Arial,sans-serif;font-size:12px;font-weight:600;text-decoration:none;border-radius:4px;">${card.ctaLabel}</a>` : "";
+        return `<td width="50%" valign="top" style="background:${b.bgColor ?? "#fff"};padding:0 0 16px;text-align:center;">${imgHtml}<p style="margin:12px 8px 4px;font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#1c1c1e;">${card.title ?? ""}</p>${priceHtml}${ctaHtml}</td>`;
+      }).join("");
+      return `<tr><td style="padding:0;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>${cells}</tr></table></td></tr>`;
+    }
+    case "columns": {
+      const b = block as unknown as { left: { kind: string; content?: string; url?: string; alt?: string; color?: string }; right: { kind: string; content?: string; url?: string; alt?: string; color?: string }; bgColorLeft: string; bgColorRight: string };
+      const renderCell = (side: typeof b.left, bg: string) => {
+        if (side.kind === "image" && side.url) {
+          const src = absoluteUrl(side.url, appUrl);
+          return `<td width="50%" valign="top" style="background:${bg ?? "#fff"};padding:0;line-height:0;font-size:0;"><img src="${src}" alt="${side.alt ?? ""}" width="300" style="display:block;width:100%;height:auto;border:0;" /></td>`;
+        }
+        const html = injectVars(side.content ?? "", vars).replace(/\n/g, "<br/>");
+        return `<td width="50%" valign="top" style="background:${bg ?? "#fff"};padding:16px 14px;font-family:Arial,sans-serif;font-size:14px;color:${side.color ?? "#1c1c1e"};line-height:1.6;">${html}</td>`;
+      };
+      return `<tr><td style="padding:0;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>${renderCell(b.left, b.bgColorLeft)}${renderCell(b.right, b.bgColorRight)}</tr></table></td></tr>`;
+    }
+    case "discount_code": {
+      const b = block as unknown as { title: string; code: string; description: string; bgColor: string; borderColor: string; codeColor: string; textColor: string };
+      return `<tr><td style="padding:0 24px 16px;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr><td style="background:${b.bgColor ?? "#F0F9FF"};border:2px dashed ${b.borderColor ?? "#BAE6FD"};border-radius:12px;padding:16px;text-align:center;">${b.title ? `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:11px;font-weight:600;color:${b.textColor ?? "#0C4A6E"};letter-spacing:0.06em;text-transform:uppercase;">${b.title}</p>` : ""}<p style="margin:0 0 6px;font-family:'Courier New',monospace;font-size:24px;font-weight:900;color:${b.codeColor ?? "#1D4ED8"};letter-spacing:0.14em;">${b.code ?? "CODE"}</p>${b.description ? `<p style="margin:0;font-family:Arial,sans-serif;font-size:11px;color:${b.textColor ?? "#0C4A6E"};opacity:0.7;">${b.description}</p>` : ""}</td></tr></table></td></tr>`;
     }
     default:
       return "";

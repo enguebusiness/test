@@ -7,17 +7,28 @@ import {
   Mail, Bell, Upload, Check, ChevronDown, Search, Users,
 } from "lucide-react";
 import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definitions";
+import { TemplatePickerModal } from "./TemplatePickerModal";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-type BlockType = "title" | "text" | "image" | "cta" | "spacer";
+type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "separator" | "social_links" | "discount_code" | "reward_badge" | "smart_cta" | "columns" | "hero" | "product_grid";
 
 interface TitleBlock  { type: "title";  id: string; level: "h1" | "h2"; text: string; align: "left" | "center" | "right"; color: string; }
 interface TextBlock   { type: "text";   id: string; content: string; }
 interface ImageBlock  { type: "image";  id: string; url: string; alt: string; ratio: "16/9" | "4/3" | "1/1"; caption: string; zoom?: number; offsetX?: number; offsetY?: number; }
 interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
 interface SpacerBlock { type: "spacer"; id: string; height: number; }
-type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock;
+interface SeparatorBlock   { type: "separator";   id: string; color: string; thickness: number; margin: number; lineStyle: "solid" | "dashed" | "dotted"; }
+interface SocialLinksBlock { type: "social_links"; id: string; links: { platform: string; url: string }[]; align: "left" | "center" | "right"; size: number; }
+interface DiscountCodeBlock { type: "discount_code"; id: string; title: string; code: string; description: string; bgColor: string; borderColor: string; codeColor: string; textColor: string; }
+interface RewardBadgeBlock  { type: "reward_badge"; id: string; text: string; bgColor: string; textColor: string; }
+interface SmartCtaBlock     { type: "smart_cta";    id: string; action: string; label: string; color: string; radius: number; align: "left" | "center" | "right"; }
+type ColumnSide = { kind: "text"; content: string; color: string } | { kind: "image"; url: string; alt: string };
+interface ColumnsBlock      { type: "columns"; id: string; left: ColumnSide; right: ColumnSide; bgColorLeft: string; bgColorRight: string; }
+interface HeroBlock         { type: "hero"; id: string; imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: "outline" | "filled"; ctaColor: string; textColor: string; overlayColor: string; minHeight: number; }
+interface ProductCard       { imageUrl: string; title: string; price: string; ctaLabel: string; ctaUrl: string; }
+interface ProductGridBlock  { type: "product_grid"; id: string; cards: [ProductCard, ProductCard]; ctaBorderColor: string; ctaTextColor: string; bgColor: string; }
+type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | SeparatorBlock | SocialLinksBlock | DiscountCodeBlock | RewardBadgeBlock | SmartCtaBlock | ColumnsBlock | HeroBlock | ProductGridBlock;
 
 export interface SegmentCondition {
   type: "rfm" | "tag" | "product";
@@ -70,6 +81,19 @@ const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
 const BLOCK_LABELS: Record<BlockType, string> = {
   title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur",
+  separator: "Séparateur", social_links: "Réseaux sociaux", discount_code: "Code promo",
+  reward_badge: "Badge récompense", smart_cta: "Bouton action", columns: "2 colonnes",
+  hero: "Hero image", product_grid: "Grille produits",
+};
+
+const SOCIAL_COLORS: Record<string, string> = {
+  instagram: "#E4405F", facebook: "#1877F2", tiktok: "#010101",
+  youtube: "#FF0000", twitter: "#000000", pinterest: "#E60023",
+  linkedin: "#0077B5", snapchat: "#FFFC00",
+};
+const SOCIAL_EMOJIS: Record<string, string> = {
+  instagram: "📸", facebook: "f", tiktok: "♪", youtube: "▶",
+  twitter: "𝕏", pinterest: "P", linkedin: "in", snapchat: "👻",
 };
 
 const BLOCK_DEFAULTS = {
@@ -78,14 +102,29 @@ const BLOCK_DEFAULTS = {
   image:  { type: "image"  as const, url: "", alt: "", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
   cta:    { type: "cta"    as const, label: "Voir l'offre", url: "#", color: ACCENT, radius: 8, align: "center" as const },
   spacer: { type: "spacer" as const, height: 24 },
+  separator: { type: "separator" as const, color: "#E5E5EA", thickness: 1, margin: 16, lineStyle: "solid" as const },
+  social_links: { type: "social_links" as const, links: [{ platform: "instagram", url: "" }, { platform: "facebook", url: "" }], align: "center" as const, size: 32 },
+  discount_code: { type: "discount_code" as const, title: "Votre code exclusif", code: "CODE10", description: "Valable 30 jours", bgColor: "#F0F9FF", borderColor: "#BAE6FD", codeColor: "#1D4ED8", textColor: "#0C4A6E" },
+  reward_badge: { type: "reward_badge" as const, text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
+  smart_cta: { type: "smart_cta" as const, action: "optin", label: "", color: "#22C55E", radius: 8, align: "center" as const },
+  columns: { type: "columns" as const, left: { kind: "text" as const, content: "Votre texte ici.", color: "#1C1C1E" }, right: { kind: "image" as const, url: "", alt: "" }, bgColorLeft: "#FFFFFF", bgColorRight: "#F5EFE6" },
+  hero: { type: "hero" as const, imageUrl: "", eyebrow: "OFFRE LIMITÉE", title: "25 % DE RÉDUCTION", ctaLabel: "EN PROFITER", ctaUrl: "#", ctaStyle: "outline" as const, ctaColor: "#1C1C1E", textColor: "#1C1C1E", overlayColor: "rgba(255,255,255,0.15)", minHeight: 280 },
+  product_grid: { type: "product_grid" as const, cards: [{ imageUrl: "", title: "Produit 1", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }, { imageUrl: "", title: "Produit 2", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }] as [ProductCard, ProductCard], ctaBorderColor: "#D4A0A0", ctaTextColor: "#1C1C1E", bgColor: "#FFFFFF" },
 };
 
 const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
-  { type: "title",  label: "Titre",      icon: "T" },
-  { type: "text",   label: "Texte",      icon: "¶" },
-  { type: "image",  label: "Image",      icon: "🖼" },
-  { type: "cta",    label: "Bouton CTA", icon: "→" },
-  { type: "spacer", label: "Espaceur",   icon: "—" },
+  { type: "title",         label: "Titre",           icon: "T"  },
+  { type: "text",          label: "Texte",           icon: "¶"  },
+  { type: "image",         label: "Image",           icon: "🖼" },
+  { type: "cta",           label: "Bouton CTA",      icon: "→"  },
+  { type: "separator",     label: "Séparateur",      icon: "─"  },
+  { type: "social_links",  label: "Réseaux sociaux", icon: "📱" },
+  { type: "discount_code", label: "Code promo",      icon: "🎫" },
+  { type: "spacer",        label: "Espaceur",        icon: "↕"  },
+  { type: "reward_badge",  label: "Badge récompense", icon: "✅" },
+  { type: "columns",       label: "2 colonnes",       icon: "⬜⬜" },
+  { type: "hero",          label: "Hero image",       icon: "🌅" },
+  { type: "product_grid",  label: "Grille produits",  icon: "🛍️" },
 ];
 
 function genId() { return Math.random().toString(36).slice(2, 9); }
@@ -150,6 +189,114 @@ function BlockPreview({ block }: { block: Block }) {
   }
   if (block.type === "spacer") {
     return <div style={{ height: block.height }} />;
+  }
+  if (block.type === "separator") {
+    return (
+      <div style={{ padding: `${block.margin}px 0` }}>
+        <hr style={{ border: "none", borderTop: `${block.thickness}px ${block.lineStyle} ${block.color}`, margin: 0 }} />
+      </div>
+    );
+  }
+  if (block.type === "social_links") {
+    return (
+      <div style={{ textAlign: block.align, padding: "4px 0" }}>
+        {block.links.map((link, i) => {
+          const bg = SOCIAL_COLORS[link.platform] ?? "#888";
+          const fg = link.platform === "snapchat" ? "#000" : "#fff";
+          const icon = SOCIAL_EMOJIS[link.platform] ?? link.platform[0]?.toUpperCase();
+          return (
+            <span key={i} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: block.size, height: block.size, borderRadius: "50%", background: bg, color: fg, fontSize: block.size * 0.38, fontWeight: 700, margin: "0 4px", fontFamily: "Arial, sans-serif" }}>
+              {icon}
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+  if (block.type === "discount_code") {
+    return (
+      <div style={{ borderRadius: 10, padding: "12px 14px", background: block.bgColor, border: `1.5px dashed ${block.borderColor}`, textAlign: "center" }}>
+        {block.title && <p style={{ margin: "0 0 4px", fontSize: 10, fontWeight: 600, color: block.textColor, fontFamily: "Arial, sans-serif", textTransform: "uppercase", letterSpacing: "0.05em" }}>{block.title}</p>}
+        <p style={{ margin: "0 0 4px", fontSize: 18, fontWeight: 900, color: block.codeColor, fontFamily: "monospace", letterSpacing: "0.14em" }}>{block.code || "CODE"}</p>
+        {block.description && <p style={{ margin: 0, fontSize: 10, color: block.textColor, fontFamily: "Arial, sans-serif", opacity: 0.75 }}>{block.description}</p>}
+      </div>
+    );
+  }
+  if (block.type === "reward_badge") {
+    return (
+      <div style={{ borderRadius: 8, padding: "7px 10px", background: block.bgColor, border: "1px solid rgba(0,0,0,0.06)" }}>
+        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: block.textColor, fontFamily: "Arial, sans-serif" }}>
+          {injectVars(block.text || "")}
+        </p>
+      </div>
+    );
+  }
+  if (block.type === "hero") {
+    return (
+      <div style={{ position: "relative", minHeight: block.minHeight, borderRadius: 8, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 10, padding: "24px 20px", background: block.imageUrl ? undefined : "#E8D5D5" }}>
+        {block.imageUrl && <img src={block.imageUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+        <div style={{ position: "absolute", inset: 0, background: block.overlayColor }} />
+        <div style={{ position: "relative", textAlign: "center", zIndex: 1 }}>
+          {block.eyebrow && <p style={{ margin: "0 0 8px", fontSize: 10, fontWeight: 600, color: block.textColor, fontFamily: "Arial, sans-serif", letterSpacing: "0.14em", textTransform: "uppercase" }}>{injectVars(block.eyebrow)}</p>}
+          <p style={{ margin: "0 0 14px", fontSize: 24, fontWeight: 900, color: block.textColor, fontFamily: "Arial, sans-serif", lineHeight: 1.1 }}>{injectVars(block.title)}</p>
+          {block.ctaLabel && (
+            <span style={{ display: "inline-block", padding: "9px 20px", fontSize: 12, fontWeight: 700, fontFamily: "Arial, sans-serif", letterSpacing: "0.06em",
+              ...(block.ctaStyle === "outline" ? { border: `2px solid ${block.ctaColor}`, color: block.ctaColor, background: "rgba(255,255,255,0.25)", borderRadius: 4 } : { background: block.ctaColor, color: "#fff", borderRadius: 4 }) }}>
+              {block.ctaLabel}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "product_grid") {
+    return (
+      <div style={{ display: "flex", gap: 8, background: block.bgColor, padding: "4px 0" }}>
+        {block.cards.map((card, i) => (
+          <div key={i} style={{ flex: 1, textAlign: "center" }}>
+            <div style={{ position: "relative", paddingTop: "100%", background: "#F2F2F7", overflow: "hidden" }}>
+              {card.imageUrl ? <img src={card.imageUrl} alt={card.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><span style={{ color: "#C7C7CC" }}>🖼</span></div>}
+            </div>
+            <p style={{ margin: "6px 0 2px", fontSize: 11, fontWeight: 700, color: "#1C1C1E", fontFamily: "Arial, sans-serif" }}>{card.title}</p>
+            {card.price && <p style={{ margin: "0 0 4px", fontSize: 11, color: "#8E8E93", fontFamily: "Arial, sans-serif" }}>{card.price}</p>}
+            <span style={{ display: "inline-block", border: `1.5px solid ${block.ctaBorderColor}`, color: block.ctaTextColor, padding: "5px 10px", fontSize: 10, fontWeight: 600, borderRadius: 4 }}>{card.ctaLabel}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (block.type === "columns") {
+    const renderSide = (side: ColumnSide, bg: string) => (
+      <div style={{ flex: 1, background: bg, overflow: "hidden", minHeight: 60 }}>
+        {side.kind === "text" ? (
+          <p style={{ margin: 0, padding: "10px 8px", fontSize: 11, color: side.color, fontFamily: "Arial, sans-serif", lineHeight: 1.5, whiteSpace: "pre-line" }}>
+            {injectVars(side.content) || <span style={{ color: "#C7C7CC" }}>Texte…</span>}
+          </p>
+        ) : side.url ? (
+          <img src={side.url} alt={side.alt} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        ) : (
+          <div style={{ height: 60, display: "flex", alignItems: "center", justifyContent: "center", background: "#F2F2F7" }}>
+            <span style={{ fontSize: 16, color: "#C7C7CC" }}>🖼</span>
+          </div>
+        )}
+      </div>
+    );
+    return (
+      <div style={{ display: "flex", borderRadius: 6, overflow: "hidden" }}>
+        {renderSide(block.left, block.bgColorLeft)}
+        {renderSide(block.right, block.bgColorRight)}
+      </div>
+    );
+  }
+  if (block.type === "smart_cta") {
+    return (
+      <div style={{ textAlign: block.align }}>
+        <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "10px 22px", borderRadius: block.radius, fontSize: 13, fontWeight: 700, fontFamily: "Arial, sans-serif" }}>
+          {block.label || "Action"}
+        </span>
+      </div>
+    );
   }
   return null;
 }
@@ -355,9 +502,18 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
         <div className="flex items-center gap-2">
           <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
             className="h-7 w-7 shrink-0 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          <input type="range" min={0} max={24} value={block.radius}
+          <input type="range" min={0} max={50} value={block.radius}
             onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
-          <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.radius}px</span>
+          <span className="text-xs shrink-0 w-8" style={{ color: T.textTer }}>{block.radius}px</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {[{ label: "Carré", r: 0 }, { label: "Arrondi", r: 8 }, { label: "Pill", r: 50 }].map(({ label, r }) => (
+            <button key={r} onClick={() => onChange({ ...block, radius: r })}
+              className="flex-1 rounded-lg py-1 text-[11px] font-semibold"
+              style={block.radius === r ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+              {label}
+            </button>
+          ))}
           <div className="w-px h-5 shrink-0" style={{ background: "#E5E5EA" }} />
           <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
         </div>
@@ -371,6 +527,190 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
         <input type="range" min={8} max={80} step={8} value={block.height}
           onChange={e => onChange({ ...block, height: Number(e.target.value) })} className="flex-1" />
         <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.height}px</span>
+      </div>
+    );
+  }
+  if (block.type === "separator") {
+    return (
+      <div className="space-y-2 pt-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs" style={{ color: T.textTer }}>Couleur</span>
+          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
+            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <span className="text-xs ml-2" style={{ color: T.textTer }}>Épaisseur</span>
+          <input type="range" min={1} max={6} value={block.thickness}
+            onChange={e => onChange({ ...block, thickness: Number(e.target.value) })} className="flex-1" />
+          <span className="text-xs w-5" style={{ color: T.textTer }}>{block.thickness}px</span>
+        </div>
+        <div className="flex gap-1.5">
+          {(["solid", "dashed", "dotted"] as const).map(s => (
+            <button key={s} onClick={() => onChange({ ...block, lineStyle: s })}
+              className="flex-1 rounded-lg py-1 text-[11px] font-semibold"
+              style={block.lineStyle === s ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+              {s === "solid" ? "Plein" : s === "dashed" ? "Tirets" : "Points"}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "discount_code") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })}
+          placeholder="Titre" className={inputClass} style={inputStyle} />
+        <input type="text" value={block.code} onChange={e => onChange({ ...block, code: e.target.value.toUpperCase() })}
+          placeholder="CODE" className="w-full rounded-lg px-3 py-2 text-sm font-mono font-bold tracking-widest outline-none" style={inputStyle} />
+        <input type="text" value={block.description} onChange={e => onChange({ ...block, description: e.target.value })}
+          placeholder="Conditions…" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
+            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Code</span>
+            <input type="color" value={block.codeColor} onChange={e => onChange({ ...block, codeColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Bord.</span>
+            <input type="color" value={block.borderColor} onChange={e => onChange({ ...block, borderColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "social_links") {
+    return (
+      <div className="space-y-2 pt-2">
+        {block.links.map((link, i) => (
+          <input key={link.platform} type="url" value={link.url}
+            onChange={e => onChange({ ...block, links: block.links.map((l, j) => j === i ? { ...l, url: e.target.value } : l) })}
+            placeholder={`URL ${link.platform}`} className={inputClass} style={inputStyle} />
+        ))}
+        <div className="flex items-center gap-2">
+          <span className="text-xs" style={{ color: T.textTer }}>Taille</span>
+          <input type="range" min={20} max={48} step={4} value={block.size}
+            onChange={e => onChange({ ...block, size: Number(e.target.value) })} className="flex-1" />
+          <span className="text-xs w-8" style={{ color: T.textTer }}>{block.size}px</span>
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "reward_badge") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.text} onChange={e => onChange({ ...block, text: e.target.value })}
+          placeholder="✅ {reward} DISPONIBLE" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
+            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
+            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "smart_cta") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.label} onChange={e => onChange({ ...block, label: e.target.value })}
+          placeholder="Texte du bouton" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-2">
+          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
+            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <input type="range" min={0} max={50} value={block.radius}
+            onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
+          <span className="text-xs w-8" style={{ color: T.textTer }}>{block.radius}px</span>
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "hero") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.eyebrow} onChange={e => onChange({ ...block, eyebrow: e.target.value })}
+          placeholder="SOUS-TITRE UPPERCASE" className="w-full rounded-lg px-3 py-1.5 text-xs outline-none uppercase tracking-widest" style={inputStyle} />
+        <input type="text" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })}
+          placeholder="Grand titre" className="w-full rounded-lg px-3 py-2 text-sm font-bold outline-none" style={inputStyle} />
+        <input type="text" value={block.ctaLabel} onChange={e => onChange({ ...block, ctaLabel: e.target.value })}
+          placeholder="Texte bouton" className="w-full rounded-lg px-3 py-1.5 text-sm outline-none" style={inputStyle} />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
+            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
+            <input type="color" value={block.ctaColor} onChange={e => onChange({ ...block, ctaColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+          <div className="flex gap-1 ml-auto">
+            {(["outline", "filled"] as const).map(s => (
+              <button key={s} onClick={() => onChange({ ...block, ctaStyle: s })}
+                className="rounded px-2 py-0.5 text-[10px] font-semibold"
+                style={block.ctaStyle === s ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+                {s === "outline" ? "Contour" : "Plein"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Pour changer l'image de fond, utilisez l'éditeur de modèles avancé.</p>
+      </div>
+    );
+  }
+  if (block.type === "product_grid") {
+    const updateCard = (idx: 0 | 1, patch: Partial<ProductCard>) => {
+      const cards = [...block.cards] as [ProductCard, ProductCard];
+      cards[idx] = { ...cards[idx], ...patch };
+      onChange({ ...block, cards });
+    };
+    return (
+      <div className="space-y-2 pt-2">
+        {([0, 1] as const).map(i => (
+          <div key={i} className="space-y-1 rounded-lg p-2" style={{ background: "#F8F9FA" }}>
+            <p className="text-[10px] font-semibold" style={{ color: T.textTer }}>Produit {i + 1}</p>
+            <input type="text" value={block.cards[i].title} onChange={e => updateCard(i, { title: e.target.value })}
+              placeholder="Nom du produit" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+            <input type="text" value={block.cards[i].price} onChange={e => updateCard(i, { price: e.target.value })}
+              placeholder="Prix (ex: 29,90 €)" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+            <input type="text" value={block.cards[i].ctaLabel} onChange={e => updateCard(i, { ctaLabel: e.target.value })}
+              placeholder="Texte du bouton" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+          </div>
+        ))}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
+            <input type="color" value={block.ctaBorderColor} onChange={e => onChange({ ...block, ctaBorderColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "columns") {
+    const updateSide = (side: "left" | "right", patch: Partial<ColumnSide>) =>
+      onChange({ ...block, [side]: { ...block[side], ...patch } } as Block);
+    return (
+      <div className="space-y-3 pt-2">
+        {(["left", "right"] as const).map(side => {
+          const s = block[side];
+          const label = side === "left" ? "Gauche" : "Droite";
+          return (
+            <div key={side} className="space-y-1.5 rounded-lg p-2" style={{ background: "#F8F9FA" }}>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-semibold" style={{ color: T.textTer }}>{label}</span>
+                <div className="flex gap-1 ml-auto">
+                  {(["text", "image"] as const).map(k => (
+                    <button key={k} onClick={() => updateSide(side, k === "text" ? { kind: "text", content: "", color: "#1C1C1E" } : { kind: "image", url: "", alt: "" } as Partial<ColumnSide>)}
+                      className="rounded px-2 py-0.5 text-[10px] font-semibold"
+                      style={s.kind === k ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+                      {k === "text" ? "Texte" : "Image"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {s.kind === "text" ? (
+                <textarea value={s.content} onChange={e => updateSide(side, { content: e.target.value } as Partial<ColumnSide>)}
+                  rows={2} placeholder="Texte…" className="w-full rounded px-2 py-1 text-xs outline-none resize-none" style={inputStyle} />
+              ) : (
+                <p className="text-[10px]" style={{ color: T.textTer }}>URL image : chargez via l'éditeur de modèles</p>
+              )}
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
+                <input type="color" value={side === "left" ? block.bgColorLeft : block.bgColorRight}
+                  onChange={e => onChange({ ...block, [side === "left" ? "bgColorLeft" : "bgColorRight"]: e.target.value } as Block)}
+                  className="h-5 w-5 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+              </div>
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -944,6 +1284,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   );
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
+  // Auto-open template picker on first entry of step 1 (only for new campaigns without pre-filled blocks)
+  const isNewCampaign = initialData?.emailBlocks == null && initialData?.blocks == null;
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const templatePickerAutoShown = useRef(false);
+  const [templateLoaded, setTemplateLoaded] = useState(false);
 
   // Undo bloc supprimé
   const [lastDeleted, setLastDeleted] = useState<{ block: Block; idx: number } | null>(null);
@@ -1139,6 +1484,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   useEffect(() => {
     if (step === 4) { fetchChannelPreview(); }
+    // Template-first: auto-open picker when entering email step on a new campaign
+    if (step === 1 && isNewCampaign && !templatePickerAutoShown.current) {
+      templatePickerAutoShown.current = true;
+      setShowTemplatePicker(true);
+    }
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSend = async () => {
@@ -1346,6 +1696,14 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                   style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
                 />
               </div>
+              {/* Template picker trigger */}
+              <button
+                onClick={() => setShowTemplatePicker(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
+                style={{ background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }}>
+                ✦ {templateLoaded ? "Changer de modèle" : "Choisir un modèle"}
+              </button>
+
               {emailBlocks.map((block, idx) => (
                 <BlockRow
                   key={block.id} block={block}
@@ -1407,6 +1765,14 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
             <BtnNext onClick={() => { setEmailEnabled(true); setStep(nextAfterEmail); }} />
           </div>
         </BottomBar>
+
+        {/* Template picker modal */}
+        {showTemplatePicker && (
+          <TemplatePickerModal
+            onSelect={blocks => { setEmailBlocks(blocks as Block[]); setSelectedBlockId(null); setTemplateLoaded(true); }}
+            onClose={() => setShowTemplatePicker(false)}
+          />
+        )}
       </div>
     );
   }
