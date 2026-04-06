@@ -17,6 +17,7 @@ import { promisify } from "util";
 import Database from "better-sqlite3";
 import { shopKey, encrypt, decrypt } from "./crypto";
 import { getMasterKey } from "./keystore";
+import { getDb } from "./client";
 
 const pbkdf2 = promisify(pbkdf2Cb);
 
@@ -114,28 +115,71 @@ function verifyTotp(secret: string, code: string): boolean {
 
 // ─── Tokens de session ────────────────────────────────────────────────────────
 // Payload signé HMAC-SHA256 + opaque via base64url
+// Format : base64url( shopId:userId:iat:jti:sig )
 
-function signSession(shopId: string, userId: string): string {
+function signSession(db: Database.Database, shopId: string, userId: string): string {
   const master  = getMasterKey();
-  const nonce   = opaqueSecret(8);                                   // unicité
-  const payload = `${shopId}:${userId}:${Date.now()}:${nonce}`;
+  const jti     = opaqueSecret(16);                                  // identifiant unique révocable
+  const iat     = Date.now();
+  const payload = `${shopId}:${userId}:${iat}:${jti}`;
   const sig     = createHmac("sha256", master).update(payload).digest("hex");
-  return Buffer.from(`${payload}:${sig}`).toString("base64url");
+  const token   = Buffer.from(`${payload}:${sig}`).toString("base64url");
+
+  const expiresAt = new Date(iat + 7 * 24 * 3_600_000).toISOString();
+  db.prepare(`
+    INSERT INTO sessions (jti, shop_id, user_id, expires_at)
+    VALUES (?, ?, ?, ?)
+  `).run(jti, shopId, userId, expiresAt);
+
+  return token;
 }
 
-function verifySession(token: string): { shopId: string; userId: string } | null {
+async function verifySession(token: string): Promise<{ shopId: string; userId: string } | null> {
   try {
     const raw   = Buffer.from(token, "base64url").toString();
     const parts = raw.split(":");
     if (parts.length !== 5) return null;
-    const [shopId, userId, iatStr, nonce, sig] = parts;
-    const payload  = `${shopId}:${userId}:${iatStr}:${nonce}`;
+    const [shopId, userId, iatStr, jti, sig] = parts;
+    const payload  = `${shopId}:${userId}:${iatStr}:${jti}`;
     const expected = createHmac("sha256", getMasterKey())
       .update(payload).digest("hex");
     if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) return null;
     if (Date.now() - parseInt(iatStr) > 7 * 24 * 3_600_000) return null; // 7 jours
+
+    // Vérification révocation en DB
+    const db = getDb(shopId);
+    const session = db.prepare(
+      "SELECT revoked_at FROM sessions WHERE jti = ? AND shop_id = ? LIMIT 1"
+    ).get(jti, shopId) as { revoked_at: string | null } | undefined;
+
+    // Pas de ligne = token émis avant la mise en place de la table (migration 008)
+    // → on accepte pour ne pas déconnecter tous les utilisateurs existants
+    if (session === undefined) return { shopId, userId };
+    if (session.revoked_at !== null) return null; // révoqué
+
     return { shopId, userId };
   } catch { return null; }
+}
+
+/** Révoque un token de session (déconnexion forcée ou logout). */
+async function revokeSession(token: string): Promise<void> {
+  try {
+    const raw   = Buffer.from(token, "base64url").toString();
+    const parts = raw.split(":");
+    if (parts.length !== 5) return;
+    const [shopId, , , jti, sig] = parts;
+    const [, userId, iatStr] = parts;
+    const payload  = `${shopId}:${userId}:${iatStr}:${jti}`;
+    const expected = createHmac("sha256", getMasterKey())
+      .update(payload).digest("hex");
+    // Vérifier la signature avant de révoquer (évite la révocation par un tiers)
+    if (!timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"))) return;
+
+    const db = getDb(shopId);
+    db.prepare(
+      "UPDATE sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE jti = ? AND shop_id = ?"
+    ).run(jti, shopId);
+  } catch { /* silencieux */ }
 }
 
 // ─── API publique ─────────────────────────────────────────────────────────────
@@ -211,7 +255,7 @@ export async function loginStep1(
 
   db.prepare("UPDATE admin_users SET last_login_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?")
     .run(user.id);
-  return { ok: true, requires_totp: false, sessionToken: signSession(shopId, user.id) };
+  return { ok: true, requires_totp: false, sessionToken: signSession(db, shopId, user.id) };
 }
 
 /**
@@ -248,7 +292,7 @@ export function loginStep2(
 
     db.prepare("UPDATE admin_users SET last_login_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?")
       .run(userId);
-    return { ok: true, sessionToken: signSession(shopId, userId) };
+    return { ok: true, sessionToken: signSession(db, shopId, userId) };
   } catch { return { ok: false }; }
 }
 
@@ -274,4 +318,4 @@ export function enableTotp(
 }
 
 /** Vérifie un token de session (à appeler dans chaque route protégée). */
-export { verifySession };
+export { verifySession, revokeSession };

@@ -12,7 +12,7 @@ export default async function AbonnementsPage() {
   const jar = await cookies();
   const token = jar.get("admin_session")?.value;
   if (!token) redirect("/login");
-  const session = verifySession(token);
+  const session = await verifySession(token);
   if (!session) redirect("/login");
   return <PageWrapper className="space-y-6"><AbonnementsView /></PageWrapper>;
 }

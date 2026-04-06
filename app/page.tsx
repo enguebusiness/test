@@ -6,7 +6,7 @@ export default async function RootPage() {
   const jar = await cookies();
   const token = jar.get("admin_session")?.value;
   if (token) {
-    const session = verifySession(token);
+    const session = await verifySession(token);
     if (session) redirect("/admin/dashboard");
   }
   redirect("/login");

@@ -13,7 +13,7 @@ async function resolveSession(): Promise<AdminCtx | null> {
   const jar   = await cookies();
   const token = jar.get("admin_session")?.value;
   if (!token) return null;
-  return verifySession(token);
+  return await verifySession(token);
 }
 
 /** Routes admin uniquement (dashboard, backoffice). */

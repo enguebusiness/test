@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   if (!token) redirect("/login");
 
-  const session = verifySession(token);
+  const session = await verifySession(token);
   if (!session) redirect("/login");
 
   const { shopId, userId } = session;

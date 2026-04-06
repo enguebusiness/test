@@ -16,7 +16,7 @@ export default async function EquipePage() {
   const jar = await cookies();
   const token = jar.get("admin_session")?.value;
   if (!token) redirect("/login");
-  const session = verifySession(token);
+  const session = await verifySession(token);
   if (!session) redirect("/login");
   const { shopId } = session;
   const db = getDb(shopId);
