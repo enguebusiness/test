@@ -57,6 +57,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             pendingDeletions={pendingDeletions}
             pendingPromos={pendingPromos}
             isMultiShop={false}
+            platformLogoUrl={platformLogoUrl}
           />
           <div className="flex flex-1 flex-col overflow-y-auto">
             <main className="flex-1">
@@ -94,7 +95,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <InactivityGuard role={role}>
       <div className="seller-view flex h-dvh flex-col overflow-hidden min-[900px]:bg-[#F5F4F0]">
         <div className="min-[900px]:hidden">
-          <SellerNav shopName={shop.name} shopId={shopId} isAdminOverride={isAdminOverride} />
+          <SellerNav shopName={shop.name} shopId={shopId} isAdminOverride={isAdminOverride} platformLogoUrl={platformLogoUrl} />
         </div>
         <main className="flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 min-[900px]:p-0">
           <div className="mx-auto flex h-full w-full max-w-lg flex-col min-[900px]:max-w-none">

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogOut, LayoutDashboard } from "lucide-react";
@@ -10,9 +9,10 @@ interface SellerNavProps {
   shopName: string;
   shopId?: string;
   isAdminOverride?: boolean;
+  platformLogoUrl?: string | null;
 }
 
-export function SellerNav({ shopName: _, shopId, isAdminOverride }: SellerNavProps) {
+export function SellerNav({ shopName: _, shopId, isAdminOverride, platformLogoUrl }: SellerNavProps) {
   const router = useRouter();
   const sellerName = useSeller();
   const [todayCount, setTodayCount] = useState(0);
@@ -52,7 +52,8 @@ export function SellerNav({ shopName: _, shopId, isAdminOverride }: SellerNavPro
     >
       {/* Logo — gauche */}
       <div className="flex flex-1 items-center">
-        <Image src="/logo-recurrence.png" alt="Récurrence" width={120} height={26} style={{ objectFit: "contain" }} priority />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={platformLogoUrl ?? "/logo-recurrence.png"} alt="Récurrence" style={{ height: 26, width: "auto", maxWidth: 120, objectFit: "contain" }} />
       </div>
 
       {/* Vendeur(euse) + compteur — centre */}

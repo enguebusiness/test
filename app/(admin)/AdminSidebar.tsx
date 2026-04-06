@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
@@ -26,6 +25,7 @@ interface AdminSidebarProps {
   pendingDeletions?: number;
   pendingPromos?: number;
   isMultiShop?: boolean;
+  platformLogoUrl?: string | null;
 }
 
 // ─── Structure groupée ────────────────────────────────────────────────────────
@@ -47,7 +47,7 @@ const retailNav: NavItem[] = [
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions = 0, pendingPromos = 0, isMultiShop = false }: AdminSidebarProps) {
+export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions = 0, pendingPromos = 0, isMultiShop = false, platformLogoUrl }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -171,7 +171,8 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       {/* Logo / Toggle */}
       <div className="flex h-12 items-center justify-between px-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
         {!collapsed && (
-          <Image src="/logo-recurrence.png" alt="Récurrence" width={100} height={24} style={{ objectFit: "contain" }} priority />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={platformLogoUrl ?? "/logo-recurrence.png"} alt="Récurrence" style={{ height: 24, width: "auto", maxWidth: 100, objectFit: "contain" }} />
         )}
         <button
           onClick={toggleCollapsed}
