@@ -198,7 +198,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Récupérer l'email de l'admin pour l'envoi de test
-  const userRow = db.prepare("SELECT email FROM users WHERE id = ?").get(userId) as any;
+  const userRow = db.prepare("SELECT email FROM admin_users WHERE id = ? AND shop_id = ?").get(userId, shopId) as any;
   const adminEmail = userRow ? decryptRow(userRow, key, ["email"]).email : null;
 
   const recipient = body.sendTo?.trim() || adminEmail || "";

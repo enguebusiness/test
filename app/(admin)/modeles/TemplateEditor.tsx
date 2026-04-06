@@ -645,6 +645,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
         { tag: "{daysSince}", label: "Jours d'inactivité" },
       ];
   const [t, setT] = useState<TemplateConfig>({ ...DEFAULTS, ...initial });
+  const [isDirty, setIsDirty] = useState(false);
   const [previewTab, setPreviewTab] = useState<PreviewTab>("email");
   const [openSection, setOpenSection] = useState<string>("body");
   const [saving, setSaving] = useState(false);
@@ -657,6 +658,14 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const update = (patch: Partial<TemplateConfig>) => {
     setT(prev => ({ ...prev, ...patch }));
     setSaved(false);
+    setIsDirty(true);
+  };
+
+  const handleClose = () => {
+    if (isDirty && !saved) {
+      if (!window.confirm("Vous avez des modifications non sauvegardées. Quitter sans enregistrer ?")) return;
+    }
+    onClose();
   };
 
   const toggleSection = (id: string) => setOpenSection(prev => prev === id ? "" : id);
@@ -666,6 +675,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
     await onSave(t);
     setSaving(false);
     setSaved(true);
+    setIsDirty(false);
     setTimeout(() => setSaved(false), 2500);
   };
 
@@ -688,7 +698,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "rgba(0,0,0,0.5)" }}>
+    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "rgba(0,0,0,0.5)" }} onClick={e => { if (e.target === e.currentTarget) handleClose(); }}>
       <div className="flex flex-col flex-1 overflow-hidden m-3 rounded-3xl" style={{ background: "#FFFFFF" }}>
 
         {/* Top bar */}
@@ -703,7 +713,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
           <div className="flex items-center gap-2">
             <span className="text-xs mr-1" style={{ color: "#8E8E93" }}>{t.active ? "Actif" : "Inactif"}</span>
             <Toggle value={t.active} onChange={v => update({ active: v })} />
-            <button onClick={onClose} className="ml-2 flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "#F2F2F7" }}>
+            <button onClick={handleClose} className="ml-2 flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "#F2F2F7" }}>
               <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
             </button>
           </div>

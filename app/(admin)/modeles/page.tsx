@@ -6,11 +6,35 @@ import { TEMPLATE_DEFINITIONS } from "./template-definitions";
 
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
+// Mapping template id → mots-clés correspondant au nom ou objectif en DB
+const TEMPLATE_SEND_KEYS: Record<string, string[]> = {
+  "welcome":        ["bienvenue", "welcome"],
+  "birthday":       ["anniversaire", "birthday"],
+  "reengagement":   ["réactivation", "reengagement", "relance"],
+  "reward-unlocked":["récompense", "reward", "palier"],
+};
+
+function currentMonthSends(campaigns: { name: string; objective: string; type: string; stats: { sent?: number } | null; sent_at: string | null }[], templateId: string): number {
+  const keys = TEMPLATE_SEND_KEYS[templateId];
+  if (!keys) return 0;
+  const now = new Date();
+  return campaigns
+    .filter(c => {
+      if (c.type !== "automatique") return false;
+      const d = c.sent_at ? new Date(c.sent_at) : null;
+      if (!d || d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) return false;
+      const nameLC = (c.name + c.objective).toLowerCase();
+      return keys.some(k => nameLC.includes(k));
+    })
+    .reduce((s, c) => s + (c.stats?.sent ?? 1), 0);
+}
+
 export default function ModelesPage() {
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [editing, setEditing] = useState<TemplateConfig | null>(null);
   const [shopName, setShopName] = useState("");
   const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
+  const [autoCampaigns, setAutoCampaigns] = useState<{ name: string; objective: string; type: string; stats: { sent?: number } | null; sent_at: string | null }[]>([]);
 
   useEffect(() => {
     // Load shop name + template configs from Supabase (source de vérité serveur)
@@ -37,6 +61,11 @@ export default function ModelesPage() {
     fetch("/api/admin/loyalty/rewards")
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data?.rewards) setShopTiers(data.rewards); })
+      .catch(() => null);
+    // Load automatic campaign send counts
+    fetch("/api/admin/campaigns")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (Array.isArray(data)) setAutoCampaigns(data); })
       .catch(() => null);
   }, []);
 
@@ -100,36 +129,44 @@ export default function ModelesPage() {
       <div>
         <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Modèles email</p>
         <div className="space-y-2">
-          {emailTemplates.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setEditing(t)}
-              className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
-              style={{ background: "#FFFFFF", border: t.emailMode === "blocks" ? "1.5px solid #5865F2" : "1px solid #E5E5EA" }}
-            >
-              <span className="text-lg">{t.icon}</span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
-                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {t.emailMode === "blocks" && (
-                  <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
-                    ✦ Blocs
+          {emailTemplates.map(t => {
+            const sends = currentMonthSends(autoCampaigns, t.id);
+            return (
+              <button
+                key={t.id}
+                onClick={() => setEditing(t)}
+                className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
+                style={{ background: "#FFFFFF", border: t.emailMode === "blocks" ? "1.5px solid #5865F2" : "1px solid #E5E5EA" }}
+              >
+                <span className="text-lg">{t.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
+                  <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
+                    {t.trigger}
+                    {t.active && sends > 0 && (
+                      <span style={{ color: "#5865F2" }}> · {sends} envoi{sends > 1 ? "s" : ""} ce mois</span>
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {t.emailMode === "blocks" && (
+                    <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
+                      ✦ Blocs
+                    </span>
+                  )}
+                  <span
+                    className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    style={t.active
+                      ? { background: "#E8F8EE", color: "#15803D" }
+                      : { background: "#F2F2F7", color: "#8E8E93" }
+                    }
+                  >
+                    {t.active ? "Actif" : "Inactif"}
                   </span>
-                )}
-                <span
-                  className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                  style={t.active
-                    ? { background: "#E8F8EE", color: "#15803D" }
-                    : { background: "#F2F2F7", color: "#8E8E93" }
-                  }
-                >
-                  {t.active ? "Actif" : "Inactif"}
-                </span>
-              </div>
-            </button>
-          ))}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -51,9 +51,9 @@ export function SmartSendSettings({ initial }: Props) {
         <div className="flex items-center gap-3">
           <Zap className="h-4 w-4" style={{ color: auto ? T.accent : T.textTer }} />
           <div>
-            <p className="text-sm font-semibold" style={{ color: T.text }}>Canal automatique</p>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Choisir le meilleur canal</p>
             <p className="text-[11px]" style={{ color: T.textTer }}>
-              {auto ? "L'app choisit le meilleur canal par client" : "Envoi sur tous les canaux disponibles"}
+              {auto ? "L'app envoie par email ou notification selon chaque cliente" : "Envoie sur tous les canaux disponibles simultanément"}
             </p>
           </div>
         </div>
@@ -75,8 +75,8 @@ export function SmartSendSettings({ initial }: Props) {
           <div className="rounded-2xl px-4 py-3" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium" style={{ color: T.text }}>Délai avant 2ème canal</p>
-                <p className="text-[11px]" style={{ color: T.textTer }}>Si pas de réaction, bascule sur l'autre canal</p>
+                <p className="text-sm font-medium" style={{ color: T.text }}>Attendre avant de réessayer</p>
+                <p className="text-[11px]" style={{ color: T.textTer }}>Si pas de réaction, tente l'autre canal après ce délai</p>
               </div>
               <div className="flex items-center gap-1.5">
                 <input
@@ -94,9 +94,9 @@ export function SmartSendSettings({ initial }: Props) {
 
       {/* Frequency cap */}
       <div className="rounded-2xl px-4 py-3 space-y-3" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
-        <p className="text-sm font-medium" style={{ color: T.text }}>Pression marketing max par client</p>
+        <p className="text-sm font-medium" style={{ color: T.text }}>Maximum de messages par cliente</p>
         <div className="flex items-center justify-between">
-          <p className="text-xs" style={{ color: T.textTer }}>Sur 7 jours</p>
+          <p className="text-xs" style={{ color: T.textTer }}>Par semaine</p>
           <div className="flex items-center gap-1.5">
             <input
               type="number" value={cap7d} onChange={e => { setCap7d(Number(e.target.value)); setSaved(false); }}
@@ -108,7 +108,7 @@ export function SmartSendSettings({ initial }: Props) {
           </div>
         </div>
         <div className="flex items-center justify-between">
-          <p className="text-xs" style={{ color: T.textTer }}>Sur 30 jours</p>
+          <p className="text-xs" style={{ color: T.textTer }}>Par mois</p>
           <div className="flex items-center gap-1.5">
             <input
               type="number" value={cap30d} onChange={e => { setCap30d(Number(e.target.value)); setSaved(false); }}
@@ -125,8 +125,8 @@ export function SmartSendSettings({ initial }: Props) {
       <div className="rounded-2xl px-4 py-3" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium" style={{ color: T.text }}>Stop si achat récent</p>
-            <p className="text-[11px]" style={{ color: T.textTer }}>Suspend les relances si le client a acheté</p>
+            <p className="text-sm font-medium" style={{ color: T.text }}>Pause après un achat</p>
+            <p className="text-[11px]" style={{ color: T.textTer }}>Ne pas relancer une cliente qui vient d'acheter</p>
           </div>
           <div className="flex items-center gap-1.5">
             <input

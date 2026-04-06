@@ -278,6 +278,7 @@ function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b
 function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
   const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
   const inputClass = "w-full rounded-lg px-3 py-2 text-sm outline-none";
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const AlignButtons = ({ value, onAlign }: { value: "left" | "center" | "right"; onAlign: (a: "left" | "center" | "right") => void }) => (
     <>
@@ -290,6 +291,18 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
       ))}
     </>
   );
+
+  const insertVar = (tag: string) => {
+    const el = textareaRef.current;
+    if (block.type !== "text") return;
+    if (!el) { onChange({ ...block, content: (block as { content: string }).content + tag }); return; }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const content = (block as { content: string }).content;
+    const next = content.slice(0, start) + tag + content.slice(end);
+    onChange({ ...block, content: next } as Block);
+    setTimeout(() => { el.focus(); el.setSelectionRange(start + tag.length, start + tag.length); }, 0);
+  };
 
   if (block.type === "title") {
     return (
@@ -315,13 +328,19 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
   }
   if (block.type === "text") {
     return (
-      <div className="space-y-1 pt-2">
-        <textarea value={block.content} onChange={e => onChange({ ...block, content: e.target.value })}
+      <div className="space-y-1.5 pt-2">
+        <textarea ref={textareaRef} value={block.content} onChange={e => onChange({ ...block, content: e.target.value })}
           rows={4} placeholder="Texte…"
           className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none" style={inputStyle} />
-        <p className="text-xs" style={{ color: "#AEAEB2" }}>
-          Variables : {"{firstName}"} {"{petName}"} {"{shopName}"} {"{points}"} {"{reward}"}
-        </p>
+        <div className="flex flex-wrap gap-1">
+          {["{firstName}", "{shopName}", "{points}", "{reward}"].map(tag => (
+            <button key={tag} onClick={() => insertVar(tag)}
+              className="rounded-md px-1.5 py-0.5 text-[10px] font-mono font-semibold"
+              style={{ background: "#EEF0FF", color: ACCENT }}>
+              {tag}
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
@@ -901,6 +920,10 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
 
+  // Undo bloc supprimé
+  const [lastDeleted, setLastDeleted] = useState<{ block: Block; idx: number } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Apple push
   const [applePushEnabled, setApplePushEnabled] = useState(initialData?.applePush != null || initialData?.pushTitle != null);
   const [appleTitle, setAppleTitle] = useState(initialData?.applePush?.title ?? initialData?.pushTitle ?? "");
@@ -921,6 +944,9 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [estimate, setEstimate] = useState<number | null>(null);
   const [estimating, setEstimating] = useState(false);
 
+  // Channel availability (checked at mount via preview API)
+  const [channelsAvailable, setChannelsAvailable] = useState<{ apple: boolean; web: boolean }>({ apple: true, web: true });
+
   // Summary / send
   const [channelPreview, setChannelPreview] = useState<{
     total: number; email: number; apple: number; web: number; none: number;
@@ -928,6 +954,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [sentSuccess, setSentSuccess] = useState(false);
+  const [sentTotal, setSentTotal] = useState(0);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -958,7 +986,20 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
       .catch(() => setEstimating(false));
   };
 
-  useEffect(() => { fetchEstimate([], []); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    fetchEstimate([], []);
+    // Check channel availability (apple + web) with empty segment
+    fetch("/api/admin/campaigns/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ segment_type: "tous", segment_rules: null, has_email: false, has_apple: true, has_web: true }),
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then((d: { apple: number; web: number } | null) => {
+        if (d) setChannelsAvailable({ apple: d.apple > 0, web: d.web > 0 });
+      })
+      .catch(() => null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleConditionsChange = (conditions: SegmentCondition[], ops: ("and" | "or")[]) => {
     setSegmentConditions(conditions);
@@ -983,10 +1024,29 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   const deleteBlock = (id: string) => {
     setEmailBlocks(prev => {
+      const idx = prev.findIndex(b => b.id === id);
+      if (idx < 0) return prev;
+      const block = prev[idx];
+      // Store for undo
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      setLastDeleted({ block, idx });
+      undoTimerRef.current = setTimeout(() => setLastDeleted(null), 5000);
       const next = prev.filter(b => b.id !== id);
       if (selectedBlockId === id) setSelectedBlockId(next[0]?.id ?? null);
       return next;
     });
+  };
+
+  const undoDelete = () => {
+    if (!lastDeleted) return;
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setEmailBlocks(prev => {
+      const next = [...prev];
+      next.splice(lastDeleted.idx, 0, lastDeleted.block);
+      return next;
+    });
+    setSelectedBlockId(lastDeleted.block.id);
+    setLastDeleted(null);
   };
 
   const moveBlock = (id: string, dir: -1 | 1) => {
@@ -1093,8 +1153,12 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         setSaving(false);
         return;
       }
+      // Show success overlay then close
+      const total = channelPreview?.total ?? estimate ?? 0;
+      setSentTotal(total);
+      setSentSuccess(true);
       onCreated();
-      onClose();
+      setTimeout(() => { onClose(); }, 2200);
     } catch {
       setSendError("Erreur réseau — veuillez réessayer.");
       setSaving(false);
@@ -1107,6 +1171,29 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     (emailEnabled ? emailBlocks.length > 0 : true) &&
     (applePushEnabled ? appleTitle.trim().length > 0 : true) &&
     (webPushEnabled ? webTitle.trim().length > 0 : true);
+
+  // ── Dynamic step navigation (skip unavailable push channels) ─────────────
+  const nextAfterEmail   = channelsAvailable.apple ? 2 : (channelsAvailable.web ? 3 : 4);
+  const nextAfterApple   = channelsAvailable.web ? 3 : 4;
+  const prevOfSummary    = channelsAvailable.web ? 3 : (channelsAvailable.apple ? 2 : 1);
+  const prevOfWeb        = channelsAvailable.apple ? 2 : 1;
+
+  // ── Success overlay ───────────────────────────────────────────────────────
+  if (sentSuccess) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.5)" }}>
+        <div className="flex flex-col items-center gap-4 rounded-3xl px-10 py-10" style={{ background: "#FFFFFF" }}>
+          <div className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: "#E8F8EE" }}>
+            <Check className="h-8 w-8" style={{ color: "#15803D" }} />
+          </div>
+          <p className="text-xl font-bold text-center" style={{ color: "#1C1C1E" }}>Message envoyé !</p>
+          <p className="text-sm text-center" style={{ color: "#8E8E93" }}>
+            {sentTotal > 0 ? `${sentTotal} cliente${sentTotal > 1 ? "s" : ""} vont recevoir ce message.` : "Votre campagne est en cours d'envoi."}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // ── Step 0 — Audience ─────────────────────────────────────────────────────
 
@@ -1237,6 +1324,19 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                   onMoveDown={() => moveBlock(block.id, 1)}
                 />
               ))}
+
+              {/* Undo toast */}
+              {lastDeleted && (
+                <div className="flex items-center justify-between rounded-xl px-3 py-2.5"
+                  style={{ background: "#1C1C1E", color: "#FFFFFF" }}>
+                  <span className="text-xs">Bloc supprimé</span>
+                  <button onClick={undoDelete}
+                    className="text-xs font-bold underline ml-3"
+                    style={{ color: "#5865F2" }}>
+                    Annuler
+                  </button>
+                </div>
+              )}
               <div className="relative">
                 <button onClick={() => setShowAddMenu(v => !v)}
                   className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold"
@@ -1269,8 +1369,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         <BottomBar>
           <BtnBack onClick={() => setStep(0)} />
           <div className="flex items-center gap-2">
-            <BtnSkip onClick={() => { setEmailEnabled(false); setStep(2); }} />
-            <BtnNext onClick={() => { setEmailEnabled(true); setStep(2); }} />
+            <BtnSkip onClick={() => { setEmailEnabled(false); setStep(nextAfterEmail); }} />
+            <BtnNext onClick={() => { setEmailEnabled(true); setStep(nextAfterEmail); }} />
           </div>
         </BottomBar>
       </div>
@@ -1345,8 +1445,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         <BottomBar>
           <BtnBack onClick={() => setStep(1)} />
           <div className="flex items-center gap-2">
-            <BtnSkip onClick={() => { setApplePushEnabled(false); setStep(3); }} />
-            <BtnNext onClick={() => { setApplePushEnabled(true); setStep(3); }} />
+            <BtnSkip onClick={() => { setApplePushEnabled(false); setStep(nextAfterApple); }} />
+            <BtnNext onClick={() => { setApplePushEnabled(true); setStep(nextAfterApple); }} />
           </div>
         </BottomBar>
       </FullScreenShell>
@@ -1446,7 +1546,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           </div>
         </CenteredBody>
         <BottomBar>
-          <BtnBack onClick={() => setStep(2)} />
+          <BtnBack onClick={() => setStep(prevOfWeb)} />
           <div className="flex items-center gap-2">
             <BtnSkip onClick={() => { setWebPushEnabled(false); setStep(4); }} />
             <BtnNext onClick={() => { setWebPushEnabled(true); setStep(4); }} label="Voir le récapitulatif →" />
@@ -1580,7 +1680,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         )}
       </CenteredBody>
       <BottomBar>
-        <BtnBack onClick={() => setStep(3)} />
+        <BtnBack onClick={() => setStep(prevOfSummary)} />
         <button
           onClick={handleSend}
           disabled={!canSendFinal}
