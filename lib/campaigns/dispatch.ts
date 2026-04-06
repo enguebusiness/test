@@ -631,7 +631,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
         };
         try {
           const ok = await sendPushNotification(subscription, {
-            title: `${shopName} — ${personalTitle}`,
+            title: personalTitle,
             body:  personalBody,
             icon:  shopIconUrl,
             url:   appUrl,
