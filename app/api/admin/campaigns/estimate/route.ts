@@ -202,7 +202,7 @@ export async function POST(request: NextRequest) {
   const db = getDb(shopId);
 
   const body = await request.json() as {
-    conditions?: { type: "rfm" | "tag"; value: string }[];
+    conditions?: { type: "rfm" | "tag" | "product"; value: string }[];
     operator?: "and" | "or";
   };
 
@@ -217,7 +217,7 @@ export async function POST(request: NextRequest) {
   }
 
   const sets = conditions.map(c =>
-    c.type === "tag"
+    c.type === "tag" || c.type === "product"
       ? getIdsForTag(db, shopId, c.value)
       : getIdsForSegment(db, shopId, c.value)
   );

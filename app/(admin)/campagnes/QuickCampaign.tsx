@@ -20,7 +20,7 @@ interface SpacerBlock { type: "spacer"; id: string; height: number; }
 type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock;
 
 export interface SegmentCondition {
-  type: "rfm" | "tag";
+  type: "rfm" | "tag" | "product";
   value: string;
   label: string;
   icon: string;
@@ -492,13 +492,14 @@ function splitTagLabel(tag: string): { path: string; leaf: string } {
 // ─── Compound Segment Builder ─────────────────────────────────────────────────
 
 function SegmentBuilder({
-  conditions, operators, visitTags, customSegments,
+  conditions, operators, visitTags, customSegments, posProducts,
   onChange, onOperatorToggle, estimate, estimating,
 }: {
   conditions: SegmentCondition[];
   operators: ("and" | "or")[];   // length = conditions.length - 1, one per gap
   visitTags: string[];
   customSegments: CustomSegmentDef[];
+  posProducts: string[];
   onChange: (c: SegmentCondition[], ops: ("and" | "or")[]) => void;
   onOperatorToggle: (gapIndex: number) => void;
   estimate: number | null;
@@ -565,7 +566,7 @@ function SegmentBuilder({
                   </button>
                 )}
                 <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
-                  style={{ background: c.type === "tag" ? "#F0FDF4" : "#EEF0FF", color: c.type === "tag" ? "#15803D" : ACCENT }}>
+                  style={{ background: c.type === "tag" ? "#F0FDF4" : c.type === "product" ? "#FFF7ED" : "#EEF0FF", color: c.type === "tag" ? "#15803D" : c.type === "product" ? "#C2410C" : ACCENT }}>
                   {c.icon} {leaf}
                   <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60">×</button>
                 </span>
@@ -650,6 +651,30 @@ function SegmentBuilder({
                               ? { background: "#F0FDF4", color: "#15803D", opacity: 0.5, cursor: "default" }
                               : { background: "#F2F2F7", color: T.text }}>
                             🏷️ {leaf}
+                            {already && <Check className="inline h-3 w-3 ml-1" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Articles SumUp */}
+                {posProducts.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold tracking-wide mb-1.5" style={{ color: T.textTer }}>A ACHETÉ L'ARTICLE</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {posProducts.map(product => {
+                        const key = `product:${product}`;
+                        const already = existingKeys.has(key);
+                        return (
+                          <button key={product}
+                            onClick={() => !already && addCondition({ type: "product", value: product, label: product, icon: "🛍️" })}
+                            className="rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
+                            style={already
+                              ? { background: "#FFF7ED", color: "#C2410C", opacity: 0.5, cursor: "default" }
+                              : { background: "#F2F2F7", color: T.text }}>
+                            🛍️ {product}
                             {already && <Check className="inline h-3 w-3 ml-1" />}
                           </button>
                         );
@@ -947,6 +972,9 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   // Channel availability (checked at mount via preview API)
   const [channelsAvailable, setChannelsAvailable] = useState<{ apple: boolean; web: boolean }>({ apple: true, web: true });
 
+  // Articles SumUp (chargés au mount)
+  const [posProducts, setPosProducts] = useState<string[]>([]);
+
   // Summary / send
   const [channelPreview, setChannelPreview] = useState<{
     total: number; email: number; apple: number; web: number; none: number;
@@ -998,6 +1026,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
       .then((d: { apple: number; web: number } | null) => {
         if (d) setChannelsAvailable({ apple: d.apple > 0, web: d.web > 0 });
       })
+      .catch(() => null);
+    // Charger les articles SumUp pour le picker d'audience
+    fetch("/api/admin/pos/products")
+      .then(r => r.ok ? r.json() : [])
+      .then((d: string[]) => { if (Array.isArray(d)) setPosProducts(d); })
       .catch(() => null);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1247,6 +1280,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                 operators={segmentOperators}
                 visitTags={visitTags}
                 customSegments={customSegments}
+                posProducts={posProducts}
                 onChange={handleConditionsChange}
                 onOperatorToggle={handleOperatorToggle}
                 estimate={estimate}

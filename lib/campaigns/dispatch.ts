@@ -23,7 +23,7 @@ interface CustomerRow {
 }
 
 interface SegmentCondition {
-  type: "rfm" | "tag";
+  type: "rfm" | "tag" | "product";
   value: string;
 }
 
@@ -315,7 +315,7 @@ function resolveAudience(
   if (segment_type === "custom" && segment_rules?.conditions?.length) {
     const { conditions, operators, operator: globalOp } = segment_rules;
     const sets = conditions.map(c =>
-      c.type === "tag" ? idsForTag(db, shopId, c.value) : idsForSegment(db, shopId, c.value)
+      c.type === "tag" || c.type === "product" ? idsForTag(db, shopId, c.value) : idsForSegment(db, shopId, c.value)
     );
     if (operators && operators.length === sets.length - 1) {
       let result = sets[0];

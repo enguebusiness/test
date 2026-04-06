@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import {
-  Tag, Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft,
+  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft,
 } from "lucide-react";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
@@ -83,20 +83,12 @@ export default async function SettingsPage() {
   if (!isGrooming) {
     const cards = [
       {
-        href: "/admin/settings/categories",
-        icon: Tag,
-        iconBg: "#EEF0FF",
-        iconColor: "#5865F2",
-        title: "Catégories d'achat",
-        description: "Les étiquettes produit choisies à chaque passage — elles alimentent les segments clients et le mapping caisse.",
-      },
-      {
         href: "/admin/settings/caisse",
         icon: Store,
         iconBg: "#FFF3E0",
         iconColor: "#FF9500",
         title: "Caisse enregistreuse",
-        description: "Connectez votre caisse, configurez le mapping produits et testez les encaissements.",
+        description: "Connectez votre caisse et gérez les catégories de visite manuelle.",
       },
       {
         href: "/admin/settings/envoi",

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import { PosConnectionCard } from "../PosConnectionCard";
-import { ProductMappingRules } from "../ProductMappingRules";
+import { ShopTagsManager } from "../ShopTagsManager";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
 export const metadata: Metadata = { title: "Caisse enregistreuse" };
@@ -65,7 +65,7 @@ export default async function CaissePage() {
         </Link>
         <div>
           <h1 className="text-xl font-bold" style={{ color: T.text, letterSpacing: "-0.02em" }}>Caisse enregistreuse</h1>
-          <p className="text-xs mt-0.5" style={{ color: T.textTer }}>Connexion, mapping et tests</p>
+          <p className="text-xs mt-0.5" style={{ color: T.textTer }}>Connexion caisse et catégories de visite</p>
         </div>
       </div>
 
@@ -75,8 +75,8 @@ export default async function CaissePage() {
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SubSection number="2" title="Mapping produits → catégories" description="Configurez comment les articles de votre caisse sont classés dans vos catégories.">
-        <ProductMappingRules visitTags={visitTags} />
+      <SubSection number="2" title="Catégories de visite" description="Étiquettes choisies lors des visites manuelles (fallback si la caisse est déconnectée). Les articles SumUp sont disponibles directement dans le ciblage des campagnes.">
+        <ShopTagsManager initialTags={visitTags} />
       </SubSection>
 
     </PageWrapper>
