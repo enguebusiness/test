@@ -197,8 +197,11 @@ async function processTx(
   db: ReturnType<typeof getDb>
 ) {
   const isRefund  = (tx.type ?? "").toUpperCase() === "REFUND" || (tx.type ?? "").toUpperCase() === "CHARGE_BACK";
-  const isSuccess = (tx.status ?? "").toUpperCase() === "SUCCESSFUL";
-  if (!isSuccess) return;
+  const statusUp  = (tx.status ?? "").toUpperCase();
+  // Les remboursements ont status "REFUNDED", pas "SUCCESSFUL"
+  if (statusUp !== "SUCCESSFUL" && statusUp !== "REFUNDED") return;
+  if (isRefund && statusUp !== "REFUNDED") return;
+  if (!isRefund && statusUp !== "SUCCESSFUL") return;
 
   if (isRefund) {
     processRefund(tx, conn.id, shopId, db);
@@ -237,6 +240,7 @@ async function processTx(
 
     const raw = JSON.stringify({
       external_id: tx.id,
+      transaction_code: tx.transaction_code ?? null,
       type: "sale",
       amount_cents: amountCents,
       currency: tx.currency ?? "EUR",
@@ -268,13 +272,21 @@ function processRefund(
     return;
   }
 
-  const originalCode = tx.transaction_code ?? tx.related_transaction_code ?? null;
+  // SumUp: le remboursement partage le même transaction_code que le paiement original
+  // On cherche d'abord par transaction_code (nouveau champ), puis par external_id (fallback)
+  const txCode = tx.transaction_code ?? null;
   let originalTx: { id: string; customer_id: string | null; visit_id: string | null } | null = null;
 
-  if (originalCode) {
+  if (txCode) {
+    originalTx = db.prepare(
+      "SELECT id, customer_id, visit_id FROM pos_transactions WHERE shop_id = ? AND json_extract(raw, '$.transaction_code') = ? AND json_extract(raw, '$.type') = 'sale' LIMIT 1"
+    ).get(shopId, txCode) as { id: string; customer_id: string | null; visit_id: string | null } | null;
+  }
+  // Fallback : chercher par external_id (ancien format sans transaction_code)
+  if (!originalTx && txCode) {
     originalTx = db.prepare(
       "SELECT id, customer_id, visit_id FROM pos_transactions WHERE shop_id = ? AND json_extract(raw, '$.external_id') = ? LIMIT 1"
-    ).get(shopId, originalCode) as { id: string; customer_id: string | null; visit_id: string | null } | null;
+    ).get(shopId, txCode) as { id: string; customer_id: string | null; visit_id: string | null } | null;
   }
 
   const amountCents = Math.round((tx.amount ?? 0) * 100);
