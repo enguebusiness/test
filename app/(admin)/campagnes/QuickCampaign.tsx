@@ -1583,11 +1583,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     (applePushEnabled ? appleTitle.trim().length > 0 : true) &&
     (webPushEnabled ? webTitle.trim().length > 0 : true);
 
-  // ── Dynamic step navigation (skip unavailable push channels) ─────────────
-  const nextAfterEmail   = channelsAvailable.apple ? 2 : (channelsAvailable.web ? 3 : 4);
-  const nextAfterApple   = channelsAvailable.web ? 3 : 4;
-  const prevOfSummary    = channelsAvailable.web ? 3 : (channelsAvailable.apple ? 2 : 1);
-  const prevOfWeb        = channelsAvailable.apple ? 2 : 1;
+  // ── Step navigation — toujours passer par Apple (2) puis Web (3) ──────────
+  const nextAfterEmail = 2;
+  const nextAfterApple = 3;
+  const prevOfSummary  = 3;
+  const prevOfWeb      = 2;
 
   // ── Success overlay ───────────────────────────────────────────────────────
   if (sentSuccess) {
@@ -1819,10 +1819,15 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
           <StepProgressBar current={2} />
 
-          <div className="rounded-xl px-4 py-3 mb-6 text-sm font-medium"
+          <div className="rounded-xl px-4 py-3 mb-4 text-sm font-medium"
             style={{ background: "#FFF8ED", border: "1px solid #FECF7A", color: "#92400E" }}>
             🍎 Notification sur l&apos;écran de verrouillage des clients iPhone qui ont installé leur carte
           </div>
+          {channelsAvailable.apple === false && (
+            <div className="rounded-xl px-4 py-2.5 mb-4 text-xs" style={{ background: "#F2F2F7", color: T.textTer }}>
+              Aucun client dans votre base n&apos;a Apple Wallet configuré pour l&apos;instant — vous pouvez quand même préparer la notification.
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Form */}
@@ -1895,10 +1900,15 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
           <StepProgressBar current={3} />
 
-          <div className="rounded-xl px-4 py-3 mb-6 text-sm font-medium"
+          <div className="rounded-xl px-4 py-3 mb-4 text-sm font-medium"
             style={{ background: "#F0F9FF", border: "1px solid #BAE6FD", color: "#075985" }}>
             📲 Notification navigateur (Android Chrome, desktop) pour les clients qui ont activé les notifications
           </div>
+          {channelsAvailable.web === false && (
+            <div className="rounded-xl px-4 py-2.5 mb-4 text-xs" style={{ background: "#F2F2F7", color: T.textTer }}>
+              Aucun client n&apos;a activé les notifications web pour l&apos;instant — vous pouvez quand même préparer la notification.
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Form */}
@@ -2012,25 +2022,43 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                 Email {!emailEnabled && "(ignoré)"}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-sm">
-              {applePushEnabled ? (
-                <span className="text-green-500 font-bold">✅</span>
-              ) : (
-                <span style={{ color: T.textTer }}>⏭️</span>
-              )}
-              <span style={{ color: applePushEnabled ? T.text : T.textTer }}>
-                Apple Wallet push {!applePushEnabled && "(ignoré)"}
-              </span>
+            <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2">
+                {applePushEnabled ? (
+                  <span className="text-green-500 font-bold">✅</span>
+                ) : (
+                  <span style={{ color: T.textTer }}>⏭️</span>
+                )}
+                <span style={{ color: applePushEnabled ? T.text : T.textTer }}>
+                  Apple Wallet push {!applePushEnabled && <span style={{ color: T.textTer }}>(ignoré)</span>}
+                </span>
+              </div>
+              <button
+                onClick={() => setStep(2)}
+                className="text-xs font-semibold px-2.5 py-1 rounded-lg"
+                style={{ background: "#EEF0FF", color: ACCENT }}
+              >
+                {applePushEnabled ? "Modifier" : "Configurer"}
+              </button>
             </div>
-            <div className="flex items-center gap-2 text-sm">
-              {webPushEnabled ? (
-                <span className="text-green-500 font-bold">✅</span>
-              ) : (
-                <span style={{ color: T.textTer }}>⏭️</span>
-              )}
-              <span style={{ color: webPushEnabled ? T.text : T.textTer }}>
-                Notification web {!webPushEnabled && "(ignorée)"}
-              </span>
+            <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2">
+                {webPushEnabled ? (
+                  <span className="text-green-500 font-bold">✅</span>
+                ) : (
+                  <span style={{ color: T.textTer }}>⏭️</span>
+                )}
+                <span style={{ color: webPushEnabled ? T.text : T.textTer }}>
+                  Notification web {!webPushEnabled && <span style={{ color: T.textTer }}>(ignorée)</span>}
+                </span>
+              </div>
+              <button
+                onClick={() => setStep(3)}
+                className="text-xs font-semibold px-2.5 py-1 rounded-lg"
+                style={{ background: "#EEF0FF", color: ACCENT }}
+              >
+                {webPushEnabled ? "Modifier" : "Configurer"}
+              </button>
             </div>
           </div>
         </div>
