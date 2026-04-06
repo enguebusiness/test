@@ -171,7 +171,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       {/* Logo / Toggle */}
       <div className="flex h-12 items-center justify-between px-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
         {!collapsed && (
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          // eslint-disable-next-line @next/next/no-img-element
           <img src={platformLogoUrl ?? "/logo-recurrence.png"} alt="Récurrence" style={{ height: 24, width: "auto", maxWidth: 100, objectFit: "contain" }} />
         )}
         <button
