@@ -48,10 +48,10 @@ function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string
     });
   }, []);
 
-  // Ne rien afficher si VAPID non configuré (valeur par défaut du .env.example)
-  if (!vapidKey || vapidKey === "votre_cle_publique_vapid") return null;
+  const vapidReady = vapidKey && vapidKey !== "votre_cle_publique_vapid";
 
   const handleSubscribe = async () => {
+    if (!vapidReady) return;
     setState("loading");
     try {
       const reg = await navigator.serviceWorker.register("/sw.js");
@@ -80,7 +80,7 @@ function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string
     }
   };
 
-  // iOS hors standalone : proposer l'ajout à l'écran d'accueil
+  // iOS hors standalone : proposer l'ajout à l'écran d'accueil (indépendant de VAPID)
   if (platform.isIOS && !platform.isStandalone) {
     if (state === "ios_guide") {
       return (
@@ -137,8 +137,8 @@ function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string
     );
   }
 
-  // Android / desktop : Push natif
-  if (!platform.supportsPush) return null;
+  // Android / desktop : Push natif — nécessite VAPID
+  if (!platform.supportsPush || !vapidReady) return null;
 
   if (state === "subscribed") {
     return (
