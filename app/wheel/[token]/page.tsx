@@ -1,4 +1,5 @@
 import { SpinWheel } from "./SpinWheel";
+import { getAppUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
