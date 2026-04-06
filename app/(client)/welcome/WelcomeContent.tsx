@@ -29,7 +29,7 @@ function detectPlatform() {
 // ─── Composant notifications push ────────────────────────────────────────────
 type PushState = "idle" | "loading" | "subscribed" | "denied" | "ios_guide";
 
-function PushNotificationPrompt({ token, brandColor }: { token: string; brandColor: string }) {
+function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string; brandColor: string; vapidKey: string }) {
   const [state, setState] = useState<PushState>("idle");
   const [platform, setPlatform] = useState({ isIOS: false, isStandalone: false, supportsPush: false });
   const checked = useRef(false);
@@ -48,7 +48,6 @@ function PushNotificationPrompt({ token, brandColor }: { token: string; brandCol
     });
   }, []);
 
-  const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   // Ne rien afficher si VAPID non configuré (valeur par défaut du .env.example)
   if (!vapidKey || vapidKey === "votre_cle_publique_vapid") return null;
 
@@ -277,7 +276,7 @@ function PointsTierCard({
   );
 }
 
-export function WelcomeContent() {
+export function WelcomeContent({ vapidPublicKey = "" }: { vapidPublicKey?: string }) {
   const searchParams = useSearchParams();
   const token  = searchParams.get("token");
   const optin  = searchParams.get("optin");
@@ -495,7 +494,7 @@ export function WelcomeContent() {
 
         {/* ─── Notifications push ─── */}
         {token && (
-          <PushNotificationPrompt token={token} brandColor={brandColor} />
+          <PushNotificationPrompt token={token} brandColor={brandColor} vapidKey={vapidPublicKey} />
         )}
 
         <p className="text-center text-xs text-gray-400">
