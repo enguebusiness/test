@@ -112,11 +112,16 @@ export async function signOptinToken(
 }
 
 /**
- * Vérifie et extrait un token opt-in (validité 72h).
+ * Vérifie et extrait un token opt-in.
+ * @param maxAgeMs Durée de validité en ms. Par défaut : Infinity (pas d'expiry).
+ *   - Confirmation opt-in : 72h
+ *   - Désinscription : 30 jours
+ *   - Page welcome / push / birthday : Infinity (token permanent pour la PWA)
  */
 export async function verifyOptinToken(
   token: string,
-  secret: string
+  secret: string,
+  maxAgeMs = Infinity
 ): Promise<{ shopId: string; email: string; timestamp: number } | null> {
   if (!secret) throw new Error("OPTIN_SECRET non configuré");
   try {
@@ -128,7 +133,7 @@ export async function verifyOptinToken(
     const timestamp = parseInt(timestampStr, 10);
     const age = Date.now() - timestamp;
 
-    if (age > 30 * 24 * 60 * 60 * 1000) return null; // Expiré après 30 jours
+    if (age > maxAgeMs) return null;
 
     const payload = `${shopId}:${email}:${timestampStr}`;
     const encoder = new TextEncoder();

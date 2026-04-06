@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
   if (!token) return redirect("/welcome?error=token-manquant");
 
-  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
+  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "", 72 * 60 * 60 * 1000);
   if (!payload) return redirect("/welcome?error=lien-expire");
 
   const { shopId, email } = payload;

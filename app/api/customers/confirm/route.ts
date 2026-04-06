@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/welcome?error=token-manquant", appUrl));
   }
 
-  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "");
+  const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "", 72 * 60 * 60 * 1000);
   if (!payload) {
     return NextResponse.redirect(new URL("/welcome?error=lien-expire", appUrl));
   }
