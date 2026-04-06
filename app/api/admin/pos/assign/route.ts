@@ -74,13 +74,44 @@ export async function POST(request: NextRequest) {
 
   const sellerName = userId ?? "Caisse";
 
-  // Charger les tags existants + loyalty_mode du shop
-  const shop = db.prepare("SELECT loyalty_mode FROM shops WHERE id = ? LIMIT 1").get(shopId) as { loyalty_mode: string } | null;
+  // Charger loyalty_mode + mapping rules + visit_tags existants
+  const shop = db.prepare("SELECT loyalty_mode, pos_mapping_rules, visit_tags FROM shops WHERE id = ? LIMIT 1").get(shopId) as {
+    loyalty_mode: string;
+    pos_mapping_rules: string | null;
+    visit_tags: string | null;
+  } | null;
   const loyaltyMode: "visits" | "points" = shop?.loyalty_mode === "points" ? "points" : "visits";
 
-  // Les noms de produits deviennent les tags de la visite
+  const mappingRules: Array<{ category: string; keywords: string[] }> = [];
+  if (shop?.pos_mapping_rules) {
+    try { mappingRules.push(...JSON.parse(shop.pos_mapping_rules)); } catch { /* ignore */ }
+  }
+
+  const existingTags: string[] = [];
+  if (shop?.visit_tags) {
+    try { existingTags.push(...JSON.parse(shop.visit_tags)); } catch { /* ignore */ }
+  }
+
+  // Appliquer les règles de mapping : nom produit → catégorie configurée
+  const mapProduct = (name: string): string => {
+    const lc = name.toLowerCase();
+    const rule = mappingRules.find(r => r.keywords.some(k => lc.includes(k)));
+    return rule?.category ?? name;
+  };
+
   const productNames = items.map((i) => i.name).filter(Boolean);
-  const tags = productNames.length > 0 ? productNames : ["Autre"];
+  const tags = productNames.length > 0
+    ? [...new Set(productNames.map(mapProduct))]
+    : ["Autre"];
+
+  // Ajouter les nouvelles catégories à visit_tags pour qu'elles apparaissent dans settings/categories
+  const newTags = tags.filter(t => !existingTags.includes(t));
+  if (newTags.length > 0) {
+    db.prepare("UPDATE shops SET visit_tags = ? WHERE id = ?").run(
+      JSON.stringify([...existingTags, ...newTags]),
+      shopId
+    );
+  }
 
   // Créer la visite (le trigger SQLite mettra à jour visit_count sur customers)
   const visitId = opaqueId();
