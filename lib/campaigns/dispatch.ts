@@ -158,10 +158,11 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
         const fg = l.platform === "snapchat" ? "#000000" : "#ffffff";
         const svgPath = platformSvg[l.platform];
         const margin = Math.round((size - iconSize) / 2);
+        // PNG servi par /api/social-icon/[platform] — compatible tous clients email (pas de SVG inline ni data: URI)
         const inner = svgPath
-          ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" style="display:inline-block;vertical-align:middle;"><path fill="${fg}" d="${svgPath}"/></svg>`
-          : `<span style="font-family:Arial,sans-serif;font-size:${Math.round(size*0.38)}px;font-weight:700;color:${fg};">${l.platform.slice(0, 2).toUpperCase()}</span>`;
-        return `<a href="${l.url}" style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;background-color:${bg};text-align:center;line-height:${size}px;text-decoration:none;margin:0 4px;vertical-align:middle;">${inner}</a>`;
+          ? `<img src="${appUrl}/api/social-icon/${l.platform}" width="${size}" height="${size}" alt="${l.platform}" style="display:block;border-radius:50%;border:0;" />`
+          : `<span style="display:block;width:${size}px;height:${size}px;border-radius:50%;background-color:${bg};font-family:Arial,sans-serif;font-size:${Math.round(size*0.38)}px;font-weight:700;color:${fg};text-align:center;line-height:${size}px;">${l.platform.slice(0, 2).toUpperCase()}</span>`;
+        return `<a href="${l.url}" style="display:inline-block;width:${size}px;height:${size}px;border-radius:50%;text-decoration:none;margin:0 4px;vertical-align:middle;overflow:hidden;">${inner}</a>`;
       }).join("");
       return `<tr><td align="${b.align ?? "center"}" style="padding:8px 24px 16px;">${icons}</td></tr>`;
     }
