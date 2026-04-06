@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Paramètres invalides" }, { status: 400 });
     }
 
-    const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? "", 30 * 24 * 60 * 60 * 1000);
+    const payload = await verifyOptinToken(token, process.env.OPTIN_SECRET ?? ""); // Infinity — lien valable à vie
     if (!payload) {
       return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
     }
