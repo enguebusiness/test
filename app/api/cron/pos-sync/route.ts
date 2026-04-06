@@ -236,28 +236,53 @@ async function refreshSumUpToken(db: import("better-sqlite3").Database, conn: an
 
 function autoProcessRefunds(db: import("better-sqlite3").Database, shopId: string) {
   const refunds = db.prepare(`
-    SELECT id, amount_cents, original_tx_id FROM pos_transactions
+    SELECT id, amount, original_tx_id FROM pos_transactions
     WHERE shop_id = ? AND status = 'auto_processed' AND original_tx_id IS NOT NULL
-  `).all(shopId) as { id: string; amount_cents: number; original_tx_id: string }[];
+  `).all(shopId) as { id: string; amount: number; original_tx_id: string }[];
 
   for (const refund of refunds) {
     const origTx = db.prepare(`
-      SELECT id, visit_id, customer_id, amount_cents FROM pos_transactions
+      SELECT id, visit_id, customer_id, amount, raw FROM pos_transactions
       WHERE id = ?
     `).get(refund.original_tx_id) as {
-      id: string; visit_id: string | null; customer_id: string | null; amount_cents: number;
+      id: string; visit_id: string | null; customer_id: string | null; amount: number; raw: string | null;
     } | undefined;
 
     if (!origTx?.visit_id) continue;
 
-    const refundAmount = Math.abs(refund.amount_cents);
-    const isFullRefund = refundAmount >= origTx.amount_cents;
+    // Montants en centimes (amount est en centimes dans pos_transactions)
+    const refundAmount = Math.abs(refund.amount);
+    const origAmount   = Math.abs(origTx.amount);
+    const isFullRefund = refundAmount >= origAmount;
 
-    if (isFullRefund) {
-      db.prepare("DELETE FROM visits WHERE id = ?").run(origTx.visit_id);
-    } else {
-      const newAmount = origTx.amount_cents - refundAmount;
-      db.prepare("UPDATE visits SET amount_cents = ? WHERE id = ?").run(newAmount, origTx.visit_id);
+    // Calculer les articles remboursés depuis le raw de la transaction originale
+    const origRaw = origTx.raw ? JSON.parse(origTx.raw) : {};
+    const origItems: { name: string; quantity: number; price_cents: number }[] = origRaw.items ?? [];
+    let refundedItems: string[] = [];
+    if (origItems.length > 0) {
+      if (isFullRefund) {
+        refundedItems = origItems.flatMap(i => Array(i.quantity ?? 1).fill(i.name));
+      } else {
+        let remaining = refundAmount;
+        for (const item of origItems) {
+          const itemCents = Math.round(item.price_cents);
+          if (remaining >= itemCents) {
+            refundedItems.push(item.name);
+            remaining -= itemCents;
+          }
+          if (remaining <= 0) break;
+        }
+      }
+    }
+
+    // Marquer la visite comme remboursée (ne pas supprimer — conserver l'historique)
+    db.prepare("UPDATE visits SET refunded_amount = ?, refunded_items = ? WHERE id = ?")
+      .run(refundAmount / 100, JSON.stringify(refundedItems), origTx.visit_id);
+
+    // Décrémenter visit_count si remboursement total
+    if (isFullRefund && origTx.customer_id) {
+      db.prepare("UPDATE customers SET visit_count = MAX(0, COALESCE(visit_count, 1) - 1) WHERE id = ? AND shop_id = ?")
+        .run(origTx.customer_id, shopId);
     }
 
     db.prepare(`

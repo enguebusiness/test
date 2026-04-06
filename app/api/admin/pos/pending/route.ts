@@ -357,9 +357,6 @@ function processRefund(
       } catch { /* table may not exist */ }
       loyaltyReversed = `-${pointsToDeduct} pts`;
     } else if (loyaltyMode === "visits" && originalTx?.visit_id) {
-      // Marquer la visite comme remboursée (ne pas supprimer — conserver l'historique)
-      db.prepare("UPDATE visits SET refunded_amount = ?, refunded_items = ? WHERE id = ? AND shop_id = ?")
-        .run(amountCents / 100, JSON.stringify(refundedItems), originalTx.visit_id, shopId);
       // Décrémenter visit_count uniquement si remboursement total
       if (isFullRefund) {
         db.prepare("UPDATE customers SET visit_count = MAX(0, COALESCE(visit_count, 1) - 1) WHERE id = ? AND shop_id = ?").run(customerId, shopId);
@@ -371,6 +368,12 @@ function processRefund(
           .run(prevVisit?.created_at ?? null, customerId, shopId);
       }
       loyaltyReversed = isFullRefund ? "-1 visite" : `-${(amountCents / 100).toFixed(2)}€ remboursés`;
+    }
+
+    // Marquer la visite comme remboursée dans l'historique (tous modes confondus)
+    if (originalTx?.visit_id) {
+      db.prepare("UPDATE visits SET refunded_amount = ?, refunded_items = ? WHERE id = ? AND shop_id = ?")
+        .run(amountCents / 100, JSON.stringify(refundedItems), originalTx.visit_id, shopId);
     }
   }
 
