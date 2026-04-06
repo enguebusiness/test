@@ -62,6 +62,8 @@ export interface TemplateConfig {
   blocks?: import("./BlockEmailEditor").Block[];
   // Filtre mode fidélité : masquer ce template si le mode ne correspond pas
   loyaltyOnly?: "points" | "visits";
+  // Email uniquement — pas de preview notifications (ex: bienvenue)
+  emailOnly?: boolean;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -768,49 +770,6 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                   ))}
                 </div>
 
-                {/* Paramètres discrets (couleur, logo, délai, strip, paliers) */}
-                <div className="shrink-0" style={{ borderTop: "1px solid #F2F2F7" }}>
-                  <button
-                    onClick={() => setShowSettings(v => !v)}
-                    className="w-full flex items-center justify-between py-3 text-xs font-semibold"
-                    style={{ color: "#8E8E93" }}
-                  >
-                    <span>⚙ Paramètres</span>
-                    <ChevronDown className="h-3.5 w-3.5 transition-transform" style={{ transform: showSettings ? "rotate(180deg)" : "rotate(0deg)" }} />
-                  </button>
-                  {showSettings && (
-                    <div className="pb-3 space-y-3">
-                      {/* Couleur + Logo */}
-                      <div>
-                        <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Couleur primaire</label>
-                        <div className="flex items-center gap-2 mt-1">
-                          <input type="color" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
-                            className="h-8 w-8 rounded-lg cursor-pointer border-0 p-0.5" style={{ background: "none" }} />
-                          <input type="text" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
-                            className={inputCls} style={inputStyle} placeholder="#5865F2" maxLength={7} />
-                        </div>
-                      </div>
-                      <ImageUploader value={t.logoUrl ?? ""} onChange={url => update({ logoUrl: url })} type="logo" label="Logo boutique" aspectClass="h-14" />
-                      {t.stripUrl !== undefined && (
-                        <ImageUploader value={t.stripUrl ?? ""} onChange={url => update({ stripUrl: url })} type="strip" label="Bannière Wallet" hint="Apple Wallet : 1125×432 px" aspectClass="h-16" />
-                      )}
-                      {t.delayHours !== "" && (
-                        <div>
-                          <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Délai d&apos;envoi</label>
-                          <div className="flex items-center gap-2 mt-1">
-                            <input type="number" min="0" value={t.delayHours} onChange={e => update({ delayHours: e.target.value })}
-                              className="w-20 rounded-xl px-3 py-2 text-sm outline-none" style={inputStyle} />
-                            <span className="text-xs" style={{ color: "#8E8E93" }}>h après le déclencheur</span>
-                          </div>
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium" style={{ color: "#8E8E93" }}>Afficher les paliers</span>
-                        <Toggle value={t.tiersEnabled ?? DEFAULTS.tiersEnabled} onChange={v => update({ tiersEnabled: v })} />
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
 
             ) : (
@@ -1075,7 +1034,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
             {/* Tab switcher */}
             <div className="sticky top-0 z-10 flex items-center justify-center gap-1 px-4 py-3"
               style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA" }}>
-              {(["email", "notifications"] as PreviewTab[]).map(tab => {
+              {(["email", ...(t.emailOnly ? [] : ["notifications"])] as PreviewTab[]).map(tab => {
                 const labels: Record<PreviewTab, string> = {
                   email: "📧 Email",
                   notifications: "🔔 Notifications",

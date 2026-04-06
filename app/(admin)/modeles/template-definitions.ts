@@ -21,6 +21,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
     delayHours: "1",
     ctaLabel: "Voir mes avantages",
     active: true,
+    emailOnly: true,
     fields: [
       { key: "bonusPoints", label: "Points bonus de bienvenue", type: "number", placeholder: "0", hint: "Points offerts à l'inscription (0 = aucun)" },
     ],
