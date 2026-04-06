@@ -556,7 +556,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           visitCount: String(c.visit_count ?? 0),
           reward:     "",
           optinToken: optinTokenMap.get(c.id) ?? "",
-          unsubscribeUrl: `${appUrl}/unsubscribe?cid=${c.id}`,
+          unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
         };
         return {
           from,
