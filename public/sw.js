@@ -3,7 +3,7 @@
  * Gère : cache offline + réception des push notifications
  */
 
-const CACHE_NAME = "recurrence-v1";
+const CACHE_NAME = "recurrence-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -21,17 +21,27 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.url.includes("/api/")) return;
   if (event.request.method !== "GET") return;
+  if (event.request.url.includes("/api/")) return;
 
+  const url = new URL(event.request.url);
+  const isHtml = event.request.headers.get("accept")?.includes("text/html");
+
+  // Ne jamais cacher le HTML — les mises à jour de code doivent arriver immédiatement
+  if (isHtml || url.pathname === "/" || url.pathname.startsWith("/welcome")) return;
+
+  // Assets statiques : cache-first
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((response) => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
         return response;
-      })
-      .catch(() => caches.match(event.request))
+      });
+    })
   );
 });
 
