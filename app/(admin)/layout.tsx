@@ -72,7 +72,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   <img
                     src={platformLogoUrl}
                     alt="Récurrence"
-                    style={{ maxHeight: 32, maxWidth: 120, objectFit: "contain", opacity: 0.4, display: "block", margin: "0 auto" }}
+                    style={{ maxHeight: 56, maxWidth: 240, objectFit: "contain", opacity: 0.45, display: "block", margin: "0 auto" }}
                   />
                 </a>
               )}

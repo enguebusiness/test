@@ -223,7 +223,7 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
         </td></tr>
         <tr><td style="padding:0 24px 28px;text-align:center;">
           <a href="https://hooklab.eu" style="display:inline-block;text-decoration:none;">
-            ${platformLogoUrl ? `<img src="${platformLogoUrl}" alt="Récurrence" style="display:block;margin:0 auto;opacity:0.45;border:none;max-height:48px;max-width:180px;object-fit:contain;" />` : `<img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="48" height="48" style="display:block;margin:0 auto;opacity:0.45;border:none;" />`}
+            ${platformLogoUrl ? `<img src="${platformLogoUrl}" alt="Récurrence" style="display:block;margin:0 auto;opacity:0.5;border:none;max-height:90px;max-width:280px;" />` : `<img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="64" height="64" style="display:block;margin:0 auto;opacity:0.45;border:none;" />`}
             <span style="display:block;font-family:Arial,sans-serif;font-size:9px;color:#c0bfbb;letter-spacing:0.08em;margin-top:4px;">Propulsé par Récurrence · hooklab.eu</span>
           </a>
         </td></tr>

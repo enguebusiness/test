@@ -53,7 +53,7 @@ export function SellerNav({ shopName: _, shopId, isAdminOverride, platformLogoUr
       {/* Logo — gauche */}
       <div className="flex flex-1 items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={platformLogoUrl ?? "/logo-recurrence.png"} alt="Récurrence" style={{ height: 26, width: "auto", maxWidth: 120, objectFit: "contain" }} />
+        <img src={platformLogoUrl ?? "/logo-recurrence.png"} alt="Récurrence" style={{ height: 40, width: "auto", maxWidth: 160, objectFit: "contain" }} />
       </div>
 
       {/* Vendeur(euse) + compteur — centre */}

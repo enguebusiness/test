@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   const buffer = Buffer.from(await file.arrayBuffer());
 
   const png = await sharp(buffer)
-    .resize(400, 130, { fit: "inside", withoutEnlargement: true })
+    .resize(1200, 400, { fit: "inside", withoutEnlargement: true })
     .png({ compressionLevel: 9 })
     .toBuffer();
 
