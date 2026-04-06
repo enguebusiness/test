@@ -618,6 +618,12 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
       const personalTitle = injectVars(webPushContent.title, personalVars);
       const personalBody  = injectVars(webPushContent.body,  personalVars);
 
+      // Icône : logo boutique en absolu, sinon icône Récurrence
+      const rawLogoUrl = shop?.email_header_logo_url ?? shop?.wallet_logo_url ?? null;
+      const shopIconUrl = rawLogoUrl
+        ? (rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`)
+        : `${appUrl}/icons/icon-192x192.png`;
+
       for (const sub of subs) {
         const subscription: WebPushSubscription = {
           endpoint: sub.endpoint,
@@ -625,9 +631,9 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
         };
         try {
           const ok = await sendPushNotification(subscription, {
-            title: personalTitle,
+            title: `${shopName} — ${personalTitle}`,
             body:  personalBody,
-            icon:  "/icon-192.png",
+            icon:  shopIconUrl,
             url:   appUrl,
           });
           if (ok) { sent++; }
