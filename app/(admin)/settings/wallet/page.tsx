@@ -21,7 +21,7 @@ export default async function WalletSettingsPage() {
   const db = getDb(shopId);
 
   const shopRow = db.prepare(
-    "SELECT name, wallet_primary_color, wallet_logo_url, wallet_strip_url FROM shops WHERE id = ?"
+    "SELECT name, wallet_bg_color, wallet_logo_url, wallet_strip_url FROM shops WHERE id = ?"
   ).get(shopId) as any;
 
   return (
@@ -46,7 +46,7 @@ export default async function WalletSettingsPage() {
         <WalletCardSettings
           shopName={(shopRow?.name as string) ?? "Ma Boutique"}
           initial={{
-            primaryColor: (shopRow?.wallet_primary_color as string | null) ?? null,
+            primaryColor: (shopRow?.wallet_bg_color as string | null) ?? null,
             logoUrl:      (shopRow?.wallet_logo_url      as string | null) ?? null,
             stripUrl:     (shopRow?.wallet_strip_url     as string | null) ?? null,
           }}

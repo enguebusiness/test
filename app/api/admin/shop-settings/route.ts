@@ -162,7 +162,7 @@ export async function PATCH(request: NextRequest) {
     if (rebookingPhone       !== undefined) { sms.rebooking_phone         = rebookingPhone?.trim()       || null; smsModified = true; }
 
     // ── Flat columns (previously misrouted to sms_settings) ──
-    if (walletPrimaryColor   !== undefined) set("wallet_primary_color",  walletPrimaryColor?.trim()  || null);
+    if (walletPrimaryColor   !== undefined) set("wallet_bg_color",  walletPrimaryColor?.trim()  || null);
     if (channelAutoEnabled   !== undefined) set("channel_auto_enabled",  channelAutoEnabled ? 1 : 0);
     if (channelFallbackHours !== undefined) set("channel_fallback_hours", channelFallbackHours);
     if (frequencyCap7d       !== undefined) set("frequency_cap_7d",      frequencyCap7d);

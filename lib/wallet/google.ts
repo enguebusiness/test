@@ -48,7 +48,7 @@ function shopWalletFields(shop: Shop) {
     ? (rewardLabelCustom ?? "Bon de réduction")
     : `-${discountPct}% sur votre prochaine visite`;
   return {
-    bgColor:     (s.wallet_primary_color as string | undefined) ?? (s.wallet_bg_color as string | undefined) ?? "#1a1a2e",
+    bgColor:     (s.wallet_bg_color as string | undefined) ?? "#1a1a2e",
     logoUrl:     toAbsoluteUrl(s.wallet_logo_url) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
     stripUrl:    toAbsoluteUrl(s.wallet_strip_url),
     programName: (s.wallet_program_name as string | undefined) ?? shop.name,
