@@ -74,7 +74,7 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
   const classId = shopClassId(s.id ?? s.shop_id ?? "default");
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
-  const { bgColor, logoUrl, programName } = shopWalletFields(shop);
+  const { bgColor, logoUrl, stripUrl, programName } = shopWalletFields(shop);
 
   // Logo : logo boutique ou fallback plateforme
   const logoUri = logoUrl ?? process.env.GOOGLE_WALLET_LOGO_URL;
