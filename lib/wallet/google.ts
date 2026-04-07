@@ -11,7 +11,7 @@ const ISSUER_ID = process.env.GOOGLE_WALLET_ISSUER_ID!;
  * Les données boutique (couleur, image, nom) passent au niveau de l'objet.
  */
 /** Classe par boutique — contient le nom, logo et couleur de la boutique */
-const shopClassId = (shopId: string) => `${ISSUER_ID}.shop_${shopId.replace(/[^a-zA-Z0-9_]/g, "_")}`;
+const shopClassId = (shopId: string) => `${ISSUER_ID}.shop_${shopId.replace(/[^a-zA-Z0-9_]/g, "_")}_v2`;
 
 interface CustomerForWallet {
   id: string;
