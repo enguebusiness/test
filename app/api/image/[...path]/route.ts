@@ -32,12 +32,13 @@ export async function GET(
 
     const sp = req.nextUrl.searchParams;
     const ratioParam = sp.get("ratio"); // "16:9" | "4:3" | "1:1"
+    const forcePng = sp.get("format") === "png";
     const zoom = Math.min(3, Math.max(0.1, parseFloat(sp.get("zoom") ?? "1")));
     const ox = Math.min(100, Math.max(0, parseFloat(sp.get("ox") ?? "50"))) / 100;
     const oy = Math.min(100, Math.max(0, parseFloat(sp.get("oy") ?? "50"))) / 100;
 
-    // Only process if crop params are present
-    if (ratioParam || Math.abs(zoom - 1) > 0.01) {
+    // Only process if crop or format params are present
+    if (ratioParam || Math.abs(zoom - 1) > 0.01 || forcePng) {
       const buf = Buffer.from(bytes);
       const meta = await sharp(buf).metadata();
       const origW = meta.width ?? 600;
@@ -74,17 +75,23 @@ export async function GET(
       const outW = 600;
       const outH = Math.round(outW / targetRatio);
 
-      const cropped = await sharp(buf)
+      const pipeline = sharp(buf)
         .extract({ left, top, width: zoomedW, height: zoomedH })
-        .resize(outW, outH, { fit: "fill" })
-        .webp({ quality: 85 })
-        .toBuffer();
+        .resize(outW, outH, { fit: "fill" });
+      const cropped = await (forcePng ? pipeline.png() : pipeline.webp({ quality: 85 })).toBuffer();
 
       return new Response(cropped.buffer as ArrayBuffer, {
         headers: {
-          "Content-Type": "image/webp",
+          "Content-Type": forcePng ? "image/png" : "image/webp",
           "Cache-Control": "public, max-age=31536000, immutable",
         },
+      });
+    }
+
+    if (forcePng) {
+      const png = await sharp(Buffer.from(bytes)).png().toBuffer();
+      return new Response(png.buffer as ArrayBuffer, {
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=31536000, immutable" },
       });
     }
 

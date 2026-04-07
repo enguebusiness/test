@@ -524,16 +524,17 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
   let sent = 0;
 
+  // Tokens optin : générés une fois, réutilisés pour email + web push (URL de clic)
+  const optinSecret = process.env.OPTIN_SECRET ?? "";
+  const optinTokenMap = new Map<string, string>();
+  await Promise.all(customers.filter(c => !!c.email).map(async c => {
+    const token = await signOptinToken(shopId, c.email, optinSecret).catch(() => "");
+    optinTokenMap.set(c.id, token);
+  }));
+
   // ── Email ─────────────────────────────────────────────────────────────────
   if (emailContent) {
     const emailCustomers = customers.filter(c => !!c.email);
-
-    const optinSecret = process.env.OPTIN_SECRET ?? "";
-    const optinTokenMap = new Map<string, string>();
-    await Promise.all(emailCustomers.map(async c => {
-      const token = await signOptinToken(shopId, c.email, optinSecret).catch(() => "");
-      optinTokenMap.set(c.id, token);
-    }));
 
     const insertSend = db.prepare(
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
@@ -618,11 +619,21 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
       const personalTitle = injectVars(webPushContent.title, personalVars);
       const personalBody  = injectVars(webPushContent.body,  personalVars);
 
-      // Icône : logo boutique en absolu, sinon icône Récurrence
+      // Icône : logo boutique en PNG (WebP refusé par certains Android), fallback icône Récurrence
       const rawLogoUrl = shop?.email_header_logo_url ?? shop?.wallet_logo_url ?? null;
       const shopIconUrl = rawLogoUrl
-        ? (rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`)
+        ? (() => {
+            const abs = rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`;
+            // Forcer PNG via sharp si c'est une URL /api/image (proxy Minio)
+            return abs.includes("/api/image/") ? `${abs}${abs.includes("?") ? "&" : "?"}format=png` : abs;
+          })()
         : `${appUrl}/icons/icon-192x192.png`;
+
+      // URL de clic : page carte fidélité du client
+      const customerToken = optinTokenMap.get(c.id) ?? "";
+      const clickUrl = customerToken
+        ? `${appUrl}/welcome?token=${customerToken}`
+        : `${appUrl}/welcome`;
 
       for (const sub of subs) {
         const subscription: WebPushSubscription = {
@@ -634,7 +645,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
             title: personalTitle,
             body:  personalBody,
             icon:  shopIconUrl,
-            url:   appUrl,
+            url:   clickUrl,
           });
           if (ok) { sent++; }
           else { expiredEndpoints.push(sub.endpoint); }
