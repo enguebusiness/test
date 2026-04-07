@@ -50,7 +50,7 @@ function shopWalletFields(shop: Shop) {
     : `-${discountPct}% sur votre prochaine visite`;
   return {
     bgColor:     (s.wallet_bg_color as string | undefined) ?? "#1a1a2e",
-    logoUrl:     toAbsoluteUrl(s.wallet_logo_url) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
+    logoUrl:     toAbsoluteUrl(s.wallet_logo_url) ?? null,
     stripUrl:    toAbsoluteUrl(s.wallet_strip_url),
     programName: (s.wallet_program_name as string | undefined) ?? shop.name,
     discountPct,
@@ -77,8 +77,8 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
   const { bgColor, logoUrl, stripUrl, programName } = shopWalletFields(shop);
 
   // Logo : logo boutique ou fallback plateforme
-  const logoUri = logoUrl ?? process.env.GOOGLE_WALLET_LOGO_URL;
-  if (!logoUri) throw new Error("Logo requis (wallet_logo_url ou GOOGLE_WALLET_LOGO_URL)");
+  const logoUri = logoUrl;
+  if (!logoUri) throw new Error("Logo boutique requis — configurez un logo dans Réglages > Wallet");
 
   const heroImage = stripUrl ? {
     sourceUri: { uri: stripUrl },
