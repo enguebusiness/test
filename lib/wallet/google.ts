@@ -80,7 +80,12 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
   const logoUri = logoUrl ?? process.env.GOOGLE_WALLET_LOGO_URL;
   if (!logoUri) throw new Error("Logo requis (wallet_logo_url ou GOOGLE_WALLET_LOGO_URL)");
 
-  const classData = {
+  const heroImage = stripUrl ? {
+    sourceUri: { uri: stripUrl },
+    contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
+  } : undefined;
+
+  const classData: Record<string, unknown> = {
     id: classId,
     issuerName: programName,
     programName,
@@ -91,16 +96,19 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
     hexBackgroundColor: bgColor,
     reviewStatus: "UNDER_REVIEW",
   };
+  if (heroImage) classData.heroImage = heroImage;
+
+  const patchData: Record<string, unknown> = {
+    issuerName: programName,
+    programName,
+    programLogo: classData.programLogo,
+    hexBackgroundColor: bgColor,
+  };
+  if (heroImage) patchData.heroImage = heroImage;
 
   try {
     await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "GET" });
-    // Classe existante : mettre à jour le branding sans changer reviewStatus
-    await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "PATCH", data: {
-      issuerName: programName,
-      programName,
-      programLogo: classData.programLogo,
-      hexBackgroundColor: bgColor,
-    }});
+    await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "PATCH", data: patchData });
   } catch (err: any) {
     if (err?.response?.status !== 404) throw err;
     await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass`, method: "POST", data: classData });
