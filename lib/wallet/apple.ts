@@ -1,5 +1,6 @@
 import { PKPass } from "passkit-generator";
 import type { Shop } from "@/types/database";
+import { getAppUrl } from "@/lib/utils";
 
 interface CustomerForPass {
   id: string;
@@ -51,10 +52,13 @@ export async function generateApplePass(
     : `-${discountPct}% sur votre prochaine visite`;
 
   // Téléchargement optionnel du logo et de la bannière définis dans les réglages
+  const appUrl = getAppUrl();
+  const toAbsolute = (url: string) => url.startsWith("http") ? url : `${appUrl}${url.startsWith("/") ? "" : "/"}${url}`;
+
   let logoBuffer: Buffer | null = null;
   if (s.wallet_logo_url) {
     try {
-      const r = await fetch(s.wallet_logo_url as string);
+      const r = await fetch(toAbsolute(s.wallet_logo_url as string));
       if (r.ok) logoBuffer = Buffer.from(await r.arrayBuffer());
     } catch { /* logo facultatif */ }
   }
@@ -62,7 +66,7 @@ export async function generateApplePass(
   let stripBuffer: Buffer | null = null;
   if (s.wallet_strip_url) {
     try {
-      const r = await fetch(s.wallet_strip_url as string);
+      const r = await fetch(toAbsolute(s.wallet_strip_url as string));
       if (r.ok) stripBuffer = Buffer.from(await r.arrayBuffer());
     } catch { /* strip facultatif */ }
   }
@@ -90,7 +94,7 @@ export async function generateApplePass(
       passTypeIdentifier: process.env.APPLE_PASS_TYPE_IDENTIFIER!,
       teamIdentifier: process.env.APPLE_TEAM_IDENTIFIER!,
       logoText: s.wallet_logo_text ?? programName,
-      webServiceURL: `${process.env.NEXT_PUBLIC_APP_URL}/api/wallet/apple/push`,
+      webServiceURL: `${appUrl}/api/wallet/apple/push`,
       authenticationToken: customer.id,
       backgroundColor: (s.wallet_primary_color ?? s.wallet_bg_color) ? hexToRgbString(s.wallet_primary_color ?? s.wallet_bg_color) : "rgb(26, 26, 46)",
       foregroundColor: s.wallet_fg_color ? hexToRgbString(s.wallet_fg_color) : "rgb(255, 255, 255)",
