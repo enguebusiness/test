@@ -16,10 +16,10 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({ ok: true });
   response.cookies.set("rcc_token", token, {
-    httpOnly: false, // lisible côté client en fallback
+    httpOnly: false,
     sameSite: "lax",
     path: "/",
-    maxAge: 365 * 24 * 60 * 60, // 1 an
+    maxAge: 10 * 365 * 24 * 60 * 60, // 10 ans — token signature valide Infinity
     secure: process.env.NODE_ENV === "production",
   });
   return response;
