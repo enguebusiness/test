@@ -1,3 +1,0 @@
-[phases.setup]
-# aptPkgs s'ajoute aux packages auto-détectés (Node, npm) sans les remplacer
-aptPkgs = ["python3", "python3-dev", "build-essential"]
