@@ -1,5 +1,6 @@
 import { GoogleAuth } from "google-auth-library";
 import type { Shop } from "@/types/database";
+import { getAppUrl } from "@/lib/utils";
 
 const GOOGLE_WALLET_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const ISSUER_ID = process.env.GOOGLE_WALLET_ISSUER_ID!;
@@ -29,6 +30,12 @@ function getGoogleAuth() {
   });
 }
 
+function toAbsoluteUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("http")) return url;
+  return `${getAppUrl()}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
 function shopWalletFields(shop: Shop) {
   const s = shop as any;
   const themeJson = shop.theme as Record<string, unknown> | null;
@@ -42,8 +49,8 @@ function shopWalletFields(shop: Shop) {
     : `-${discountPct}% sur votre prochaine visite`;
   return {
     bgColor:     (s.wallet_primary_color as string | undefined) ?? (s.wallet_bg_color as string | undefined) ?? "#1a1a2e",
-    logoUrl:     (s.wallet_logo_url   as string | undefined) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
-    stripUrl:    (s.wallet_strip_url  as string | undefined) ?? null,
+    logoUrl:     toAbsoluteUrl(s.wallet_logo_url) ?? process.env.GOOGLE_WALLET_LOGO_URL ?? null,
+    stripUrl:    toAbsoluteUrl(s.wallet_strip_url),
     programName: (s.wallet_program_name as string | undefined) ?? shop.name,
     discountPct,
     rewardText,
