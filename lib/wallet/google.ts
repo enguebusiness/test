@@ -117,50 +117,45 @@ export async function generateGoogleWalletUrl(
   customer: CustomerForWallet,
   shop: Shop,
   visitCount: number,
+  pointsBalance: number,
   activeVoucherLabel?: string | null
 ): Promise<string> {
   const serviceAccount = getServiceAccount();
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
-  // Classe globale unique — toutes les boutiques partagent la même
   const classId = GLOBAL_CLASS_ID();
   const objectId = `${ISSUER_ID}.${customer.id}`;
+  const s = shop as any;
+  const loyaltyMode: "points" | "visits" = s.loyalty_mode === "points" ? "points" : "visits";
   const threshold = shop.visit_reward_threshold ?? 10;
   const { bgColor: primaryColor, logoUrl, stripUrl, programName, discountPct, rewardText } = shopWalletFields(shop);
-  const remaining = threshold - (visitCount % threshold);
-  const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
+  const isRewardReady = loyaltyMode === "visits" && visitCount > 0 && visitCount % threshold === 0;
+
+  // Valeur affichée dans loyaltyPoints
+  const balanceString = loyaltyMode === "points"
+    ? `${pointsBalance} pt${pointsBalance > 1 ? "s" : ""}`
+    : isRewardReady ? `REMISE -${discountPct}%` : `${visitCount} visite${visitCount > 1 ? "s" : ""}`;
+  const balanceLabel = loyaltyMode === "points" ? "Points fidélité" : isRewardReady ? "Remise disponible !" : "Fidélité";
 
   const textModulesData: { header: string; body: string; id: string }[] = [];
 
-  // Nom de la boutique en premier — essentiel car la classe est générique
-  textModulesData.push({
-    header: "BOUTIQUE",
-    body: programName,
-    id: "shop_name",
-  });
+  textModulesData.push({ header: "BOUTIQUE", body: programName, id: "shop_name" });
 
   if (activeVoucherLabel) {
-    textModulesData.push({
-      header: "🎁 Cadeau disponible",
-      body: activeVoucherLabel,
-      id: "active_voucher",
-    });
+    textModulesData.push({ header: "🎁 Cadeau disponible", body: activeVoucherLabel, id: "active_voucher" });
   }
 
-  textModulesData.push({
-    header: isRewardReady ? "Remise disponible !" : "Progression",
-    body: isRewardReady
-      ? `Présentez ce pass en boutique pour votre remise -${discountPct}%`
-      : progressBar(visitCount, threshold),
-    id: "reward_info",
-  });
-
-  if (!isRewardReady) {
+  if (loyaltyMode === "points") {
+    textModulesData.push({ header: "Programme de points", body: `1€ dépensé = 1 point`, id: "reward_info" });
+  } else {
     textModulesData.push({
-      header: `Votre récompense à ${threshold} visites`,
-      body: rewardText,
-      id: "reward_desc",
+      header: isRewardReady ? "Remise disponible !" : "Progression",
+      body: isRewardReady ? `Présentez ce pass en boutique pour votre remise -${discountPct}%` : progressBar(visitCount, threshold),
+      id: "reward_info",
     });
+    if (!isRewardReady) {
+      textModulesData.push({ header: `Votre récompense à ${threshold} visites`, body: rewardText, id: "reward_desc" });
+    }
   }
 
   const loyaltyObject: Record<string, unknown> = {
@@ -170,12 +165,8 @@ export async function generateGoogleWalletUrl(
     accountId: customer.id,
     accountName: customer.first_name ?? customer.email,
     loyaltyPoints: {
-      balance: {
-        string: isRewardReady
-          ? `REMISE -${discountPct}%`
-          : `${visitCount} visite${visitCount > 1 ? "s" : ""}`,
-      },
-      label: isRewardReady ? "Remise disponible !" : "Fidélité",
+      balance: { string: balanceString },
+      label: balanceLabel,
     },
     textModulesData,
     barcode: {
@@ -262,6 +253,8 @@ export async function updateGoogleWalletPoints(
   customerId: string,
   _shopId: string,
   visitCount: number,
+  pointsBalance: number,
+  loyaltyMode: "visits" | "points" = "visits",
   threshold = 10,
   discountPct = 20,
   activeVoucherLabel?: string | null,
@@ -271,43 +264,34 @@ export async function updateGoogleWalletPoints(
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const objectId = `${ISSUER_ID}.${customerId}`;
-  const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
+  const isRewardReady = loyaltyMode === "visits" && visitCount > 0 && visitCount % threshold === 0;
+
+  const balanceString = loyaltyMode === "points"
+    ? `${pointsBalance} pt${pointsBalance > 1 ? "s" : ""}`
+    : isRewardReady ? `REMISE -${discountPct}%` : `${visitCount} visite${visitCount > 1 ? "s" : ""}`;
+  const balanceLabel = loyaltyMode === "points" ? "Points fidélité" : isRewardReady ? "Remise disponible !" : "Fidélité";
 
   const textModulesData: { header: string; body: string; id: string }[] = [];
 
   if (activeVoucherLabel) {
-    textModulesData.push({
-      header: "🎁 Cadeau disponible",
-      body: activeVoucherLabel,
-      id: "active_voucher",
-    });
+    textModulesData.push({ header: "🎁 Cadeau disponible", body: activeVoucherLabel, id: "active_voucher" });
   }
 
-  textModulesData.push({
-    header: isRewardReady ? "Remise disponible !" : "Progression",
-    body: isRewardReady
-      ? `Présentez ce pass en boutique pour votre remise -${discountPct}%`
-      : progressBar(visitCount, threshold),
-    id: "reward_info",
-  });
-
-  if (!isRewardReady && rewardText) {
+  if (loyaltyMode === "points") {
+    textModulesData.push({ header: "Programme de points", body: "1€ dépensé = 1 point", id: "reward_info" });
+  } else {
     textModulesData.push({
-      header: `Votre récompense à ${threshold} visites`,
-      body: rewardText,
-      id: "reward_desc",
+      header: isRewardReady ? "Remise disponible !" : "Progression",
+      body: isRewardReady ? `Présentez ce pass en boutique pour votre remise -${discountPct}%` : progressBar(visitCount, threshold),
+      id: "reward_info",
     });
+    if (!isRewardReady && rewardText) {
+      textModulesData.push({ header: `Votre récompense à ${threshold} visites`, body: rewardText, id: "reward_desc" });
+    }
   }
 
   const patchData: Record<string, unknown> = {
-    loyaltyPoints: {
-      balance: {
-        string: isRewardReady
-          ? `REMISE -${discountPct}%`
-          : `${visitCount} visite${visitCount > 1 ? "s" : ""}`,
-      },
-      label: isRewardReady ? "Remise disponible !" : "Fidélité",
-    },
+    loyaltyPoints: { balance: { string: balanceString }, label: balanceLabel },
     textModulesData,
   };
   if (bgColor) patchData.hexBackgroundColor = bgColor;

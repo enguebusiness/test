@@ -30,19 +30,21 @@ export async function generateApplePass(
   customer: CustomerForPass,
   shop: Shop,
   visitCount: number,
-  _hasActiveVoucher: boolean
+  _hasActiveVoucher: boolean,
+  pointsBalance = 0
 ): Promise<Uint8Array> {
   const s = shop as any;
   const wwdr = Buffer.from(process.env.APPLE_WWDR_CERTIFICATE!, "base64");
   const signerCert = Buffer.from(process.env.APPLE_SIGNER_CERTIFICATE!, "base64");
   const signerKey = Buffer.from(process.env.APPLE_SIGNER_KEY!, "base64");
 
+  const loyaltyMode: "points" | "visits" = s.loyalty_mode === "points" ? "points" : "visits";
   const themeJson = shop.theme as Record<string, unknown> | null;
   const discountPct = (themeJson?.rewardDiscountPct as number | undefined) ?? (s.visit_reward_discount_pct as number | undefined) ?? 20;
   const programName = (s.wallet_program_name as string | undefined) ?? shop.name;
   const threshold = shop.visit_reward_threshold ?? 10;
   const remaining = threshold - (visitCount % threshold);
-  const isRewardReady = visitCount > 0 && visitCount % threshold === 0;
+  const isRewardReady = loyaltyMode === "visits" && visitCount > 0 && visitCount % threshold === 0;
   const rewardType = (s.reward_type as string | undefined) ?? "voucher_pct";
   const rewardLabelCustom = s.reward_label as string | null | undefined;
   const rewardText = rewardType === "gift"
@@ -117,33 +119,48 @@ export async function generateApplePass(
   }
 
   // ─── Champs principaux ────────────────────────────────────────────────────
-  pass.primaryFields.push({
-    key: "points",
-    label: isRewardReady ? "REMISE DISPONIBLE" : "VISITES",
-    value: isRewardReady ? `-${discountPct}%` : String(visitCount),
-    textAlignment: "PKTextAlignmentCenter",
-  });
-
-  pass.secondaryFields.push(
-    {
+  if (loyaltyMode === "points") {
+    pass.primaryFields.push({
+      key: "points",
+      label: "POINTS",
+      value: String(pointsBalance),
+      textAlignment: "PKTextAlignmentCenter",
+    });
+    pass.secondaryFields.push({
       key: "name",
       label: "CLIENT",
       value: customer.first_name ?? customer.email,
-    },
-    {
-      key: "next",
-      label: isRewardReady ? "STATUT" : `ENCORE`,
-      value: isRewardReady
-        ? "À utiliser en boutique"
-        : `${remaining} visite${remaining > 1 ? "s" : ""}`,
-    }
-  );
-
-  pass.auxiliaryFields.push({
-    key: "program",
-    label: "RÉCOMPENSE À " + threshold + " VISITES",
-    value: rewardText,
-  });
+    });
+    pass.auxiliaryFields.push({
+      key: "program",
+      label: "PROGRAMME",
+      value: "1€ dépensé = 1 point",
+    });
+  } else {
+    pass.primaryFields.push({
+      key: "points",
+      label: isRewardReady ? "REMISE DISPONIBLE" : "VISITES",
+      value: isRewardReady ? `-${discountPct}%` : String(visitCount),
+      textAlignment: "PKTextAlignmentCenter",
+    });
+    pass.secondaryFields.push(
+      {
+        key: "name",
+        label: "CLIENT",
+        value: customer.first_name ?? customer.email,
+      },
+      {
+        key: "next",
+        label: isRewardReady ? "STATUT" : "ENCORE",
+        value: isRewardReady ? "À utiliser en boutique" : `${remaining} visite${remaining > 1 ? "s" : ""}`,
+      }
+    );
+    pass.auxiliaryFields.push({
+      key: "program",
+      label: "RÉCOMPENSE À " + threshold + " VISITES",
+      value: rewardText,
+    });
+  }
 
   // ─── Verso du pass ────────────────────────────────────────────────────────
   pass.backFields.push(

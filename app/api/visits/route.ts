@@ -74,8 +74,9 @@ export async function POST(request: NextRequest) {
     );
 
     // Trigger trg_visit_insert auto-increments customers.visit_count and sets visits.visit_count
-    const updatedCustomer = db.prepare("SELECT visit_count FROM customers WHERE id = ?").get(customerId) as any;
+    const updatedCustomer = db.prepare("SELECT visit_count, points_balance FROM customers WHERE id = ?").get(customerId) as any;
     const visitCount = updatedCustomer.visit_count;
+    const pointsBalance = updatedCustomer.points_balance ?? 0;
 
     const visit = db.prepare("SELECT * FROM visits WHERE id = ?").get(visitId) as any;
 
@@ -169,7 +170,8 @@ export async function POST(request: NextRequest) {
         const voucherLabel = v
           ? (v.discount_pct > 0 ? `-${v.discount_pct}% de réduction` : v.reward_label ?? "Cadeau offert")
           : null;
-        await updateGoogleWalletPoints(customerId, shopId, visitCount, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor, shopRewardText);
+        const loyaltyMode = (shop.loyalty_mode as string | undefined) === "points" ? "points" : "visits";
+        await updateGoogleWalletPoints(customerId, shopId, visitCount, pointsBalance, loyaltyMode, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor, shopRewardText);
       })().catch(console.error);
     }
 

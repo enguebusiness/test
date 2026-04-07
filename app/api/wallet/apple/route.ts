@@ -63,11 +63,14 @@ export async function GET(request: NextRequest) {
     )
     .get(customer.id, new Date().toISOString()) as any;
 
+  const pointsBalance = customer.points_balance ?? 0;
+
   const passBuffer = await generateApplePass(
     customer,
     shopRow,
     visitCount ?? 0,
-    !!activeVoucher
+    !!activeVoucher,
+    pointsBalance
   );
 
   return new NextResponse(passBuffer as BodyInit, {

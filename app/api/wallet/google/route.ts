@@ -48,12 +48,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Données introuvables" }, { status: 404 });
   }
 
-  // Comptage visites
+  // Comptage visites + points
   const visitCount = (
     db
       .prepare("SELECT COUNT(*) as cnt FROM visits WHERE customer_id = ? AND shop_id = ?")
       .get(customer.id, shopId) as any
   ).cnt as number;
+  const pointsBalance = (customer as any).points_balance ?? 0;
 
   // Bon actif
   const activeVoucher = db
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
   let walletUrl: string;
   try {
     await ensureGlobalClass();
-    walletUrl = await generateGoogleWalletUrl(customer, shopRow, visitCount ?? 0, voucherLabel);
+    walletUrl = await generateGoogleWalletUrl(customer, shopRow, visitCount ?? 0, pointsBalance, voucherLabel);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[Google Wallet] Erreur génération carte :", message);
