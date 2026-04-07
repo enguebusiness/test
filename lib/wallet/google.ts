@@ -10,7 +10,8 @@ const ISSUER_ID = process.env.GOOGLE_WALLET_ISSUER_ID!;
  * Une seule classe = une seule review Google.
  * Les données boutique (couleur, image, nom) passent au niveau de l'objet.
  */
-const GLOBAL_CLASS_ID = () => `${ISSUER_ID}.recurrence_loyalty_v1`;
+/** Classe par boutique — contient le nom, logo et couleur de la boutique */
+const shopClassId = (shopId: string) => `${ISSUER_ID}.shop_${shopId.replace(/[^a-zA-Z0-9_]/g, "_")}`;
 
 interface CustomerForWallet {
   id: string;
@@ -64,47 +65,55 @@ function progressBar(count: number, threshold: number): string {
 }
 
 /**
- * Garantit l'existence de la classe globale unique.
- * Appelée une fois par requête — idempotente (ne fait rien si la classe existe déjà).
- * Aucune mise à jour de la classe existante pour ne pas déclencher une re-review.
+ * Crée ou met à jour la classe Google Wallet de la boutique.
+ * Chaque boutique a sa propre classe → nom, logo et couleur personnalisés.
+ * La mise à jour ne re-déclenche pas de review si reviewStatus reste APPROVED.
  */
-export async function ensureGlobalClass(): Promise<string> {
-  const classId = GLOBAL_CLASS_ID();
+export async function ensureShopClass(shop: Shop): Promise<string> {
+  const s = shop as any;
+  const classId = shopClassId(s.id ?? s.shop_id ?? "default");
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
+  const { bgColor, logoUrl, programName } = shopWalletFields(shop);
+
+  // Logo : logo boutique ou fallback plateforme
+  const logoUri = logoUrl ?? process.env.GOOGLE_WALLET_LOGO_URL;
+  if (!logoUri) throw new Error("Logo requis (wallet_logo_url ou GOOGLE_WALLET_LOGO_URL)");
+
+  const classData = {
+    id: classId,
+    issuerName: programName,
+    programName,
+    programLogo: {
+      sourceUri: { uri: logoUri },
+      contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
+    },
+    hexBackgroundColor: bgColor,
+    reviewStatus: "UNDER_REVIEW",
+  };
 
   try {
     await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "GET" });
-    return classId; // existe déjà
+    // Classe existante : mettre à jour le branding sans changer reviewStatus
+    await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "PATCH", data: {
+      issuerName: programName,
+      programName,
+      programLogo: classData.programLogo,
+      hexBackgroundColor: bgColor,
+    }});
   } catch (err: any) {
     if (err?.response?.status !== 404) throw err;
+    await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass`, method: "POST", data: classData });
   }
-
-  const platformLogoUrl = process.env.GOOGLE_WALLET_LOGO_URL;
-  if (!platformLogoUrl) throw new Error("GOOGLE_WALLET_LOGO_URL requis pour créer la classe Google Wallet");
-
-  await client.request({
-    url: `${GOOGLE_WALLET_BASE}/loyaltyClass`,
-    method: "POST",
-    data: {
-      id: classId,
-      issuerName: "Récurrence",
-      programName: "Fidélité",
-      programLogo: {
-        sourceUri: { uri: platformLogoUrl },
-        contentDescription: { defaultValue: { language: "fr-FR", value: "Récurrence" } },
-      },
-      rewardsTierLabel: "Visites",
-      rewardsTier: "Programme fidélité",
-      hexBackgroundColor: "#5865F2",
-      reviewStatus: "UNDER_REVIEW",
-    },
-  });
 
   return classId;
 }
 
-/** @deprecated Utiliser ensureGlobalClass() — conservé pour compatibilité ascendante */
+/** @deprecated — conservé pour compatibilité ascendante */
+export async function ensureGlobalClass(): Promise<string> {
+  return `${ISSUER_ID}.recurrence_loyalty_v1`;
+}
+/** @deprecated */
 export async function upsertLoyaltyClass(_shop: Shop): Promise<string> {
   return ensureGlobalClass();
 }
@@ -123,9 +132,9 @@ export async function generateGoogleWalletUrl(
   const serviceAccount = getServiceAccount();
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
-  const classId = GLOBAL_CLASS_ID();
-  const objectId = `${ISSUER_ID}.${customer.id}`;
   const s = shop as any;
+  const classId = shopClassId(s.id ?? s.shop_id ?? "default");
+  const objectId = `${ISSUER_ID}.${customer.id}`;
   const loyaltyMode: "points" | "visits" = s.loyalty_mode === "points" ? "points" : "visits";
   const threshold = shop.visit_reward_threshold ?? 10;
   const { bgColor: primaryColor, logoUrl, stripUrl, programName, discountPct, rewardText } = shopWalletFields(shop);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
-import { generateGoogleWalletUrl, ensureGlobalClass } from "@/lib/wallet/google";
+import { generateGoogleWalletUrl, ensureShopClass } from "@/lib/wallet/google";
 
 export const runtime = "nodejs";
 
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
 
   let walletUrl: string;
   try {
-    await ensureGlobalClass();
+    await ensureShopClass(shopRow);
     walletUrl = await generateGoogleWalletUrl(customer, shopRow, visitCount ?? 0, pointsBalance, voucherLabel);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
