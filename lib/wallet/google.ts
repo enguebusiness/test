@@ -85,8 +85,7 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
     contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
   } : undefined;
 
-  const classData: Record<string, unknown> = {
-    id: classId,
+  const branding: Record<string, unknown> = {
     issuerName: programName,
     programName,
     programLogo: {
@@ -94,9 +93,14 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
       contentDescription: { defaultValue: { language: "fr-FR", value: programName } },
     },
     hexBackgroundColor: bgColor,
-    reviewStatus: "UNDER_REVIEW",
   };
-  if (heroImage) classData.heroImage = heroImage;
+  if (heroImage) branding.heroImage = heroImage;
+
+  const classData: Record<string, unknown> = {
+    id: classId,
+    ...branding,
+    reviewStatus: "UNDER_REVIEW", // uniquement à la création
+  };
 
   const patchData: Record<string, unknown> = {
     issuerName: programName,
