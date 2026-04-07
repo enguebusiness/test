@@ -112,7 +112,16 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
 
   try {
     await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "GET" });
-    await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "PATCH", data: patchData });
+    // Classe existante : PATCH sans reviewStatus.
+    // Si la classe est APPROVED, Google refuse de modifier certains champs → on ignore l'erreur.
+    try {
+      await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass/${classId}`, method: "PATCH", data: patchData });
+    } catch (patchErr: any) {
+      const detail: string = patchErr?.response?.data?.error?.message ?? patchErr?.message ?? "";
+      if (!detail.toLowerCase().includes("review status")) throw patchErr;
+      // Classe approuvée — le branding ne peut pas être modifié via PATCH sans re-review.
+      // On continue : la classe existe et est valide.
+    }
   } catch (err: any) {
     if (err?.response?.status !== 404) throw err;
     await client.request({ url: `${GOOGLE_WALLET_BASE}/loyaltyClass`, method: "POST", data: classData });
