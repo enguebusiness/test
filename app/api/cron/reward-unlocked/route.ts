@@ -145,6 +145,6 @@ a{color:#5865F2;text-decoration:none}
 <div class="body"><p class="greeting">${greeting}</p><p class="title">${esc(p.subject)}</p><p class="message">${esc(p.message).replace(/\n/g, "<br>")}</p>
 <div class="reward-box"><p class="reward-label">🎁 ${esc(p.rewardLabel)}</p><p class="reward-sub">À présenter en boutique</p></div></div>
 <div class="divider"></div>
-<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${unsubUrl}">Se désinscrire</a></div>
+<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${p.unsubUrl}">Se désinscrire</a></div>
 </div></div></body></html>`;
 }

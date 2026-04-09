@@ -132,6 +132,6 @@ function buildFallbackHtml(p: { shopName: string; firstName: string; subject: st
 <body><div class="wrap"><div class="card">
 <div class="header"><p>Offre exclusive · ${esc(p.shopName)}</p><h1>⏰ ${esc(p.subject)}</h1></div>
 <div class="body"><p class="msg">${esc(p.message).replace(/\n/g, "<br>")}</p><div class="urgency"><p>🗓️ ${esc(p.rewardLabel)} — expire le ${esc(p.expiryDate)}</p></div><p style="font-size:13px;color:#8E8E93;margin:0">Présentez cet email ou votre pass Wallet en caisse chez ${esc(p.shopName)}.</p></div>
-<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${unsubUrl}">Se désinscrire</a></div>
+<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${p.unsubUrl}">Se désinscrire</a></div>
 </div></div></body></html>`;
 }

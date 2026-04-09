@@ -144,6 +144,6 @@ function buildFallbackHtml(p: { shopName: string; firstName: string; subject: st
 <div class="header"><p>Programme fidélité · ${esc(p.shopName)}</p><h1>🏆 ${esc(p.subject)}</h1></div>
 <div class="body"><p class="msg">${esc(p.message).replace(/\n/g, "<br>")}</p>
 <div class="progress"><p class="prog-bar">${bar}</p><p class="prog-label">${p.points}/${p.nextTierCost} pts · encore <strong>${p.remaining} points</strong> pour « ${esc(p.nextTierName)} »</p></div></div>
-<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${unsubUrl}">Se désinscrire</a></div>
+<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${p.unsubUrl}">Se désinscrire</a></div>
 </div></div></body></html>`;
 }

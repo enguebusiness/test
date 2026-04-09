@@ -158,6 +158,6 @@ function buildFallbackHtml(p: { shopName: string; firstName: string; subject: st
 <div class="body"><p class="msg">${esc(p.message).replace(/\n/g, "<br>")}</p>
 <div class="alert"><p class="alert-pts">${p.points} points</p><p class="alert-label">À utiliser avant le ${esc(p.expiryDate)} · Boutique ${esc(p.shopName)}</p></div>
 <p style="font-size:13px;color:#8E8E93;margin:0">Ces points disparaîtront définitivement passé cette date. Venez nous rendre visite pour les utiliser !</p></div>
-<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${unsubUrl}">Se désinscrire</a></div>
+<div class="footer">Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité <strong>${esc(p.shopName)}</strong>.<br><a href="${p.unsubUrl}">Se désinscrire</a></div>
 </div></div></body></html>`;
 }
