@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import Link from "next/link";
 
 type Status = "checking" | "valid" | "invalid" | "success";
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const params  = useSearchParams();
   const router  = useRouter();
   const token   = params.get("token") ?? "";
@@ -150,5 +150,13 @@ export default function ResetPasswordPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><p className="text-sm text-gray-500">Chargement…</p></div>}>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }
