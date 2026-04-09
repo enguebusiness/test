@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
 import { randomBytes, createHash } from "crypto";
+import { updateGoogleWalletPoints } from "@/lib/wallet/google";
 
 /**
  * POST /api/admin/pos/assign
@@ -74,8 +75,8 @@ export async function POST(request: NextRequest) {
 
   const sellerName = userId ?? "Caisse";
 
-  // Charger loyalty_mode du shop
-  const shop = db.prepare("SELECT loyalty_mode FROM shops WHERE id = ? LIMIT 1").get(shopId) as { loyalty_mode: string } | null;
+  // Charger les infos shop nécessaires pour la mise à jour Wallet
+  const shop = db.prepare("SELECT loyalty_mode, wallet_bg_color, wallet_logo_url, wallet_strip_url, wallet_program_name, name, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, theme FROM shops WHERE id = ? LIMIT 1").get(shopId) as any | null;
   const loyaltyMode: "visits" | "points" = shop?.loyalty_mode === "points" ? "points" : "visits";
 
   // Noms bruts des articles SumUp → tags de visite (sans mapping)
@@ -107,6 +108,21 @@ export async function POST(request: NextRequest) {
   db.prepare(
     "UPDATE pos_transactions SET status = 'matched', customer_id = ?, visit_id = ? WHERE id = ?"
   ).run(customerId, visitId, transactionId);
+
+  // Mettre à jour Google Wallet si le client a une carte
+  const walletCustomer = db.prepare("SELECT google_wallet_object_id FROM customers WHERE id = ? LIMIT 1").get(customerId) as { google_wallet_object_id: string | null } | undefined;
+  if (walletCustomer?.google_wallet_object_id) {
+    const themeJson = shop?.theme ? JSON.parse(shop.theme) : null;
+    const discountPct = (themeJson?.rewardDiscountPct ?? shop?.visit_reward_discount_pct ?? 20) as number;
+    const bgColor = (shop?.wallet_bg_color ?? themeJson?.primaryColor ?? null) as string | null;
+    const rewardType = shop?.reward_type ?? "voucher_pct";
+    const rewardLabelCustom = shop?.reward_label as string | null;
+    const rewardText = rewardType === "gift" ? (rewardLabelCustom ?? "Cadeau offert") : rewardType === "voucher_fixed" ? (rewardLabelCustom ?? "Bon de réduction") : `-${discountPct}% sur votre prochaine visite`;
+    const pointsBalance = newPointsBalance ?? customer.points_balance ?? 0;
+    const activeVoucher = db.prepare("SELECT discount_pct, reward_label FROM vouchers WHERE customer_id = ? AND shop_id = ? AND redeemed_at IS NULL AND expires_at > ? LIMIT 1").get(customerId, shopId, new Date().toISOString()) as any;
+    const voucherLabel = activeVoucher ? (activeVoucher.discount_pct > 0 ? `-${activeVoucher.discount_pct}% de réduction` : activeVoucher.reward_label ?? "Cadeau offert") : null;
+    updateGoogleWalletPoints(customerId, shopId, visitCount, pointsBalance, loyaltyMode, shop?.visit_reward_threshold, discountPct, voucherLabel, bgColor, rewardText, shop?.wallet_logo_url, shop?.wallet_strip_url, shop?.wallet_program_name ?? shop?.name).catch(console.error);
+  }
 
   return NextResponse.json({
     success: true,
