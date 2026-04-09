@@ -46,16 +46,24 @@ export async function POST(request: NextRequest) {
     for (const shopId of shopIds) {
       try {
         const shop = getShop(shopId);
-        if (!shop?.active) continue;
+        if (!shop) { console.log(`[forgot-password] shop ${shopId} absent de la registry`); continue; }
+        if (!shop.active) { console.log(`[forgot-password] shop ${shopId} inactif`); continue; }
 
-        const db  = getDb(shopId);
-        const key = shopKey(shopId);
-
+        const db    = getDb(shopId);
+        const key   = shopKey(shopId);
         const users = db.prepare("SELECT id, email FROM admin_users WHERE shop_id = ?")
           .all(shopId) as { id: string; email: string }[];
 
+        console.log(`[forgot-password] shop ${shopId} (${shop.name}) : ${users.length} admin(s)`);
+
         const user = users.find(u => {
-          try { return decrypt(u.email, key) === email; } catch { return false; }
+          try {
+            const decrypted = decrypt(u.email, key);
+            return decrypted === email;
+          } catch (e) {
+            console.error(`[forgot-password]  decrypt échoué pour user ${u.id}:`, e);
+            return false;
+          }
         });
 
         if (user) {
