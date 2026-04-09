@@ -289,7 +289,10 @@ export async function updateGoogleWalletPoints(
   discountPct = 20,
   activeVoucherLabel?: string | null,
   bgColor?: string | null,
-  rewardText?: string | null
+  rewardText?: string | null,
+  logoUrl?: string | null,
+  stripUrl?: string | null,
+  programName?: string | null
 ) {
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
@@ -325,6 +328,31 @@ export async function updateGoogleWalletPoints(
     textModulesData,
   };
   if (bgColor) patchData.hexBackgroundColor = bgColor;
+  if (logoUrl) {
+    const absLogoUrl = toAbsoluteUrl(logoUrl);
+    if (absLogoUrl) {
+      patchData.logo = {
+        sourceUri: { uri: absLogoUrl },
+        contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
+      };
+      // Si pas de bannière, logo aussi en heroImage
+      if (!stripUrl) {
+        patchData.heroImage = {
+          sourceUri: { uri: absLogoUrl },
+          contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
+        };
+      }
+    }
+  }
+  if (stripUrl) {
+    const absStripUrl = toAbsoluteUrl(stripUrl);
+    if (absStripUrl) {
+      patchData.heroImage = {
+        sourceUri: { uri: absStripUrl },
+        contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
+      };
+    }
+  }
 
   await client.request({
     url: `${GOOGLE_WALLET_BASE}/loyaltyObject/${objectId}`,

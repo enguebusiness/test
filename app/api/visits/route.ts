@@ -171,7 +171,10 @@ export async function POST(request: NextRequest) {
           ? (v.discount_pct > 0 ? `-${v.discount_pct}% de réduction` : v.reward_label ?? "Cadeau offert")
           : null;
         const loyaltyMode = (shop.loyalty_mode as string | undefined) === "points" ? "points" : "visits";
-        await updateGoogleWalletPoints(customerId, shopId, visitCount, pointsBalance, loyaltyMode, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor, shopRewardText);
+        const logoUrl = (shop.wallet_logo_url as string | undefined) ?? null;
+        const stripUrl = (shop.wallet_strip_url as string | undefined) ?? null;
+        const programName = (shop.wallet_program_name as string | undefined) ?? shop.name ?? null;
+        await updateGoogleWalletPoints(customerId, shopId, visitCount, pointsBalance, loyaltyMode, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor, shopRewardText, logoUrl, stripUrl, programName);
       })().catch(console.error);
     }
 
