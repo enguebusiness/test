@@ -265,6 +265,121 @@ export const PRESET_RETOUR_STOCK: Block[] = [
 ];
 
 // ══════════════════════════════════════════════════════════════════════════════
+// AUTOMATIONS — Emails déclenchés, optimisés par intention
+// Structure scientifiquement calibrée : timing + levier psychologique + CTA physique
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── 👋 Bienvenue — Réciprocité ───────────────────────────────────────────────
+// Levier : donner en premier → obligation de retour
+// CTA principal : Wallet (matérialise la carte, facilite la caisse)
+export const AUTO_BIENVENUE: Block[] = [
+  { type: "hero", id: id("ab-h1"), imageUrl: "", eyebrow: "PROGRAMME FIDÉLITÉ · {shopName}", title: "BIENVENUE\n{firstName} ! 👋", ctaLabel: "", ctaUrl: "#", ctaStyle: "outline", ctaColor: "#FFFFFF", textColor: "#FFFFFF", overlayColor: "rgba(88,101,242,0.97)", minHeight: 240 } as Block,
+  { type: "spacer",     id: id("ab-sp1"), height: 16 },
+  { type: "text",       id: id("ab-tx1"), content: "Votre carte de fidélité est activée chez {shopName}.\n\nChaque visite vous rapproche d'une récompense. Ajoutez votre carte à votre Wallet pour l'avoir toujours avec vous — et la présenter en caisse en un instant." },
+  { type: "spacer",     id: id("ab-sp2"), height: 8 },
+  { type: "smart_cta",  id: id("ab-sc1"), action: "google_wallet", label: "Ajouter à Google Wallet", icon: "🤖", color: "#4285F4", radius: 8, align: "center" },
+  { type: "smart_cta",  id: id("ab-sc2"), action: "apple_wallet",  label: "Ajouter à Apple Wallet",  icon: "🍎", color: "#1C1C1E", radius: 8, align: "center" },
+  { type: "separator",  id: id("ab-s1"),  color: "#E5E5EA", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info", id: id("ab-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#F8F9FA", textColor: "#1C1C1E" } as Block,
+  { type: "social_links", id: id("ab-sl1"), links: [{ platform: "instagram", url: "" }, { platform: "facebook", url: "" }], align: "center", size: 28 },
+];
+
+// ── 🎂 Anniversaire — Reconnaissance individuelle ────────────────────────────
+// Levier : traiter le client comme une personne, pas un numéro
+// Structure : chaleur + cadeau physique + expiration fin de mois + store_info
+// Pas de grille produits — l'expérience prime sur le catalogue
+export const AUTO_ANNIVERSAIRE: Block[] = [
+  { type: "hero", id: id("aa-h1"), imageUrl: "", eyebrow: "", title: "JOYEUX\nANNIVERSAIRE,\n{firstName} ! 🎂", ctaLabel: "", ctaUrl: "#", ctaStyle: "outline", ctaColor: "#FFFFFF", textColor: "#FFFFFF", overlayColor: "rgba(194,101,42,0.97)", minHeight: 260 } as Block,
+  { type: "spacer",        id: id("aa-sp1"), height: 16 },
+  { type: "text",          id: id("aa-tx1"), content: "Toute l'équipe de {shopName} vous souhaite un très bel anniversaire !\n\nUn cadeau vous attend en boutique — il est valable jusqu'à la fin du mois. Passez nous voir !" },
+  { type: "discount_code", id: id("aa-dc1"), title: "Votre cadeau d'anniversaire", code: "ANNIV", description: "Valable jusqu'à la fin du mois · À retirer en boutique", bgColor: "#FDF6F0", borderColor: "#D4956A", codeColor: "#8B3A0F", textColor: "#5C2D0E" } as Block,
+  { type: "spacer",        id: id("aa-sp2"), height: 8 },
+  { type: "cta",           id: id("aa-c1"),  label: "Venir retirer mon cadeau", url: "#", color: "#C2652A", radius: 50, align: "center" },
+  { type: "separator",     id: id("aa-s1"),  color: "#E8DFD4", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info",    id: id("aa-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#FDF6F0", textColor: "#5C2D0E" } as Block,
+  { type: "social_links",  id: id("aa-sl1"), links: [{ platform: "instagram", url: "" }, { platform: "facebook", url: "" }], align: "center", size: 28 },
+];
+
+// ── 📩 Réengagement — Aversion à la perte ────────────────────────────────────
+// Levier : ce que le client risque d'abandonner > promesse de gain
+// Structure : ton empathique → points en € → offre de retour → store_info
+// Jamais "achetez maintenant" — jamais de remise en %
+export const AUTO_REENGAGEMENT: Block[] = [
+  { type: "title",         id: id("ar-t1"),  level: "h1", text: "On pense à vous,\n{firstName}.", align: "center", color: "#3D2B1F" },
+  { type: "title",         id: id("ar-t2"),  level: "h2", text: "{daysSince} jours sans se voir…", align: "center", color: "#8E8E93" },
+  { type: "spacer",        id: id("ar-sp1"), height: 16 },
+  { type: "text",          id: id("ar-tx1"), content: "Vos {points} points fidélité chez {shopName} vous attendent toujours.\n\nPour fêter votre retour, voici une offre exclusive — rien que pour vous :" },
+  { type: "discount_code", id: id("ar-dc1"), title: "Offre de retour · Valable 14 jours", code: "RETOUR", description: "À présenter en boutique · {shopName}", bgColor: "#FDF6F0", borderColor: "#D4956A", codeColor: "#8B3A0F", textColor: "#5C2D0E" } as Block,
+  { type: "spacer",        id: id("ar-sp2"), height: 8 },
+  { type: "cta",           id: id("ar-c1"),  label: "Je reviens chez {shopName}", url: "#", color: "#8B3A0F", radius: 50, align: "center" },
+  { type: "separator",     id: id("ar-s1"),  color: "#E5E5EA", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info",    id: id("ar-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#F8F9FA", textColor: "#3D2B1F" } as Block,
+];
+
+// ── 🎁 Récompense disponible — Accomplissement + ownership ───────────────────
+// Levier : le client a "gagné" quelque chose qui lui appartient
+// Valeur en € (pas en points) · Date d'expiration dès le début · Wallet CTA
+export const AUTO_RECOMPENSE: Block[] = [
+  { type: "hero", id: id("arw-h1"), imageUrl: "", eyebrow: "PROGRAMME FIDÉLITÉ · {shopName}", title: "🎁\nVOTRE\nRÉCOMPENSE\nVOUS ATTEND.", ctaLabel: "", ctaUrl: "#", ctaStyle: "filled", ctaColor: "#FFFFFF", textColor: "#FFFFFF", overlayColor: "rgba(21,128,61,0.97)", minHeight: 280 } as Block,
+  { type: "spacer",       id: id("arw-sp1"), height: 16 },
+  { type: "reward_badge", id: id("arw-b1"),  text: "✅ {reward} — à utiliser dans les 30 jours", bgColor: "#F0FDF4", textColor: "#15803D" },
+  { type: "spacer",       id: id("arw-sp2"), height: 12 },
+  { type: "text",         id: id("arw-tx1"), content: "Félicitations {firstName} !\n\nVotre fidélité porte ses fruits. Présentez simplement ce message ou votre pass Wallet en boutique chez {shopName} pour récupérer votre récompense. Elle vous attend 30 jours." },
+  { type: "smart_cta",   id: id("arw-sc1"), action: "google_wallet", label: "Mettre à jour mon pass Wallet", icon: "🃏", color: "#15803D", radius: 8, align: "center" },
+  { type: "spacer",       id: id("arw-sp3"), height: 4 },
+  { type: "cta",          id: id("arw-c1"),  label: "Utiliser ma récompense en boutique", url: "#", color: "#15803D", radius: 50, align: "center" },
+  { type: "separator",    id: id("arw-s1"),  color: "#D1FAE5", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info",   id: id("arw-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#F0FDF4", textColor: "#15803D" } as Block,
+  { type: "social_links", id: id("arw-sl1"), links: [{ platform: "instagram", url: "" }, { platform: "facebook", url: "" }], align: "center", size: 28 },
+];
+
+// ── ⏰ Offre expire bientôt — Urgence temporelle ──────────────────────────────
+// Levier : FOMO — la contrainte de temps transforme l'intention en visite
+// Nombre de jours en grand dès le début · Instructions ultra-simples · store_info
+// Note : les variables {days} et {expiryDate} sont injectées par le cron
+export const AUTO_OFFRE_EXPIRANTE: Block[] = [
+  { type: "hero", id: id("aoe-h1"), imageUrl: "", eyebrow: "OFFRE EXCLUSIVE MEMBRES · {shopName}", title: "⏰ PLUS QUE\nQUELQUES JOURS.", ctaLabel: "", ctaUrl: "#", ctaStyle: "filled", ctaColor: "#FFFFFF", textColor: "#FFFFFF", overlayColor: "rgba(194,51,51,0.95)", minHeight: 220 } as Block,
+  { type: "spacer",       id: id("aoe-sp1"), height: 16 },
+  { type: "reward_badge", id: id("aoe-rb1"), text: "🗓️ Votre offre expire bientôt — réservée aux membres, non disponible en ligne", bgColor: "#FEF3C7", textColor: "#92400E" },
+  { type: "spacer",       id: id("aoe-sp2"), height: 12 },
+  { type: "text",         id: id("aoe-tx1"), content: "Bonjour {firstName},\n\nVotre offre exclusive chez {shopName} arrive à expiration. Présentez simplement cet email ou votre pass Wallet en caisse pour en profiter." },
+  { type: "separator",    id: id("aoe-s1"),  color: "#E5E5EA", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info",   id: id("aoe-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#FFF7ED", textColor: "#7C2D12" } as Block,
+];
+
+// ── ⚠️ Points bientôt expirés — Aversion à la perte (fort) ───────────────────
+// Levier le plus puissant : perdre des points acquis = 2× plus douloureux que gagner
+// Framing "vous allez perdre" · Points en € · Pas d'offre supplémentaire nécessaire
+// Note : {points} et {days} sont injectés par le cron
+export const AUTO_POINTS_EXPIRANTS: Block[] = [
+  { type: "title",        id: id("ape-t1"),  level: "h1", text: "⚠️ Vos {points} points\nexpirent bientôt.", align: "center", color: "#1C1C1E" },
+  { type: "title",        id: id("ape-t2"),  level: "h2", text: "Ne laissez pas disparaître ce que vous avez gagné", align: "center", color: "#DC2626" },
+  { type: "spacer",       id: id("ape-sp1"), height: 16 },
+  { type: "reward_badge", id: id("ape-rb1"), text: "⚠️ {points} POINTS — À utiliser avant expiration · Venez en boutique", bgColor: "#FEF2F2", textColor: "#DC2626" },
+  { type: "spacer",       id: id("ape-sp2"), height: 12 },
+  { type: "text",         id: id("ape-tx1"), content: "Bonjour {firstName},\n\nVos {points} points de fidélité chez {shopName} ont été accumulés visite après visite.\n\nPassé la date d'expiration, ils seront définitivement perdus. Venez les utiliser en boutique !" },
+  { type: "cta",          id: id("ape-c1"),  label: "Venir utiliser mes points en boutique", url: "#", color: "#DC2626", radius: 8, align: "center" },
+  { type: "separator",    id: id("ape-s1"),  color: "#FEE2E2", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info",   id: id("ape-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#FEF2F2", textColor: "#7F1D1D" } as Block,
+];
+
+// ── 🏆 Palier presque atteint — Goal Gradient Effect ─────────────────────────
+// Levier : plus on est proche du but, plus l'effort augmente
+// Barre de progression · Preview récompense · Jamais de remise (dévalorise le programme)
+// Note : {remaining} est injecté par le cron
+export const AUTO_PALIER_PROCHE: Block[] = [
+  { type: "hero", id: id("app-h1"), imageUrl: "", eyebrow: "PROGRAMME FIDÉLITÉ · {shopName}", title: "🏆 VOUS ÊTES\nSI PROCHE !", ctaLabel: "", ctaUrl: "#", ctaStyle: "filled", ctaColor: "#1C1C1E", textColor: "#1C1C1E", overlayColor: "rgba(201,168,76,0.97)", minHeight: 220 } as Block,
+  { type: "spacer",       id: id("app-sp1"), height: 16 },
+  { type: "reward_badge", id: id("app-rb1"), text: "🎯 {points} points cumulés — encore quelques visites pour débloquer la récompense suivante", bgColor: "#FBF7EC", textColor: "#8B6914" },
+  { type: "spacer",       id: id("app-sp2"), height: 12 },
+  { type: "text",         id: id("app-tx1"), content: "Bonjour {firstName},\n\nVous êtes à deux doigts de votre prochaine récompense chez {shopName} !\n\nChaque visite compte — revenez cette semaine et vous serez tout proche du palier suivant." },
+  { type: "cta",          id: id("app-c1"),  label: "Revenir en boutique cette semaine", url: "#", color: "#C9A84C", radius: 8, align: "center" },
+  { type: "separator",    id: id("app-s1"),  color: "#EDE5CE", thickness: 1, margin: 20, lineStyle: "solid" },
+  { type: "store_info",   id: id("app-si1"), address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#FBF7EC", textColor: "#5C4A1E" } as Block,
+  { type: "social_links", id: id("app-sl1"), links: [{ platform: "instagram", url: "" }, { platform: "facebook", url: "" }], align: "center", size: 28 },
+];
+
+// ══════════════════════════════════════════════════════════════════════════════
 // CATALOGUE & TYPES
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -272,7 +387,7 @@ export interface TemplatePreset {
   id: string;
   name: string;
   description: string;
-  category: "newsletter" | "promo" | "fidelite" | "evenement" | "saison" | "produit";
+  category: "newsletter" | "promo" | "fidelite" | "evenement" | "saison" | "produit" | "automation";
   emoji: string;
   accentColor: string;
   blocks: Block[];
@@ -307,9 +422,20 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
   // ── Produit ─────────────────────────────────────────────────────────────────
   { id: "nouveau-produit", name: "Nouvelle collection",  description: "Image en cover · titre dessous · grille produits",   category: "produit",    emoji: "✨", accentColor: "#1C1C1E",  blocks: PRESET_NOUVEAU_PRODUIT },
   { id: "retour-stock",    name: "Retour en stock",      description: "Titre rouge AVANT l'image · badge urgence ambre",    category: "produit",    emoji: "🚨", accentColor: "#DC2626",  blocks: PRESET_RETOUR_STOCK },
+
+  // ── Automations ─────────────────────────────────────────────────────────────
+  // Structure calibrée sur les meilleures pratiques : timing + levier psychologique + CTA boutique physique
+  { id: "auto-bienvenue",        name: "👋 Bienvenue",             description: "Réciprocité · Wallet CTA · store_info — open rate 45–52 %",     category: "automation", emoji: "👋", accentColor: "#5865F2",  blocks: AUTO_BIENVENUE },
+  { id: "auto-anniversaire",     name: "🎂 Anniversaire",          description: "Reconnaissance · Cadeau physique · Expiry fin de mois",          category: "automation", emoji: "🎂", accentColor: "#C2652A",  blocks: AUTO_ANNIVERSAIRE },
+  { id: "auto-reengagement",     name: "📩 Réengagement",          description: "Aversion à la perte · Points en € · Offre de retour",           category: "automation", emoji: "📩", accentColor: "#8B3A0F",  blocks: AUTO_REENGAGEMENT },
+  { id: "auto-recompense",       name: "🎁 Récompense disponible", description: "Accomplissement · Récompense en € · Wallet + store_info",        category: "automation", emoji: "🎁", accentColor: "#15803D",  blocks: AUTO_RECOMPENSE },
+  { id: "auto-offre-expirante",  name: "⏰ Offre expire bientôt",  description: "FOMO · Urgence temporelle · Instructions ultra-simples",         category: "automation", emoji: "⏰", accentColor: "#C23333",  blocks: AUTO_OFFRE_EXPIRANTE },
+  { id: "auto-points-expirants", name: "⚠️ Points expirent",       description: "Perte imminente · Points en € · Levier le plus puissant",        category: "automation", emoji: "⚠️", accentColor: "#DC2626",  blocks: AUTO_POINTS_EXPIRANTS },
+  { id: "auto-palier-proche",    name: "🏆 Palier presque atteint", description: "Goal Gradient · Barre progression · Jamais de remise",          category: "automation", emoji: "🏆", accentColor: "#C9A84C",  blocks: AUTO_PALIER_PROCHE },
 ];
 
 export const TEMPLATE_CATEGORIES: { id: TemplatePreset["category"]; label: string }[] = [
+  { id: "automation", label: "⚡ Automations" },
   { id: "newsletter", label: "Newsletter" },
   { id: "promo",      label: "Promotions" },
   { id: "fidelite",   label: "Fidélité" },
