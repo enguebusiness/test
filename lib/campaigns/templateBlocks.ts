@@ -1,7 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { buildEmailHtml } from "./dispatch";
 import { getAppUrl } from "@/lib/utils";
-import { getPlatformConfig } from "@/lib/db/superadmin";
 
 /** Retourne le sujet configuré pour un template, ou null si non défini. */
 export function getTemplateSubject(shopId: string, templateId: string): string | null {
@@ -65,11 +64,6 @@ export async function renderTemplateBlockEmail(
     storeMapUrl:  (theme.store_map_url as string) ?? "",
   };
 
-  const rawLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
-  const platformLogoUrl = rawLogoUrl
-    ? (rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`)
-    : undefined;
-
-  return buildEmailHtml(blocks as Parameters<typeof buildEmailHtml>[0], shopName, fullVars, appUrl, platformLogoUrl)
+  return buildEmailHtml(blocks as Parameters<typeof buildEmailHtml>[0], shopName, fullVars, appUrl)
     .replace(/\{unsubscribeUrl\}/g, fullVars.unsubscribeUrl);
 }
