@@ -328,35 +328,24 @@ export async function updateGoogleWalletPoints(
     }
   }
 
+  // heroImage : bannière > logo > null (supprime si rien)
+  const absStripUrl = toAbsoluteUrl(stripUrl);
+  const absLogoUrl  = toAbsoluteUrl(logoUrl);
+  const heroImageUrl = absStripUrl ?? absLogoUrl ?? null;
+
   const patchData: Record<string, unknown> = {
     loyaltyPoints: { balance: { string: balanceString }, label: balanceLabel },
     textModulesData,
+    hexBackgroundColor: bgColor ?? "#1a1a2e",
+    heroImage: heroImageUrl
+      ? { sourceUri: { uri: heroImageUrl }, contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } } }
+      : null,
   };
-  if (bgColor) patchData.hexBackgroundColor = bgColor;
-  if (logoUrl) {
-    const absLogoUrl = toAbsoluteUrl(logoUrl);
-    if (absLogoUrl) {
-      patchData.logo = {
-        sourceUri: { uri: absLogoUrl },
-        contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
-      };
-      // Si pas de bannière, logo aussi en heroImage
-      if (!stripUrl) {
-        patchData.heroImage = {
-          sourceUri: { uri: absLogoUrl },
-          contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
-        };
-      }
-    }
-  }
-  if (stripUrl) {
-    const absStripUrl = toAbsoluteUrl(stripUrl);
-    if (absStripUrl) {
-      patchData.heroImage = {
-        sourceUri: { uri: absStripUrl },
-        contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
-      };
-    }
+  if (absLogoUrl) {
+    patchData.logo = {
+      sourceUri: { uri: absLogoUrl },
+      contentDescription: { defaultValue: { language: "fr-FR", value: programName ?? "" } },
+    };
   }
 
   await client.request({
