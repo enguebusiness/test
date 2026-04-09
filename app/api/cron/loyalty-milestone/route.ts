@@ -1,4 +1,4 @@
-import { getAppUrl } from "@/lib/utils";
+import { getAppUrl, signOptinToken } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -85,7 +85,8 @@ export async function GET(request: import("next/server").NextRequest) {
           .replace("{shopName}", shopName);
 
         try {
-          const unsubscribeUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
+          const unsubToken = await signOptinToken(shopId, email, process.env.OPTIN_SECRET ?? "");
+          const unsubscribeUrl = `${appUrl}/unsubscribe?token=${unsubToken}`;
           const blocksHtml = await renderTemplateBlockEmail(shopId, "welcome", {
             firstName, shopName, visitCount: String(reachedVisits), unsubscribeUrl,
           });
@@ -93,7 +94,7 @@ export async function GET(request: import("next/server").NextRequest) {
             from,
             to: email,
             subject,
-            html: blocksHtml ?? buildMilestoneHtml({ shopName, firstName, subject, message, appUrl, email, shopId }),
+            html: blocksHtml ?? buildMilestoneHtml({ shopName, firstName, subject, message, unsubUrl: unsubscribeUrl }),
           });
 
           db.prepare("UPDATE customers SET loyalty_milestone_notified_count = ? WHERE id = ?")
@@ -112,10 +113,9 @@ export async function GET(request: import("next/server").NextRequest) {
   return NextResponse.json({ sent });
 }
 
-function buildMilestoneHtml(p: { shopName: string; firstName: string; subject: string; message: string; appUrl: string; email: string; shopId: string }) {
+function buildMilestoneHtml(p: { shopName: string; firstName: string; subject: string; message: string; unsubUrl: string }) {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const greeting = p.firstName ? `Bonjour ${esc(p.firstName)},` : "Bonjour,";
-  const unsubUrl = `${p.appUrl}/unsubscribe?token=unsub_${Buffer.from(`${p.shopId}:${p.email}`).toString("base64url")}`;
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><style>
 *{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F2F2F7;margin:0;padding:40px 20px}
 .wrap{max-width:560px;margin:0 auto}.card{background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08)}

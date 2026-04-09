@@ -1,4 +1,4 @@
-import { getAppUrl } from "@/lib/utils";
+import { getAppUrl, signOptinToken } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -98,7 +98,8 @@ export async function GET(request: import("next/server").NextRequest) {
             .replace(/{expiryDate}/g, expiryDate);
 
           const subject = injectVars(config.offer_expiring_subject);
-          const unsubUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
+          const unsubToken = await signOptinToken(shopId, email, process.env.OPTIN_SECRET ?? "");
+          const unsubUrl = `${appUrl}/unsubscribe?token=${unsubToken}`;
 
           try {
             const blocksHtml = await renderTemplateBlockEmail(shopId, "offer-expiring", {
@@ -106,7 +107,7 @@ export async function GET(request: import("next/server").NextRequest) {
             });
             await resend.emails.send({
               from, to: email, subject,
-              html: blocksHtml ?? buildFallbackHtml({ shopName, firstName, subject, message: injectVars(config.offer_expiring_message), rewardLabel, expiryDate, appUrl, email, shopId }),
+              html: blocksHtml ?? buildFallbackHtml({ shopName, firstName, subject, message: injectVars(config.offer_expiring_message), rewardLabel, expiryDate, unsubUrl }),
             });
             db.prepare(`UPDATE vouchers SET ${sentCol} = ? WHERE id = ?`)
               .run(new Date().toISOString(), voucher.id);
@@ -124,9 +125,9 @@ export async function GET(request: import("next/server").NextRequest) {
   return NextResponse.json({ sent });
 }
 
-function buildFallbackHtml(p: { shopName: string; firstName: string; subject: string; message: string; rewardLabel: string; expiryDate: string; appUrl: string; email: string; shopId: string }) {
+function buildFallbackHtml(p: { shopName: string; firstName: string; subject: string; message: string; rewardLabel: string; expiryDate: string; unsubUrl: string }) {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const unsubUrl = `${p.appUrl}/unsubscribe?token=unsub_${Buffer.from(`${p.shopId}:${p.email}`).toString("base64url")}`;
+  const unsubUrl = p.unsubUrl;
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>:root{color-scheme:light}body{font-family:Arial,sans-serif;background:#f5f5f5;margin:0;padding:40px 20px;color-scheme:light}.wrap{max-width:560px;margin:0 auto}.card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}.header{background:#C2652A;padding:28px 32px;text-align:center}.header p{margin:0;font-size:11px;font-weight:700;color:rgba(255,255,255,.7);letter-spacing:.1em;text-transform:uppercase}.header h1{margin:8px 0 0;font-size:24px;font-weight:900;color:#fff;line-height:1.2}.body{padding:28px 32px}.msg{font-size:14px;line-height:1.7;color:#1c1c1e;margin:0 0 16px;white-space:pre-line}.urgency{background:#FEF3C7;border:1px solid #FDE68A;border-radius:10px;padding:12px 16px;margin:0 0 16px}.urgency p{margin:0;font-size:13px;font-weight:700;color:#92400E}.footer{padding:16px 32px 24px;font-size:11px;color:#AEAEB2;text-align:center}a{color:#C2652A}</style></head>
 <body><div class="wrap"><div class="card">
 <div class="header"><p>Offre exclusive · ${esc(p.shopName)}</p><h1>⏰ ${esc(p.subject)}</h1></div>

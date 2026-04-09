@@ -1,4 +1,4 @@
-import { getAppUrl } from "@/lib/utils";
+import { getAppUrl, signOptinToken } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -107,7 +107,8 @@ export async function GET(request: import("next/server").NextRequest) {
           .replace(/{threshold}/g,  String(nextTier.points_cost));
 
         const subject  = injectVars(config.tier_almost_subject);
-        const unsubUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
+        const unsubToken = await signOptinToken(shopId, email, process.env.OPTIN_SECRET ?? "");
+        const unsubUrl = `${appUrl}/unsubscribe?token=${unsubToken}`;
 
         try {
           const blocksHtml = await renderTemplateBlockEmail(shopId, "tier-almost", {
@@ -115,7 +116,7 @@ export async function GET(request: import("next/server").NextRequest) {
           });
           await resend.emails.send({
             from, to: email, subject,
-            html: blocksHtml ?? buildFallbackHtml({ shopName, firstName, subject, message: injectVars(config.tier_almost_message), points: customer.points_balance, remaining, nextTierName: nextTier.name, nextTierCost: nextTier.points_cost, appUrl, email, shopId }),
+            html: blocksHtml ?? buildFallbackHtml({ shopName, firstName, subject, message: injectVars(config.tier_almost_message), points: customer.points_balance, remaining, nextTierName: nextTier.name, nextTierCost: nextTier.points_cost, unsubUrl }),
           });
           // Marquer ce palier comme notifié pour ce client
           db.prepare("UPDATE customers SET tier_almost_notified_level = ? WHERE id = ?")
@@ -133,9 +134,9 @@ export async function GET(request: import("next/server").NextRequest) {
   return NextResponse.json({ sent });
 }
 
-function buildFallbackHtml(p: { shopName: string; firstName: string; subject: string; message: string; points: number; remaining: number; nextTierName: string; nextTierCost: number; appUrl: string; email: string; shopId: string }) {
+function buildFallbackHtml(p: { shopName: string; firstName: string; subject: string; message: string; points: number; remaining: number; nextTierName: string; nextTierCost: number; unsubUrl: string }) {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const unsubUrl = `${p.appUrl}/unsubscribe?token=unsub_${Buffer.from(`${p.shopId}:${p.email}`).toString("base64url")}`;
+  const unsubUrl = p.unsubUrl;
   const filled = Math.min(10, Math.round((p.points / p.nextTierCost) * 10));
   const bar    = "▓".repeat(filled) + "░".repeat(10 - filled);
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>:root{color-scheme:light}body{font-family:Arial,sans-serif;background:#f5f5f5;margin:0;padding:40px 20px;color-scheme:light}.wrap{max-width:560px;margin:0 auto}.card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}.header{background:#C9A84C;padding:28px 32px;text-align:center}.header p{margin:0;font-size:11px;font-weight:700;color:rgba(0,0,0,.5);letter-spacing:.1em;text-transform:uppercase}.header h1{margin:8px 0 0;font-size:24px;font-weight:900;color:#fff;line-height:1.2}.body{padding:28px 32px}.msg{font-size:14px;line-height:1.7;color:#1c1c1e;margin:0 0 20px;white-space:pre-line}.progress{background:#FBF7EC;border:1px solid #FDE68A;border-radius:10px;padding:14px 16px;margin:0 0 16px}.prog-bar{font-family:monospace;font-size:18px;color:#C9A84C;letter-spacing:.1em}.prog-label{font-size:12px;color:#8B6914;margin:6px 0 0}.footer{padding:16px 32px 24px;font-size:11px;color:#AEAEB2;text-align:center}a{color:#C9A84C}</style></head>

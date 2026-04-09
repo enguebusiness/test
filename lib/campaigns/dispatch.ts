@@ -4,7 +4,6 @@ import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 import { signOptinToken, getAppUrl } from "@/lib/utils";
-import { getPlatformConfig } from "@/lib/db/superadmin";
 import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -231,14 +230,10 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
   }
 }
 
-export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string, platformLogoUrl?: string): string {
+export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string): string {
   const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const safeShopName = esc(shopName);
-  const logoHtml = platformLogoUrl
-    ? `<img src="${platformLogoUrl}" alt="Récurrence" style="display:block;margin:0 auto;opacity:0.45;border:none;max-height:80px;max-width:240px;height:auto;" />`
-    : `<img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="52" height="52" style="display:block;margin:0 auto;opacity:0.4;border:none;" />`;
-
   return `<!DOCTYPE html>
 <html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -286,12 +281,6 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
         <tr><td class="email-footer">
           Vous recevez ce message car vous êtes client(e) de <strong>${safeShopName}</strong>.<br />
           <a href="{unsubscribeUrl}">Se désabonner</a>
-        </td></tr>
-        <tr><td style="padding:0 24px 32px;text-align:center;">
-          <a href="https://hooklab.eu" style="display:inline-block;text-decoration:none;">
-            ${logoHtml}
-            <span style="display:block;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:9px;color:#C7C7CC;letter-spacing:0.1em;margin-top:6px;text-transform:uppercase;">Propulsé par Récurrence</span>
-          </a>
         </td></tr>
       </table>
       <!--[if mso | IE]></td></tr></table><![endif]-->
@@ -608,11 +597,6 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
     );
 
-    const rawLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;
-    const platformLogoUrl = rawLogoUrl
-      ? (rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`)
-      : undefined;
-
     for (let i = 0; i < emailCustomers.length; i += BATCH) {
       const batch = emailCustomers.slice(i, i + BATCH);
       const emails = batch.map(c => {
@@ -632,7 +616,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           from,
           to: c.email,
           subject,
-          html: buildEmailHtml(emailContent, shopName, vars, appUrl, platformLogoUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
+          html: buildEmailHtml(emailContent, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
         };
       });
 

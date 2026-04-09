@@ -1,4 +1,4 @@
-import { getAppUrl } from "@/lib/utils";
+import { getAppUrl, signOptinToken } from "@/lib/utils";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-guards";
 import { getDb, allShopIds } from "@/lib/db/client";
@@ -126,10 +126,12 @@ export async function POST(request: NextRequest) {
       const appUrl    = getAppUrl();
 
       const emailResults = await Promise.allSettled(
-        customerRows.map((raw) => {
+        customerRows.map(async (raw) => {
           const email     = decrypt(raw.email, key);
           const firstName = decrypt(raw.first_name, key);
-          if (!email) return Promise.resolve(null);
+          if (!email) return null;
+          const unsubToken = await signOptinToken(shopId, email, process.env.OPTIN_SECRET ?? "");
+          const unsubUrl = `${appUrl}/unsubscribe?token=${unsubToken}`;
           return resend.emails.send({
             from,
             to: email,
@@ -141,8 +143,7 @@ export async function POST(request: NextRequest) {
               message,
               imageUrl,
               appUrl,
-              email,
-              shopId,
+              unsubUrl,
               openToken,
             }),
           });
@@ -245,16 +246,14 @@ function buildCampaignHtml(params: {
   message: string;
   imageUrl: string | null;
   appUrl: string;
-  email: string;
-  shopId: string;
+  unsubUrl: string;
   openToken: string;
 }) {
-  const { shopName, firstName, title, message, imageUrl, appUrl, email, shopId, openToken } = params;
+  const { shopName, firstName, title, message, imageUrl, appUrl, unsubUrl, openToken } = params;
   const greeting = firstName ? `Bonjour ${esc(firstName)},` : "Bonjour,";
   const sName = esc(shopName);
   const t = esc(title);
   const m = esc(message).replace(/\n/g, "<br>");
-  const unsubUrl = `${appUrl}/unsubscribe?token=unsub_${Buffer.from(`${shopId}:${email}`).toString("base64url")}`;
   const pixelUrl = `${appUrl}/api/track/open/${openToken}`;
 
   const absoluteImageUrl = imageUrl
