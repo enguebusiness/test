@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definitions";
 import { TemplatePickerModal } from "./TemplatePickerModal";
+import { HeroBlockEditor, ProductGridBlockEditor, ColumnsBlockEditor } from "../modeles/BlockEmailEditor";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -648,100 +649,9 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
       </div>
     );
   }
-  if (block.type === "hero") {
-    return (
-      <div className="space-y-2 pt-2">
-        <input type="text" value={block.eyebrow} onChange={e => onChange({ ...block, eyebrow: e.target.value })}
-          placeholder="SOUS-TITRE UPPERCASE" className="w-full rounded-lg px-3 py-1.5 text-xs outline-none uppercase tracking-widest" style={inputStyle} />
-        <input type="text" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })}
-          placeholder="Grand titre" className="w-full rounded-lg px-3 py-2 text-sm font-bold outline-none" style={inputStyle} />
-        <input type="text" value={block.ctaLabel} onChange={e => onChange({ ...block, ctaLabel: e.target.value })}
-          placeholder="Texte bouton" className="w-full rounded-lg px-3 py-1.5 text-sm outline-none" style={inputStyle} />
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
-            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
-            <input type="color" value={block.ctaColor} onChange={e => onChange({ ...block, ctaColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-          <div className="flex gap-1 ml-auto">
-            {(["outline", "filled"] as const).map(s => (
-              <button key={s} onClick={() => onChange({ ...block, ctaStyle: s })}
-                className="rounded px-2 py-0.5 text-[10px] font-semibold"
-                style={block.ctaStyle === s ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-                {s === "outline" ? "Contour" : "Plein"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Pour changer l'image de fond, utilisez l'éditeur de modèles avancé.</p>
-      </div>
-    );
-  }
-  if (block.type === "product_grid") {
-    const updateCard = (idx: 0 | 1, patch: Partial<ProductCard>) => {
-      const cards = [...block.cards] as [ProductCard, ProductCard];
-      cards[idx] = { ...cards[idx], ...patch };
-      onChange({ ...block, cards });
-    };
-    return (
-      <div className="space-y-2 pt-2">
-        {([0, 1] as const).map(i => (
-          <div key={i} className="space-y-1 rounded-lg p-2" style={{ background: "#F8F9FA" }}>
-            <p className="text-[10px] font-semibold" style={{ color: T.textTer }}>Produit {i + 1}</p>
-            <input type="text" value={block.cards[i].title} onChange={e => updateCard(i, { title: e.target.value })}
-              placeholder="Nom du produit" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-            <input type="text" value={block.cards[i].price} onChange={e => updateCard(i, { price: e.target.value })}
-              placeholder="Prix (ex: 29,90 €)" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-            <input type="text" value={block.cards[i].ctaLabel} onChange={e => updateCard(i, { ctaLabel: e.target.value })}
-              placeholder="Texte du bouton" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-          </div>
-        ))}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
-            <input type="color" value={block.ctaBorderColor} onChange={e => onChange({ ...block, ctaBorderColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "columns") {
-    const updateSide = (side: "left" | "right", patch: Partial<ColumnSide>) =>
-      onChange({ ...block, [side]: { ...block[side], ...patch } } as Block);
-    return (
-      <div className="space-y-3 pt-2">
-        {(["left", "right"] as const).map(side => {
-          const s = block[side];
-          const label = side === "left" ? "Gauche" : "Droite";
-          return (
-            <div key={side} className="space-y-1.5 rounded-lg p-2" style={{ background: "#F8F9FA" }}>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold" style={{ color: T.textTer }}>{label}</span>
-                <div className="flex gap-1 ml-auto">
-                  {(["text", "image"] as const).map(k => (
-                    <button key={k} onClick={() => updateSide(side, k === "text" ? { kind: "text", content: "", color: "#1C1C1E" } : { kind: "image", url: "", alt: "" } as Partial<ColumnSide>)}
-                      className="rounded px-2 py-0.5 text-[10px] font-semibold"
-                      style={s.kind === k ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-                      {k === "text" ? "Texte" : "Image"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {s.kind === "text" ? (
-                <textarea value={s.content} onChange={e => updateSide(side, { content: e.target.value } as Partial<ColumnSide>)}
-                  rows={2} placeholder="Texte…" className="w-full rounded px-2 py-1 text-xs outline-none resize-none" style={inputStyle} />
-              ) : (
-                <p className="text-[10px]" style={{ color: T.textTer }}>URL image : chargez via l'éditeur de modèles</p>
-              )}
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-                <input type="color" value={side === "left" ? block.bgColorLeft : block.bgColorRight}
-                  onChange={e => onChange({ ...block, [side === "left" ? "bgColorLeft" : "bgColorRight"]: e.target.value } as Block)}
-                  className="h-5 w-5 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
+  if (block.type === "hero")         return <HeroBlockEditor        block={block as any} onChange={onChange as any} />;
+  if (block.type === "product_grid") return <ProductGridBlockEditor block={block as any} onChange={onChange as any} />;
+  if (block.type === "columns")      return <ColumnsBlockEditor     block={block as any} onChange={onChange as any} />;
   return null;
 }
 

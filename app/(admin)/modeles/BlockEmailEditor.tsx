@@ -516,7 +516,7 @@ function RewardBadgeEditor({ block, onChange }: { block: RewardBadgeBlock; onCha
 
 // ─── Internal: ColumnsBlockEditor ────────────────────────────────────────────
 
-function ColumnSideEditor({ side, block, onChange }: { side: "left" | "right"; block: ColumnsBlock; onChange: (b: Block) => void }) {
+export function ColumnSideEditor({ side, block, onChange }: { side: "left" | "right"; block: ColumnsBlock; onChange: (b: Block) => void }) {
   const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
   const s = block[side];
   const [uploading, setUploading] = useState(false);
@@ -580,7 +580,7 @@ function ColumnSideEditor({ side, block, onChange }: { side: "left" | "right"; b
   );
 }
 
-function ColumnsBlockEditor({ block, onChange }: { block: ColumnsBlock; onChange: (b: Block) => void }) {
+export function ColumnsBlockEditor({ block, onChange }: { block: ColumnsBlock; onChange: (b: Block) => void }) {
   return (
     <div className="pt-2 space-y-3">
       <div className="grid grid-cols-2 gap-3 pt-1" style={{ borderTop: "1px solid #F2F2F7" }}>
@@ -593,7 +593,7 @@ function ColumnsBlockEditor({ block, onChange }: { block: ColumnsBlock; onChange
 
 // ─── Internal: HeroBlockEditor ────────────────────────────────────────────────
 
-function HeroBlockEditor({ block, onChange }: { block: HeroBlock; onChange: (b: Block) => void }) {
+export function HeroBlockEditor({ block, onChange }: { block: HeroBlock; onChange: (b: Block) => void }) {
   const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -671,7 +671,7 @@ function HeroBlockEditor({ block, onChange }: { block: HeroBlock; onChange: (b: 
 
 // ─── Internal: ProductGridBlockEditor ────────────────────────────────────────
 
-function ProductGridBlockEditor({ block, onChange }: { block: ProductGridBlock; onChange: (b: Block) => void }) {
+export function ProductGridBlockEditor({ block, onChange }: { block: ProductGridBlock; onChange: (b: Block) => void }) {
   const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
   const [uploading0, setUploading0] = useState(false);
   const [uploading1, setUploading1] = useState(false);
