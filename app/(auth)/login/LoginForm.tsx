@@ -8,9 +8,8 @@ import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 
 type Step = "credentials" | "totp";
 
-export function LoginForm({ initialSlug = "" }: { initialSlug?: string }) {
+export function LoginForm() {
   const [step,         setStep]        = useState<Step>("credentials");
-  const [slug,         setSlug]        = useState(initialSlug);
   const [email,        setEmail]       = useState("");
   const [password,     setPassword]    = useState("");
   const [totpCode,     setTotpCode]    = useState("");
@@ -30,7 +29,7 @@ export function LoginForm({ initialSlug = "" }: { initialSlug?: string }) {
     const res = await fetch("/api/auth/login", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ slug: slug.trim(), email: email.trim(), password }),
+      body:    JSON.stringify({ email: email.trim(), password }),
     });
 
     setLoading(false);
@@ -76,18 +75,6 @@ export function LoginForm({ initialSlug = "" }: { initialSlug?: string }) {
     <div className="space-y-6">
       {step === "credentials" ? (
         <form onSubmit={handleCredentials} className="space-y-4">
-          {!initialSlug && (
-            <Input
-              light
-              label="Identifiant boutique"
-              type="text"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="ma-boutique"
-              required
-              autoComplete="organization"
-            />
-          )}
           <Input
             light
             label="Email"
@@ -96,7 +83,7 @@ export function LoginForm({ initialSlug = "" }: { initialSlug?: string }) {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="contact@boutique.fr"
             required
-            autoFocus={!!initialSlug}
+            autoFocus
             autoComplete="email"
           />
           <div className="relative">

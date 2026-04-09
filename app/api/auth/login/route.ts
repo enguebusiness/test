@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getShopBySlug } from "@/lib/db/superadmin";
+import { allShopIds } from "@/lib/db/client";
+import { getShop } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
 import { loginStep1 } from "@/lib/db/auth";
 
@@ -11,44 +12,56 @@ const COOKIE_OPTS = {
 };
 
 /**
- * POST /api/auth/login — étape 1 : slug + email + password
+ * POST /api/auth/login — email + password
+ * Cherche l'utilisateur dans tous les shops actifs.
  * Si TOTP activé → renvoie tempToken (valable 5 min)
  * Sinon         → pose le cookie admin_session directement
  */
 export async function POST(request: NextRequest) {
-  const { slug, email, password } = await request.json() as {
-    slug: string; email: string; password: string;
-  };
+  const body = await request.json() as { email?: string; password?: string };
+  const email    = (body.email    ?? "").trim().toLowerCase();
+  const password = (body.password ?? "");
 
-  if (!slug?.trim() || !email?.trim() || !password) {
-    return NextResponse.json({ error: "Tous les champs sont requis" }, { status: 400 });
+  // Délai minimum constant (anti-timing, anti-énumération)
+  const minDelay = new Promise(r => setTimeout(r, 200));
+
+  if (!email || !password) {
+    await minDelay;
+    return NextResponse.json({ error: "Email et mot de passe requis" }, { status: 400 });
   }
 
-  const shop = getShopBySlug(slug.trim().toLowerCase());
-  if (!shop || !shop.active) {
-    // Timing constant pour éviter l'énumération des slugs
-    await new Promise(r => setTimeout(r, 200));
+  let found: Awaited<ReturnType<typeof loginStep1>> | null = null;
+  let foundShopId: string | null = null;
+
+  for (const shopId of allShopIds()) {
+    const shop = getShop(shopId);
+    if (!shop?.active) continue;
+
+    try {
+      const db     = getDb(shopId);
+      const result = await loginStep1(db, shopId, email, password);
+      if (result.ok) {
+        found       = result;
+        foundShopId = shopId;
+        break;
+      }
+    } catch {
+      // Continue vers le prochain shop
+    }
+  }
+
+  await minDelay;
+
+  if (!found || !foundShopId) {
     return NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
   }
 
-  const db = getDb(shop.id);
-
-  const [result] = await Promise.all([
-    loginStep1(db, shop.id, email.trim().toLowerCase(), password),
-    new Promise(r => setTimeout(r, 200)), // timing safe
-  ]);
-
-  if (!result.ok) {
-    return NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
+  if (found.requires_totp) {
+    return NextResponse.json({ requires_totp: true, tempToken: found.tempToken, shopId: foundShopId });
   }
 
-  if (result.requires_totp) {
-    return NextResponse.json({ requires_totp: true, tempToken: result.tempToken, shopId: shop.id });
-  }
-
-  // Connexion directe (pas de TOTP configuré) → cookie session
   const response = NextResponse.json({ ok: true });
-  response.cookies.set("admin_session", result.sessionToken, {
+  response.cookies.set("admin_session", found.sessionToken, {
     ...COOKIE_OPTS,
     maxAge: 7 * 24 * 3_600,
   });

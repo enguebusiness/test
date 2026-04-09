@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle } from "lucide-react";
 
 export default function ForgotPasswordPage() {
-  const [slug,    setSlug]    = useState("");
   const [email,   setEmail]   = useState("");
   const [loading, setLoading] = useState(false);
   const [sent,    setSent]    = useState(false);
@@ -21,7 +20,7 @@ export default function ForgotPasswordPage() {
     await fetch("/api/auth/forgot-password", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ slug: slug.trim(), email: email.trim() }),
+      body:    JSON.stringify({ email: email.trim() }),
     });
 
     // Toujours afficher le message de succès (pas d'énumération d'email)
@@ -53,23 +52,13 @@ export default function ForgotPasswordPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               light
-              label="Identifiant boutique"
-              type="text"
-              value={slug}
-              onChange={e => setSlug(e.target.value)}
-              placeholder="ma-boutique"
-              required
-              autoFocus
-              autoComplete="organization"
-            />
-            <Input
-              light
               label="Email"
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="contact@boutique.fr"
               required
+              autoFocus
               autoComplete="email"
             />
 
