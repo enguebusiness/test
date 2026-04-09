@@ -27,7 +27,7 @@ export default async function LoginSlugPage({ params }: Props) {
           <p className="mt-1 text-sm text-gray-500">Espace gérante</p>
         </div>
 
-        <LoginForm initialSlug={slug} />
+        <LoginForm />
 
         <p className="mt-6 text-center text-xs text-gray-400">
           Accès réservé au personnel autorisé
