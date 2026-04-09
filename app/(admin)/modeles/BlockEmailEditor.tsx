@@ -514,6 +514,235 @@ function RewardBadgeEditor({ block, onChange }: { block: RewardBadgeBlock; onCha
   );
 }
 
+// ─── Internal: ColumnsBlockEditor ────────────────────────────────────────────
+
+function ColumnSideEditor({ side, block, onChange }: { side: "left" | "right"; block: ColumnsBlock; onChange: (b: Block) => void }) {
+  const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
+  const s = block[side];
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const label = side === "left" ? "Colonne gauche" : "Colonne droite";
+
+  const updateSide = (patch: Partial<ColumnSide>) =>
+    onChange({ ...block, [side]: { ...block[side], ...patch } } as Block);
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    const fd = new FormData(); fd.append("file", file);
+    try {
+      const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
+      const d = await res.json() as { url?: string };
+      if (d.url) updateSide({ kind: "image", url: d.url, alt: "" } as Partial<ColumnSide>);
+    } catch { /* ignore */ }
+    setUploading(false);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1.5 mb-1">
+        <span className="text-[10px] font-semibold" style={{ color: T.textTer }}>{label}</span>
+        <div className="flex gap-1 ml-auto">
+          {(["text", "image"] as const).map(k => (
+            <button key={k} onClick={() => updateSide(k === "text" ? { kind: "text", content: "", color: "#1C1C1E" } : { kind: "image", url: "", alt: "" } as Partial<ColumnSide>)}
+              className="rounded px-2 py-0.5 text-[10px] font-semibold"
+              style={s.kind === k ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+              {k === "text" ? "Texte" : "Image"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {s.kind === "text" ? (
+        <>
+          <textarea value={s.content} onChange={e => updateSide({ content: e.target.value } as Partial<ColumnSide>)}
+            rows={3} placeholder="Votre texte…" className="w-full rounded-lg px-2 py-1.5 text-xs outline-none resize-none" style={inputStyle} />
+          <input type="color" value={s.color}
+            onChange={e => updateSide({ color: e.target.value } as Partial<ColumnSide>)}
+            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+        </>
+      ) : (
+        <>
+          <div onClick={() => fileRef.current?.click()} className="flex items-center justify-center rounded-lg cursor-pointer" style={{ height: 48, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
+            {uploading
+              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
+              : <span className="text-[10px]" style={{ color: "#AEAEB2" }}>{s.url ? "Changer" : "Uploader"}</span>}
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" className="hidden"
+            onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+        </>
+      )}
+      <div className="flex items-center gap-1.5">
+        <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
+        <input type="color" value={side === "left" ? block.bgColorLeft : block.bgColorRight}
+          onChange={e => onChange({ ...block, [side === "left" ? "bgColorLeft" : "bgColorRight"]: e.target.value } as Block)}
+          className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+      </div>
+    </div>
+  );
+}
+
+function ColumnsBlockEditor({ block, onChange }: { block: ColumnsBlock; onChange: (b: Block) => void }) {
+  return (
+    <div className="pt-2 space-y-3">
+      <div className="grid grid-cols-2 gap-3 pt-1" style={{ borderTop: "1px solid #F2F2F7" }}>
+        <ColumnSideEditor side="left"  block={block} onChange={onChange} />
+        <ColumnSideEditor side="right" block={block} onChange={onChange} />
+      </div>
+    </div>
+  );
+}
+
+// ─── Internal: HeroBlockEditor ────────────────────────────────────────────────
+
+function HeroBlockEditor({ block, onChange }: { block: HeroBlock; onChange: (b: Block) => void }) {
+  const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    const fd = new FormData(); fd.append("file", file);
+    try {
+      const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
+      const d = await res.json() as { url?: string };
+      if (d.url) onChange({ ...block, imageUrl: d.url });
+    } catch { /* ignore */ }
+    setUploading(false);
+  };
+
+  return (
+    <div className="space-y-2 pt-2">
+      <div onClick={() => fileRef.current?.click()}
+        className="flex items-center justify-center rounded-xl cursor-pointer overflow-hidden"
+        style={{ height: 56, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
+        {uploading
+          ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
+          : <p className="text-[11px]" style={{ color: "#AEAEB2" }}>{block.imageUrl ? "Changer l'image de fond" : "Importer l'image hero"}</p>}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" className="hidden"
+        onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+      <input type="text" value={block.eyebrow} onChange={e => onChange({ ...block, eyebrow: e.target.value })}
+        placeholder="Sous-titre (ex: OFFRE LIMITÉE)" className="w-full rounded-lg px-3 py-2 text-xs outline-none uppercase tracking-widest" style={inputStyle} />
+      <input type="text" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })}
+        placeholder="Grand titre" className="w-full rounded-lg px-3 py-2 text-sm font-bold outline-none" style={inputStyle} />
+      <input type="text" value={block.ctaLabel} onChange={e => onChange({ ...block, ctaLabel: e.target.value })}
+        placeholder="Texte du bouton" className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={inputStyle} />
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
+          <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
+            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
+          <input type="color" value={block.ctaColor} onChange={e => onChange({ ...block, ctaColor: e.target.value })}
+            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px]" style={{ color: T.textTer }}>Overlay</span>
+          <input type="color" value={toHex(block.overlayColor)}
+            onChange={e => onChange({ ...block, overlayColor: e.target.value })}
+            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+        </div>
+        <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
+          <span className="text-[10px]" style={{ color: T.textTer }}>{block.overlayOpacity ?? 15}%</span>
+          <input type="range" min={0} max={100} step={5} value={block.overlayOpacity ?? 15}
+            onChange={e => onChange({ ...block, overlayOpacity: Number(e.target.value) })}
+            className="flex-1" />
+        </div>
+        <div className="flex gap-1 ml-auto">
+          {(["outline", "filled"] as const).map(s => (
+            <button key={s} onClick={() => onChange({ ...block, ctaStyle: s })}
+              className="rounded px-2 py-0.5 text-[10px] font-semibold"
+              style={block.ctaStyle === s ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
+              {s === "outline" ? "Contour" : "Plein"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px]" style={{ color: T.textTer }}>Hauteur min.</span>
+        <input type="range" min={160} max={480} step={20} value={block.minHeight}
+          onChange={e => onChange({ ...block, minHeight: Number(e.target.value) })} className="flex-1" />
+        <span className="text-[10px] w-10" style={{ color: T.textTer }}>{block.minHeight}px</span>
+      </div>
+    </div>
+  );
+}
+
+// ─── Internal: ProductGridBlockEditor ────────────────────────────────────────
+
+function ProductGridBlockEditor({ block, onChange }: { block: ProductGridBlock; onChange: (b: Block) => void }) {
+  const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
+  const [uploading0, setUploading0] = useState(false);
+  const [uploading1, setUploading1] = useState(false);
+  const fileRef0 = useRef<HTMLInputElement>(null);
+  const fileRef1 = useRef<HTMLInputElement>(null);
+
+  const uploading = [uploading0, uploading1];
+  const fileRefs  = [fileRef0, fileRef1];
+  const setUploading = [setUploading0, setUploading1];
+
+  const uploadCard = async (idx: 0 | 1, file: File) => {
+    setUploading[idx](true);
+    const fd = new FormData(); fd.append("file", file);
+    try {
+      const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
+      const d = await res.json() as { url?: string };
+      if (d.url) {
+        const cards = [...block.cards] as [ProductCard, ProductCard];
+        cards[idx] = { ...cards[idx], imageUrl: d.url };
+        onChange({ ...block, cards });
+      }
+    } catch { /* ignore */ }
+    setUploading[idx](false);
+  };
+
+  const updateCard = (idx: 0 | 1, patch: Partial<ProductCard>) => {
+    const cards = [...block.cards] as [ProductCard, ProductCard];
+    cards[idx] = { ...cards[idx], ...patch };
+    onChange({ ...block, cards });
+  };
+
+  return (
+    <div className="space-y-3 pt-2">
+      {([0, 1] as const).map(i => (
+        <div key={i} className="space-y-1.5 rounded-lg p-2" style={{ background: "#F8F9FA" }}>
+          <p className="text-[10px] font-semibold" style={{ color: T.textTer }}>Produit {i + 1}</p>
+          <div onClick={() => fileRefs[i].current?.click()}
+            className="flex items-center justify-center rounded-lg cursor-pointer"
+            style={{ height: 40, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
+            {uploading[i]
+              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
+              : <p className="text-[10px]" style={{ color: "#AEAEB2" }}>{block.cards[i].imageUrl ? "Changer l'image" : "Importer l'image"}</p>}
+          </div>
+          <input ref={fileRefs[i]} type="file" accept="image/*" className="hidden"
+            onChange={e => { const f = e.target.files?.[0]; if (f) uploadCard(i, f); }} />
+          <input type="text" value={block.cards[i].title} onChange={e => updateCard(i, { title: e.target.value })}
+            placeholder="Nom du produit" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+          <input type="text" value={block.cards[i].price} onChange={e => updateCard(i, { price: e.target.value })}
+            placeholder="Prix (ex: 29,90 €)" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+          <input type="text" value={block.cards[i].ctaLabel} onChange={e => updateCard(i, { ctaLabel: e.target.value })}
+            placeholder="Texte du bouton" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+          <input type="url" value={block.cards[i].ctaUrl} onChange={e => updateCard(i, { ctaUrl: e.target.value })}
+            placeholder="URL" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
+        </div>
+      ))}
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
+          <input type="color" value={block.ctaBorderColor} onChange={e => onChange({ ...block, ctaBorderColor: e.target.value })}
+            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
+          <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
+            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Internal: BlockEditor ────────────────────────────────────────────────────
 
 function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
@@ -778,146 +1007,9 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
       </div>
     );
   }
-  if (block.type === "columns") {
-    const updateSide = (side: "left" | "right", patch: Partial<ColumnSide>) =>
-      onChange({ ...block, [side]: { ...block[side], ...patch } } as Block);
-
-    const SideEditor = ({ side, label }: { side: "left" | "right"; label: string }) => {
-      const s = block[side];
-      const [uploading, setUploading] = useState(false);
-      const fileRef = useRef<HTMLInputElement>(null);
-      const upload = async (file: File) => {
-        setUploading(true);
-        const fd = new FormData(); fd.append("file", file);
-        try {
-          const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
-          const d = await res.json() as { url?: string };
-          if (d.url) updateSide(side, { kind: "image", url: d.url, alt: "" } as Partial<ColumnSide>);
-        } catch { /* ignore */ }
-        setUploading(false);
-      };
-      return (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 mb-1">
-            <span className="text-[10px] font-semibold" style={{ color: T.textTer }}>{label}</span>
-            <div className="flex gap-1 ml-auto">
-              {(["text", "image"] as const).map(k => (
-                <button key={k} onClick={() => updateSide(side, k === "text" ? { kind: "text", content: "", color: "#1C1C1E" } : { kind: "image", url: "", alt: "" } as Partial<ColumnSide>)}
-                  className="rounded px-2 py-0.5 text-[10px] font-semibold"
-                  style={s.kind === k ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-                  {k === "text" ? "Texte" : "Image"}
-                </button>
-              ))}
-            </div>
-          </div>
-          {s.kind === "text" ? (
-            <>
-              <textarea value={s.content} onChange={e => updateSide(side, { content: e.target.value } as Partial<ColumnSide>)}
-                rows={3} placeholder="Votre texte…" className="w-full rounded-lg px-2 py-1.5 text-xs outline-none resize-none" style={inputStyle} />
-              <input type="color" value={s.color}
-                onChange={e => updateSide(side, { color: e.target.value } as Partial<ColumnSide>)}
-                className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-            </>
-          ) : (
-            <>
-              <div onClick={() => fileRef.current?.click()} className="flex items-center justify-center rounded-lg cursor-pointer" style={{ height: 48, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
-                {uploading ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
-                  : <span className="text-[10px]" style={{ color: "#AEAEB2" }}>{s.url ? "Changer" : "Uploader"}</span>}
-              </div>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden"
-                onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
-            </>
-          )}
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-            <input type="color" value={side === "left" ? block.bgColorLeft : block.bgColorRight}
-              onChange={e => onChange({ ...block, [side === "left" ? "bgColorLeft" : "bgColorRight"]: e.target.value } as Block)}
-              className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-          </div>
-        </div>
-      );
-    };
-
-    return (
-      <div className="pt-2 space-y-3">
-        <div className="grid grid-cols-2 gap-3 pt-1" style={{ borderTop: "1px solid #F2F2F7" }}>
-          <SideEditor side="left" label="Colonne gauche" />
-          <SideEditor side="right" label="Colonne droite" />
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "hero") {
-    const [uploading, setUploading] = useState(false);
-    const fileRef = useRef<HTMLInputElement>(null);
-    const upload = async (file: File) => {
-      setUploading(true);
-      const fd = new FormData(); fd.append("file", file);
-      try {
-        const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
-        const d = await res.json() as { url?: string };
-        if (d.url) onChange({ ...block, imageUrl: d.url });
-      } catch { /* ignore */ }
-      setUploading(false);
-    };
-    return (
-      <div className="space-y-2 pt-2">
-        <div onClick={() => fileRef.current?.click()}
-          className="flex items-center justify-center rounded-xl cursor-pointer overflow-hidden"
-          style={{ height: 56, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
-          {uploading ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
-            : <p className="text-[11px]" style={{ color: "#AEAEB2" }}>{block.imageUrl ? "Changer l'image de fond" : "Importer l'image hero"}</p>}
-        </div>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden"
-          onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
-        <input type="text" value={block.eyebrow} onChange={e => onChange({ ...block, eyebrow: e.target.value })}
-          placeholder="Sous-titre (ex: OFFRE LIMITÉE)" className="w-full rounded-lg px-3 py-2 text-xs outline-none uppercase tracking-widest" style={inputStyle} />
-        <input type="text" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })}
-          placeholder="Grand titre" className="w-full rounded-lg px-3 py-2 text-sm font-bold outline-none" style={inputStyle} />
-        <input type="text" value={block.ctaLabel} onChange={e => onChange({ ...block, ctaLabel: e.target.value })}
-          placeholder="Texte du bouton" className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={inputStyle} />
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
-            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
-              className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
-            <input type="color" value={block.ctaColor} onChange={e => onChange({ ...block, ctaColor: e.target.value })}
-              className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Overlay</span>
-            <input type="color" value={toHex(block.overlayColor)}
-              onChange={e => onChange({ ...block, overlayColor: e.target.value })}
-              className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
-            <span className="text-[10px]" style={{ color: T.textTer }}>{block.overlayOpacity ?? 15}%</span>
-            <input type="range" min={0} max={100} step={5} value={block.overlayOpacity ?? 15}
-              onChange={e => onChange({ ...block, overlayOpacity: Number(e.target.value) })}
-              className="flex-1" />
-          </div>
-          <div className="flex gap-1 ml-auto">
-            {(["outline", "filled"] as const).map(s => (
-              <button key={s} onClick={() => onChange({ ...block, ctaStyle: s })}
-                className="rounded px-2 py-0.5 text-[10px] font-semibold"
-                style={block.ctaStyle === s ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-                {s === "outline" ? "Contour" : "Plein"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px]" style={{ color: T.textTer }}>Hauteur min.</span>
-          <input type="range" min={160} max={480} step={20} value={block.minHeight}
-            onChange={e => onChange({ ...block, minHeight: Number(e.target.value) })} className="flex-1" />
-          <span className="text-[10px] w-10" style={{ color: T.textTer }}>{block.minHeight}px</span>
-        </div>
-      </div>
-    );
-  }
+  if (block.type === "columns")      return <ColumnsBlockEditor     block={block} onChange={onChange} />;
+  if (block.type === "hero")         return <HeroBlockEditor        block={block} onChange={onChange} />;
+  if (block.type === "product_grid") return <ProductGridBlockEditor block={block} onChange={onChange} />;
   if (block.type === "store_info") {
     return (
       <div className="space-y-2 pt-2">
@@ -939,69 +1031,6 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
             <span className="text-xs" style={{ color: "#8E8E93" }}>Texte</span>
             <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
               className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          </div>
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "product_grid") {
-    const [uploading0, setUploading0] = useState(false);
-    const [uploading1, setUploading1] = useState(false);
-    const fileRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
-    const uploadCard = async (idx: 0 | 1, file: File) => {
-      const setU = idx === 0 ? setUploading0 : setUploading1;
-      setU(true);
-      const fd = new FormData(); fd.append("file", file);
-      try {
-        const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
-        const d = await res.json() as { url?: string };
-        if (d.url) {
-          const cards = [...block.cards] as [ProductCard, ProductCard];
-          cards[idx] = { ...cards[idx], imageUrl: d.url };
-          onChange({ ...block, cards });
-        }
-      } catch { /* ignore */ }
-      setU(false);
-    };
-    const updateCard = (idx: 0 | 1, patch: Partial<ProductCard>) => {
-      const cards = [...block.cards] as [ProductCard, ProductCard];
-      cards[idx] = { ...cards[idx], ...patch };
-      onChange({ ...block, cards });
-    };
-    const uploading = [uploading0, uploading1];
-    return (
-      <div className="space-y-3 pt-2">
-        {([0, 1] as const).map(i => (
-          <div key={i} className="space-y-1.5 rounded-lg p-2" style={{ background: "#F8F9FA" }}>
-            <p className="text-[10px] font-semibold" style={{ color: T.textTer }}>Produit {i + 1}</p>
-            <div onClick={() => fileRefs[i].current?.click()}
-              className="flex items-center justify-center rounded-lg cursor-pointer"
-              style={{ height: 40, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
-              {uploading[i] ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
-                : <p className="text-[10px]" style={{ color: "#AEAEB2" }}>{block.cards[i].imageUrl ? "Changer l'image" : "Importer l'image"}</p>}
-            </div>
-            <input ref={fileRefs[i]} type="file" accept="image/*" className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) uploadCard(i, f); }} />
-            <input type="text" value={block.cards[i].title} onChange={e => updateCard(i, { title: e.target.value })}
-              placeholder="Nom du produit" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-            <input type="text" value={block.cards[i].price} onChange={e => updateCard(i, { price: e.target.value })}
-              placeholder="Prix (ex: 29,90 €)" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-            <input type="text" value={block.cards[i].ctaLabel} onChange={e => updateCard(i, { ctaLabel: e.target.value })}
-              placeholder="Texte du bouton" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-            <input type="url" value={block.cards[i].ctaUrl} onChange={e => updateCard(i, { ctaUrl: e.target.value })}
-              placeholder="URL" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
-          </div>
-        ))}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
-            <input type="color" value={block.ctaBorderColor} onChange={e => onChange({ ...block, ctaBorderColor: e.target.value })}
-              className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
-              className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
           </div>
         </div>
       </div>
