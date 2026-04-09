@@ -79,13 +79,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Google Wallet non configuré", detail: message }, { status: 500 });
   }
 
-  // Met à jour l'ID de l'objet Google Wallet dans le profil client
-  const objectId = `${process.env.GOOGLE_WALLET_ISSUER_ID}.${customer.id}`;
-  if (!customer.google_wallet_object_id) {
-    db.prepare(
-      "UPDATE customers SET google_wallet_object_id = ? WHERE id = ? AND shop_id = ?"
-    ).run(objectId, customer.id, shopId);
-  }
-
   return NextResponse.redirect(walletUrl);
 }

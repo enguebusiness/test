@@ -101,10 +101,16 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
   };
   if (heroImage) branding.heroImage = heroImage;
 
+  const appUrl = getAppUrl();
+  const callbackOptions = process.env.CRON_SECRET
+    ? { url: `${appUrl}/api/wallet/google/callback?secret=${process.env.CRON_SECRET}` }
+    : undefined;
+
   const classData: Record<string, unknown> = {
     id: classId,
     ...branding,
     reviewStatus: "UNDER_REVIEW", // uniquement à la création
+    ...(callbackOptions ? { callbackOptions } : {}),
   };
 
   const patchData: Record<string, unknown> = {
@@ -112,6 +118,7 @@ export async function ensureShopClass(shop: Shop): Promise<string> {
     programName,
     programLogo: classData.programLogo,
     hexBackgroundColor: bgColor,
+    ...(callbackOptions ? { callbackOptions } : {}),
   };
   if (heroImage) patchData.heroImage = heroImage;
 
