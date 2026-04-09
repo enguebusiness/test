@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Check, RefreshCw, Trash2, Link2, AlertTriangle } from "lucide-react";
+import { Copy, Check, RefreshCw, Trash2, Link2, AlertTriangle, UserCog } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 interface ShopDetailActionsProps {
@@ -16,6 +16,14 @@ export function ShopDetailActions({ registrationUrl: initial, shopId, shopName, 
   const [copied, setCopied] = useState(false);
   const [copiedLogin, setCopiedLogin] = useState(false);
   const [generating, setGenerating] = useState(false);
+
+  // Reset admin modal state
+  const [showReset,       setShowReset]       = useState(false);
+  const [resetEmail,      setResetEmail]       = useState("");
+  const [resetting,       setResetting]        = useState(false);
+  const [resetError,      setResetError]       = useState<string | null>(null);
+  const [resetDoneUrl,    setResetDoneUrl]     = useState<string | null>(null);
+  const [resetCopied,     setResetCopied]      = useState(false);
 
   // Delete modal state
   const [showDelete, setShowDelete] = useState(false);
@@ -44,6 +52,26 @@ export function ShopDetailActions({ registrationUrl: initial, shopId, shopName, 
     navigator.clipboard.writeText(loginUrl);
     setCopiedLogin(true);
     setTimeout(() => setCopiedLogin(false), 2000);
+  };
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetting(true);
+    setResetError(null);
+    const res = await fetch(`/api/supergestion59/shops/${shopId}/reset-admin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newEmail: resetEmail || undefined }),
+    });
+    setResetting(false);
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setResetError(d.error ?? "Erreur");
+      return;
+    }
+    const d = await res.json();
+    setResetDoneUrl(d.registrationUrl ?? null);
+    router.refresh();
   };
 
   const handleDelete = async (e: React.FormEvent) => {
@@ -103,6 +131,17 @@ export function ShopDetailActions({ registrationUrl: initial, shopId, shopName, 
         {url && <p className="mt-1 text-xs text-gray-600">Valable 7 jours — à usage unique.</p>}
       </div>
 
+      {/* Recréer compte gérant */}
+      <div className="border-t border-gray-800 pt-3">
+        <button
+          onClick={() => { setShowReset(true); setResetDoneUrl(null); setResetError(null); setResetEmail(""); }}
+          className="flex items-center gap-1.5 rounded border border-gray-700 px-3 py-1.5 text-xs text-gray-400 hover:bg-gray-800 hover:text-gray-200 transition-colors"
+        >
+          <UserCog className="h-3.5 w-3.5" />
+          Recréer le compte gérant
+        </button>
+      </div>
+
       {/* Suppression */}
       <div className="border-t border-gray-800 pt-3">
         <button
@@ -113,6 +152,79 @@ export function ShopDetailActions({ registrationUrl: initial, shopId, shopName, 
           Supprimer la boutique
         </button>
       </div>
+
+      {/* Modal recréation compte gérant */}
+      {showReset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-gray-700 bg-gray-900 p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <UserCog className="mt-0.5 h-5 w-5 shrink-0 text-blue-400" />
+              <div>
+                <h3 className="font-semibold text-white">Recréer l'accès gérant</h3>
+                <p className="mt-1 text-xs text-gray-400">
+                  Le compte gérant actuel sera <strong className="text-yellow-400">supprimé</strong> et toutes ses sessions révoquées. Un nouveau lien d'inscription sera généré.
+                </p>
+              </div>
+            </div>
+
+            {resetDoneUrl ? (
+              <div className="space-y-3">
+                <p className="text-xs text-green-400">Compte supprimé. Nouveau lien d'inscription :</p>
+                <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2">
+                  <span className="flex-1 truncate font-mono text-xs text-gray-300">{resetDoneUrl}</span>
+                  <button
+                    onClick={() => { navigator.clipboard.writeText(resetDoneUrl); setResetCopied(true); setTimeout(() => setResetCopied(false), 2000); }}
+                    className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-gray-200 transition-colors"
+                  >
+                    {resetCopied ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500">Valable 7 jours — à usage unique.</p>
+                <button
+                  onClick={() => setShowReset(false)}
+                  className="w-full rounded-lg border border-gray-700 py-2 text-sm text-gray-400 hover:bg-gray-800 transition-colors"
+                >
+                  Fermer
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleReset} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs text-gray-400">
+                    Nouvel email gérant <span className="text-gray-600">(optionnel — pour envoyer le lien)</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={e => setResetEmail(e.target.value)}
+                    placeholder="nouveau@boutique.fr"
+                    className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-600 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                {resetError && <p className="text-xs text-red-500">{resetError}</p>}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowReset(false)}
+                    className="flex-1 rounded-lg border border-gray-700 py-2 text-sm text-gray-400 hover:bg-gray-800 transition-colors"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetting}
+                    className="flex-1 rounded-lg bg-blue-700 py-2 text-sm font-medium text-white hover:bg-blue-600 disabled:opacity-50 transition-colors"
+                  >
+                    {resetting ? "Traitement…" : "Recréer l'accès"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Modal confirmation suppression */}
       {showDelete && (

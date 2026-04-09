@@ -317,5 +317,101 @@ export function enableTotp(
   return { secret, otpauthUri };
 }
 
+// ─── Réinitialisation du mot de passe ────────────────────────────────────────
+
+/**
+ * Crée un token de réinitialisation de mot de passe (1h, usage unique).
+ * Seul le hash SHA-256 est stocké en DB ; le token brut est renvoyé pour l'URL.
+ */
+export async function createPasswordResetToken(
+  db: Database.Database,
+  shopId: string,
+  userId: string,
+): Promise<string> {
+  // Invalider les tokens existants non utilisés pour cet utilisateur
+  db.prepare(
+    "UPDATE password_reset_tokens SET used_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE user_id = ? AND used_at IS NULL"
+  ).run(userId);
+
+  const rawToken  = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const id        = opaqueSecret(8);
+  const expiresAt = new Date(Date.now() + 60 * 60_000).toISOString(); // 1h
+
+  db.prepare(`
+    INSERT INTO password_reset_tokens (id, shop_id, user_id, token_hash, expires_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(id, shopId, userId, tokenHash, expiresAt);
+
+  return rawToken;
+}
+
+/**
+ * Valide un token de réinitialisation et retourne { userId } si valide.
+ * Ne consomme PAS le token — utiliser `consumePasswordResetToken` pour la réinitialisation effective.
+ */
+export function validatePasswordResetToken(
+  db: Database.Database,
+  rawToken: string,
+): { userId: string } | null {
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const row = db.prepare(`
+    SELECT user_id, expires_at, used_at
+    FROM password_reset_tokens
+    WHERE token_hash = ?
+    LIMIT 1
+  `).get(tokenHash) as { user_id: string; expires_at: string; used_at: string | null } | undefined;
+
+  if (!row || row.used_at) return null;
+  if (new Date(row.expires_at) < new Date()) return null;
+
+  return { userId: row.user_id };
+}
+
+/**
+ * Réinitialise le mot de passe d'un utilisateur via un token valide.
+ * Consomme le token et révoque toutes les sessions actives.
+ */
+export async function consumePasswordResetToken(
+  db: Database.Database,
+  shopId: string,
+  rawToken: string,
+  newPassword: string,
+): Promise<{ ok: false; error: string } | { ok: true }> {
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const row = db.prepare(`
+    SELECT id, user_id, expires_at, used_at
+    FROM password_reset_tokens
+    WHERE token_hash = ?
+    LIMIT 1
+  `).get(tokenHash) as { id: string; user_id: string; expires_at: string; used_at: string | null } | undefined;
+
+  if (!row || row.used_at) return { ok: false, error: "Lien invalide ou déjà utilisé" };
+  if (new Date(row.expires_at) < new Date()) return { ok: false, error: "Lien expiré" };
+
+  const strength = validatePassword(newPassword);
+  if (!strength.ok) return { ok: false, error: strength.errors.join(" · ") };
+
+  const hash = await hashPassword(newPassword);
+
+  const now = new Date().toISOString();
+
+  // Transaction : mise à jour mdp + consommation token + révocation sessions
+  db.transaction(() => {
+    db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ? AND shop_id = ?")
+      .run(hash, row.user_id, shopId);
+
+    db.prepare("UPDATE password_reset_tokens SET used_at = ? WHERE id = ?")
+      .run(now, row.id);
+
+    // Révoquer toutes les sessions actives de cet utilisateur
+    db.prepare(
+      "UPDATE sessions SET revoked_at = ? WHERE shop_id = ? AND user_id = ? AND revoked_at IS NULL"
+    ).run(now, shopId, row.user_id);
+  })();
+
+  return { ok: true };
+}
+
 /** Vérifie un token de session (à appeler dans chaque route protégée). */
 export { verifySession, revokeSession };

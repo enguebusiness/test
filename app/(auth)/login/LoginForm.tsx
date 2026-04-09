@@ -125,6 +125,12 @@ export function LoginForm({ initialSlug = "" }: { initialSlug?: string }) {
           <Button type="submit" loading={loading} size="lg" className="w-full">
             Continuer
           </Button>
+
+          <div className="text-center">
+            <a href="/forgot-password" className="text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2">
+              Mot de passe oublié ?
+            </a>
+          </div>
         </form>
       ) : (
         <form onSubmit={handleTOTP} className="space-y-4">
