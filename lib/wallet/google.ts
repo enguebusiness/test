@@ -1,4 +1,5 @@
 import { GoogleAuth } from "google-auth-library";
+import { createHash } from "crypto";
 import type { Shop } from "@/types/database";
 import { getAppUrl } from "@/lib/utils";
 
@@ -6,12 +7,16 @@ const GOOGLE_WALLET_BASE = "https://walletobjects.googleapis.com/walletobjects/v
 const ISSUER_ID = process.env.GOOGLE_WALLET_ISSUER_ID!;
 
 /**
- * Identifiant de la classe globale unique partagée par toutes les boutiques.
- * Une seule classe = une seule review Google.
- * Les données boutique (couleur, image, nom) passent au niveau de l'objet.
+ * ID de classe par boutique.
+ * Inclut un hash court du logo : quand le logo change → nouvel ID → nouvelle classe
+ * créée avec le bon programLogo (Google bloque le PATCH sur classe APPROVED).
  */
-/** Classe par boutique — contient le nom, logo et couleur de la boutique */
-const shopClassId = (shopId: string) => `${ISSUER_ID}.shop_${shopId.replace(/[^a-zA-Z0-9_]/g, "_")}_v2`;
+function shopClassId(shopId: string, logoUrl?: string | null): string {
+  const base = `${ISSUER_ID}.shop_${shopId.replace(/[^a-zA-Z0-9_]/g, "_")}`;
+  if (!logoUrl) return `${base}_v2`;
+  const hash = createHash("md5").update(logoUrl).digest("hex").slice(0, 8);
+  return `${base}_${hash}`;
+}
 
 interface CustomerForWallet {
   id: string;
@@ -71,10 +76,10 @@ function progressBar(count: number, threshold: number): string {
  */
 export async function ensureShopClass(shop: Shop): Promise<string> {
   const s = shop as any;
-  const classId = shopClassId(s.id ?? s.shop_id ?? "default");
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const { bgColor, logoUrl, stripUrl, programName } = shopWalletFields(shop);
+  const classId = shopClassId(s.id ?? s.shop_id ?? "default", logoUrl);
 
   // Logo : logo boutique ou fallback plateforme
   const logoUri = logoUrl;
@@ -154,11 +159,11 @@ export async function generateGoogleWalletUrl(
   const auth = getGoogleAuth();
   const client = await auth.getClient() as any;
   const s = shop as any;
-  const classId = shopClassId(s.id ?? s.shop_id ?? "default");
   const objectId = `${ISSUER_ID}.${customer.id}`;
   const loyaltyMode: "points" | "visits" = s.loyalty_mode === "points" ? "points" : "visits";
   const threshold = shop.visit_reward_threshold ?? 10;
   const { bgColor: primaryColor, logoUrl, stripUrl, programName, discountPct, rewardText } = shopWalletFields(shop);
+  const classId = shopClassId(s.id ?? s.shop_id ?? "default", logoUrl);
   const isRewardReady = loyaltyMode === "visits" && visitCount > 0 && visitCount % threshold === 0;
 
   // Valeur affichée dans loyaltyPoints
