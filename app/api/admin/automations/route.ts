@@ -106,6 +106,19 @@ export async function PUT(request: NextRequest) {
     birthday_channel?: string;
     birthday_subject?: string;
     birthday_message?: string;
+    offer_expiring_enabled?: boolean | number;
+    offer_expiring_reminder_days?: number;
+    offer_expiring_second_reminder?: number;
+    offer_expiring_subject?: string;
+    offer_expiring_message?: string;
+    points_expiring_enabled?: boolean | number;
+    points_expiring_warning_days?: number;
+    points_expiring_subject?: string;
+    points_expiring_message?: string;
+    tier_almost_enabled?: boolean | number;
+    tier_almost_threshold?: number;
+    tier_almost_subject?: string;
+    tier_almost_message?: string;
   };
 
   const db  = getDb(shopId);
@@ -116,10 +129,16 @@ export async function PUT(request: NextRequest) {
       shop_id,
       reengagement_enabled, reengagement_days, reengagement_channel, reengagement_subject, reengagement_message,
       birthday_enabled, birthday_channel, birthday_subject, birthday_message,
+      offer_expiring_enabled, offer_expiring_reminder_days, offer_expiring_second_reminder, offer_expiring_subject, offer_expiring_message,
+      points_expiring_enabled, points_expiring_warning_days, points_expiring_subject, points_expiring_message,
+      tier_almost_enabled, tier_almost_threshold, tier_almost_subject, tier_almost_message,
       updated_at
     ) VALUES (
       ?,
       ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?
     )
@@ -134,6 +153,19 @@ export async function PUT(request: NextRequest) {
     body.birthday_channel ?? "email",
     body.birthday_subject ?? "Joyeux anniversaire !",
     body.birthday_message ?? "Nous vous souhaitons un merveilleux anniversaire.",
+    body.offer_expiring_enabled ? 1 : 0,
+    body.offer_expiring_reminder_days ?? 7,
+    body.offer_expiring_second_reminder ?? 2,
+    body.offer_expiring_subject ?? "Plus que {days} jours — votre offre expire bientôt",
+    body.offer_expiring_message ?? "Bonjour {firstName},\n\nVotre offre chez {shopName} arrive à expiration. Présentez cet email ou votre pass Wallet en caisse.",
+    body.points_expiring_enabled ? 1 : 0,
+    body.points_expiring_warning_days ?? 30,
+    body.points_expiring_subject ?? "{firstName}, vos {points} points expirent dans {days} jours",
+    body.points_expiring_message ?? "Bonjour {firstName},\n\nVos {points} points de fidélité chez {shopName} arrivent à expiration.",
+    body.tier_almost_enabled ? 1 : 0,
+    body.tier_almost_threshold ?? 20,
+    body.tier_almost_subject ?? "{firstName}, il vous manque {remaining} points pour votre prochaine récompense",
+    body.tier_almost_message ?? "Bonjour {firstName},\n\nVous êtes si proche de votre prochaine récompense chez {shopName} !",
     now
   );
 
