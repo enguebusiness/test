@@ -142,8 +142,8 @@ function buildEmailHtml(config: TemplateConfig, shopName: string, shopTiers: Loy
 
   return `<!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${subject}</title></head>
-<body style="margin:0;padding:0;background:#f5f5f5;">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${subject}</title><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>:root{color-scheme:light}</style></head>
+<body style="margin:0;padding:0;background:#f5f5f5;color-scheme:light;">
   <table cellpadding="0" cellspacing="0" width="100%" style="background:#f5f5f5;padding:20px 0;">
     <tr><td align="center">
       <table cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">

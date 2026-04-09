@@ -9,7 +9,7 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta" | "separator" | "social_links" | "discount_code" | "columns" | "hero" | "product_grid";
+export type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta" | "separator" | "social_links" | "discount_code" | "columns" | "hero" | "product_grid" | "store_info";
 export type SmartCtaAction = "optin" | "apple_wallet" | "google_wallet" | "web_push";
 export type SocialPlatform = "instagram" | "facebook" | "tiktok" | "youtube" | "twitter" | "pinterest" | "linkedin" | "snapchat";
 
@@ -29,7 +29,8 @@ export interface ColumnsBlock { type: "columns"; id: string; left: ColumnSide; r
 export interface HeroBlock { type: "hero"; id: string; imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: "outline" | "filled"; ctaColor: string; textColor: string; overlayColor: string; minHeight: number; }
 export interface ProductCard { imageUrl: string; title: string; price: string; ctaLabel: string; ctaUrl: string; }
 export interface ProductGridBlock { type: "product_grid"; id: string; cards: [ProductCard, ProductCard]; ctaBorderColor: string; ctaTextColor: string; bgColor: string; }
-export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | RewardBadgeBlock | SmartCtaBlock | SeparatorBlock | SocialLinksBlock | DiscountCodeBlock | ColumnsBlock | HeroBlock | ProductGridBlock;
+export interface StoreInfoBlock { type: "store_info"; id: string; address: string; phone: string; hours: string; mapUrl: string; bgColor: string; textColor: string; }
+export type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | RewardBadgeBlock | SmartCtaBlock | SeparatorBlock | SocialLinksBlock | DiscountCodeBlock | ColumnsBlock | HeroBlock | ProductGridBlock | StoreInfoBlock;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,7 @@ const BLOCK_LABELS: Record<BlockType, string> = {
   reward_badge: "Badge récompense", smart_cta: "Bouton action",
   separator: "Séparateur", social_links: "Réseaux sociaux", discount_code: "Code promo",
   columns: "2 colonnes", hero: "Hero (image + texte)", product_grid: "Grille produits",
+  store_info: "Infos boutique",
 };
 
 export const SOCIAL_PLATFORMS: Record<SocialPlatform, { label: string; emoji: string; color: string; svgPath: string; viewBox?: string }> = {
@@ -84,6 +86,7 @@ export const BLOCK_DEFAULTS = {
   columns: { type: "columns" as const, left: { kind: "text" as const, content: "Votre texte ici\n\nAjoutez votre message.", color: "#1C1C1E" }, right: { kind: "image" as const, url: "", alt: "" }, bgColorLeft: "#FFFFFF", bgColorRight: "#F5EFE6" },
   hero: { type: "hero" as const, imageUrl: "", eyebrow: "OFFRE LIMITÉE", title: "25 % DE RÉDUCTION", ctaLabel: "EN PROFITER", ctaUrl: "#", ctaStyle: "outline" as const, ctaColor: "#1C1C1E", textColor: "#1C1C1E", overlayColor: "rgba(255,255,255,0.15)", minHeight: 280 },
   product_grid: { type: "product_grid" as const, cards: [{ imageUrl: "", title: "Produit 1", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }, { imageUrl: "", title: "Produit 2", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }] as [ProductCard, ProductCard], ctaBorderColor: "#D4A0A0", ctaTextColor: "#1C1C1E", bgColor: "#FFFFFF" },
+  store_info: { type: "store_info" as const, address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#F8F9FA", textColor: "#1C1C1E" },
 };
 
 export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
@@ -100,6 +103,7 @@ export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
   { type: "columns",      label: "2 colonnes",       icon: "⬜⬜" },
   { type: "hero",         label: "Hero image",       icon: "🌅" },
   { type: "product_grid", label: "Grille produits",  icon: "🛍️" },
+  { type: "store_info",   label: "Infos boutique",  icon: "🏪" },
 ];
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -289,6 +293,18 @@ function BlockPreview({ block }: { block: Block }) {
             </span>
           </div>
         ))}
+      </div>
+    );
+  }
+  if (block.type === "store_info") {
+    return (
+      <div style={{ borderRadius: 10, padding: "12px 14px", background: block.bgColor, border: "1px solid #E5E5EA" }}>
+        {[block.address, block.phone, block.hours].filter(Boolean).map((line, i) => (
+          <p key={i} style={{ margin: "0 0 4px", fontSize: 13, color: block.textColor, fontFamily: "Arial, sans-serif" }}>{line}</p>
+        ))}
+        {block.mapUrl && (
+          <p style={{ margin: "6px 0 0", fontSize: 12, fontWeight: 700, color: ACCENT, fontFamily: "Arial, sans-serif" }}>Voir sur la carte →</p>
+        )}
       </div>
     );
   }
@@ -868,6 +884,32 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           <input type="range" min={160} max={480} step={20} value={block.minHeight}
             onChange={e => onChange({ ...block, minHeight: Number(e.target.value) })} className="flex-1" />
           <span className="text-[10px] w-10" style={{ color: T.textTer }}>{block.minHeight}px</span>
+        </div>
+      </div>
+    );
+  }
+  if (block.type === "store_info") {
+    return (
+      <div className="space-y-2 pt-2">
+        <input type="text" value={block.address} onChange={e => onChange({ ...block, address: e.target.value })}
+          placeholder="📍 Adresse" className={inputClass} style={inputStyle} />
+        <input type="text" value={block.phone} onChange={e => onChange({ ...block, phone: e.target.value })}
+          placeholder="📞 Téléphone" className={inputClass} style={inputStyle} />
+        <input type="text" value={block.hours} onChange={e => onChange({ ...block, hours: e.target.value })}
+          placeholder="🕐 Horaires (ex: Lun–Sam 9h–19h)" className={inputClass} style={inputStyle} />
+        <input type="url" value={block.mapUrl} onChange={e => onChange({ ...block, mapUrl: e.target.value })}
+          placeholder="Lien Google Maps (optionnel)" className={inputClass} style={inputStyle} />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs" style={{ color: "#8E8E93" }}>Fond</span>
+            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
+              className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs" style={{ color: "#8E8E93" }}>Texte</span>
+            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
+              className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          </div>
         </div>
       </div>
     );

@@ -10,7 +10,7 @@ import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/s
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Block {
-  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta" | "separator" | "social_links" | "discount_code" | "columns" | "hero" | "product_grid";
+  type: "title" | "text" | "image" | "cta" | "spacer" | "reward_badge" | "smart_cta" | "separator" | "social_links" | "discount_code" | "columns" | "hero" | "product_grid" | "store_info";
   id: string;
   [key: string]: unknown;
 }
@@ -202,6 +202,13 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       const b = block as unknown as { title: string; code: string; description: string; bgColor: string; borderColor: string; codeColor: string; textColor: string };
       return `<tr><td style="padding:0 24px 16px;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr><td style="background:${b.bgColor ?? "#F0F9FF"};border:2px dashed ${b.borderColor ?? "#BAE6FD"};border-radius:12px;padding:16px;text-align:center;">${b.title ? `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:11px;font-weight:600;color:${b.textColor ?? "#0C4A6E"};letter-spacing:0.06em;text-transform:uppercase;">${b.title}</p>` : ""}<p style="margin:0 0 6px;font-family:'Courier New',monospace;font-size:24px;font-weight:900;color:${b.codeColor ?? "#1D4ED8"};letter-spacing:0.14em;">${b.code ?? "CODE"}</p>${b.description ? `<p style="margin:0;font-family:Arial,sans-serif;font-size:11px;color:${b.textColor ?? "#0C4A6E"};opacity:0.7;">${b.description}</p>` : ""}</td></tr></table></td></tr>`;
     }
+    case "store_info": {
+      const b = block as unknown as { address: string; phone: string; hours: string; mapUrl: string; bgColor: string; textColor: string };
+      const lines = [b.address, b.phone, b.hours].filter(Boolean);
+      const content = lines.map(line => `<p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:14px;color:${b.textColor ?? "#1c1c1e"};">${line}</p>`).join("");
+      const mapLink = b.mapUrl ? `<a href="${b.mapUrl}" style="display:inline-block;margin-top:8px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#5865F2;text-decoration:none;">Voir sur la carte →</a>` : "";
+      return `<tr><td style="padding:0 24px 16px;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr><td style="background:${b.bgColor ?? "#F8F9FA"};border-radius:10px;padding:14px 16px;">${content}${mapLink}</td></tr></table></td></tr>`;
+    }
     default:
       return "";
   }
@@ -211,8 +218,8 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
   const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
   return `<!DOCTYPE html>
 <html lang="fr">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f5f5f5;">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>:root{color-scheme:light}</style></head>
+<body style="margin:0;padding:0;background:#f5f5f5;color-scheme:light;">
   <table cellpadding="0" cellspacing="0" width="100%" style="background:#f5f5f5;padding:20px 0;">
     <tr><td align="center">
       <table cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
