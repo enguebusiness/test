@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import {
-  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft,
+  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft, MapPin,
 } from "lucide-react";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
@@ -121,6 +121,14 @@ export default async function SettingsPage() {
         iconColor: "#FF2D55",
         title: "Wallet & Carte fidélité",
         description: "Couleur, logo et bannière de votre carte Apple Wallet / Google Wallet.",
+      },
+      {
+        href: "/admin/settings/boutique",
+        icon: MapPin,
+        iconBg: "#F0F7FF",
+        iconColor: "#3B82F6",
+        title: "Coordonnées boutique",
+        description: "Adresse, téléphone, horaires et expiration des points de fidélité.",
       },
       {
         href: "/admin/deletion-requests",

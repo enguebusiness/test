@@ -59,6 +59,10 @@ export async function renderTemplateBlockEmail(
     reward: vars.reward ?? "",
     unsubscribeUrl: vars.unsubscribeUrl ?? `${appUrl}/unsubscribe`,
     optinToken: vars.optinToken ?? "",
+    storeAddress: (theme.store_address as string) ?? "",
+    storePhone:   (theme.store_phone   as string) ?? "",
+    storeHours:   (theme.store_hours   as string) ?? "",
+    storeMapUrl:  (theme.store_map_url as string) ?? "",
   };
 
   const rawLogoUrl = getPlatformConfig("recurrence_logo_url") ?? undefined;

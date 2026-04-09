@@ -44,11 +44,25 @@ function buildFrom(shopName: string): string {
 
 function injectVars(text: string, vars: Record<string, string>): string {
   return text
-    .replace(/\{firstName\}/g, vars.firstName ?? "")
-    .replace(/\{shopName\}/g,  vars.shopName  ?? "")
-    .replace(/\{points\}/g,    vars.points    ?? "0")
-    .replace(/\{visitCount\}/g, vars.visitCount ?? "0")
-    .replace(/\{reward\}/g,    vars.reward    ?? "");
+    .replace(/\{firstName\}/g,    vars.firstName    ?? "")
+    .replace(/\{shopName\}/g,     vars.shopName     ?? "")
+    .replace(/\{points\}/g,       vars.points       ?? "0")
+    .replace(/\{visitCount\}/g,   vars.visitCount   ?? "0")
+    .replace(/\{reward\}/g,       vars.reward       ?? "")
+    .replace(/\{storeAddress\}/g, vars.storeAddress ?? "")
+    .replace(/\{storePhone\}/g,   vars.storePhone   ?? "")
+    .replace(/\{storeHours\}/g,   vars.storeHours   ?? "")
+    .replace(/\{storeMapUrl\}/g,  vars.storeMapUrl  ?? "");
+}
+
+/** Build rgba string from color + opacity (0-100). Falls back to color as-is if opacity not set. */
+function resolveOverlay(color: string, opacity?: number): string {
+  if (opacity === undefined) return color ?? "rgba(255,255,255,0.1)";
+  const hex = (color ?? "#ffffff").replace("#", "");
+  const r = parseInt(hex.slice(0, 2) || "ff", 16);
+  const g = parseInt(hex.slice(2, 4) || "ff", 16);
+  const b = parseInt(hex.slice(4, 6) || "ff", 16);
+  return `rgba(${r},${g},${b},${(opacity / 100).toFixed(2)})`;
 }
 
 // ─── Block → HTML ─────────────────────────────────────────────────────────────
@@ -137,7 +151,6 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
     case "social_links": {
       const b = block as unknown as { links: { platform: string; url: string }[]; align: string; size: number };
       const size = b.size ?? 32;
-      const iconSize = Math.round(size * 0.54);
       const platformColors: Record<string, string> = {
         instagram: "#E4405F", facebook: "#1877F2", tiktok: "#010101",
         youtube: "#FF0000", twitter: "#000000", pinterest: "#E60023",
@@ -157,7 +170,6 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
         const bg = platformColors[l.platform] ?? "#888888";
         const fg = l.platform === "snapchat" ? "#000000" : "#ffffff";
         const svgPath = platformSvg[l.platform];
-        const margin = Math.round((size - iconSize) / 2);
         // PNG servi par /api/social-icon/[platform] — compatible tous clients email (pas de SVG inline ni data: URI)
         const inner = svgPath
           ? `<img src="${appUrl}/api/social-icon/${l.platform}" width="${size}" height="${size}" alt="${l.platform}" style="display:block;border-radius:50%;border:0;" />`
@@ -167,13 +179,14 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       return `<tr><td align="${b.align ?? "center"}" style="padding:8px 24px 16px;">${icons}</td></tr>`;
     }
     case "hero": {
-      const b = block as unknown as { imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: string; ctaColor: string; textColor: string; overlayColor: string; minHeight: number };
+      const b = block as unknown as { imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: string; ctaColor: string; textColor: string; overlayColor: string; overlayOpacity?: number; minHeight: number };
       const src = b.imageUrl ? absoluteUrl(b.imageUrl, appUrl) : "";
+      const overlay = resolveOverlay(b.overlayColor ?? "rgba(255,255,255,0.1)", b.overlayOpacity);
       const eyebrowHtml = b.eyebrow ? `<p style="margin:0 0 10px;font-family:Arial,sans-serif;font-size:11px;font-weight:600;color:${b.textColor ?? "#1c1c1e"};letter-spacing:0.14em;text-transform:uppercase;">${injectVars(b.eyebrow, vars)}</p>` : "";
       const titleHtml = `<p style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:36px;font-weight:900;color:${b.textColor ?? "#1c1c1e"};line-height:1.1;">${injectVars(b.title ?? "", vars)}</p>`;
       const ctaHtml = b.ctaLabel ? `<a href="${b.ctaUrl ?? "#"}" style="display:inline-block;padding:12px 28px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.06em;text-decoration:none;${b.ctaStyle === "outline" ? `border:2px solid ${b.ctaColor ?? "#1c1c1e"};color:${b.ctaColor ?? "#1c1c1e"};background:rgba(255,255,255,0.25);border-radius:4px;` : `background:${b.ctaColor ?? "#1c1c1e"};color:#fff;border-radius:4px;`}">${b.ctaLabel}</a>` : "";
       const innerStyle = `padding:60px 40px;text-align:center;${src ? `background-image:url(${src});background-size:cover;background-position:center;` : "background:#E8D5D5;"}min-height:${b.minHeight ?? 280}px;`;
-      return `<tr><td style="${innerStyle}"><div style="background:${b.overlayColor ?? "rgba(255,255,255,0.1)"};margin:-60px -40px;padding:60px 40px;">${eyebrowHtml}${titleHtml}${ctaHtml}</div></td></tr>`;
+      return `<tr><td style="${innerStyle}"><div style="background:${overlay};margin:-60px -40px;padding:60px 40px;">${eyebrowHtml}${titleHtml}${ctaHtml}</div></td></tr>`;
     }
     case "product_grid": {
       const b = block as unknown as { cards: { imageUrl: string; title: string; price: string; ctaLabel: string; ctaUrl: string }[]; ctaBorderColor: string; ctaTextColor: string; bgColor: string };
@@ -204,9 +217,13 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
     }
     case "store_info": {
       const b = block as unknown as { address: string; phone: string; hours: string; mapUrl: string; bgColor: string; textColor: string };
-      const lines = [b.address, b.phone, b.hours].filter(Boolean);
+      const address = injectVars(b.address ?? "", vars);
+      const phone   = injectVars(b.phone   ?? "", vars);
+      const hours   = injectVars(b.hours   ?? "", vars);
+      const mapUrl  = injectVars(b.mapUrl  ?? "", vars);
+      const lines = [address, phone, hours].filter(Boolean);
       const content = lines.map(line => `<p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:14px;color:${b.textColor ?? "#1c1c1e"};">${line}</p>`).join("");
-      const mapLink = b.mapUrl ? `<a href="${b.mapUrl}" style="display:inline-block;margin-top:8px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#5865F2;text-decoration:none;">Voir sur la carte →</a>` : "";
+      const mapLink = mapUrl ? `<a href="${mapUrl}" style="display:inline-block;margin-top:8px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;color:#5865F2;text-decoration:none;">Voir sur la carte →</a>` : "";
       return `<tr><td style="padding:0 24px 16px;"><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr><td style="background:${b.bgColor ?? "#F8F9FA"};border-radius:10px;padding:14px 16px;">${content}${mapLink}</td></tr></table></td></tr>`;
     }
     default:
@@ -216,28 +233,72 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
 
 export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<string, string>, appUrl: string, platformLogoUrl?: string): string {
   const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safeShopName = esc(shopName);
+  const logoHtml = platformLogoUrl
+    ? `<img src="${platformLogoUrl}" alt="Récurrence" style="display:block;margin:0 auto;opacity:0.45;border:none;max-height:80px;max-width:240px;height:auto;" />`
+    : `<img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="52" height="52" style="display:block;margin:0 auto;opacity:0.4;border:none;" />`;
+
   return `<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>:root{color-scheme:light}</style></head>
-<body style="margin:0;padding:0;background:#f5f5f5;color-scheme:light;">
-  <table cellpadding="0" cellspacing="0" width="100%" style="background:#f5f5f5;padding:20px 0;">
-    <tr><td align="center">
-      <table cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-        <tr><td style="padding:24px 24px 8px;">&nbsp;</td></tr>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<meta name="supported-color-schemes" content="light" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<title>${safeShopName}</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 0; background: #F2F2F7; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+  table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+  img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+  a { color: inherit; }
+  .email-wrapper { width: 100%; background: #F2F2F7; }
+  .email-container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 0; }
+  .email-footer { padding: 24px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #AEAEB2; line-height: 1.5; }
+  .email-footer a { color: #AEAEB2; text-decoration: underline; }
+  @media only screen and (min-width: 640px) {
+    .email-wrapper { padding: 24px 16px; }
+    .email-container { border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  }
+  @media only screen and (max-width: 639px) {
+    .email-container { width: 100% !important; }
+    td[style*="font-size:36px"] { font-size: 28px !important; }
+    td[style*="font-size:22px"] { font-size: 18px !important; }
+    td[style*="padding:60px 40px"] { padding: 40px 24px !important; }
+    td[style*="padding:0 24px"] { padding: 0 16px 14px !important; }
+  }
+</style>
+</head>
+<body>
+<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"><tr><td><![endif]-->
+<table role="presentation" class="email-wrapper" cellpadding="0" cellspacing="0" width="100%">
+  <tr>
+    <td align="center" style="padding:0;">
+      <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600"><tr><td><![endif]-->
+      <table role="presentation" class="email-container" cellpadding="0" cellspacing="0" width="600">
+        <!-- top padding -->
+        <tr><td style="height:24px;line-height:24px;font-size:1px;">&nbsp;</td></tr>
+        <!-- blocks -->
         ${rows}
-        <tr><td style="padding:20px 24px 8px;text-align:center;font-family:Arial,sans-serif;font-size:11px;color:#aeaeb2;">
-          Vous recevez ce message car vous êtes client(e) de ${shopName}.<br/>
-          <a href="{unsubscribeUrl}" style="color:#aeaeb2;">Se désabonner</a>
+        <!-- footer -->
+        <tr><td class="email-footer">
+          Vous recevez ce message car vous êtes client(e) de <strong>${safeShopName}</strong>.<br />
+          <a href="{unsubscribeUrl}">Se désabonner</a>
         </td></tr>
-        <tr><td style="padding:0 24px 28px;text-align:center;">
+        <tr><td style="padding:0 24px 32px;text-align:center;">
           <a href="https://hooklab.eu" style="display:inline-block;text-decoration:none;">
-            ${platformLogoUrl ? `<img src="${platformLogoUrl}" alt="Récurrence" style="display:block;margin:0 auto;opacity:0.5;border:none;max-height:90px;max-width:280px;" />` : `<img src="${appUrl}/logo-recurrence.png" alt="Récurrence" width="64" height="64" style="display:block;margin:0 auto;opacity:0.45;border:none;" />`}
-            <span style="display:block;font-family:Arial,sans-serif;font-size:9px;color:#c0bfbb;letter-spacing:0.08em;margin-top:4px;">Propulsé par Récurrence · hooklab.eu</span>
+            ${logoHtml}
+            <span style="display:block;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:9px;color:#C7C7CC;letter-spacing:0.1em;margin-top:6px;text-transform:uppercase;">Propulsé par Récurrence</span>
           </a>
         </td></tr>
       </table>
-    </td></tr>
-  </table>
+      <!--[if mso | IE]></td></tr></table><![endif]-->
+    </td>
+  </tr>
+</table>
+<!--[if mso | IE]></td></tr></table><![endif]-->
 </body>
 </html>`;
 }

@@ -37,6 +37,12 @@ export async function PATCH(request: NextRequest) {
       frequencyCap7d,
       frequencyCap30d,
       stopOnPurchaseDays,
+      storeAddress,
+      storePhone,
+      storeHours,
+      storeMapUrl,
+      pointsExpiryDays,
+      pointsExpiryMode,
     } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
@@ -61,6 +67,12 @@ export async function PATCH(request: NextRequest) {
       frequencyCap7d?: number;
       frequencyCap30d?: number;
       stopOnPurchaseDays?: number;
+      storeAddress?: string | null;
+      storePhone?: string | null;
+      storeHours?: string | null;
+      storeMapUrl?: string | null;
+      pointsExpiryDays?: number | null;
+      pointsExpiryMode?: "inactivity" | "fixed_january" | null;
     };
 
     const db = getDb(shopId);
@@ -168,6 +180,16 @@ export async function PATCH(request: NextRequest) {
     if (frequencyCap7d       !== undefined) set("frequency_cap_7d",      frequencyCap7d);
     if (frequencyCap30d      !== undefined) set("frequency_cap_30d",     frequencyCap30d);
     if (stopOnPurchaseDays   !== undefined) set("stop_on_purchase_days", stopOnPurchaseDays);
+
+    // ── Store info → theme JSON ──
+    if (storeAddress !== undefined)  { theme.store_address = storeAddress?.trim()  || null; themeModified = true; }
+    if (storePhone   !== undefined)  { theme.store_phone   = storePhone?.trim()    || null; themeModified = true; }
+    if (storeHours   !== undefined)  { theme.store_hours   = storeHours?.trim()    || null; themeModified = true; }
+    if (storeMapUrl  !== undefined)  { theme.store_map_url = storeMapUrl?.trim()   || null; themeModified = true; }
+
+    // ── Points expiry → theme JSON ──
+    if (pointsExpiryDays !== undefined) { theme.points_expiry_days = pointsExpiryDays ?? null; themeModified = true; }
+    if (pointsExpiryMode !== undefined) { theme.points_expiry_mode = pointsExpiryMode ?? null; themeModified = true; }
 
     // Flush JSON blobs into SET list
     if (themeModified) set("theme",        JSON.stringify(theme));

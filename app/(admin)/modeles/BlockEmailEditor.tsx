@@ -26,7 +26,7 @@ export interface SocialLinksBlock { type: "social_links"; id: string; links: Soc
 export interface DiscountCodeBlock { type: "discount_code"; id: string; title: string; code: string; description: string; bgColor: string; borderColor: string; codeColor: string; textColor: string; }
 export type ColumnSide = { kind: "text"; content: string; color: string } | { kind: "image"; url: string; alt: string };
 export interface ColumnsBlock { type: "columns"; id: string; left: ColumnSide; right: ColumnSide; bgColorLeft: string; bgColorRight: string; }
-export interface HeroBlock { type: "hero"; id: string; imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: "outline" | "filled"; ctaColor: string; textColor: string; overlayColor: string; minHeight: number; }
+export interface HeroBlock { type: "hero"; id: string; imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: "outline" | "filled"; ctaColor: string; textColor: string; overlayColor: string; overlayOpacity?: number; minHeight: number; }
 export interface ProductCard { imageUrl: string; title: string; price: string; ctaLabel: string; ctaUrl: string; }
 export interface ProductGridBlock { type: "product_grid"; id: string; cards: [ProductCard, ProductCard]; ctaBorderColor: string; ctaTextColor: string; bgColor: string; }
 export interface StoreInfoBlock { type: "store_info"; id: string; address: string; phone: string; hours: string; mapUrl: string; bgColor: string; textColor: string; }
@@ -84,9 +84,9 @@ export const BLOCK_DEFAULTS = {
   social_links: { type: "social_links" as const, links: [{ platform: "instagram" as SocialPlatform, url: "" }, { platform: "facebook" as SocialPlatform, url: "" }], align: "center" as const, size: 32 },
   discount_code: { type: "discount_code" as const, title: "Votre code exclusif", code: "CODE10", description: "Valable 30 jours · Utilisable en boutique", bgColor: "#F0F9FF", borderColor: "#BAE6FD", codeColor: "#1D4ED8", textColor: "#0C4A6E" },
   columns: { type: "columns" as const, left: { kind: "text" as const, content: "Votre texte ici\n\nAjoutez votre message.", color: "#1C1C1E" }, right: { kind: "image" as const, url: "", alt: "" }, bgColorLeft: "#FFFFFF", bgColorRight: "#F5EFE6" },
-  hero: { type: "hero" as const, imageUrl: "", eyebrow: "OFFRE LIMITÉE", title: "25 % DE RÉDUCTION", ctaLabel: "EN PROFITER", ctaUrl: "#", ctaStyle: "outline" as const, ctaColor: "#1C1C1E", textColor: "#1C1C1E", overlayColor: "rgba(255,255,255,0.15)", minHeight: 280 },
+  hero: { type: "hero" as const, imageUrl: "", eyebrow: "OFFRE LIMITÉE", title: "25 % DE RÉDUCTION", ctaLabel: "EN PROFITER", ctaUrl: "#", ctaStyle: "outline" as const, ctaColor: "#1C1C1E", textColor: "#1C1C1E", overlayColor: "#FFFFFF", overlayOpacity: 15, minHeight: 280 },
   product_grid: { type: "product_grid" as const, cards: [{ imageUrl: "", title: "Produit 1", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }, { imageUrl: "", title: "Produit 2", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }] as [ProductCard, ProductCard], ctaBorderColor: "#D4A0A0", ctaTextColor: "#1C1C1E", bgColor: "#FFFFFF" },
-  store_info: { type: "store_info" as const, address: "📍 [Votre adresse]", phone: "📞 [Votre téléphone]", hours: "🕐 [Vos horaires]", mapUrl: "", bgColor: "#F8F9FA", textColor: "#1C1C1E" },
+  store_info: { type: "store_info" as const, address: "📍 {storeAddress}", phone: "📞 {storePhone}", hours: "🕐 {storeHours}", mapUrl: "{storeMapUrl}", bgColor: "#F8F9FA", textColor: "#1C1C1E" },
 };
 
 export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
@@ -118,7 +118,31 @@ function injectVars(text: string) {
     .replace(/\{petName\}/g, "Luna")
     .replace(/\{shopName\}/g, "Ma Boutique")
     .replace(/\{points\}/g, "120")
-    .replace(/\{reward\}/g, "Shampooing offert");
+    .replace(/\{reward\}/g, "Shampooing offert")
+    .replace(/\{storeAddress\}/g, "12 rue de la Paix, Paris")
+    .replace(/\{storePhone\}/g, "01 23 45 67 89")
+    .replace(/\{storeHours\}/g, "Lun–Sam 10h–19h")
+    .replace(/\{storeMapUrl\}/g, "#");
+}
+
+// ─── Internal: overlay helpers ───────────────────────────────────────────────
+
+/** Extract #rrggbb from any color (hex or rgba). */
+function toHex(color: string): string {
+  const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (m) return "#" + [m[1], m[2], m[3]].map(n => parseInt(n).toString(16).padStart(2, "0")).join("");
+  if (color.startsWith("#")) return color.slice(0, 7);
+  return "#ffffff";
+}
+
+/** Build rgba from color + optional opacity (0-100). Falls back to color as-is. */
+function resolveOverlay(color: string, opacity?: number): string {
+  if (opacity === undefined) return color;
+  const hex = toHex(color).replace("#", "");
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${(opacity / 100).toFixed(2)})`;
 }
 
 // ─── Internal: BlockPreview ───────────────────────────────────────────────────
@@ -253,7 +277,7 @@ function BlockPreview({ block }: { block: Block }) {
         {block.imageUrl && (
           <img src={block.imageUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         )}
-        <div style={{ position: "absolute", inset: 0, background: block.overlayColor }} />
+        <div style={{ position: "absolute", inset: 0, background: resolveOverlay(block.overlayColor, block.overlayOpacity) }} />
         <div style={{ position: "relative", textAlign: "center", zIndex: 1 }}>
           {block.eyebrow && <p style={{ margin: "0 0 8px", fontSize: 10, fontWeight: 600, color: block.textColor, fontFamily: "Arial, sans-serif", letterSpacing: "0.14em", textTransform: "uppercase" }}>{injectVars(block.eyebrow)}</p>}
           <p style={{ margin: "0 0 16px", fontSize: 26, fontWeight: 900, color: block.textColor, fontFamily: "Arial, sans-serif", lineHeight: 1.1 }}>{injectVars(block.title)}</p>
@@ -865,9 +889,15 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-[10px]" style={{ color: T.textTer }}>Overlay</span>
-            <input type="color" value={block.overlayColor.replace(/rgba?\(.*\)/, "#ffffff")}
-              onChange={e => onChange({ ...block, overlayColor: `${e.target.value}33` })}
+            <input type="color" value={toHex(block.overlayColor)}
+              onChange={e => onChange({ ...block, overlayColor: e.target.value })}
               className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+          </div>
+          <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
+            <span className="text-[10px]" style={{ color: T.textTer }}>{block.overlayOpacity ?? 15}%</span>
+            <input type="range" min={0} max={100} step={5} value={block.overlayOpacity ?? 15}
+              onChange={e => onChange({ ...block, overlayOpacity: Number(e.target.value) })}
+              className="flex-1" />
           </div>
           <div className="flex gap-1 ml-auto">
             {(["outline", "filled"] as const).map(s => (
