@@ -63,32 +63,50 @@ export async function GET(request: import("next/server").NextRequest) {
       const shopName    = shop.name ?? "";
       const warningDays = config.points_expiring_warning_days ?? 30;
 
-      // Lire points_expiry_days depuis le thème de la boutique (configurable)
+      // Lire points_expiry_days et points_expiry_mode depuis le thème de la boutique
       let pointsExpiryDays = 365;
+      let pointsExpiryMode = "inactivity";
       try {
         const theme = shop.theme ? JSON.parse(shop.theme) as Record<string, unknown> : null;
-        if (theme?.pointsExpiryDays) pointsExpiryDays = Number(theme.pointsExpiryDays);
+        if (theme?.points_expiry_days)  pointsExpiryDays = Number(theme.points_expiry_days);
+        if (theme?.points_expiry_mode)  pointsExpiryMode = String(theme.points_expiry_mode);
+        // Si mode "jamais" → on ne notifie pas
+        if (!theme?.points_expiry_mode || theme.points_expiry_mode === "") continue;
       } catch { /* ignore */ }
 
-      // Clients dont les points vont expirer dans `warningDays` jours :
-      // last_visit_at + pointsExpiryDays ≈ aujourd'hui + warningDays
-      // → last_visit_at ≈ aujourd'hui - (pointsExpiryDays - warningDays)
-      const windowMs    = 20 * 3600 * 1000; // ±20h
-      const targetLastVisit = Date.now() - (pointsExpiryDays - warningDays) * 864e5;
-      const windowStart = new Date(targetLastVisit - windowMs).toISOString();
-      const windowEnd   = new Date(targetLastVisit + windowMs).toISOString();
+      let customers: { id: string; email: string | null; first_name: string | null; points_balance: number; last_visit_at: string | null; points_expiring_sent_at: string | null }[] = [];
 
-      const customers = db.prepare(`
-        SELECT id, email, first_name, points_balance, last_visit_at, points_expiring_sent_at
-        FROM customers
-        WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
-          AND points_balance > 0
-          AND last_visit_at BETWEEN ? AND ?
-          AND points_expiring_sent_at IS NULL
-      `).all(shopId, windowStart, windowEnd) as {
-        id: string; email: string | null; first_name: string | null;
-        points_balance: number; last_visit_at: string | null; points_expiring_sent_at: string | null;
-      }[];
+      if (pointsExpiryMode === "fixed_january") {
+        // Points expirent le 1er janvier — alerter quand on est à `warningDays` jours du 1er jan
+        const now       = new Date();
+        const nextJan1  = new Date(now.getFullYear() + 1, 0, 1);
+        const daysToJan = Math.round((nextJan1.getTime() - now.getTime()) / 864e5);
+        if (daysToJan > warningDays + 1 || daysToJan < warningDays - 1) continue; // pas dans la fenêtre
+        // Tous les clients avec des points non encore alertés cette année
+        const thisYear = new Date(now.getFullYear(), 0, 1).toISOString();
+        customers = db.prepare(`
+          SELECT id, email, first_name, points_balance, last_visit_at, points_expiring_sent_at
+          FROM customers
+          WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+            AND points_balance > 0
+            AND (points_expiring_sent_at IS NULL OR points_expiring_sent_at < ?)
+        `).all(shopId, thisYear) as typeof customers;
+      } else {
+        // Mode inactivité : clients dont les points vont expirer dans `warningDays` jours
+        // last_visit_at + pointsExpiryDays ≈ aujourd'hui + warningDays
+        const windowMs        = 20 * 3600 * 1000; // ±20h
+        const targetLastVisit = Date.now() - (pointsExpiryDays - warningDays) * 864e5;
+        const windowStart     = new Date(targetLastVisit - windowMs).toISOString();
+        const windowEnd       = new Date(targetLastVisit + windowMs).toISOString();
+        customers = db.prepare(`
+          SELECT id, email, first_name, points_balance, last_visit_at, points_expiring_sent_at
+          FROM customers
+          WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL
+            AND points_balance > 0
+            AND last_visit_at BETWEEN ? AND ?
+            AND points_expiring_sent_at IS NULL
+        `).all(shopId, windowStart, windowEnd) as typeof customers;
+      }
 
       for (const customer of customers) {
         const email = customer.email ? decrypt(customer.email, key) : null;
