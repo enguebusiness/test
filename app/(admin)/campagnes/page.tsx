@@ -23,7 +23,7 @@ const OBJECTIVE_ICONS: Record<string, string> = {
 
 interface CampaignOffer {
   mode?: "email" | "wallet";
-  blocks?: unknown[];
+  email?: { subject?: string; maily_json?: unknown };
   pushTitle?: string;
   pushBody?: string;
 }
@@ -531,7 +531,8 @@ export default function CampagnesPage() {
             const initialData: import("./QuickCampaign").QuickCampaignInitialData = {
               campaignName: detailCampaign.name,
               mode: offer?.mode ?? "email",
-              blocks: offer?.blocks as import("./QuickCampaign").QuickCampaignInitialData["blocks"] ?? [],
+              mailyJson: offer?.email?.maily_json ?? undefined,
+              emailSubject: offer?.email?.subject ?? "",
               pushTitle: offer?.pushTitle ?? "",
               pushBody: offer?.pushBody ?? "",
               segmentConditions: sr?.conditions?.map(c => ({

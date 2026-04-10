@@ -2,36 +2,16 @@
 
 import { useState, useEffect, useRef } from "react";
 import {
-  X, Plus, Trash2, ArrowUp, ArrowDown, Send,
-  Image as ImageIcon, AlignLeft, AlignCenter, AlignRight,
-  Mail, Bell, Upload, Check, ChevronDown, Search, Users,
+  X, Plus, Trash2, Send,
+  Mail, Bell, Check, ChevronDown, Search, Users,
 } from "lucide-react";
+import type { JSONContent } from "@tiptap/core";
 import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definitions";
-import { TemplatePickerModal } from "./TemplatePickerModal";
-import { HeroBlockEditor, ProductGridBlockEditor, ColumnsBlockEditor } from "../modeles/BlockEmailEditor";
 import { TemplateLibrary } from "../modeles/TemplateLibrary";
+import { MailyEditor } from "../modeles/MailyEditor";
 import { UI_FEATURES } from "@/lib/ui-flags";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
-
-type BlockType = "title" | "text" | "image" | "cta" | "spacer" | "separator" | "social_links" | "discount_code" | "reward_badge" | "smart_cta" | "columns" | "hero" | "product_grid";
-
-interface TitleBlock  { type: "title";  id: string; level: "h1" | "h2"; text: string; align: "left" | "center" | "right"; color: string; }
-interface TextBlock   { type: "text";   id: string; content: string; }
-interface ImageBlock  { type: "image";  id: string; url: string; alt: string; ratio: "16/9" | "4/3" | "1/1"; caption: string; zoom?: number; offsetX?: number; offsetY?: number; }
-interface CtaBlock    { type: "cta";    id: string; label: string; url: string; color: string; radius: number; align: "left" | "center" | "right"; }
-interface SpacerBlock { type: "spacer"; id: string; height: number; }
-interface SeparatorBlock   { type: "separator";   id: string; color: string; thickness: number; margin: number; lineStyle: "solid" | "dashed" | "dotted"; }
-interface SocialLinksBlock { type: "social_links"; id: string; links: { platform: string; url: string }[]; align: "left" | "center" | "right"; size: number; }
-interface DiscountCodeBlock { type: "discount_code"; id: string; title: string; code: string; description: string; bgColor: string; borderColor: string; codeColor: string; textColor: string; }
-interface RewardBadgeBlock  { type: "reward_badge"; id: string; text: string; bgColor: string; textColor: string; }
-interface SmartCtaBlock     { type: "smart_cta";    id: string; action: string; label: string; icon?: string; color: string; radius: number; align: "left" | "center" | "right"; }
-type ColumnSide = { kind: "text"; content: string; color: string } | { kind: "image"; url: string; alt: string };
-interface ColumnsBlock      { type: "columns"; id: string; left: ColumnSide; right: ColumnSide; bgColorLeft: string; bgColorRight: string; }
-interface HeroBlock         { type: "hero"; id: string; imageUrl: string; eyebrow: string; title: string; ctaLabel: string; ctaUrl: string; ctaStyle: "outline" | "filled"; ctaColor: string; textColor: string; overlayColor: string; minHeight: number; }
-interface ProductCard       { imageUrl: string; title: string; price: string; ctaLabel: string; ctaUrl: string; }
-interface ProductGridBlock  { type: "product_grid"; id: string; cards: [ProductCard, ProductCard]; ctaBorderColor: string; ctaTextColor: string; bgColor: string; }
-type Block = TitleBlock | TextBlock | ImageBlock | CtaBlock | SpacerBlock | SeparatorBlock | SocialLinksBlock | DiscountCodeBlock | RewardBadgeBlock | SmartCtaBlock | ColumnsBlock | HeroBlock | ProductGridBlock;
 
 export interface SegmentCondition {
   type: "rfm" | "tag" | "product";
@@ -55,7 +35,7 @@ function customerDisplayName(c: CustomerInfo): string {
 export interface QuickCampaignInitialData {
   campaignName?: string;
   emailSubject?: string;
-  emailBlocks?: Block[];          // null = canal email ignoré
+  mailyJson?: JSONContent;
   applePush?: { title: string; body: string } | null;
   webPush?: { title: string; body: string } | null;
   segmentConditions?: SegmentCondition[];
@@ -63,7 +43,6 @@ export interface QuickCampaignInitialData {
   specificCustomers?: CustomerInfo[];
   // Legacy compat
   mode?: "email" | "wallet";
-  blocks?: Block[];
   pushTitle?: string;
   pushBody?: string;
   channels?: string[];
@@ -82,61 +61,7 @@ interface Props {
 const ACCENT = "#5865F2";
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
-const BLOCK_LABELS: Record<BlockType, string> = {
-  title: "Titre", text: "Texte", image: "Image", cta: "Bouton CTA", spacer: "Espaceur",
-  separator: "Séparateur", social_links: "Réseaux sociaux", discount_code: "Code promo",
-  reward_badge: "Badge récompense", smart_cta: "Bouton action", columns: "2 colonnes",
-  hero: "Hero image", product_grid: "Grille produits",
-};
 
-const SOCIAL_COLORS: Record<string, string> = {
-  instagram: "#E4405F", facebook: "#1877F2", tiktok: "#010101",
-  youtube: "#FF0000", twitter: "#000000", pinterest: "#E60023",
-  linkedin: "#0077B5", snapchat: "#FFFC00",
-};
-const SOCIAL_SVG: Record<string, string> = {
-  instagram: "M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z",
-  facebook:  "M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z",
-  tiktok:    "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
-  youtube:   "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z",
-  twitter:   "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.747l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z",
-  pinterest: "M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738.098.119.112.224.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z",
-  linkedin:  "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z",
-  snapchat:  "M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.12.063.275.11.44.108.165 0 .33-.045.45-.109.045-.024.09-.036.135-.036.15 0 .27.09.3.225.045.15-.06.3-.24.375-.015.006-.48.195-.945.195-.24 0-.555-.045-.87-.165l-.015.002c-.06 1.2-.285 2.67-.945 3.945.57.225 1.245.336 1.755.336.345 0 .66-.045.84-.12l.03-.012c.075-.03.15-.045.21-.045.255 0 .42.165.42.405 0 .12-.045.24-.135.315-.045.045-1.2 1.125-3.375 1.575-.12.63-.285 1.32-.525 2.01.51.435 1.365 1.23 1.365 1.98 0 .33-.12.615-.345.81-.24.21-.555.315-.855.315-.36 0-.72-.135-1.005-.375-.195-.165-.42-.255-.645-.255-.225 0-.45.09-.645.255-.285.24-.645.375-1.005.375-.3 0-.615-.105-.855-.315-.225-.195-.345-.48-.345-.81 0-.75.855-1.545 1.365-1.98-.24-.69-.405-1.38-.525-2.01-2.175-.45-3.33-1.53-3.375-1.575-.09-.075-.135-.195-.135-.315 0-.24.165-.405.42-.405.06 0 .135.015.21.045l.03.012c.18.075.495.12.84.12.51 0 1.185-.111 1.755-.336-.66-1.275-.885-2.745-.945-3.945l-.015-.002c-.315.12-.63.165-.87.165-.465 0-.93-.189-.945-.195-.18-.075-.285-.225-.24-.375.03-.135.15-.225.3-.225.045 0 .09.012.135.036.12.064.285.109.45.109.165.002.32-.045.44-.108-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.859 1.07 11.216.793 12.206.793z",
-};
-
-const BLOCK_DEFAULTS = {
-  title:  { type: "title"  as const, level: "h1"    as const, text: "Votre titre", align: "left" as const, color: "#1C1C1E" },
-  text:   { type: "text"   as const, content: "Bonjour {firstName},\n\nVotre message ici." },
-  image:  { type: "image"  as const, url: "", alt: "", ratio: "16/9" as const, caption: "", zoom: 1, offsetX: 50, offsetY: 50 },
-  cta:    { type: "cta"    as const, label: "Voir l'offre", url: "#", color: ACCENT, radius: 8, align: "center" as const },
-  spacer: { type: "spacer" as const, height: 24 },
-  separator: { type: "separator" as const, color: "#E5E5EA", thickness: 1, margin: 16, lineStyle: "solid" as const },
-  social_links: { type: "social_links" as const, links: [{ platform: "instagram", url: "" }, { platform: "facebook", url: "" }], align: "center" as const, size: 32 },
-  discount_code: { type: "discount_code" as const, title: "Votre code exclusif", code: "CODE10", description: "Valable 30 jours", bgColor: "#F0F9FF", borderColor: "#BAE6FD", codeColor: "#1D4ED8", textColor: "#0C4A6E" },
-  reward_badge: { type: "reward_badge" as const, text: "✅ {reward} DISPONIBLE", bgColor: "#F0FDF4", textColor: "#15803D" },
-  smart_cta: { type: "smart_cta" as const, action: "optin", label: "", color: "#22C55E", radius: 8, align: "center" as const },
-  columns: { type: "columns" as const, left: { kind: "text" as const, content: "Votre texte ici.", color: "#1C1C1E" }, right: { kind: "image" as const, url: "", alt: "" }, bgColorLeft: "#FFFFFF", bgColorRight: "#F5EFE6" },
-  hero: { type: "hero" as const, imageUrl: "", eyebrow: "OFFRE LIMITÉE", title: "25 % DE RÉDUCTION", ctaLabel: "EN PROFITER", ctaUrl: "#", ctaStyle: "outline" as const, ctaColor: "#1C1C1E", textColor: "#1C1C1E", overlayColor: "rgba(255,255,255,0.15)", minHeight: 280 },
-  product_grid: { type: "product_grid" as const, cards: [{ imageUrl: "", title: "Produit 1", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }, { imageUrl: "", title: "Produit 2", price: "", ctaLabel: "Voir les détails", ctaUrl: "#" }] as [ProductCard, ProductCard], ctaBorderColor: "#D4A0A0", ctaTextColor: "#1C1C1E", bgColor: "#FFFFFF" },
-};
-
-const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
-  { type: "title",         label: "Titre",           icon: "T"  },
-  { type: "text",          label: "Texte",           icon: "¶"  },
-  { type: "image",         label: "Image",           icon: "🖼" },
-  { type: "cta",           label: "Bouton CTA",      icon: "→"  },
-  { type: "separator",     label: "Séparateur",      icon: "─"  },
-  { type: "social_links",  label: "Réseaux sociaux", icon: "📱" },
-  { type: "discount_code", label: "Code promo",      icon: "🎫" },
-  { type: "spacer",        label: "Espaceur",        icon: "↕"  },
-  { type: "reward_badge",  label: "Badge récompense", icon: "✅" },
-  { type: "columns",       label: "2 colonnes",       icon: "⬜⬜" },
-  { type: "hero",          label: "Hero image",       icon: "🌅" },
-  { type: "product_grid",  label: "Grille produits",  icon: "🛍️" },
-];
-
-function genId() { return Math.random().toString(36).slice(2, 9); }
 
 function injectVars(text: string) {
   return text
@@ -145,585 +70,6 @@ function injectVars(text: string) {
     .replace(/\{shopName\}/g, "Ma Boutique")
     .replace(/\{points\}/g, "120")
     .replace(/\{reward\}/g, "Shampooing offert");
-}
-
-// ─── Block Preview ───────────────────────────────────────────────────────────
-
-function BlockPreview({ block }: { block: Block }) {
-  if (block.type === "title") {
-    return (
-      <p style={{
-        margin: 0, fontFamily: "Arial, sans-serif",
-        fontSize: block.level === "h1" ? 18 : 15,
-        fontWeight: 700, color: block.color,
-        textAlign: block.align, lineHeight: 1.3,
-      }}>
-        {injectVars(block.text) || <span style={{ color: "#C7C7CC" }}>Titre…</span>}
-      </p>
-    );
-  }
-  if (block.type === "text") {
-    return (
-      <p style={{ margin: 0, fontFamily: "Arial, sans-serif", fontSize: 14, color: "#1C1C1E", lineHeight: 1.6, whiteSpace: "pre-line" }}>
-        {injectVars(block.content) || <span style={{ color: "#C7C7CC" }}>Texte…</span>}
-      </p>
-    );
-  }
-  if (block.type === "image") {
-    const ratioMap = { "16/9": "56.25%", "4/3": "75%", "1/1": "100%" };
-    return (
-      <div>
-        <div style={{ position: "relative", paddingTop: ratioMap[block.ratio], background: "#F2F2F7", borderRadius: 8, overflow: "hidden" }}>
-          {block.url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={block.url} alt={block.alt} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-          ) : (
-            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <ImageIcon style={{ height: 28, width: 28, color: "#C7C7CC" }} />
-            </div>
-          )}
-        </div>
-        {block.caption && <p style={{ margin: "4px 0 0", fontSize: 12, color: "#8E8E93", fontFamily: "Arial, sans-serif" }}>{block.caption}</p>}
-      </div>
-    );
-  }
-  if (block.type === "cta") {
-    return (
-      <div style={{ textAlign: block.align }}>
-        <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "11px 24px", borderRadius: block.radius, fontSize: 14, fontWeight: 700, fontFamily: "Arial, sans-serif" }}>
-          {block.label || "Bouton"}
-        </span>
-      </div>
-    );
-  }
-  if (block.type === "spacer") {
-    return <div style={{ height: block.height }} />;
-  }
-  if (block.type === "separator") {
-    return (
-      <div style={{ padding: `${block.margin}px 0` }}>
-        <hr style={{ border: "none", borderTop: `${block.thickness}px ${block.lineStyle} ${block.color}`, margin: 0 }} />
-      </div>
-    );
-  }
-  if (block.type === "social_links") {
-    return (
-      <div style={{ textAlign: block.align, padding: "4px 0" }}>
-        {block.links.map((link, i) => {
-          const bg = SOCIAL_COLORS[link.platform] ?? "#888";
-          const iconFill = link.platform === "snapchat" ? "#000000" : "#FFFFFF";
-          const svgPath = SOCIAL_SVG[link.platform];
-          return (
-            <span key={i} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: block.size, height: block.size, borderRadius: "50%", background: bg, margin: "0 4px", flexShrink: 0 }}>
-              {svgPath ? (
-                <svg viewBox="0 0 24 24" width={block.size * 0.54} height={block.size * 0.54} fill={iconFill}>
-                  <path d={svgPath} />
-                </svg>
-              ) : (
-                <span style={{ color: iconFill, fontSize: block.size * 0.4, fontWeight: 700 }}>{link.platform[0]?.toUpperCase()}</span>
-              )}
-            </span>
-          );
-        })}
-      </div>
-    );
-  }
-  if (block.type === "discount_code") {
-    return (
-      <div style={{ borderRadius: 10, padding: "12px 14px", background: block.bgColor, border: `1.5px dashed ${block.borderColor}`, textAlign: "center" }}>
-        {block.title && <p style={{ margin: "0 0 4px", fontSize: 10, fontWeight: 600, color: block.textColor, fontFamily: "Arial, sans-serif", textTransform: "uppercase", letterSpacing: "0.05em" }}>{block.title}</p>}
-        <p style={{ margin: "0 0 4px", fontSize: 18, fontWeight: 900, color: block.codeColor, fontFamily: "monospace", letterSpacing: "0.14em" }}>{block.code || "CODE"}</p>
-        {block.description && <p style={{ margin: 0, fontSize: 10, color: block.textColor, fontFamily: "Arial, sans-serif", opacity: 0.75 }}>{block.description}</p>}
-      </div>
-    );
-  }
-  if (block.type === "reward_badge") {
-    return (
-      <div style={{ borderRadius: 8, padding: "7px 10px", background: block.bgColor, border: "1px solid rgba(0,0,0,0.06)" }}>
-        <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: block.textColor, fontFamily: "Arial, sans-serif" }}>
-          {injectVars(block.text || "")}
-        </p>
-      </div>
-    );
-  }
-  if (block.type === "hero") {
-    return (
-      <div style={{ position: "relative", minHeight: block.minHeight, borderRadius: 8, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 10, padding: "24px 20px", background: block.imageUrl ? undefined : "#E8D5D5" }}>
-        {block.imageUrl && <img src={block.imageUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
-        <div style={{ position: "absolute", inset: 0, background: block.overlayColor }} />
-        <div style={{ position: "relative", textAlign: "center", zIndex: 1 }}>
-          {block.eyebrow && <p style={{ margin: "0 0 8px", fontSize: 10, fontWeight: 600, color: block.textColor, fontFamily: "Arial, sans-serif", letterSpacing: "0.14em", textTransform: "uppercase" }}>{injectVars(block.eyebrow)}</p>}
-          <p style={{ margin: "0 0 14px", fontSize: 24, fontWeight: 900, color: block.textColor, fontFamily: "Arial, sans-serif", lineHeight: 1.1 }}>{injectVars(block.title)}</p>
-          {block.ctaLabel && (
-            <span style={{ display: "inline-block", padding: "9px 20px", fontSize: 12, fontWeight: 700, fontFamily: "Arial, sans-serif", letterSpacing: "0.06em",
-              ...(block.ctaStyle === "outline" ? { border: `2px solid ${block.ctaColor}`, color: block.ctaColor, background: "rgba(255,255,255,0.25)", borderRadius: 4 } : { background: block.ctaColor, color: "#fff", borderRadius: 4 }) }}>
-              {block.ctaLabel}
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "product_grid") {
-    return (
-      <div style={{ display: "flex", gap: 8, background: block.bgColor, padding: "4px 0" }}>
-        {block.cards.map((card, i) => (
-          <div key={i} style={{ flex: 1, textAlign: "center" }}>
-            <div style={{ position: "relative", paddingTop: "100%", background: "#F2F2F7", overflow: "hidden" }}>
-              {card.imageUrl ? <img src={card.imageUrl} alt={card.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-                : <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><span style={{ color: "#C7C7CC" }}>🖼</span></div>}
-            </div>
-            <p style={{ margin: "6px 0 2px", fontSize: 11, fontWeight: 700, color: "#1C1C1E", fontFamily: "Arial, sans-serif" }}>{card.title}</p>
-            {card.price && <p style={{ margin: "0 0 4px", fontSize: 11, color: "#8E8E93", fontFamily: "Arial, sans-serif" }}>{card.price}</p>}
-            <span style={{ display: "inline-block", border: `1.5px solid ${block.ctaBorderColor}`, color: block.ctaTextColor, padding: "5px 10px", fontSize: 10, fontWeight: 600, borderRadius: 4 }}>{card.ctaLabel}</span>
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (block.type === "columns") {
-    const renderSide = (side: ColumnSide, bg: string) => (
-      <div style={{ flex: 1, background: bg, overflow: "hidden", minHeight: 60 }}>
-        {side.kind === "text" ? (
-          <p style={{ margin: 0, padding: "10px 8px", fontSize: 11, color: side.color, fontFamily: "Arial, sans-serif", lineHeight: 1.5, whiteSpace: "pre-line" }}>
-            {injectVars(side.content) || <span style={{ color: "#C7C7CC" }}>Texte…</span>}
-          </p>
-        ) : side.url ? (
-          <img src={side.url} alt={side.alt} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-        ) : (
-          <div style={{ height: 60, display: "flex", alignItems: "center", justifyContent: "center", background: "#F2F2F7" }}>
-            <span style={{ fontSize: 16, color: "#C7C7CC" }}>🖼</span>
-          </div>
-        )}
-      </div>
-    );
-    return (
-      <div style={{ display: "flex", borderRadius: 6, overflow: "hidden" }}>
-        {renderSide(block.left, block.bgColorLeft)}
-        {renderSide(block.right, block.bgColorRight)}
-      </div>
-    );
-  }
-  if (block.type === "smart_cta") {
-    const defaultIcons: Record<string, string> = { optin: "✅", apple_wallet: "🍎", google_wallet: "🤖", web_push: "🔔" };
-    const icon = block.icon !== undefined ? block.icon : (defaultIcons[block.action] ?? "");
-    const label = block.label || "Action";
-    return (
-      <div style={{ textAlign: block.align }}>
-        <span style={{ display: "inline-block", background: block.color, color: "#fff", padding: "10px 22px", borderRadius: block.radius, fontSize: 13, fontWeight: 700, fontFamily: "Arial, sans-serif" }}>
-          {icon ? `${icon} ` : ""}{label}
-        </span>
-      </div>
-    );
-  }
-  return null;
-}
-
-// ─── Image Block Editor ──────────────────────────────────────────────────────
-
-function ImageBlockEditor({ block, onChange }: { block: ImageBlock; onChange: (b: Block) => void }) {
-  const [uploading, setUploading] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const dragRef = useRef<{ startX: number; startY: number; ox: number; oy: number } | null>(null);
-
-  const upload = async (file: File) => {
-    setUploading(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    try {
-      const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
-      const data = await res.json() as { url?: string };
-      if (data.url) onChange({ ...block, url: data.url });
-    } catch { /* ignore */ }
-    setUploading(false);
-  };
-
-  const zoom = block.zoom ?? 1;
-  const offsetX = block.offsetX ?? 50;
-  const offsetY = block.offsetY ?? 50;
-
-  const ratioMap: Record<string, number> = { "16/9": 9 / 16, "4/3": 3 / 4, "1/1": 1 };
-  const previewW = 296;
-  const previewH = Math.round(previewW * (ratioMap[block.ratio] ?? 9 / 16));
-
-  const onMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault();
-    dragRef.current = { startX: e.clientX, startY: e.clientY, ox: offsetX, oy: offsetY };
-  };
-  const onMouseMove = (e: React.MouseEvent) => {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    const overflow = zoom - 1;
-    if (overflow < 0.01) return;
-    const newOx = Math.max(0, Math.min(100, dragRef.current.ox - (dx / (overflow * previewW)) * 100));
-    const newOy = Math.max(0, Math.min(100, dragRef.current.oy - (dy / (overflow * previewH)) * 100));
-    onChange({ ...block, offsetX: newOx, offsetY: newOy });
-  };
-  const onMouseUp = () => { dragRef.current = null; };
-
-  return (
-    <div className="space-y-2 pt-2">
-      {/* Upload zone */}
-      <div onClick={() => fileRef.current?.click()}
-        className="flex items-center justify-center rounded-xl cursor-pointer overflow-hidden"
-        style={{ height: 60, border: "2px dashed #C7C7CC", background: "#FAFAFA" }}>
-        {uploading ? (
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" style={{ borderColor: "#E5E5EA", borderTopColor: ACCENT }} />
-        ) : block.url ? (
-          <div className="flex items-center gap-2">
-            <Upload style={{ height: 14, width: 14, color: "#8E8E93" }} />
-            <p className="text-xs" style={{ color: "#8E8E93" }}>Changer l&apos;image</p>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-1">
-            <Upload style={{ height: 18, width: 18, color: "#AEAEB2" }} />
-            <p className="text-xs" style={{ color: "#AEAEB2" }}>Uploader une image</p>
-          </div>
-        )}
-      </div>
-      <input ref={fileRef} type="file" accept="image/*" className="hidden"
-        onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
-
-      {/* Ratio */}
-      <div className="flex gap-1.5">
-        {(["16/9", "4/3", "1/1"] as const).map(r => (
-          <button key={r} onClick={() => onChange({ ...block, ratio: r })}
-            className="rounded-lg px-3 py-1 text-xs font-semibold"
-            style={block.ratio === r ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-            {r}
-          </button>
-        ))}
-      </div>
-
-      {/* Crop preview — only when image uploaded */}
-      {block.url && (
-        <div className="space-y-1.5">
-          <p className="text-xs" style={{ color: "#8E8E93" }}>
-            Cadrage <span style={{ color: "#AEAEB2" }}>· glisser pour déplacer</span>
-          </p>
-          <div
-            onMouseDown={onMouseDown}
-            onMouseMove={onMouseMove}
-            onMouseUp={onMouseUp}
-            onMouseLeave={onMouseUp}
-            className="rounded-xl overflow-hidden select-none"
-            style={{
-              width: previewW,
-              height: previewH,
-              backgroundImage: `url(${block.url})`,
-              backgroundSize: `${zoom * 100}%`,
-              backgroundPosition: `${offsetX}% ${offsetY}%`,
-              backgroundRepeat: "no-repeat",
-              cursor: zoom > 1.01 ? "grab" : "default",
-              border: "1px solid #E5E5EA",
-            }}
-          />
-          {/* Zoom slider */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm">🔍</span>
-            <input
-              type="range" min={100} max={300} step={5}
-              value={Math.round(zoom * 100)}
-              onChange={e => onChange({ ...block, zoom: Number(e.target.value) / 100 })}
-              className="flex-1 accent-[#5865F2]"
-            />
-            <span className="text-xs w-9 text-right tabular-nums" style={{ color: T.textTer }}>
-              {Math.round(zoom * 100)}%
-            </span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Block Editor ────────────────────────────────────────────────────────────
-
-function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
-  const inputStyle = { background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text };
-  const inputClass = "w-full rounded-lg px-3 py-2 text-sm outline-none";
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const AlignButtons = ({ value, onAlign }: { value: "left" | "center" | "right"; onAlign: (a: "left" | "center" | "right") => void }) => (
-    <>
-      {([{ a: "left" as const, I: AlignLeft }, { a: "center" as const, I: AlignCenter }, { a: "right" as const, I: AlignRight }]).map(({ a, I }) => (
-        <button key={a} onClick={() => onAlign(a)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg"
-          style={value === a ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-          <I className="h-3.5 w-3.5" />
-        </button>
-      ))}
-    </>
-  );
-
-  const insertVar = (tag: string) => {
-    const el = textareaRef.current;
-    if (block.type !== "text") return;
-    if (!el) { onChange({ ...block, content: (block as { content: string }).content + tag }); return; }
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const content = (block as { content: string }).content;
-    const next = content.slice(0, start) + tag + content.slice(end);
-    onChange({ ...block, content: next } as Block);
-    setTimeout(() => { el.focus(); el.setSelectionRange(start + tag.length, start + tag.length); }, 0);
-  };
-
-  if (block.type === "title") {
-    return (
-      <div className="space-y-2 pt-2">
-        <input type="text" value={block.text} onChange={e => onChange({ ...block, text: e.target.value })}
-          placeholder="Titre…" className={inputClass} style={inputStyle} />
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {(["h1", "h2"] as const).map(l => (
-            <button key={l} onClick={() => onChange({ ...block, level: l })}
-              className="rounded-lg px-2.5 py-1 text-xs font-bold"
-              style={block.level === l ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-              {l.toUpperCase()}
-            </button>
-          ))}
-          <div className="w-px h-5 mx-1" style={{ background: "#E5E5EA" }} />
-          <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
-          <div className="w-px h-5 mx-1" style={{ background: "#E5E5EA" }} />
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "text") {
-    return (
-      <div className="space-y-1.5 pt-2">
-        <textarea ref={textareaRef} value={block.content} onChange={e => onChange({ ...block, content: e.target.value })}
-          rows={4} placeholder="Texte…"
-          className="w-full rounded-lg px-3 py-2 text-sm outline-none resize-none" style={inputStyle} />
-        <div className="flex flex-wrap gap-1">
-          {["{firstName}", "{shopName}", "{points}", "{reward}"].map(tag => (
-            <button key={tag} onClick={() => insertVar(tag)}
-              className="rounded-md px-1.5 py-0.5 text-[10px] font-mono font-semibold"
-              style={{ background: "#EEF0FF", color: ACCENT }}>
-              {tag}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "image") return <ImageBlockEditor block={block} onChange={onChange} />;
-  if (block.type === "cta") {
-    return (
-      <div className="space-y-2 pt-2">
-        <input type="text" value={block.label} onChange={e => onChange({ ...block, label: e.target.value })}
-          placeholder="Texte du bouton" className={inputClass} style={inputStyle} />
-        <input type="url" value={block.url} onChange={e => onChange({ ...block, url: e.target.value })}
-          placeholder="https://…" className={inputClass} style={inputStyle} />
-        <div className="flex items-center gap-2">
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 shrink-0 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          <input type="range" min={0} max={50} value={block.radius}
-            onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
-          <span className="text-xs shrink-0 w-8" style={{ color: T.textTer }}>{block.radius}px</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {[{ label: "Carré", r: 0 }, { label: "Arrondi", r: 8 }, { label: "Pill", r: 50 }].map(({ label, r }) => (
-            <button key={r} onClick={() => onChange({ ...block, radius: r })}
-              className="flex-1 rounded-lg py-1 text-[11px] font-semibold"
-              style={block.radius === r ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-              {label}
-            </button>
-          ))}
-          <div className="w-px h-5 shrink-0" style={{ background: "#E5E5EA" }} />
-          <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "spacer") {
-    return (
-      <div className="flex items-center gap-3 pt-2">
-        <span className="text-xs shrink-0" style={{ color: T.textTer }}>Hauteur</span>
-        <input type="range" min={8} max={80} step={8} value={block.height}
-          onChange={e => onChange({ ...block, height: Number(e.target.value) })} className="flex-1" />
-        <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.height}px</span>
-      </div>
-    );
-  }
-  if (block.type === "separator") {
-    return (
-      <div className="space-y-2 pt-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs" style={{ color: T.textTer }}>Couleur</span>
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          <span className="text-xs ml-2" style={{ color: T.textTer }}>Épaisseur</span>
-          <input type="range" min={1} max={6} value={block.thickness}
-            onChange={e => onChange({ ...block, thickness: Number(e.target.value) })} className="flex-1" />
-          <span className="text-xs w-5" style={{ color: T.textTer }}>{block.thickness}px</span>
-        </div>
-        <div className="flex gap-1.5">
-          {(["solid", "dashed", "dotted"] as const).map(s => (
-            <button key={s} onClick={() => onChange({ ...block, lineStyle: s })}
-              className="flex-1 rounded-lg py-1 text-[11px] font-semibold"
-              style={block.lineStyle === s ? { background: ACCENT, color: "#fff" } : { background: "#E5E5EA", color: T.text }}>
-              {s === "solid" ? "Plein" : s === "dashed" ? "Tirets" : "Points"}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "discount_code") {
-    return (
-      <div className="space-y-2 pt-2">
-        <input type="text" value={block.title} onChange={e => onChange({ ...block, title: e.target.value })}
-          placeholder="Titre" className={inputClass} style={inputStyle} />
-        <input type="text" value={block.code} onChange={e => onChange({ ...block, code: e.target.value.toUpperCase() })}
-          placeholder="CODE" className="w-full rounded-lg px-3 py-2 text-sm font-mono font-bold tracking-widest outline-none" style={inputStyle} />
-        <input type="text" value={block.description} onChange={e => onChange({ ...block, description: e.target.value })}
-          placeholder="Conditions…" className={inputClass} style={inputStyle} />
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Code</span>
-            <input type="color" value={block.codeColor} onChange={e => onChange({ ...block, codeColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Bord.</span>
-            <input type="color" value={block.borderColor} onChange={e => onChange({ ...block, borderColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "social_links") {
-    return (
-      <div className="space-y-2 pt-2">
-        {block.links.map((link, i) => (
-          <input key={link.platform} type="url" value={link.url}
-            onChange={e => onChange({ ...block, links: block.links.map((l, j) => j === i ? { ...l, url: e.target.value } : l) })}
-            placeholder={`URL ${link.platform}`} className={inputClass} style={inputStyle} />
-        ))}
-        <div className="flex items-center gap-2">
-          <span className="text-xs" style={{ color: T.textTer }}>Taille</span>
-          <input type="range" min={20} max={48} step={4} value={block.size}
-            onChange={e => onChange({ ...block, size: Number(e.target.value) })} className="flex-1" />
-          <span className="text-xs w-8" style={{ color: T.textTer }}>{block.size}px</span>
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "reward_badge") {
-    return (
-      <div className="space-y-2 pt-2">
-        <input type="text" value={block.text} onChange={e => onChange({ ...block, text: e.target.value })}
-          placeholder="✅ {reward} DISPONIBLE" className={inputClass} style={inputStyle} />
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-          <div className="flex items-center gap-1"><span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
-            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })} className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} /></div>
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "smart_cta") {
-    const defaultIcons: Record<string, string> = { optin: "✅", apple_wallet: "🍎", google_wallet: "🤖", web_push: "🔔" };
-    return (
-      <div className="space-y-2 pt-2">
-        <input type="text" value={block.label} onChange={e => onChange({ ...block, label: e.target.value })}
-          placeholder="Texte du bouton" className={inputClass} style={inputStyle} />
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={block.icon !== undefined ? block.icon : (defaultIcons[block.action] ?? "")}
-            onChange={e => onChange({ ...block, icon: e.target.value })}
-            placeholder="Emoji"
-            className={inputClass}
-            style={{ ...inputStyle, width: 52, textAlign: "center", fontSize: 16 }}
-          />
-          <button onClick={() => onChange({ ...block, icon: "" })} className="text-xs px-2 py-1 rounded-lg" style={{ background: "#F2F2F7", color: "#8E8E93" }}>Supprimer</button>
-          <button onClick={() => onChange({ ...block, icon: undefined })} className="text-xs px-2 py-1 rounded-lg" style={{ background: "#F2F2F7", color: "#8E8E93" }}>Défaut</button>
-        </div>
-        <div className="flex items-center gap-2">
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          <input type="range" min={0} max={50} value={block.radius}
-            onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
-          <span className="text-xs w-8" style={{ color: T.textTer }}>{block.radius}px</span>
-        </div>
-      </div>
-    );
-  }
-  if (block.type === "hero")         return <HeroBlockEditor        block={block as any} onChange={onChange as any} />;
-  if (block.type === "product_grid") return <ProductGridBlockEditor block={block as any} onChange={onChange as any} />;
-  if (block.type === "columns")      return <ColumnsBlockEditor     block={block as any} onChange={onChange as any} />;
-  return null;
-}
-
-// ─── Block Row ───────────────────────────────────────────────────────────────
-
-function BlockRow({
-  block, isSelected, isFirst, isLast,
-  onSelect, onChange, onDelete, onMoveUp, onMoveDown,
-}: {
-  block: Block; isSelected: boolean; isFirst: boolean; isLast: boolean;
-  onSelect: () => void; onChange: (b: Block) => void;
-  onDelete: () => void; onMoveUp: () => void; onMoveDown: () => void;
-}) {
-  const sub =
-    block.type === "title" && block.text ? ` — ${block.text.slice(0, 22)}${block.text.length > 22 ? "…" : ""}` :
-    block.type === "text"  && block.content ? ` — ${block.content.slice(0, 22)}${block.content.length > 22 ? "…" : ""}` :
-    block.type === "cta"   && block.label ? ` — ${block.label}` : "";
-
-  return (
-    <div className="rounded-xl overflow-hidden"
-      style={{ border: isSelected ? `2px solid ${ACCENT}` : "1px solid #E5E5EA", background: "#FFFFFF" }}>
-      <div className="flex items-center gap-2 px-3 py-2 cursor-pointer select-none"
-        style={{ background: isSelected ? "#EEF0FF" : "#FAFAFA" }} onClick={onSelect}>
-        <span className="text-xs font-semibold flex-1 truncate" style={{ color: isSelected ? ACCENT : T.text }}>
-          {BLOCK_LABELS[block.type]}{sub}
-        </span>
-        <button onClick={e => { e.stopPropagation(); onMoveUp(); }} disabled={isFirst}
-          className="flex h-6 w-6 items-center justify-center rounded disabled:opacity-25" style={{ color: T.textTer }}>
-          <ArrowUp className="h-3 w-3" />
-        </button>
-        <button onClick={e => { e.stopPropagation(); onMoveDown(); }} disabled={isLast}
-          className="flex h-6 w-6 items-center justify-center rounded disabled:opacity-25" style={{ color: T.textTer }}>
-          <ArrowDown className="h-3 w-3" />
-        </button>
-        <button onClick={e => { e.stopPropagation(); onDelete(); }}
-          className="flex h-6 w-6 items-center justify-center rounded" style={{ color: "#FF3B30" }}>
-          <Trash2 className="h-3 w-3" />
-        </button>
-      </div>
-      {isSelected && (
-        <div className="px-3 pb-3">
-          <BlockEditor block={block} onChange={onChange} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Email Preview ───────────────────────────────────────────────────────────
-
-function EmailPreview({ blocks, campaignName }: { blocks: Block[]; campaignName: string }) {
-  return (
-    <div style={{ width: "100%", maxWidth: 320, background: "#fff", borderRadius: 16, overflow: "hidden", boxShadow: "0 4px 20px rgba(0,0,0,0.12)" }}>
-      <div style={{ padding: "10px 14px 8px", background: "#F8F9FA", borderBottom: "1px solid #E5E5EA" }}>
-        <p style={{ margin: 0, fontSize: 11, fontWeight: 700, color: "#1C1C1E" }}>{campaignName.trim() || "Nouveau message"}</p>
-        <p style={{ margin: "2px 0 0", fontSize: 10, color: "#8E8E93" }}>Ma Boutique &lt;noreply@…&gt;</p>
-      </div>
-      <div style={{ padding: "16px 16px 20px" }}>
-        {blocks.length === 0 ? (
-          <p style={{ textAlign: "center", fontSize: 13, color: "#C7C7CC", padding: "20px 0" }}>
-            Ajoutez des blocs dans le panneau gauche
-          </p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {blocks.map(b => <BlockPreview key={b.id} block={b} />)}
-          </div>
-        )}
-      </div>
-    </div>
-  );
 }
 
 // ─── Wallet Push Preview ─────────────────────────────────────────────────────
@@ -1215,26 +561,9 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   // Email
   const [emailSubject, setEmailSubject] = useState(initialData?.emailSubject ?? "");
-  const [emailBlocks, setEmailBlocks] = useState<Block[]>(
-    initialData?.emailBlocks ?? initialData?.blocks ??
-    [{ type: "text", id: genId(), content: "Bonjour {firstName},\n\nVotre message ici." }]
-  );
-  const [emailEnabled, setEmailEnabled] = useState(
-    initialData?.emailBlocks != null || initialData?.blocks != null || !initialData?.mode || initialData.mode === "email"
-  );
-  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
-  const [showAddMenu, setShowAddMenu] = useState(false);
-  // Auto-open template picker on first entry of step 1 (only for new campaigns without pre-filled blocks)
-  const isNewCampaign = initialData?.emailBlocks == null && initialData?.blocks == null;
-  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
-  const templatePickerAutoShown = useRef(false);
-  const [templateLoaded, setTemplateLoaded] = useState(false);
-  const [mailyJson, setMailyJson] = useState<unknown | null>(null);
+  const [emailEnabled, setEmailEnabled] = useState(!initialData?.mode || initialData.mode === "email");
+  const [mailyJson, setMailyJson] = useState<JSONContent | null>(initialData?.mailyJson ?? null);
   const [showMailyLibrary, setShowMailyLibrary] = useState(false);
-
-  // Undo bloc supprimé
-  const [lastDeleted, setLastDeleted] = useState<{ block: Block; idx: number } | null>(null);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Apple push
   const [applePushEnabled, setApplePushEnabled] = useState(initialData?.applePush != null || initialData?.pushTitle != null);
@@ -1333,54 +662,6 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     fetchEstimate(segmentConditions, newOps);
   };
 
-  const addBlock = (type: BlockType) => {
-    const newBlock = { ...BLOCK_DEFAULTS[type], id: genId() } as Block;
-    setEmailBlocks(prev => [...prev, newBlock]);
-    setSelectedBlockId(newBlock.id);
-    setShowAddMenu(false);
-  };
-
-  const updateBlock = (updated: Block) => setEmailBlocks(prev => prev.map(b => b.id === updated.id ? updated : b));
-
-  const deleteBlock = (id: string) => {
-    setEmailBlocks(prev => {
-      const idx = prev.findIndex(b => b.id === id);
-      if (idx < 0) return prev;
-      const block = prev[idx];
-      // Store for undo
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-      setLastDeleted({ block, idx });
-      undoTimerRef.current = setTimeout(() => setLastDeleted(null), 5000);
-      const next = prev.filter(b => b.id !== id);
-      if (selectedBlockId === id) setSelectedBlockId(next[0]?.id ?? null);
-      return next;
-    });
-  };
-
-  const undoDelete = () => {
-    if (!lastDeleted) return;
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    setEmailBlocks(prev => {
-      const next = [...prev];
-      next.splice(lastDeleted.idx, 0, lastDeleted.block);
-      return next;
-    });
-    setSelectedBlockId(lastDeleted.block.id);
-    setLastDeleted(null);
-  };
-
-  const moveBlock = (id: string, dir: -1 | 1) => {
-    setEmailBlocks(prev => {
-      const idx = prev.findIndex(b => b.id === id);
-      if (idx < 0) return prev;
-      const next = [...prev];
-      const target = idx + dir;
-      if (target < 0 || target >= next.length) return prev;
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return next;
-    });
-  };
-
   const buildSegmentParams = () => {
     const isSpecific = targeting === "specific";
     if (isSpecific) {
@@ -1426,36 +707,25 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   useEffect(() => {
     if (step === 4) { fetchChannelPreview(); }
-    // Template-first: auto-open picker when entering email step on a new campaign
-    if (step === 1 && isNewCampaign && !templatePickerAutoShown.current) {
-      templatePickerAutoShown.current = true;
-      setShowTemplatePicker(true);
-    }
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSend = async () => {
     setSaving(true);
     setSendError(null);
 
-    const emailOffer = emailEnabled
-      ? mailyJson
-        ? { maily_json: mailyJson }
-        : emailBlocks.length > 0 ? { blocks: emailBlocks } : null
-      : null;
+    const emailOffer = emailEnabled && mailyJson ? { maily_json: mailyJson } : null;
 
     const offer = {
       ...(emailOffer ? { email: { subject: emailSubject.trim() || undefined, ...emailOffer } } : {}),
       ...(applePushEnabled && appleTitle.trim() ? { apple_push: { title: appleTitle.trim(), body: appleBody.trim() } } : {}),
       ...(webPushEnabled && webTitle.trim() ? { web_push: { title: webTitle.trim(), body: webBody.trim() } } : {}),
-      // Legacy compat
       mode: emailEnabled ? "email" : "wallet",
-      blocks: emailEnabled && !mailyJson ? emailBlocks : [],
       pushTitle: applePushEnabled ? appleTitle : webTitle,
       pushBody: applePushEnabled ? appleBody : webBody,
     };
 
     const channels = [
-      ...(emailEnabled && (emailBlocks.length > 0 || mailyJson) ? ["email"] : []),
+      ...(emailEnabled && mailyJson ? ["email"] : []),
       ...(applePushEnabled && appleTitle.trim() ? ["apple_wallet"] : []),
       ...(webPushEnabled && webTitle.trim() ? ["web_push"] : []),
     ];
@@ -1499,7 +769,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const canSendFinal =
     !saving &&
     (emailEnabled || (UI_FEATURES.wallet && applePushEnabled) || (UI_FEATURES.webPush && webPushEnabled)) &&
-    (emailEnabled ? (emailBlocks.length > 0 || !!mailyJson) : true) &&
+    (emailEnabled ? !!mailyJson : true) &&
     (!UI_FEATURES.wallet || (applePushEnabled ? appleTitle.trim().length > 0 : true)) &&
     (!UI_FEATURES.webPush || (webPushEnabled ? webTitle.trim().length > 0 : true));
 
@@ -1612,7 +882,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   if (step === 1) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F5F5F5" }}>
+      <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#F0F0F5" }}>
         {/* Top bar */}
         <div className="flex items-center gap-3 px-5 py-3 shrink-0"
           style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
@@ -1626,102 +896,44 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           <StepProgressBar current={1} />
         </div>
 
-        {/* 2-column body */}
-        <div className="flex flex-1 min-h-0">
-          {/* LEFT: Block builder */}
-          <div className="flex flex-col overflow-y-auto shrink-0"
-            style={{ width: 360, borderRight: "1px solid #E5E5EA", background: "#FFFFFF" }}>
-            <div className="flex-1 p-4 space-y-2.5">
-              {/* Email subject */}
-              <div className="pb-1">
-                <label className="text-xs font-semibold block mb-1" style={{ color: T.textTer }}>Objet de l&apos;email</label>
-                <input
-                  type="text"
-                  value={emailSubject}
-                  onChange={e => setEmailSubject(e.target.value)}
-                  placeholder="Ex : Votre récompense vous attend 🎁"
-                  className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
-                />
-              </div>
-              {/* Template pickers */}
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setShowTemplatePicker(true)}
-                  className="flex-1 flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
-                  style={{ background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }}>
-                  ✦ {templateLoaded ? "Changer (blocs)" : "Blocs"}
-                </button>
-                <button
-                  onClick={() => setShowMailyLibrary(true)}
-                  className="flex-1 flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
-                  style={mailyJson
-                    ? { background: "#E8F8EE", color: "#15803D", border: "1.5px solid #BBF7D0" }
-                    : { background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }
-                  }>
-                  {mailyJson ? "✓ Modèle Maily chargé" : "📚 Bibliothèque Maily"}
-                </button>
-              </div>
+        {/* Subject + actions bar */}
+        <div className="flex items-center gap-3 px-5 py-2.5 shrink-0"
+          style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
+          <input
+            type="text"
+            value={emailSubject}
+            onChange={e => setEmailSubject(e.target.value)}
+            placeholder="Objet de l'email…"
+            className="flex-1 rounded-xl px-3 py-2 text-sm outline-none"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+          />
+          <button
+            onClick={() => setShowMailyLibrary(true)}
+            className="flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold shrink-0 transition-colors"
+            style={mailyJson
+              ? { background: "#E8F8EE", color: "#15803D", border: "1.5px solid #BBF7D0" }
+              : { background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }
+            }>
+            {mailyJson ? "✓ Modèle chargé" : "📚 Bibliothèque"}
+          </button>
+          {mailyJson && (
+            <button
+              onClick={() => setMailyJson(null)}
+              className="flex items-center justify-center h-8 w-8 rounded-xl text-xs shrink-0"
+              style={{ background: "#FEF2F2", color: "#EF4444" }}
+              title="Effacer le contenu">
+              ✕
+            </button>
+          )}
+        </div>
 
-              {mailyJson ? (
-                <div className="rounded-2xl border p-4 text-center space-y-2" style={{ borderColor: "#BBF7D0", background: "#F0FDF4" }}>
-                  <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Modèle Maily sélectionné</p>
-                  <p className="text-xs" style={{ color: "#166534" }}>Les variables (prénom, boutique…) seront remplacées à l&apos;envoi.</p>
-                  <button onClick={() => setMailyJson(null)} className="text-xs underline" style={{ color: "#15803D" }}>
-                    Retirer ce modèle
-                  </button>
-                </div>
-              ) : emailBlocks.map((block, idx) => (
-                <BlockRow
-                  key={block.id} block={block}
-                  isSelected={selectedBlockId === block.id}
-                  isFirst={idx === 0} isLast={idx === emailBlocks.length - 1}
-                  onSelect={() => setSelectedBlockId(selectedBlockId === block.id ? null : block.id)}
-                  onChange={updateBlock}
-                  onDelete={() => deleteBlock(block.id)}
-                  onMoveUp={() => moveBlock(block.id, -1)}
-                  onMoveDown={() => moveBlock(block.id, 1)}
-                />
-              ))}
-
-              {/* Undo toast */}
-              {lastDeleted && (
-                <div className="flex items-center justify-between rounded-xl px-3 py-2.5"
-                  style={{ background: "#1C1C1E", color: "#FFFFFF" }}>
-                  <span className="text-xs">Bloc supprimé</span>
-                  <button onClick={undoDelete}
-                    className="text-xs font-bold underline ml-3"
-                    style={{ color: "#5865F2" }}>
-                    Annuler
-                  </button>
-                </div>
-              )}
-              <div className="relative">
-                <button onClick={() => setShowAddMenu(v => !v)}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold"
-                  style={{ border: `2px dashed ${showAddMenu ? ACCENT : "#C7C7CC"}`, color: showAddMenu ? ACCENT : T.textTer }}>
-                  <Plus className="h-4 w-4" /> Ajouter un bloc
-                </button>
-                {showAddMenu && (
-                  <div className="absolute left-0 right-0 top-full z-10 mt-1 rounded-xl overflow-hidden"
-                    style={{ border: "1px solid #E5E5EA", background: "#FFFFFF", boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}>
-                    {ADD_BLOCKS.map(({ type, label, icon }) => (
-                      <button key={type} onClick={() => addBlock(type)}
-                        className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-left transition-colors hover:bg-gray-50"
-                        style={{ color: T.text }}>
-                        <span className="w-5 text-center text-base">{icon}</span>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT: Preview */}
-          <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
-            <EmailPreview blocks={emailBlocks} campaignName={campaignName} />
+        {/* Maily editor — full remaining height */}
+        <div className="flex-1 overflow-y-auto py-6">
+          <div className="max-w-2xl mx-auto px-4">
+            <MailyEditor
+              contentJson={mailyJson ?? undefined}
+              onChange={(json) => setMailyJson(json)}
+            />
           </div>
         </div>
 
@@ -1733,21 +945,13 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           </div>
         </BottomBar>
 
-        {/* Template picker modal (blocs) */}
-        {showTemplatePicker && (
-          <TemplatePickerModal
-            onSelect={blocks => { setEmailBlocks(blocks as Block[]); setSelectedBlockId(null); setTemplateLoaded(true); }}
-            onClose={() => setShowTemplatePicker(false)}
-          />
-        )}
-
         {/* Bibliothèque Maily modal */}
         {showMailyLibrary && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
               <TemplateLibrary
                 onSelect={(t) => {
-                  setMailyJson(t.content_json);
+                  setMailyJson(t.content_json as JSONContent);
                   if (t.subject && !emailSubject) setEmailSubject(t.subject);
                   setShowMailyLibrary(false);
                 }}
@@ -1755,8 +959,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               <button
                 onClick={() => setShowMailyLibrary(false)}
                 className="mt-4 w-full rounded-xl py-2 text-sm font-medium"
-                style={{ background: "#F2F2F7", color: "#8E8E93" }}
-              >
+                style={{ background: "#F2F2F7", color: "#8E8E93" }}>
                 Annuler
               </button>
             </div>
