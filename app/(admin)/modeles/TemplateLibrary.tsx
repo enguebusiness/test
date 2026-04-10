@@ -188,8 +188,9 @@ export function TemplateLibrary({ onSelect }: Props) {
           </p>
         </div>
 
-        {/* Éditeur Maily */}
+        {/* Éditeur Maily — key force le remount si on change de template */}
         <MailyEditor
+          key={editing?.id ?? "new"}
           contentJson={editContent ?? editing?.content_json}
           editable={!isReadOnly}
           onChange={(json) => setEditContent(json)}

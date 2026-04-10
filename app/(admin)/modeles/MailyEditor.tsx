@@ -4,6 +4,7 @@ import "./maily.css";
 import dynamic from "next/dynamic";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
+import { VariableExtension, getVariableSuggestions } from "@maily-to/core/extensions";
 import { MAILY_VARIABLES } from "@/lib/campaigns/maily-variables";
 
 // Dynamic import — pas de SSR pour l'éditeur (DOM requis)
@@ -41,28 +42,14 @@ export function MailyEditor({ contentJson, onChange, editable = true }: Props) {
         spellCheck: false,
         wrapClassName: "rounded-2xl border border-[#E5E5EA] bg-white min-h-[400px]",
       }}
-      blocks={[
-        {
-          title: "Variables",
-          commands: MAILY_VARIABLES.map((v) => ({
-            title: v.label,
-            description: `Insère {{${v.name}}}`,
-            searchTerms: [v.name, v.label],
-            command: ({ editor, range }: { editor: TiptapEditor; range: { from: number; to: number } }) => {
-              editor
-                .chain()
-                .focus()
-                .deleteRange(range)
-                .insertContent({
-                  type: "variable",
-                  attrs: { id: v.name, fallback: "", required: false },
-                })
-                .run();
-            },
-          })),
-        },
+      extensions={[
+        // Configure VariableExtension avec nos variables — remplace la version par défaut (vide)
+        // Les blocs slash command par défaut (Logo, Image, Button…) restent intacts
+        VariableExtension.configure({
+          variables: MAILY_VARIABLES.map((v) => ({ name: v.name, label: v.label })),
+          suggestion: getVariableSuggestions(),
+        }),
       ]}
-      extensions={[]}
       onUpdate={(editor: TiptapEditor) => {
         onChange?.(editor.getJSON());
       }}

@@ -563,6 +563,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [emailSubject, setEmailSubject] = useState(initialData?.emailSubject ?? "");
   const [emailEnabled, setEmailEnabled] = useState(!initialData?.mode || initialData.mode === "email");
   const [mailyJson, setMailyJson] = useState<JSONContent | null>(initialData?.mailyJson ?? null);
+  const [editorKey, setEditorKey] = useState(0);
   const [showMailyLibrary, setShowMailyLibrary] = useState(false);
   // Sauvegarder comme modèle
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -955,7 +956,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                 💾 Sauvegarder
               </button>
               <button
-                onClick={() => setMailyJson(null)}
+                onClick={() => { setMailyJson(null); setEditorKey(k => k + 1); }}
                 className="flex items-center justify-center h-8 w-8 rounded-xl text-xs shrink-0"
                 style={{ background: "#FEF2F2", color: "#EF4444" }}
                 title="Effacer le contenu">
@@ -969,6 +970,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         <div className="flex-1 overflow-y-auto py-6">
           <div className="max-w-2xl mx-auto px-4">
             <MailyEditor
+              key={editorKey}
               contentJson={mailyJson ?? undefined}
               onChange={(json) => setMailyJson(json)}
             />
@@ -990,6 +992,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               <TemplateLibrary
                 onSelect={(t) => {
                   setMailyJson(t.content_json as JSONContent);
+                  setEditorKey(k => k + 1);
                   if (t.subject && !emailSubject) setEmailSubject(t.subject);
                   setShowMailyLibrary(false);
                 }}
