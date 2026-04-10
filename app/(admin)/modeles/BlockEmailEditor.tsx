@@ -4,7 +4,9 @@ import { useState, useRef } from "react";
 import {
   Plus, Trash2, ArrowUp, ArrowDown,
   Image as ImageIcon, AlignLeft, AlignCenter, AlignRight,
-  Upload,
+  Upload, Type, MousePointerClick, Zap, Minus, Share2, Tag,
+  ChevronsUpDown, Award, Columns2, LayoutTemplate, Grid3X3, Store,
+  X, type LucideIcon,
 } from "lucide-react";
 import { UI_FEATURES } from "@/lib/ui-flags";
 
@@ -95,21 +97,21 @@ export const BLOCK_DEFAULTS = {
   store_info: { type: "store_info" as const, address: "📍 {storeAddress}", phone: "📞 {storePhone}", hours: "🕐 {storeHours}", mapUrl: "{storeMapUrl}", bgColor: "#F8F9FA", textColor: "#1C1C1E" },
 };
 
-export const ADD_BLOCKS: { type: BlockType; label: string; icon: string }[] = [
-  { type: "title",        label: "Titre",            icon: "T"  },
-  { type: "text",         label: "Texte",            icon: "¶"  },
-  { type: "image",        label: "Image",            icon: "🖼" },
-  { type: "cta",          label: "Bouton CTA",       icon: "→"  },
-  { type: "smart_cta",    label: "Bouton action",    icon: "🔗" },
-  { type: "separator",    label: "Séparateur",       icon: "─"  },
-  { type: "social_links", label: "Réseaux sociaux",  icon: "📱" },
-  { type: "discount_code",label: "Code promo",       icon: "🎫" },
-  { type: "spacer",       label: "Espaceur",         icon: "↕"  },
-  { type: "reward_badge", label: "Badge récompense", icon: "✅" },
-  { type: "columns",      label: "2 colonnes",       icon: "⬜⬜" },
-  { type: "hero",         label: "Hero image",       icon: "🌅" },
-  { type: "product_grid", label: "Grille produits",  icon: "🛍️" },
-  { type: "store_info",   label: "Infos boutique",  icon: "🏪" },
+export const ADD_BLOCKS: { type: BlockType; label: string; Icon: LucideIcon }[] = [
+  { type: "title",         label: "Titre",            Icon: Type               },
+  { type: "text",          label: "Texte",            Icon: AlignLeft          },
+  { type: "image",         label: "Image",            Icon: ImageIcon          },
+  { type: "cta",           label: "Bouton CTA",       Icon: MousePointerClick  },
+  { type: "smart_cta",     label: "Bouton action",    Icon: Zap                },
+  { type: "separator",     label: "Séparateur",       Icon: Minus              },
+  { type: "social_links",  label: "Réseaux sociaux",  Icon: Share2             },
+  { type: "discount_code", label: "Code promo",       Icon: Tag                },
+  { type: "spacer",        label: "Espaceur",         Icon: ChevronsUpDown     },
+  { type: "reward_badge",  label: "Badge récompense", Icon: Award              },
+  { type: "columns",       label: "2 colonnes",       Icon: Columns2           },
+  { type: "hero",          label: "Hero image",       Icon: LayoutTemplate     },
+  { type: "product_grid",  label: "Grille produits",  Icon: Grid3X3            },
+  { type: "store_info",    label: "Infos boutique",   Icon: Store              },
 ];
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -1144,25 +1146,29 @@ export function BlockEmailEditor({ blocks, onChange }: BlockEmailEditorProps) {
         />
       ))}
 
-      <div className="relative">
+      <div className="flex flex-col gap-1">
         <button
           onClick={() => setShowAddMenu(v => !v)}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-colors"
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold transition-colors"
           style={{ border: `1.5px dashed ${ACCENT}`, color: ACCENT, background: "#EEF0FF" }}>
-          <Plus className="h-3.5 w-3.5" />
-          Ajouter un bloc
+          {showAddMenu ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {showAddMenu ? "Fermer" : "Ajouter un bloc"}
         </button>
         {showAddMenu && (
-          <div className="absolute left-0 right-0 top-full z-10 mt-1 rounded-xl overflow-hidden shadow-lg"
+          <div className="rounded-2xl overflow-hidden"
             style={{ border: "1px solid #E5E5EA", background: "#fff" }}>
-            {ADD_BLOCKS.map(({ type, label, icon }) => (
-              <button key={type} onClick={() => addBlock(type)}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-sm hover:bg-[#F8F9FA] transition-colors"
-                style={{ color: T.text }}>
-                <span className="text-base w-5 text-center">{icon}</span>
-                {label}
-              </button>
-            ))}
+            <div className="grid grid-cols-3 gap-px p-1" style={{ background: "#E5E5EA" }}>
+              {ADD_BLOCKS.map(({ type, label, Icon }) => (
+                <button key={type} onClick={() => addBlock(type)}
+                  className="flex flex-col items-center gap-2 rounded-xl px-2 py-3.5 text-center transition-colors hover:bg-[#EEF0FF] active:scale-95"
+                  style={{ background: "#fff", minHeight: 72 }}>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#F2F2F7" }}>
+                    <Icon className="h-4 w-4" style={{ color: ACCENT }} />
+                  </div>
+                  <span className="text-[11px] font-medium leading-tight" style={{ color: T.text }}>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
