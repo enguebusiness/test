@@ -19,6 +19,30 @@ function makeUrlsAbsolute(node: JSONContent, base: string): JSONContent {
 }
 
 /**
+ * Corrige les liens de désabonnement dans le JSON Maily.
+ * Les anciens templates ont href: null sur le lien "Se désabonner" —
+ * on le remplace par "{unsubscribeUrl}" avant rendu.
+ */
+function fixUnsubscribeHref(node: JSONContent): JSONContent {
+  const out: JSONContent = { ...node };
+  if (out.marks) {
+    out.marks = out.marks.map(mark => {
+      if (
+        mark.type === "link" &&
+        (mark.attrs?.href == null || mark.attrs.href === "") &&
+        typeof out.text === "string" &&
+        /d[ée]sabonner|unsubscribe/i.test(out.text)
+      ) {
+        return { ...mark, attrs: { ...mark.attrs, href: "{unsubscribeUrl}" } };
+      }
+      return mark;
+    });
+  }
+  if (out.content) out.content = out.content.map(fixUnsubscribeHref);
+  return out;
+}
+
+/**
  * Rend un JSON Maily en HTML email avec substitution des variables.
  * Utilisé par les crons et l'API d'envoi.
  */
@@ -27,7 +51,8 @@ export async function renderMailyTemplate(
   vars: MailyVars,
   appUrl?: string
 ): Promise<string> {
-  const json = appUrl ? makeUrlsAbsolute(contentJson, appUrl.replace(/\/$/, "")) : contentJson;
+  const patched = fixUnsubscribeHref(contentJson);
+  const json = appUrl ? makeUrlsAbsolute(patched, appUrl.replace(/\/$/, "")) : patched;
   const maily = new Maily(json);
 
   maily.setVariableValues({
