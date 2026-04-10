@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
 
   // Run everything atomically
   const voucherId = opaqueId();
+  const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + 365 * 86_400_000).toISOString();
 
   db.transaction(() => {
@@ -64,11 +65,11 @@ export async function POST(request: NextRequest) {
     db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?")
       .run(newBalance, customerId, shopId);
 
-    // Create voucher for staff to mark as used at checkout
+    // Create voucher already redeemed — le staff l'applique en direct à la caisse
     db.prepare(`
-      INSERT INTO vouchers (id, shop_id, customer_id, code, discount_pct, reward_label, source, expires_at)
-      VALUES (?, ?, ?, ?, 0, ?, 'points_redeem', ?)
-    `).run(voucherId, shopId, customerId, voucherCode(), reward.name, expiresAt);
+      INSERT INTO vouchers (id, shop_id, customer_id, code, discount_pct, reward_label, source, expires_at, redeemed_at)
+      VALUES (?, ?, ?, ?, 0, ?, 'points_redeem', ?, ?)
+    `).run(voucherId, shopId, customerId, voucherCode(), reward.name, expiresAt, now);
   })();
 
   const voucher = db
