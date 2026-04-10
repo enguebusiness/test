@@ -6,6 +6,8 @@ import {
   X, Check, Send, ChevronDown, ChevronRight,
   Palette, AlignLeft, MousePointer, BarChart2,
   Layout, ImagePlus, Loader2, Mail, CreditCard,
+  Inbox, Gift, Cake, UserPlus, Clock, AlertTriangle, Trophy, Megaphone,
+  type LucideIcon,
 } from "lucide-react";
 import type { JSONContent } from "@tiptap/core";
 import { ColorSwatch } from "./ColorSwatch";
@@ -599,6 +601,10 @@ interface Props {
   loyaltyMode?: "visits" | "points";
 }
 
+const TEMPLATE_ICON_MAP: Record<string, LucideIcon> = {
+  UserPlus, Cake, Inbox, Gift, Clock, AlertTriangle, Trophy, CreditCard, Megaphone,
+};
+
 export function TemplateEditor({ template: initial, shopName: shopNameProp, shopTiers, onClose, onSave, loyaltyMode = "visits" }: Props) {
   const shopName = shopNameProp || "Ma Boutique";
   // Variables adaptées au mode fidélité
@@ -689,7 +695,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
         {/* Top bar */}
         <div className="shrink-0 flex items-center justify-between px-5 py-3.5" style={{ borderBottom: "1px solid #F2F2F7" }}>
           <div className="flex items-center gap-3">
-            <span className="text-xl">{t.icon}</span>
+            {(() => { const TIcon = TEMPLATE_ICON_MAP[t.icon] ?? Megaphone; return <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}><TIcon className="h-4 w-4" style={{ color: "#5865F2" }} /></div>; })()}
             <div>
               <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>{t.name}</p>
               <p className="text-xs" style={{ color: "#8E8E93" }}>{t.trigger}</p>

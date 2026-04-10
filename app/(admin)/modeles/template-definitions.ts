@@ -9,7 +9,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "welcome",
     name: "Bienvenue",
-    icon: "👋",
+    icon: "UserPlus",
     category: "email",
     trigger: "Après le 1er passage en boutique",
     description: "Accueille le nouveau client, active sa carte fidélité et l'invite à l'ajouter à son Wallet",
@@ -29,7 +29,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "birthday",
     name: "Anniversaire",
-    icon: "🎂",
+    icon: "Cake",
     category: "email",
     trigger: "Date d'anniversaire du client",
     description: "Cadeau ou offre exclusive à retirer en boutique — crée une visite émotionnelle forte",
@@ -48,7 +48,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "reengagement",
     name: "Relance inactivité",
-    icon: "📩",
+    icon: "Inbox",
     category: "email",
     trigger: "Client inactif depuis X jours",
     description: "Rappelle les points accumulés (traduits en euros) et propose une offre de retour exclusive",
@@ -68,7 +68,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "reward-unlocked",
     name: "Récompense disponible",
-    icon: "🎁",
+    icon: "Gift",
     category: "email",
     trigger: "Palier de fidélité atteint",
     description: "Annonce immédiate après le franchissement du seuil — déclenche la visite de récupération",
@@ -85,7 +85,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "offer-expiring",
     name: "Offre expire bientôt",
-    icon: "⏰",
+    icon: "Clock",
     category: "email",
     trigger: "X jours avant expiration d'une offre",
     description: "Double rappel (J-7 puis J-2) — l'urgence transforme l'intention en visite",
@@ -105,7 +105,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "points-expiring",
     name: "Points bientôt expirés",
-    icon: "⚠️",
+    icon: "AlertTriangle",
     category: "email",
     loyaltyOnly: "points",
     trigger: "Points de fidélité arrivent à expiration",
@@ -125,7 +125,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "tier-almost",
     name: "Palier presque atteint",
-    icon: "🏆",
+    icon: "Trophy",
     category: "email",
     loyaltyOnly: "points",
     trigger: "Client proche du prochain palier fidélité",
@@ -147,7 +147,7 @@ export const TEMPLATE_DEFINITIONS: TemplateConfig[] = [
   {
     id: "wallet-points-update",
     name: "Nouveau solde de points",
-    icon: "💳",
+    icon: "CreditCard",
     category: "wallet",
     loyaltyOnly: "points",
     trigger: "Après chaque visite (mise à jour carte)",

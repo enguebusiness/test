@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, Tag, type LucideIcon } from "lucide-react";
+import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, type LucideIcon } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -19,6 +19,10 @@ const STATUS_STYLES: Record<string, { label: string; bg: string; color: string }
 
 const OBJECTIVE_ICON_MAP: Record<string, LucideIcon> = {
   reactiver: Inbox, recompenser: Gift, promouvoir: Megaphone, fideliser: Gem, anniversaire: Cake,
+};
+
+const TEMPLATE_ICON_MAP: Record<string, LucideIcon> = {
+  UserPlus, Cake, Inbox, Gift, Clock, AlertTriangle, Trophy, CreditCard, Megaphone,
 };
 
 interface CampaignOffer {
@@ -377,21 +381,22 @@ export default function CampagnesPage() {
 
   return (
     <div className="max-w-2xl mx-auto py-8 px-6 space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold" style={{ color: T.text }}>Campagnes</h1>
-          <p className="mt-1 text-sm" style={{ color: T.textTer }}>
-            Messages automatiques et ponctuels.
-          </p>
-        </div>
-        <button
-          onClick={() => setShowQuick(true)}
-          className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-all active:scale-95"
-          style={{ background: T.accent, color: "#FFFFFF" }}
-        >
-          <Plus className="h-4 w-4" /> Nouveau message
-        </button>
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Campagnes</h1>
+        <p className="mt-1 text-sm" style={{ color: T.textTer }}>
+          Messages automatiques et ponctuels.
+        </p>
       </div>
+
+      {/* Nouveau message CTA */}
+      <button
+        onClick={() => setShowQuick(true)}
+        className="w-full flex items-center justify-center gap-3 rounded-2xl py-4 text-base font-bold transition-all active:scale-[0.98] shadow-sm"
+        style={{ background: "linear-gradient(135deg, #5865F2 0%, #7C3AED 100%)", color: "#FFFFFF" }}
+      >
+        <Send className="h-5 w-5" /> Nouveau message
+      </button>
 
       {loading && (
         <div className="flex h-40 items-center justify-center">
@@ -399,52 +404,15 @@ export default function CampagnesPage() {
         </div>
       )}
 
-      {/* Scénarios automatiques */}
+      {/* Historique des campagnes (ponctuelles) */}
       {!loading && (
         <div>
-          <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Scénarios automatiques</p>
-          <div className="space-y-2">
-            {autoTemplates.map(t => (
-              <button
-                key={t.id}
-                onClick={() => setEditingAuto(t)}
-                className="w-full flex items-center justify-between rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
-                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-lg">{t.icon}</span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
-                    <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                    style={t.active
-                      ? { background: "#E8F8EE", color: "#15803D" }
-                      : { background: "#F2F2F7", color: "#8E8E93" }
-                    }
-                  >
-                    {t.active ? "Actif" : "Inactif"}
-                  </span>
-                  <Settings className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Messages ponctuels */}
-      {!loading && (
-        <div>
-          <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Messages ponctuels</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: T.textTer }}>Historique</p>
           {ponctuelle.length === 0 ? (
-            <div className="rounded-2xl py-8 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
-              <p className="text-sm" style={{ color: T.textTer }}>Aucun message envoyé pour le moment.</p>
+            <div className="rounded-2xl py-10 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
+              <p className="text-sm font-medium" style={{ color: T.textTer }}>Aucun message envoyé pour le moment.</p>
               <p className="text-xs mt-1" style={{ color: "#AEAEB2" }}>
-                Cliquez sur "Nouveau message" pour prévenir vos clientes d'une nouveauté.
+                Utilisez le bouton ci-dessus pour contacter vos clientes.
               </p>
             </div>
           ) : (
@@ -452,41 +420,52 @@ export default function CampagnesPage() {
               {visiblePonctuelle.map(c => {
                 const s = STATUS_STYLES[c.status] ?? STATUS_STYLES.draft;
                 const CIcon = OBJECTIVE_ICON_MAP[c.objective] ?? Megaphone;
-                const sent = c.stats?.sent ?? 0;
+                const stats = c.stats ?? {};
+                const sent = stats.sent ?? 0;
+                const opened = stats.opened ?? 0;
+                const isSent = c.status === "completed" || !!c.sent_at;
+                const openRate = isSent && sent > 0 ? Math.round(opened / sent * 100) : null;
+                const dateStr = new Date(c.sent_at ?? c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+
+                const { segment_type, segment_rules } = c;
+                const segLabel = (() => {
+                  if (!segment_type || segment_type === "tous") return null;
+                  if (segment_type === "custom" && segment_rules?.conditions?.length) {
+                    return segment_rules.conditions.map((cond, i) => {
+                      const label = cond.label ?? cond.value;
+                      const op = segment_rules.operators?.[i - 1] ?? segment_rules.operator;
+                      return i === 0 ? label : `${op === "or" ? " OU " : " ET "}${label}`;
+                    }).join("");
+                  }
+                  return segment_type;
+                })();
+
                 return (
-                  <div
+                  <button
                     key={c.id}
-                    className="flex items-center justify-between rounded-2xl px-5 py-3.5"
+                    onClick={() => setDetailCampaign(c)}
+                    className="w-full flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-all hover:shadow-sm active:scale-[0.99]"
                     style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
-                        <CIcon className="h-3.5 w-3.5" style={{ color: "#5865F2" }} />
-                      </div>
-                      <div className="min-w-0 flex-1">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+                      <CIcon className="h-4 w-4" style={{ color: "#5865F2" }} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{c.name}</p>
-                        <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
-                          {new Date(c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
-                          {sent > 0 && ` · ${sent} envoyé${sent > 1 ? "s" : ""}`}
-                        </p>
+                        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: s.bg, color: s.color }}>
+                          {s.label}
+                        </span>
                       </div>
+                      <p className="text-xs mt-0.5 truncate" style={{ color: T.textTer }}>
+                        {dateStr}
+                        {segLabel && ` · ${segLabel}`}
+                        {isSent && sent > 0 && ` · ✉\u202f${sent.toLocaleString("fr-FR")}`}
+                        {openRate !== null && ` · ${openRate}\u202f% ouverts`}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                        style={{ background: s.bg, color: s.color }}
-                      >
-                        {s.label}
-                      </span>
-                      <button
-                        onClick={() => setDetailCampaign(c)}
-                        className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-semibold transition-all hover:opacity-80"
-                        style={{ background: "#F2F2F7", color: T.textTer }}
-                      >
-                        Détail <ChevronRight className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
+                    <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#C7C7CC" }} />
+                  </button>
                 );
               })}
 
@@ -511,6 +490,43 @@ export default function CampagnesPage() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Scénarios automatiques */}
+      {!loading && (
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: T.textTer }}>Scénarios automatiques</p>
+          <div className="space-y-2">
+            {autoTemplates.map(t => (
+              <button
+                key={t.id}
+                onClick={() => setEditingAuto(t)}
+                className="w-full flex items-center justify-between rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
+                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {(() => { const TIcon = TEMPLATE_ICON_MAP[t.icon] ?? Megaphone; return <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}><TIcon className="h-4 w-4" style={{ color: "#5865F2" }} /></div>; })()}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
+                    <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    style={t.active
+                      ? { background: "#E8F8EE", color: "#15803D" }
+                      : { background: "#F2F2F7", color: "#8E8E93" }
+                    }
+                  >
+                    {t.active ? "Actif" : "Inactif"}
+                  </span>
+                  <Settings className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
