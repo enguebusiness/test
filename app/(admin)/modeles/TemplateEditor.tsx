@@ -627,6 +627,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const [saved, setSaved] = useState(false);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
+  const [testError, setTestError] = useState(false);
   const [showTestInput, setShowTestInput] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
@@ -660,12 +661,18 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
     if (!showTestInput) { setShowTestInput(true); return; }
     if (!testEmail.trim()) return;
     setTesting(true);
-    await fetch("/api/admin/test-campaign-email", {
+    setTestError(false);
+    const res = await fetch("/api/admin/test-campaign-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ config: t, shopTiers, sendTo: testEmail.trim() }),
     });
     setTesting(false);
+    if (!res.ok) {
+      setTestError(true);
+      setTimeout(() => setTestError(false), 4000);
+      return;
+    }
     setTested(true);
     setShowTestInput(false);
     setTimeout(() => setTested(false), 3000);
@@ -1014,8 +1021,8 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
             <button onClick={showTestInput ? handleTest : () => setShowTestInput(true)}
               disabled={testing}
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold disabled:opacity-50 transition-all"
-              style={{ background: "#F2F2F7", color: tested ? "#15803D" : "#5865F2" }}>
-              {testing ? "…" : tested ? <><Check className="h-3.5 w-3.5" /> Envoyé</> : <><Send className="h-3.5 w-3.5" /> Tester</>}
+              style={{ background: "#F2F2F7", color: testError ? "#DC2626" : tested ? "#15803D" : "#5865F2" }}>
+              {testing ? "…" : testError ? "Erreur d'envoi" : tested ? <><Check className="h-3.5 w-3.5" /> Envoyé</> : <><Send className="h-3.5 w-3.5" /> Tester</>}
             </button>
             {showTestInput && (
               <button onClick={() => setShowTestInput(false)}

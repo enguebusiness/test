@@ -213,14 +213,14 @@ export async function POST(request: NextRequest) {
 
   // Mode Maily : utiliser renderMailyTemplate
   let html: string;
-  if (body.config.mailyJson) {
-    const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe` };
-    html = await renderMailyTemplate(body.config.mailyJson as JSONContent, vars, appUrl);
-  } else {
-    html = buildEmailHtml(body.config, shopName, tiers);
-  }
-
   try {
+    if (body.config.mailyJson) {
+      const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe` };
+      html = await renderMailyTemplate(body.config.mailyJson as JSONContent, vars, appUrl);
+    } else {
+      html = buildEmailHtml(body.config, shopName, tiers);
+    }
+
     await getResend().emails.send({
       from: buildFrom(shopName),
       to: recipient,

@@ -7,6 +7,10 @@ function opaqueId() {
   return createHash("md5").update(randomBytes(16)).digest("hex");
 }
 
+function voucherCode() {
+  return randomBytes(4).toString("hex").toUpperCase();
+}
+
 export async function POST(request: NextRequest) {
   // Accessible aux sellers (validation récompenses en caisse) — shopId validé sur chaque requête DB
   const { error: authError, ctx } = await requireAuth();
@@ -62,9 +66,9 @@ export async function POST(request: NextRequest) {
 
     // Create voucher for staff to mark as used at checkout
     db.prepare(`
-      INSERT INTO vouchers (id, shop_id, customer_id, discount_pct, reward_label, source, expires_at)
-      VALUES (?, ?, ?, 0, ?, 'points_redeem', ?)
-    `).run(voucherId, shopId, customerId, reward.name, expiresAt);
+      INSERT INTO vouchers (id, shop_id, customer_id, code, discount_pct, reward_label, source, expires_at)
+      VALUES (?, ?, ?, ?, 0, ?, 'points_redeem', ?)
+    `).run(voucherId, shopId, customerId, voucherCode(), reward.name, expiresAt);
   })();
 
   const voucher = db

@@ -617,9 +617,15 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           optinToken: optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
         };
-        const html = mailyJson
-          ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
-          : buildEmailHtml(emailContent!, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+        let html: string;
+        try {
+          html = mailyJson
+            ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
+            : buildEmailHtml(emailContent!, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+        } catch (renderErr) {
+          console.error("[dispatch] renderMailyTemplate error:", renderErr);
+          return null;
+        }
         return {
           from,
           to: c.email,
@@ -628,8 +634,11 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
         };
       }));
 
+      const validEmails = emails.filter((e): e is NonNullable<typeof e> => e !== null);
+      if (!validEmails.length) continue;
+
       try {
-        const result = await resend.batch.send(emails);
+        const result = await resend.batch.send(validEmails);
         const resultData = (result as unknown as { data?: { id: string }[] }).data;
         if (resultData) {
           sent += resultData.length;

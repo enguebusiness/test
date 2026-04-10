@@ -259,8 +259,6 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   } | null;
   const isGrooming = shopData?.shop_type === "grooming";
   const loyaltyMode: "visits" | "points" = shopData?.loyalty_mode === "points" ? "points" : "visits";
-  const rewardType = shopData?.reward_type ?? "voucher_pct";
-  const rewardLabel = shopData?.reward_label ?? null;
   const rewardThreshold = shopData?.visit_reward_threshold ?? 10;
 
   // Visits
@@ -710,7 +708,12 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               <div key={voucher.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
                 <div>
                   <p className="text-sm font-semibold" style={{ color: "#92610A" }}>
-                    {rewardType === "gift" ? `${rewardLabel ?? "Cadeau"} — ${voucher.code}` : `-${voucher.discount_pct}% — ${voucher.code}`}
+                    {voucher.reward_label
+                      ? voucher.reward_label
+                      : voucher.discount_pct > 0
+                        ? `-${voucher.discount_pct}%`
+                        : "Récompense"}
+                    {voucher.code ? ` — ${voucher.code}` : ""}
                   </p>
                   <p className="text-xs" style={{ color: "#B45309" }}>{formatExpiry(voucher.expires_at)}</p>
                 </div>
