@@ -9,6 +9,7 @@ import {
 import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definitions";
 import { TemplatePickerModal } from "./TemplatePickerModal";
 import { HeroBlockEditor, ProductGridBlockEditor, ColumnsBlockEditor } from "../modeles/BlockEmailEditor";
+import { TemplateLibrary } from "../modeles/TemplateLibrary";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -1227,6 +1228,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
   const templatePickerAutoShown = useRef(false);
   const [templateLoaded, setTemplateLoaded] = useState(false);
+  const [mailyJson, setMailyJson] = useState<unknown | null>(null);
+  const [showMailyLibrary, setShowMailyLibrary] = useState(false);
 
   // Undo bloc supprimé
   const [lastDeleted, setLastDeleted] = useState<{ block: Block; idx: number } | null>(null);
@@ -1433,19 +1436,25 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     setSaving(true);
     setSendError(null);
 
+    const emailOffer = emailEnabled
+      ? mailyJson
+        ? { maily_json: mailyJson }
+        : emailBlocks.length > 0 ? { blocks: emailBlocks } : null
+      : null;
+
     const offer = {
-      ...(emailEnabled && emailBlocks.length > 0 ? { email: { subject: emailSubject.trim() || undefined, blocks: emailBlocks } } : {}),
+      ...(emailOffer ? { email: { subject: emailSubject.trim() || undefined, ...emailOffer } } : {}),
       ...(applePushEnabled && appleTitle.trim() ? { apple_push: { title: appleTitle.trim(), body: appleBody.trim() } } : {}),
       ...(webPushEnabled && webTitle.trim() ? { web_push: { title: webTitle.trim(), body: webBody.trim() } } : {}),
       // Legacy compat
       mode: emailEnabled ? "email" : "wallet",
-      blocks: emailEnabled ? emailBlocks : [],
+      blocks: emailEnabled && !mailyJson ? emailBlocks : [],
       pushTitle: applePushEnabled ? appleTitle : webTitle,
       pushBody: applePushEnabled ? appleBody : webBody,
     };
 
     const channels = [
-      ...(emailEnabled && emailBlocks.length > 0 ? ["email"] : []),
+      ...(emailEnabled && (emailBlocks.length > 0 || mailyJson) ? ["email"] : []),
       ...(applePushEnabled && appleTitle.trim() ? ["apple_wallet"] : []),
       ...(webPushEnabled && webTitle.trim() ? ["web_push"] : []),
     ];
@@ -1634,15 +1643,34 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                   style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
                 />
               </div>
-              {/* Template picker trigger */}
-              <button
-                onClick={() => setShowTemplatePicker(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
-                style={{ background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }}>
-                ✦ {templateLoaded ? "Changer de modèle" : "Choisir un modèle"}
-              </button>
+              {/* Template pickers */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowTemplatePicker(true)}
+                  className="flex-1 flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
+                  style={{ background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }}>
+                  ✦ {templateLoaded ? "Changer (blocs)" : "Blocs"}
+                </button>
+                <button
+                  onClick={() => setShowMailyLibrary(true)}
+                  className="flex-1 flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
+                  style={mailyJson
+                    ? { background: "#E8F8EE", color: "#15803D", border: "1.5px solid #BBF7D0" }
+                    : { background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }
+                  }>
+                  {mailyJson ? "✓ Modèle Maily chargé" : "📚 Bibliothèque Maily"}
+                </button>
+              </div>
 
-              {emailBlocks.map((block, idx) => (
+              {mailyJson ? (
+                <div className="rounded-2xl border p-4 text-center space-y-2" style={{ borderColor: "#BBF7D0", background: "#F0FDF4" }}>
+                  <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Modèle Maily sélectionné</p>
+                  <p className="text-xs" style={{ color: "#166534" }}>Les variables (prénom, boutique…) seront remplacées à l&apos;envoi.</p>
+                  <button onClick={() => setMailyJson(null)} className="text-xs underline" style={{ color: "#15803D" }}>
+                    Retirer ce modèle
+                  </button>
+                </div>
+              ) : emailBlocks.map((block, idx) => (
                 <BlockRow
                   key={block.id} block={block}
                   isSelected={selectedBlockId === block.id}
@@ -1704,12 +1732,34 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           </div>
         </BottomBar>
 
-        {/* Template picker modal */}
+        {/* Template picker modal (blocs) */}
         {showTemplatePicker && (
           <TemplatePickerModal
             onSelect={blocks => { setEmailBlocks(blocks as Block[]); setSelectedBlockId(null); setTemplateLoaded(true); }}
             onClose={() => setShowTemplatePicker(false)}
           />
+        )}
+
+        {/* Bibliothèque Maily modal */}
+        {showMailyLibrary && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+              <TemplateLibrary
+                onSelect={(t) => {
+                  setMailyJson(t.content_json);
+                  if (t.subject && !emailSubject) setEmailSubject(t.subject);
+                  setShowMailyLibrary(false);
+                }}
+              />
+              <button
+                onClick={() => setShowMailyLibrary(false)}
+                className="mt-4 w-full rounded-xl py-2 text-sm font-medium"
+                style={{ background: "#F2F2F7", color: "#8E8E93" }}
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
         )}
       </div>
     );

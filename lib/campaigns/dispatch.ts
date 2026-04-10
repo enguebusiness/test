@@ -5,6 +5,8 @@ import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 import { signOptinToken, getAppUrl } from "@/lib/utils";
 import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
+import { renderMailyTemplate } from "@/lib/campaigns/maily-render";
+import type { JSONContent } from "@tiptap/core";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -509,7 +511,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   };
 
   const offer = (campaign.offer ?? {}) as {
-    email?: { blocks?: Block[] };
+    email?: { blocks?: Block[]; maily_json?: unknown };
     apple_push?: { title: string; body: string };
     web_push?: { title: string; body: string };
     // Ancien format (compat)
@@ -519,7 +521,10 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
     pushBody?: string;
   };
 
+  const mailyJson: unknown | null = offer.email?.maily_json ?? null;
+
   const emailContent: Block[] | null = (() => {
+    if (mailyJson) return null; // Mode Maily — pas de blocks
     if (offer.email?.blocks?.length) return offer.email.blocks;
     if ((offer.mode === "email" || offer.mode === "both") && offer.blocks?.length) return offer.blocks;
     return null;
@@ -527,7 +532,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   const applePushContent: { title: string; body: string } | null = offer.apple_push ?? null;
   const webPushContent: { title: string; body: string } | null = offer.web_push ?? null;
 
-  if (!emailContent && !applePushContent && !webPushContent) return { sent: 0, skipped: 0 };
+  if (!emailContent && !mailyJson && !applePushContent && !webPushContent) return { sent: 0, skipped: 0 };
 
   // Fetch shop info
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
@@ -590,7 +595,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   }));
 
   // ── Email ─────────────────────────────────────────────────────────────────
-  if (emailContent) {
+  if (emailContent || mailyJson) {
     const emailCustomers = customers.filter(c => !!c.email);
 
     const insertSend = db.prepare(
@@ -599,7 +604,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
     for (let i = 0; i < emailCustomers.length; i += BATCH) {
       const batch = emailCustomers.slice(i, i + BATCH);
-      const emails = batch.map(c => {
+      const emails = await Promise.all(batch.map(async c => {
         const loyaltyBalance = loyaltyMode === "visits"
           ? String(c.visit_count ?? 0)
           : String(c.points_balance ?? 0);
@@ -612,13 +617,16 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           optinToken: optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
         };
+        const html = mailyJson
+          ? await renderMailyTemplate(mailyJson as JSONContent, vars)
+          : buildEmailHtml(emailContent!, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
         return {
           from,
           to: c.email,
           subject,
-          html: buildEmailHtml(emailContent, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl),
+          html,
         };
-      });
+      }));
 
       try {
         const result = await resend.batch.send(emails);

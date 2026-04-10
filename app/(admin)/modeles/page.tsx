@@ -3,8 +3,11 @@
 import { useState, useEffect } from "react";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "./TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "./template-definitions";
+import { TemplateLibrary } from "./TemplateLibrary";
 
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
+
+type Tab = "automations" | "library";
 
 // Mapping template id → mots-clés correspondant au nom ou objectif en DB
 const TEMPLATE_SEND_KEYS: Record<string, string[]> = {
@@ -30,6 +33,7 @@ function currentMonthSends(campaigns: { name: string; objective: string; type: s
 }
 
 export default function ModelesPage() {
+  const [tab, setTab] = useState<Tab>("library");
   const [templates, setTemplates] = useState<TemplateConfig[]>(TEMPLATE_DEFINITIONS);
   const [editing, setEditing] = useState<TemplateConfig | null>(null);
   const [shopName, setShopName] = useState("");
@@ -117,11 +121,31 @@ export default function ModelesPage() {
   const walletTemplates = templates.filter(t => t.category === "wallet");
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-6 space-y-8">
+    <div className="max-w-2xl mx-auto py-8 px-6 space-y-6">
+      {/* Onglets */}
+      <div className="flex gap-1 p-1 rounded-2xl" style={{ background: "#F2F2F7" }}>
+        {([["library", "Bibliothèque"], ["automations", "Automations"]] as [Tab, string][]).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className="flex-1 rounded-xl py-2 text-sm font-semibold transition-all"
+            style={tab === key
+              ? { background: "#fff", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.08)" }
+              : { background: "transparent", color: "#8E8E93" }
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "library" && <TemplateLibrary />}
+
+      {tab === "automations" && <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Modèles</h1>
+        <h1 className="text-2xl font-bold" style={{ color: T.text }}>Automations</h1>
         <p className="mt-1 text-sm" style={{ color: T.textTer }}>
-          Templates de messages — cliquez pour personnaliser.
+          Templates de messages automatiques — cliquez pour personnaliser.
         </p>
       </div>
 
@@ -206,6 +230,7 @@ export default function ModelesPage() {
           onSave={handleSave}
         />
       )}
+      </div>}
     </div>
   );
 }
