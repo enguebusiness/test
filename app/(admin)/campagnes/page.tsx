@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, Tag } from "lucide-react";
+import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, Tag, type LucideIcon } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -17,7 +17,7 @@ const STATUS_STYLES: Record<string, { label: string; bg: string; color: string }
   completed: { label: "Terminée",   bg: "#F2F2F7", color: "#8E8E93" },
 };
 
-const OBJECTIVE_ICON_MAP = {
+const OBJECTIVE_ICON_MAP: Record<string, LucideIcon> = {
   reactiver: Inbox, recompenser: Gift, promouvoir: Megaphone, fideliser: Gem, anniversaire: Cake,
 };
 
