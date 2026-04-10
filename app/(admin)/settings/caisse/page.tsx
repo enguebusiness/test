@@ -51,7 +51,7 @@ export default async function CaissePage() {
     : ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Lingerie"];
 
   const allConnections = db.prepare(
-    "SELECT provider, active, merchant_id, last_synced_at FROM pos_connections WHERE shop_id = ? AND active = 1"
+    "SELECT provider, active, merchant_id, last_synced_at FROM pos_connections WHERE shop_id = ?"
   ).all(shopId) as any[];
 
   const connections: Record<string, any> = {};

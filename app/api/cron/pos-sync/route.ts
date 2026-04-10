@@ -65,6 +65,14 @@ export async function GET(request: NextRequest) {
             };
             const inserted = await syncSquare(db, shopId, decryptedConn, opaqueId);
             totalInserted += inserted;
+          } else if (conn.provider === "hiboutik") {
+            const key = shopKey(shopId);
+            const decryptedConn = {
+              ...conn,
+              access_token: conn.access_token ? decrypt(conn.access_token, key) : null,
+            };
+            const inserted = await syncHiboutik(db, shopId, decryptedConn, opaqueId);
+            totalInserted += inserted;
           }
         } catch (e) {
           errors.push(`${conn.provider}/${shopId}: ${e}`);
@@ -603,4 +611,109 @@ async function refreshSquareToken(db: import("better-sqlite3").Database, shopId:
   );
 
   return tokens.access_token;
+}
+
+// ── Hiboutik adapter ──────────────────────────────────────────────────────────
+
+async function syncHiboutik(
+  db: import("better-sqlite3").Database,
+  shopId: string,
+  conn: any,
+  opaqueId: () => string
+): Promise<number> {
+  const credentials = conn.access_token; // decrypted base64(email:apiKey)
+  if (!credentials || !conn.merchant_id) return 0;
+
+  const base = `https://${conn.merchant_id}.hiboutik.com/api`;
+  const authHeader = `Basic ${credentials}`;
+
+  const since = conn.last_synced_at
+    ? new Date(conn.last_synced_at)
+    : new Date(Date.now() - 24 * 3_600_000);
+
+  // Hiboutik : GET /sales avec filtre par date
+  const dateStr = since.toISOString().slice(0, 10); // YYYY-MM-DD
+  const res = await fetch(`${base}/sales?date_created_min=${dateStr}&limit=100`, {
+    headers: { Authorization: authHeader, Accept: "application/json" },
+  });
+
+  if (!res.ok) {
+    console.error(`[pos-sync] Hiboutik API ${res.status} for shop ${shopId}: ${await res.text()}`);
+    return 0;
+  }
+
+  const data = await res.json();
+  const sales: any[] = Array.isArray(data) ? data : (data.sales ?? data.results ?? []);
+
+  if (sales.length === 0) {
+    db.prepare("UPDATE pos_connections SET last_synced_at = ? WHERE id = ?")
+      .run(new Date().toISOString(), conn.id);
+    return 0;
+  }
+
+  let inserted = 0;
+
+  for (const sale of sales) {
+    const saleId    = String(sale.sale_id ?? sale.id ?? "");
+    if (!saleId) continue;
+    const externalId = `hiboutik-${saleId}`;
+
+    const existing = db.prepare(
+      "SELECT id FROM pos_transactions WHERE shop_id = ? AND external_id = ? LIMIT 1"
+    ).get(shopId, externalId);
+    if (existing) continue;
+
+    // Récupérer les articles de la vente
+    let items: { name: string; quantity: number; price_cents: number }[] = [];
+    let amountCents = Math.round(parseFloat(sale.total_ttc ?? sale.amount ?? "0") * 100);
+
+    try {
+      const itemsRes = await fetch(`${base}/sale_items/${saleId}`, {
+        headers: { Authorization: authHeader, Accept: "application/json" },
+      });
+      if (itemsRes.ok) {
+        const saleItems: any[] = await itemsRes.json();
+        if (Array.isArray(saleItems) && saleItems.length > 0) {
+          items = saleItems.map((item: any) => ({
+            name: item.product_display_name ?? item.product_name ?? "Article",
+            quantity: Number(item.quantity ?? 1),
+            price_cents: Math.round(parseFloat(item.product_price ?? "0") * 100),
+          }));
+          if (amountCents === 0) {
+            amountCents = items.reduce((s, i) => s + i.price_cents * i.quantity, 0);
+          }
+        }
+      }
+    } catch { /* non-fatal */ }
+
+    const transactedAt = sale.completed_at ?? sale.created_at ?? new Date().toISOString();
+
+    db.prepare(`
+      INSERT INTO pos_transactions
+        (id, shop_id, pos_connection_id, external_id, type, status, amount, raw, created_at)
+      VALUES (?, ?, ?, ?, 'sale', 'pending', ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+    `).run(
+      opaqueId(),
+      shopId,
+      conn.id,
+      externalId,
+      amountCents / 100,
+      JSON.stringify({
+        external_id: externalId,
+        type: "sale",
+        amount_cents: amountCents,
+        currency: "EUR",
+        items,
+        transacted_at: transactedAt,
+      }),
+    );
+
+    inserted++;
+  }
+
+  db.prepare("UPDATE pos_connections SET last_synced_at = ? WHERE id = ?")
+    .run(new Date().toISOString(), conn.id);
+
+  return inserted;
+}
 }
