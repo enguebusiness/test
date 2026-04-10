@@ -9,6 +9,7 @@ import {
   X, type LucideIcon,
 } from "lucide-react";
 import { UI_FEATURES } from "@/lib/ui-flags";
+import { ColorSwatch } from "./ColorSwatch";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -506,17 +507,9 @@ function RewardBadgeEditor({ block, onChange }: { block: RewardBadgeBlock; onCha
       <input type="text" value={block.text} onChange={e => onChange({ ...block, text: e.target.value })}
         placeholder="✅ {reward} DISPONIBLE" className={inputClass} style={inputStyle} />
       <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Variables : {"{reward}"} {"{firstName}"}</p>
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs" style={{ color: "#8E8E93" }}>Fond</span>
-          <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs" style={{ color: "#8E8E93" }}>Texte</span>
-          <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <ColorSwatch label="Fond"  value={block.bgColor}  onChange={v => onChange({ ...block, bgColor: v })} />
+        <ColorSwatch label="Texte" value={block.textColor} onChange={v => onChange({ ...block, textColor: v })} />
       </div>
     </div>
   );
@@ -563,9 +556,7 @@ export function ColumnSideEditor({ side, block, onChange }: { side: "left" | "ri
         <>
           <textarea value={s.content} onChange={e => updateSide({ content: e.target.value } as Partial<ColumnSide>)}
             rows={3} placeholder="Votre texte…" className="w-full rounded-lg px-2 py-1.5 text-xs outline-none resize-none" style={inputStyle} />
-          <input type="color" value={s.color}
-            onChange={e => updateSide({ color: e.target.value } as Partial<ColumnSide>)}
-            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
+          <ColorSwatch value={s.color} onChange={v => updateSide({ color: v } as Partial<ColumnSide>)} size="sm" />
         </>
       ) : (
         <>
@@ -578,12 +569,12 @@ export function ColumnSideEditor({ side, block, onChange }: { side: "left" | "ri
             onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); }} />
         </>
       )}
-      <div className="flex items-center gap-1.5">
-        <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-        <input type="color" value={side === "left" ? block.bgColorLeft : block.bgColorRight}
-          onChange={e => onChange({ ...block, [side === "left" ? "bgColorLeft" : "bgColorRight"]: e.target.value } as Block)}
-          className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-      </div>
+      <ColorSwatch
+        label="Fond"
+        value={side === "left" ? block.bgColorLeft : block.bgColorRight}
+        onChange={v => onChange({ ...block, [side === "left" ? "bgColorLeft" : "bgColorRight"]: v } as Block)}
+        size="sm"
+      />
     </div>
   );
 }
@@ -634,23 +625,10 @@ export function HeroBlockEditor({ block, onChange }: { block: HeroBlock; onChang
         placeholder="Grand titre" className="w-full rounded-lg px-3 py-2 text-sm font-bold outline-none" style={inputStyle} />
       <input type="text" value={block.ctaLabel} onChange={e => onChange({ ...block, ctaLabel: e.target.value })}
         placeholder="Texte du bouton" className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={inputStyle} />
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px]" style={{ color: T.textTer }}>Texte</span>
-          <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
-            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
-          <input type="color" value={block.ctaColor} onChange={e => onChange({ ...block, ctaColor: e.target.value })}
-            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px]" style={{ color: T.textTer }}>Overlay</span>
-          <input type="color" value={toHex(block.overlayColor)}
-            onChange={e => onChange({ ...block, overlayColor: e.target.value })}
-            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <ColorSwatch label="Texte"   value={block.textColor}           onChange={v => onChange({ ...block, textColor: v })}    size="sm" />
+        <ColorSwatch label="Bouton"  value={block.ctaColor}            onChange={v => onChange({ ...block, ctaColor: v })}     size="sm" />
+        <ColorSwatch label="Overlay" value={toHex(block.overlayColor)} onChange={v => onChange({ ...block, overlayColor: v })} size="sm" />
         <div className="flex items-center gap-1.5 flex-1 min-w-[100px]">
           <span className="text-[10px]" style={{ color: T.textTer }}>{block.overlayOpacity ?? 15}%</span>
           <input type="range" min={0} max={100} step={5} value={block.overlayOpacity ?? 15}
@@ -735,17 +713,9 @@ export function ProductGridBlockEditor({ block, onChange }: { block: ProductGrid
             placeholder="URL" className="w-full rounded px-2 py-1 text-xs outline-none" style={inputStyle} />
         </div>
       ))}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px]" style={{ color: T.textTer }}>Bouton</span>
-          <input type="color" value={block.ctaBorderColor} onChange={e => onChange({ ...block, ctaBorderColor: e.target.value })}
-            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-          <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
-            className="h-6 w-6 rounded cursor-pointer" style={{ padding: "1px", border: "1px solid #E5E5EA" }} />
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <ColorSwatch label="Bouton" value={block.ctaBorderColor} onChange={v => onChange({ ...block, ctaBorderColor: v })} size="sm" />
+        <ColorSwatch label="Fond"   value={block.bgColor}        onChange={v => onChange({ ...block, bgColor: v })}        size="sm" />
       </div>
     </div>
   );
@@ -785,8 +755,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           <div className="w-px h-5 mx-1" style={{ background: "#E5E5EA" }} />
           <AlignButtons value={block.align} onAlign={a => onChange({ ...block, align: a })} />
           <div className="w-px h-5 mx-1" style={{ background: "#E5E5EA" }} />
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <ColorSwatch value={block.color} onChange={v => onChange({ ...block, color: v })} />
         </div>
       </div>
     );
@@ -813,8 +782,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
         <input type="url" value={block.url} onChange={e => onChange({ ...block, url: e.target.value })}
           placeholder="https://…" className={inputClass} style={inputStyle} />
         <div className="flex items-center gap-2">
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 shrink-0 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <ColorSwatch value={block.color} onChange={v => onChange({ ...block, color: v })} />
           <input type="range" min={0} max={50} value={block.radius}
             onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
           <span className="text-xs shrink-0 w-10" style={{ color: T.textTer }}>{block.radius}px</span>
@@ -887,10 +855,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
         <p className="text-[10px]" style={{ color: "#AEAEB2" }}>Icône du bouton — vide pour le masquer, ou &quot;Défaut&quot; pour l&apos;icône automatique</p>
         {/* Color + radius + align */}
         <div className="flex items-center gap-2">
-          <input type="color" value={block.color}
-            onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 shrink-0 rounded-lg cursor-pointer"
-            style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <ColorSwatch value={block.color} onChange={v => onChange({ ...block, color: v })} />
           <input type="range" min={0} max={24} value={block.radius}
             onChange={e => onChange({ ...block, radius: Number(e.target.value) })} className="flex-1" />
           <span className="text-xs shrink-0" style={{ color: T.textTer }}>{block.radius}px</span>
@@ -914,9 +879,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
     return (
       <div className="space-y-2 pt-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs shrink-0" style={{ color: T.textTer }}>Couleur</span>
-          <input type="color" value={block.color} onChange={e => onChange({ ...block, color: e.target.value })}
-            className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
+          <ColorSwatch label="Couleur" value={block.color} onChange={v => onChange({ ...block, color: v })} />
           <div className="w-px h-5" style={{ background: "#E5E5EA" }} />
           <span className="text-xs shrink-0" style={{ color: T.textTer }}>Épaisseur</span>
           <input type="range" min={1} max={6} value={block.thickness}
@@ -995,22 +958,10 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           placeholder="CODE" className="w-full rounded-lg px-3 py-2 text-sm font-mono font-bold tracking-widest outline-none" style={inputStyle} />
         <input type="text" value={block.description} onChange={e => onChange({ ...block, description: e.target.value })}
           placeholder="Validité, conditions…" className="w-full rounded-lg px-3 py-2 text-sm outline-none" style={inputStyle} />
-        <div className="grid grid-cols-3 gap-2">
-          <div className="flex flex-col gap-1 items-center">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Fond</span>
-            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
-              className="h-7 w-full rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex flex-col gap-1 items-center">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Code</span>
-            <input type="color" value={block.codeColor} onChange={e => onChange({ ...block, codeColor: e.target.value })}
-              className="h-7 w-full rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex flex-col gap-1 items-center">
-            <span className="text-[10px]" style={{ color: T.textTer }}>Bordure</span>
-            <input type="color" value={block.borderColor} onChange={e => onChange({ ...block, borderColor: e.target.value })}
-              className="h-7 w-full rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          </div>
+        <div className="space-y-2">
+          <ColorSwatch label="Fond"    value={block.bgColor}     onChange={v => onChange({ ...block, bgColor: v })} />
+          <ColorSwatch label="Code"    value={block.codeColor}   onChange={v => onChange({ ...block, codeColor: v })} />
+          <ColorSwatch label="Bordure" value={block.borderColor} onChange={v => onChange({ ...block, borderColor: v })} />
         </div>
       </div>
     );
@@ -1029,17 +980,9 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
           placeholder="🕐 Horaires (ex: Lun–Sam 9h–19h)" className={inputClass} style={inputStyle} />
         <input type="url" value={block.mapUrl} onChange={e => onChange({ ...block, mapUrl: e.target.value })}
           placeholder="Lien Google Maps (optionnel)" className={inputClass} style={inputStyle} />
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs" style={{ color: "#8E8E93" }}>Fond</span>
-            <input type="color" value={block.bgColor} onChange={e => onChange({ ...block, bgColor: e.target.value })}
-              className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs" style={{ color: "#8E8E93" }}>Texte</span>
-            <input type="color" value={block.textColor} onChange={e => onChange({ ...block, textColor: e.target.value })}
-              className="h-7 w-7 rounded-lg cursor-pointer" style={{ padding: "2px", border: "1px solid #E5E5EA" }} />
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <ColorSwatch label="Fond"  value={block.bgColor}   onChange={v => onChange({ ...block, bgColor: v })} />
+          <ColorSwatch label="Texte" value={block.textColor}  onChange={v => onChange({ ...block, textColor: v })} />
         </div>
       </div>
     );

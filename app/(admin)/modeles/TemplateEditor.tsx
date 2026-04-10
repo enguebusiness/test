@@ -7,6 +7,7 @@ import {
   Layout, ImagePlus, Loader2, Mail, CreditCard,
 } from "lucide-react";
 import { BlockEmailEditor, BlockEmailPreview, BLOCK_DEFAULTS, genBlockId, type Block } from "./BlockEmailEditor";
+import { ColorSwatch } from "./ColorSwatch";
 import { TemplatePickerModal } from "../campagnes/TemplatePickerModal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -813,11 +814,12 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
                   <div>
                     <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Couleur primaire</label>
-                    <div className="flex items-center gap-2 mt-1">
-                      <input type="color" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
-                        className="h-9 w-9 rounded-xl cursor-pointer border-0 p-0.5" style={{ background: "none" }} />
-                      <input type="text" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
-                        className={inputCls} style={inputStyle} placeholder="#5865F2" maxLength={7} />
+                    <div className="mt-1">
+                      <ColorSwatch
+                        value={t.primaryColor ?? DEFAULTS.primaryColor}
+                        onChange={v => update({ primaryColor: v })}
+                        size="lg"
+                      />
                     </div>
                   </div>
                   <ImageUploader value={t.logoUrl ?? ""} onChange={url => update({ logoUrl: url })} type="logo" label="Logo boutique" hint="PNG/SVG transparent recommandé · max 320×160 px" aspectClass="h-16" />
@@ -840,11 +842,12 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                 <div className="pb-4 pt-2 space-y-3" style={{ borderBottom: "1px solid #F2F2F7" }}>
                   <div>
                     <label className="text-xs font-medium" style={{ color: "#8E8E93" }}>Couleur primaire</label>
-                    <div className="flex items-center gap-2 mt-1">
-                      <input type="color" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
-                        className="h-9 w-9 rounded-xl cursor-pointer border-0 p-0.5" style={{ background: "none" }} />
-                      <input type="text" value={t.primaryColor ?? DEFAULTS.primaryColor} onChange={e => update({ primaryColor: e.target.value })}
-                        className={inputCls} style={inputStyle} placeholder="#5865F2" maxLength={7} />
+                    <div className="mt-1">
+                      <ColorSwatch
+                        value={t.primaryColor ?? DEFAULTS.primaryColor}
+                        onChange={v => update({ primaryColor: v })}
+                        size="lg"
+                      />
                     </div>
                   </div>
                   <ImageUploader value={t.stripUrl ?? ""} onChange={url => update({ stripUrl: url })} type="strip" label="Bannière Wallet (strip)" hint="Apple Wallet : 1125×432 px" aspectClass="h-24" />
