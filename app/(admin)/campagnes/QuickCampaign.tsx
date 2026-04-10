@@ -564,6 +564,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [emailEnabled, setEmailEnabled] = useState(!initialData?.mode || initialData.mode === "email");
   const [mailyJson, setMailyJson] = useState<JSONContent | null>(initialData?.mailyJson ?? null);
   const [showMailyLibrary, setShowMailyLibrary] = useState(false);
+  // Sauvegarder comme modèle
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [saveName, setSaveName] = useState("");
+  const [saveCategory, setSaveCategory] = useState("custom");
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "done">("idle");
 
   // Apple push
   const [applePushEnabled, setApplePushEnabled] = useState(initialData?.applePush != null || initialData?.pushTitle != null);
@@ -708,6 +713,30 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   useEffect(() => {
     if (step === 4) { fetchChannelPreview(); }
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openSaveModal = () => {
+    setSaveName(campaignName.trim() || "Mon modèle");
+    setSaveCategory("custom");
+    setSaveStatus("idle");
+    setShowSaveModal(true);
+  };
+
+  const handleSaveAsTemplate = async () => {
+    if (!mailyJson) return;
+    setSaveStatus("saving");
+    await fetch("/api/admin/email-templates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: saveName.trim() || "Mon modèle",
+        subject: emailSubject.trim(),
+        category: saveCategory,
+        content_json: mailyJson,
+      }),
+    });
+    setSaveStatus("done");
+    setTimeout(() => setShowSaveModal(false), 1400);
+  };
 
   const handleSend = async () => {
     setSaving(true);
@@ -917,13 +946,22 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
             {mailyJson ? "✓ Modèle chargé" : "📚 Bibliothèque"}
           </button>
           {mailyJson && (
-            <button
-              onClick={() => setMailyJson(null)}
-              className="flex items-center justify-center h-8 w-8 rounded-xl text-xs shrink-0"
-              style={{ background: "#FEF2F2", color: "#EF4444" }}
-              title="Effacer le contenu">
-              ✕
-            </button>
+            <>
+              <button
+                onClick={openSaveModal}
+                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold shrink-0 transition-colors"
+                style={{ background: "#F5F3FF", color: "#7C3AED", border: "1.5px solid #DDD6FE" }}
+                title="Sauvegarder comme modèle réutilisable">
+                💾 Sauvegarder
+              </button>
+              <button
+                onClick={() => setMailyJson(null)}
+                className="flex items-center justify-center h-8 w-8 rounded-xl text-xs shrink-0"
+                style={{ background: "#FEF2F2", color: "#EF4444" }}
+                title="Effacer le contenu">
+                ✕
+              </button>
+            </>
           )}
         </div>
 
@@ -962,6 +1000,68 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                 style={{ background: "#F2F2F7", color: "#8E8E93" }}>
                 Annuler
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Modal sauvegarder comme modèle */}
+        {showSaveModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+              {saveStatus === "done" ? (
+                <div className="text-center py-4 space-y-2">
+                  <p className="text-2xl">✅</p>
+                  <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Modèle sauvegardé !</p>
+                  <p className="text-xs" style={{ color: "#8E8E93" }}>Accessible dans Modèles → Bibliothèque</p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <h3 className="text-base font-bold mb-1" style={{ color: T.text }}>Sauvegarder comme modèle</h3>
+                    <p className="text-xs" style={{ color: T.textTer }}>Ce modèle sera disponible dans votre bibliothèque pour vos prochaines campagnes.</p>
+                  </div>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs font-medium block mb-1" style={{ color: T.textTer }}>Nom du modèle</label>
+                      <input
+                        value={saveName}
+                        onChange={e => setSaveName(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                        style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+                        autoFocus
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium block mb-1" style={{ color: T.textTer }}>Catégorie</label>
+                      <select
+                        value={saveCategory}
+                        onChange={e => setSaveCategory(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                        style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}>
+                        <option value="custom">Mes modèles</option>
+                        <option value="promo">Promo</option>
+                        <option value="saisonnier">Saisonnier</option>
+                        <option value="actualite">Actualité</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      onClick={() => setShowSaveModal(false)}
+                      className="flex-1 rounded-xl py-2 text-sm font-medium"
+                      style={{ background: "#F2F2F7", color: "#8E8E93" }}>
+                      Annuler
+                    </button>
+                    <button
+                      onClick={handleSaveAsTemplate}
+                      disabled={saveStatus === "saving" || !saveName.trim()}
+                      className="flex-1 rounded-xl py-2 text-sm font-semibold disabled:opacity-50"
+                      style={{ background: "#7C3AED", color: "#fff" }}>
+                      {saveStatus === "saving" ? "Enregistrement…" : "Sauvegarder"}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}
