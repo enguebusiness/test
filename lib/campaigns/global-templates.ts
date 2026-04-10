@@ -288,7 +288,7 @@ function footer(): JSONContent {
       { type: "text", text: ". " },
       {
         type: "text",
-        marks: [{ type: "link", attrs: { href: null, target: "_blank" } }],
+        marks: [{ type: "link", attrs: { href: "{unsubscribeUrl}", target: "_blank" } }],
         text: "Se désabonner",
       },
     ],

@@ -540,6 +540,14 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   const loyaltyMode: "visits" | "points" = shop?.loyalty_mode === "points" ? "points" : "visits";
   const appUrl = getAppUrl();
 
+  // Parse shop theme for store info variables
+  let shopTheme: Record<string, string> = {};
+  try { if (shop?.theme) shopTheme = JSON.parse(shop.theme); } catch { /* ignore */ }
+  const storeAddress = shopTheme.store_address ?? "";
+  const storePhone   = shopTheme.store_phone   ?? "";
+  const storeHours   = shopTheme.store_hours   ?? "";
+  const storeMapUrl  = shopTheme.store_map_url  ?? "";
+
   // Resolve audience
   const audienceIds = resolveAudience(db, shopId, campaign);
   if (!audienceIds.length) return { sent: 0, skipped: 0 };
@@ -609,19 +617,21 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           ? String(c.visit_count ?? 0)
           : String(c.points_balance ?? 0);
         const vars = {
-          firstName:  c.first_name ?? "",
+          firstName:    c.first_name ?? "",
           shopName,
-          points:     loyaltyBalance,
-          visitCount: String(c.visit_count ?? 0),
-          reward:     "",
-          optinToken: optinTokenMap.get(c.id) ?? "",
+          points:       loyaltyBalance,
+          visitCount:   String(c.visit_count ?? 0),
+          reward:       "",
+          optinToken:   optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
+          storeAddress, storePhone, storeHours, storeMapUrl,
         };
         let html: string;
         try {
-          html = mailyJson
+          const rawHtml = mailyJson
             ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
-            : buildEmailHtml(emailContent!, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+            : buildEmailHtml(emailContent!, shopName, vars, appUrl);
+          html = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
         } catch (renderErr) {
           console.error("[dispatch] renderMailyTemplate error:", renderErr);
           return null;
@@ -733,10 +743,10 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
     }
   }
 
-  // Mark campaign as sent
+  // Mark campaign as sent and persist sent count in stats
   db.prepare(
-    "UPDATE campaigns SET sent_at = ?, status = 'completed' WHERE id = ? AND shop_id = ?"
-  ).run(new Date().toISOString(), campaignId, shopId);
+    "UPDATE campaigns SET sent_at = ?, status = 'completed', stats = json_set(COALESCE(stats, '{}'), '$.sent', ?) WHERE id = ? AND shop_id = ?"
+  ).run(new Date().toISOString(), sent, campaignId, shopId);
 
   return { sent, skipped: customers.length - sent };
 }

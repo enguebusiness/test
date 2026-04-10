@@ -9,13 +9,22 @@ function opaqueId() {
 }
 
 function parseCampaign(row: Record<string, unknown>) {
-  return {
+  const parsed = {
     ...row,
     offer:         JSON.parse((row.offer as string) || "null"),
     channels:      JSON.parse((row.channels as string) || "null"),
     segment_rules: JSON.parse((row.segment_rules as string) || "null"),
     timing:        JSON.parse((row.timing as string) || "null"),
+    stats:         JSON.parse((row.stats as string) || "null"),
   };
+  // If stats.sent is 0 but we have a computed count from campaign_sends, prefer the count
+  const computedSent = (row._sends_count as number) ?? 0;
+  if (computedSent > 0 && (parsed.stats?.sent ?? 0) === 0) {
+    parsed.stats = { ...(parsed.stats ?? {}), sent: computedSent };
+  }
+  // Remove internal computed column
+  delete (parsed as Record<string, unknown>)._sends_count;
+  return parsed;
 }
 
 /**
@@ -29,7 +38,10 @@ export async function GET() {
 
   const db = getDb(shopId);
   const rows = db
-    .prepare("SELECT * FROM campaigns WHERE shop_id = ? ORDER BY created_at DESC")
+    .prepare(`
+      SELECT c.*, (SELECT COUNT(*) FROM campaign_sends cs WHERE cs.campaign_id = c.id AND cs.shop_id = c.shop_id) AS _sends_count
+      FROM campaigns c WHERE c.shop_id = ? ORDER BY c.created_at DESC
+    `)
     .all(shopId) as Record<string, unknown>[];
 
   return NextResponse.json(rows.map(parseCampaign));

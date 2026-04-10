@@ -42,5 +42,7 @@ export async function renderMailyTemplate(
     unsubscribeUrl: vars.unsubscribeUrl ?? "",
   });
 
-  return maily.render();
+  const html = await maily.render();
+  // Maily doesn't substitute variables in link href attributes — handle it here
+  return html.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl ?? "");
 }
