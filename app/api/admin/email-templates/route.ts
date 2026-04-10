@@ -17,6 +17,12 @@ function ensureGlobals(shopId: string) {
         INSERT INTO email_templates (id, shop_id, name, category, subject, content_json, is_global)
         VALUES (?, ?, ?, ?, ?, ?, 1)
       `).run(t.id, shopId, t.name, t.category, t.subject, JSON.stringify(t.content_json));
+    } else {
+      // Toujours resynchroniser le contenu des templates globaux depuis la source de vérité
+      db.prepare(`
+        UPDATE email_templates SET name = ?, category = ?, subject = ?, content_json = ?
+        WHERE id = ? AND is_global = 1
+      `).run(t.name, t.category, t.subject, JSON.stringify(t.content_json), t.id);
     }
   }
 }
