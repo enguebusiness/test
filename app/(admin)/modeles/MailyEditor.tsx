@@ -3,7 +3,7 @@
 import "./maily.css";
 import "./maily-overrides.css";
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
 import { VariableExtension, getVariableSuggestions, ImageUploadExtension } from "@maily-to/core/extensions";
@@ -15,6 +15,7 @@ import {
   button, linkCard, hardBreak, blockquote, footer, clearLine,
 } from "@maily-to/core/blocks";
 import { MAILY_VARIABLES } from "@/lib/campaigns/maily-variables";
+import { Plus } from "lucide-react";
 
 declare global {
   interface Window {
@@ -51,11 +52,45 @@ const FR_BLOCKS = [
   },
 ];
 
+// ─── Détection touch ──────────────────────────────────────────────────────────
+
+function isTouchDevice() {
+  return typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
+}
+
+// ─── Touch: forward resize handle events ─────────────────────────────────────
+
+function attachTouchResize(el: HTMLElement) {
+  if (!el.dataset.direction) return;
+  el.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    el.dispatchEvent(new MouseEvent("mousedown", {
+      bubbles: true, cancelable: true,
+      clientX: touch.clientX, clientY: touch.clientY,
+    }));
+    const onMove = (ev: TouchEvent) => {
+      const t = ev.touches[0];
+      window.dispatchEvent(new MouseEvent("mousemove", {
+        bubbles: true, clientX: t.clientX, clientY: t.clientY,
+      }));
+    };
+    const onEnd = () => {
+      window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+    };
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onEnd, { once: true });
+  }, { passive: false });
+}
+
 // ─── EyeDropper + traduction footer Tippy ────────────────────────────────────
 
-function useMailyDomExtras() {
+function useMailyDomExtras(editorRef: RefObject<TiptapEditor | null>) {
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const isTouch = isTouchDevice();
 
     const PIPETTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8-2.2 2.2"/></svg>`;
 
@@ -101,7 +136,6 @@ function useMailyDomExtras() {
 
     /** Traduit les text nodes du footer du menu slash Tippy. */
     const translateSlashFooter = (root: HTMLElement) => {
-      // The footer renders two <p> tags containing text nodes "to navigate" and "to select"
       const paras = root.querySelectorAll("p");
       paras.forEach(p => {
         for (const node of p.childNodes) {
@@ -117,12 +151,39 @@ function useMailyDomExtras() {
       });
     };
 
+    /**
+     * Sur touch : pin les bubble menus (gras/italique/image…) en bas de l'écran.
+     * Les Tippy des bubble menus sont attachés à #mly-editor (via appendTo).
+     * Le menu slash est attaché au body — on ne le touche pas.
+     */
+    const pinBubbleMenuToBottom = (root: HTMLElement) => {
+      if (!isTouch) return;
+      const editorEl = document.getElementById("mly-editor");
+      if (!editorEl) return;
+      // Bubble menus sont des enfants directs de #mly-editor
+      if (root.parentElement !== editorEl && !editorEl.contains(root)) return;
+      // Exclure le menu slash (ses items ont mly:w-full)
+      if (root.querySelector('[class*="mly:w-full"]')) return;
+      root.classList.add("mly-touch-bubble");
+    };
+
     const observer = new MutationObserver(mutations => {
       for (const m of mutations) {
         for (const node of m.addedNodes) {
-          if (node instanceof HTMLElement) {
-            injectEyeDropper(node);
-            translateSlashFooter(node);
+          if (!(node instanceof HTMLElement)) continue;
+          injectEyeDropper(node);
+          translateSlashFooter(node);
+
+          // Bubble menu pin
+          if (node.hasAttribute("data-tippy-root")) {
+            // Defer one frame so Tippy has set appendTo correctly
+            requestAnimationFrame(() => pinBubbleMenuToBottom(node));
+          }
+
+          // Touch resize handles
+          if (isTouch) {
+            if (node.dataset?.direction) attachTouchResize(node);
+            node.querySelectorAll<HTMLElement>("[data-direction]").forEach(attachTouchResize);
           }
         }
       }
@@ -130,7 +191,7 @@ function useMailyDomExtras() {
 
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, []);
+  }, [editorRef]);
 }
 
 // Dynamic import — pas de SSR pour l'éditeur (DOM requis)
@@ -159,30 +220,64 @@ async function uploadImage(file: Blob): Promise<string> {
 }
 
 export function MailyEditor({ contentJson, onChange, editable = true }: Props) {
-  useMailyDomExtras();
+  const editorRef = useRef<TiptapEditor | null>(null);
+  const [isTouch, setIsTouch] = useState(false);
+  useEffect(() => { setIsTouch(isTouchDevice()); }, []);
+  useMailyDomExtras(editorRef);
+
+  /** Insère un "/" à la position courante pour déclencher le menu slash */
+  const openSlashMenu = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.chain().focus().run();
+    // Insère "/" qui déclenche la suggestion slash de Maily
+    editor.commands.insertContent("/");
+  };
+
   return (
-    <Editor
-      contentJson={contentJson}
-      editable={editable}
-      blocks={FR_BLOCKS}
-      config={{
-        hasMenuBar: true,
-        spellCheck: false,
-        wrapClassName: "rounded-2xl border border-[#E5E5EA] bg-white min-h-[400px]",
-      }}
-      extensions={[
-        VariableExtension.configure({
-          variables: MAILY_VARIABLES.map((v) => ({ name: v.name, label: v.label })),
-          suggestion: getVariableSuggestions(),
-        }),
-        ImageUploadExtension.configure({
-          onImageUpload: uploadImage,
-          allowedMimeTypes: ["image/jpeg", "image/png", "image/gif", "image/webp"],
-        }),
-      ]}
-      onUpdate={(editor: TiptapEditor) => {
-        onChange?.(editor.getJSON());
-      }}
-    />
+    <div className="relative">
+      <Editor
+        contentJson={contentJson}
+        editable={editable}
+        blocks={FR_BLOCKS}
+        config={{
+          hasMenuBar: true,
+          spellCheck: false,
+          wrapClassName: "rounded-2xl border border-[#E5E5EA] bg-white min-h-[400px]",
+        }}
+        extensions={[
+          VariableExtension.configure({
+            variables: MAILY_VARIABLES.map((v) => ({ name: v.name, label: v.label })),
+            suggestion: getVariableSuggestions(),
+          }),
+          ImageUploadExtension.configure({
+            onImageUpload: uploadImage,
+            allowedMimeTypes: ["image/jpeg", "image/png", "image/gif", "image/webp"],
+          }),
+        ]}
+        onCreate={(editor: TiptapEditor) => {
+          editorRef.current = editor;
+        }}
+        onUpdate={(editor: TiptapEditor) => {
+          editorRef.current = editor;
+          onChange?.(editor.getJSON());
+        }}
+      />
+
+      {/* Bouton "+" fixe pour ajouter un bloc sur tablette */}
+      {isTouch && editable && (
+        <button
+          onPointerDown={(e) => {
+            e.preventDefault(); // évite de perdre le focus éditeur
+            openSlashMenu();
+          }}
+          className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition-transform active:scale-95"
+          style={{ background: "#5865F2", color: "#FFFFFF", zIndex: 10 }}
+          title="Ajouter un bloc"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
+      )}
+    </div>
   );
 }
