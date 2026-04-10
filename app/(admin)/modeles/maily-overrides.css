@@ -78,6 +78,27 @@ div:has(.react-colorful) h2::before {
   }
 }
 
+/* ── Barre d'outils : toujours scrollable horizontalement ────────────────── */
+
+/* Le menu bar Maily peut déborder sur tablette portrait — on le rend scrollable */
+#mly-editor [role="toolbar"],
+#mly-editor .mly-toolbar {
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* Firefox */
+}
+#mly-editor [role="toolbar"]::-webkit-scrollbar,
+#mly-editor .mly-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Empêche la barre de shrink ses boutons quand elle manque de place */
+#mly-editor [role="toolbar"] > *,
+#mly-editor .mly-toolbar > * {
+  flex-shrink: 0;
+}
+
 /* Boutons de la barre d'outils (menu bar) */
 @media (pointer: coarse) {
   #mly-editor button {
@@ -108,5 +129,11 @@ div:has(.react-colorful) h2::before {
   #mly-editor [role="menuitem"] {
     min-height: 40px;
     padding: 8px 12px;
+  }
+
+  /* L'éditeur n'essaie plus de prendre le focus au tap sur les contrôles de bloc */
+  #mly-editor .mly-editable {
+    /* Donne à l'éditeur une hauteur minimale raisonnable sur tablette portrait */
+    min-height: 320px;
   }
 }

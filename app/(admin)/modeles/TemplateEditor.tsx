@@ -638,6 +638,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const [testEmail, setTestEmail] = useState("");
   const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  const [activeTab, setActiveTab] = useState<"config" | "editor">("config");
 
   const update = (patch: Partial<TemplateConfig>) => {
     setT(prev => ({ ...prev, ...patch }));
@@ -711,10 +712,36 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-hidden flex">
+        <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
+
+          {/* Tab switcher — visible only on tablet/mobile (<lg) */}
+          {t.category === "email" && (
+            <div className="lg:hidden shrink-0 flex" style={{ borderBottom: "1px solid #F2F2F7" }}>
+              {(["config", "editor"] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className="flex-1 py-2.5 text-sm font-semibold transition-colors"
+                  style={{
+                    color: activeTab === tab ? "#5865F2" : "#8E8E93",
+                    borderBottom: activeTab === tab ? "2px solid #5865F2" : "2px solid transparent",
+                  }}
+                >
+                  {tab === "config" ? "Paramètres" : "Éditeur"}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Left: config */}
-          <div className="w-80 xl:w-96 shrink-0 overflow-y-auto flex flex-col" style={{ borderRight: "1px solid #F2F2F7" }}>
+          <div
+            className={[
+              "shrink-0 overflow-y-auto flex flex-col",
+              "lg:flex lg:w-80 xl:lg:w-96",
+              t.category === "email" ? (activeTab === "config" ? "flex w-full" : "hidden") : "flex w-80 xl:w-96",
+            ].join(" ")}
+            style={{ borderRight: "1px solid #F2F2F7" }}
+          >
 
             {/* ══ EMAIL : éditeur Maily ══ */}
             {t.category === "email" ? (
@@ -958,7 +985,13 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
           </div>
 
           {/* Right: Maily editor (email) or wallet preview */}
-          <div className="flex-1 overflow-y-auto flex flex-col" style={{ background: t.category === "email" ? "#FFFFFF" : "#F5F5F7" }}>
+          <div
+            className={[
+              "flex-1 overflow-y-auto flex flex-col",
+              t.category === "email" ? (activeTab === "editor" ? "flex" : "hidden lg:flex") : "flex",
+            ].join(" ")}
+            style={{ background: t.category === "email" ? "#FFFFFF" : "#F5F5F7" }}
+          >
 
             {t.category === "email" ? (
               /* ── Maily editor canvas ── */
@@ -974,7 +1007,10 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                     <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
                       <div className="text-3xl">✦</div>
                       <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Choisissez un modèle</p>
-                      <p className="text-xs" style={{ color: "#8E8E93" }}>Utilisez le bouton dans le panneau gauche pour sélectionner un modèle de départ</p>
+                      <p className="text-xs" style={{ color: "#8E8E93" }}>
+                        <span className="lg:hidden">Allez dans l&apos;onglet &laquo;&nbsp;Paramètres&nbsp;&raquo; pour choisir un modèle.</span>
+                        <span className="hidden lg:inline">Utilisez le bouton dans le panneau gauche pour sélectionner un modèle de départ.</span>
+                      </p>
                     </div>
                   )}
                 </div>
