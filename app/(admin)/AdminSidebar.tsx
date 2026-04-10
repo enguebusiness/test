@@ -87,12 +87,12 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
           href={href}
           title={label}
           className={cn(
-            "flex items-center justify-center rounded-xl p-2.5 transition-all",
+            "flex items-center justify-center rounded-xl p-3 transition-all min-h-[44px]",
             active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
           )}
           style={active ? { background: "#EEF0FF" } : undefined}
         >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
         </Link>
       );
     }
@@ -100,12 +100,12 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       <Link
         href={href}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all",
+          "flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-medium transition-all min-h-[44px]",
           active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
         )}
         style={active ? { background: "#EEF0FF" } : undefined}
       >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
         {label}
       </Link>
     );
@@ -121,12 +121,12 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
           href={href}
           title={label}
           className={cn(
-            "relative flex items-center justify-center rounded-xl p-2.5 transition-all",
+            "relative flex items-center justify-center rounded-xl p-3 transition-all min-h-[44px]",
             active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
           )}
           style={active ? { background: "#EEF0FF" } : undefined}
         >
-          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
           {count > 0 && (
             <span
               className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
@@ -142,12 +142,12 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
       <Link
         href={href}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all",
+          "flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-medium transition-all min-h-[44px]",
           active ? "text-[#5865F2]" : "text-[#8E8E93] hover:text-[#1C1C1E] hover:bg-[#F2F2F7]"
         )}
         style={active ? { background: "#EEF0FF" } : undefined}
       >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="flex-1">{label}</span>
         {count > 0 && (
           <span
@@ -165,7 +165,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
 
   return (
     <aside
-      className={cn("flex shrink-0 flex-col sticky top-0 h-screen overflow-y-auto transition-all duration-200", w)}
+      className={cn("flex shrink-0 flex-col sticky top-0 h-dvh overflow-y-auto transition-all duration-200", w)}
       style={{ background: "#FFFFFF", borderRight: "1px solid #E5E5EA" }}
     >
       {/* Logo / Toggle */}

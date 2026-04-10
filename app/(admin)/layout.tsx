@@ -50,7 +50,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (effectiveRole === "admin") {
     return (
       <InactivityGuard role={role}>
-        <div className="admin-view flex min-h-screen">
+        <div className="admin-view flex h-dvh">
           <AdminSidebar
             shopName={shop.name}
             shopType={shop.shop_type ?? "retail"}
@@ -59,7 +59,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             isMultiShop={false}
             platformLogoUrl={platformLogoUrl}
           />
-          <div className="flex flex-1 flex-col overflow-y-auto">
+          <div className="flex flex-1 flex-col overflow-y-auto min-h-0">
             <main className="flex-1">
               <div className="mx-auto max-w-5xl px-6 py-8">
                 {children}
