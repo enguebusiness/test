@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2, AlertTriangle, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X, Check, Trash2, AlertCircle, LayoutGrid, CalendarDays, ArrowLeft, Link2, AlertTriangle, ExternalLink, PawPrint, Sparkles } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 import { normalizePhoneFR } from "@/lib/sms/normalize-phone";
 
@@ -289,8 +289,8 @@ export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?
             {shortName(appt.customer)}
           </span>
           {appt.pet && (
-            <span className="text-[10px] truncate leading-tight" style={{ color: style.text, opacity: 0.85 }}>
-              🐾 {appt.pet.name}
+            <span className="inline-flex items-center gap-0.5 text-[10px] truncate leading-tight" style={{ color: style.text, opacity: 0.85 }}>
+              <PawPrint className="h-2.5 w-2.5 shrink-0" /> {appt.pet.name}
             </span>
           )}
           {height > 44 && service && (
@@ -1156,7 +1156,7 @@ function AppointmentModal({
                             ? { background: "#5865F2", color: "#FFFFFF" }
                             : { background: "#F2F2F7", color: "#48484A" }}
                         >
-                          🐾 {p.name}{p.breed ? ` · ${p.breed}` : ""}
+                          <PawPrint className="h-3 w-3" /> {p.name}{p.breed ? ` · ${p.breed}` : ""}
                         </button>
                       );
                     })}
@@ -1284,14 +1284,14 @@ function AppointmentModal({
                       >
                         {sel && <Check className="h-3 w-3" />}
                         {p.name}
-                        {matches && !sel && <span style={{ opacity: 0.6 }}> ✨</span>}
+                        {matches && !sel && <Sparkles className="h-3 w-3 inline ml-0.5" style={{ opacity: 0.6 }} />}
                       </button>
                     );
                   })}
               </div>
               {selectedPets[0]?.coat_type && (
                 <p className="mt-1.5 text-[11px]" style={{ color: "#AEAEB2" }}>
-                  ✨ = recommandé pour pelage {selectedPets[0].coat_type}
+                  <Sparkles className="h-3 w-3 inline mr-0.5" /> = recommandé pour pelage {selectedPets[0].coat_type}
                 </p>
               )}
             </div>

@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { LoyaltyRewardsClient } from "./LoyaltyRewardsClient";
 import { LoyaltyModeToggle } from "./LoyaltyModeToggle";
 import { PageWrapper } from "@/components/ui/PageWrapper";
+import { Star } from "lucide-react";
 
 export const metadata: Metadata = { title: "Fidélité" };
 
@@ -53,8 +54,8 @@ export default async function LoyaltyPage() {
       {/* Programme explainer */}
       <div className="rounded-2xl p-4" style={{ background: "linear-gradient(135deg, #0B1120, #0F1B2E)" }}>
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl" style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.2)" }}>
-            ⭐
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.2)" }}>
+            <Star className="h-5 w-5" style={{ color: "#FBBF24" }} />
           </div>
           <div>
             {loyaltyMode === "points" ? (

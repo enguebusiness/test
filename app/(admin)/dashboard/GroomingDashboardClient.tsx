@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
-import { CalendarDays, TrendingUp, TrendingDown, Minus, Users, AlertTriangle, Clock, Euro } from "lucide-react";
+import { CalendarDays, TrendingUp, TrendingDown, Minus, Users, AlertTriangle, Clock, Euro, PawPrint } from "lucide-react";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 const T = {
@@ -129,8 +129,8 @@ export function GroomingDashboardClient({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{name}</p>
                     {appt.pet?.name && (
-                      <p className="text-xs truncate" style={{ color: T.textTer }}>
-                        🐾 {appt.pet.name}{appt.service ? ` · ${SERVICES[appt.service] ?? appt.service}` : ""}
+                      <p className="flex items-center gap-1 text-xs truncate" style={{ color: T.textTer }}>
+                        <PawPrint className="h-3 w-3 shrink-0" /> {appt.pet.name}{appt.service ? ` · ${SERVICES[appt.service] ?? appt.service}` : ""}
                       </p>
                     )}
                   </div>

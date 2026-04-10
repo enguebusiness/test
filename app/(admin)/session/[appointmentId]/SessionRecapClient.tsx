@@ -2,7 +2,7 @@
 
 import { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, ShoppingBag, Check, X, ChevronDown } from "lucide-react";
+import { ArrowLeft, Camera, ShoppingBag, Check, X, ChevronDown, AlertTriangle } from "lucide-react";
 import { scoreProductsRich, type ScoredProduct } from "@/lib/grooming/suggestion";
 
 interface Appointment {
@@ -275,7 +275,7 @@ export function SessionRecapClient({ appointment, products, lastAppt }: Props) {
       {/* Alerte consignes */}
       {alert && (
         <div className="flex items-start gap-3 rounded-2xl px-4 py-3" style={{ background: "#FFF5F5", border: "1px solid #FECACA" }}>
-          <span className="text-base">⚠️</span>
+          <AlertTriangle className="h-5 w-5 shrink-0" style={{ color: "#DC2626" }} />
           <div>
             <p className="text-sm font-semibold" style={{ color: "#DC2626" }}>Caractéristiques spéciales</p>
             <p className="text-xs mt-0.5" style={{ color: "#B91C1C" }}>{appointment.pet?.notes}</p>

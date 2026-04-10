@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X, ChevronRight, ChevronLeft, Send, Check } from "lucide-react";
+import { X, ChevronRight, ChevronLeft, Send, Check, Inbox, Gift, Megaphone, Gem, Cake, Users, UserPlus, Repeat2, Star, MoonStar, DollarSign } from "lucide-react";
 import { UI_FEATURES } from "@/lib/ui-flags";
 
 interface Props {
@@ -10,21 +10,21 @@ interface Props {
 }
 
 const OBJECTIVES = [
-  { id: "reactiver",   label: "Faire revenir",       icon: "📩", desc: "Relancer les clients inactifs" },
-  { id: "recompenser", label: "Récompenser",          icon: "🎁", desc: "Fidéliser les meilleurs clients" },
-  { id: "promouvoir",  label: "Promouvoir",           icon: "📢", desc: "Annoncer une nouveauté ou promo" },
-  { id: "fideliser",   label: "Fidéliser",            icon: "💎", desc: "Encourager la récurrence" },
-  { id: "anniversaire",label: "Anniversaire",         icon: "🎂", desc: "Célébrer une date spéciale" },
+  { id: "reactiver",    label: "Faire revenir",  Icon: Inbox,     desc: "Relancer les clients inactifs" },
+  { id: "recompenser",  label: "Récompenser",    Icon: Gift,      desc: "Fidéliser les meilleurs clients" },
+  { id: "promouvoir",   label: "Promouvoir",     Icon: Megaphone, desc: "Annoncer une nouveauté ou promo" },
+  { id: "fideliser",    label: "Fidéliser",      Icon: Gem,       desc: "Encourager la récurrence" },
+  { id: "anniversaire", label: "Anniversaire",   Icon: Cake,      desc: "Célébrer une date spéciale" },
 ];
 
 const SEGMENTS = [
-  { id: "tous",        label: "Tous les clients",     icon: "👥" },
-  { id: "nouveau",     label: "Nouveaux clients",     icon: "🆕" },
-  { id: "actif",       label: "Actifs réguliers",     icon: "🔄" },
-  { id: "vip",         label: "VIP",                  icon: "⭐" },
-  { id: "a_relancer",  label: "À relancer",           icon: "📩" },
-  { id: "perdu",       label: "Perdus",               icon: "💤" },
-  { id: "gros_panier", label: "Gros paniers",         icon: "💰" },
+  { id: "tous",        label: "Tous les clients", Icon: Users },
+  { id: "nouveau",     label: "Nouveaux clients", Icon: UserPlus },
+  { id: "actif",       label: "Actifs réguliers", Icon: Repeat2 },
+  { id: "vip",         label: "VIP",              Icon: Star },
+  { id: "a_relancer",  label: "À relancer",       Icon: Inbox },
+  { id: "perdu",       label: "Perdus",           Icon: MoonStar },
+  { id: "gros_panier", label: "Gros paniers",     Icon: DollarSign },
 ];
 
 const CHANNELS = [
@@ -135,7 +135,7 @@ export function CampaignWizard({ onClose, onCreated }: Props) {
           </div>
           {step > 0 && (
             <div className="flex flex-wrap gap-2 text-[11px]" style={{ color: T.textTer }}>
-              <span>{OBJECTIVES.find(o => o.id === objective)?.icon} {OBJECTIVES.find(o => o.id === objective)?.label}</span>
+              <span>{OBJECTIVES.find(o => o.id === objective)?.label}</span>
               {step > 1 && <span>· {SEGMENTS.find(s => s.id === segmentType)?.label}</span>}
               {step > 2 && offerTitle && <span>· {offerTitle}</span>}
               {step > 3 && <span>· {channels.length} canal{channels.length > 1 ? "x" : ""}</span>}
@@ -160,7 +160,9 @@ export function CampaignWizard({ onClose, onCreated }: Props) {
                     border: objective === o.id ? "1.5px solid #C7CCFF" : "1px solid #E5E5EA",
                   }}
                 >
-                  <span className="text-lg">{o.icon}</span>
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: objective === o.id ? "#C7D2FE" : "#F2F2F7" }}>
+                    <o.Icon className="h-4 w-4" style={{ color: objective === o.id ? "#3730A3" : T.textTer }} />
+                  </div>
                   <div>
                     <p className="text-sm font-semibold" style={{ color: T.text }}>{o.label}</p>
                     <p className="text-xs" style={{ color: T.textTer }}>{o.desc}</p>
@@ -184,7 +186,9 @@ export function CampaignWizard({ onClose, onCreated }: Props) {
                     border: segmentType === s.id ? "1.5px solid #C7CCFF" : "1px solid #E5E5EA",
                   }}
                 >
-                  <span className="text-lg">{s.icon}</span>
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: segmentType === s.id ? "#C7D2FE" : "#F2F2F7" }}>
+                    <s.Icon className="h-4 w-4" style={{ color: segmentType === s.id ? "#3730A3" : T.textTer }} />
+                  </div>
                   <p className="text-sm font-semibold" style={{ color: T.text }}>{s.label}</p>
                 </button>
               ))}

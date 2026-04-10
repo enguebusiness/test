@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
-import { MessageSquare, Gift, CalendarDays, Search, ChevronRight } from "lucide-react";
+import { MessageSquare, Gift, CalendarDays, Search, ChevronRight, PawPrint, PartyPopper } from "lucide-react";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { CustomersListWithFilter } from "./CustomersListWithFilter";
 import { SendMessageModal } from "@/components/SendMessageModal";
@@ -167,7 +167,7 @@ export function GroomingCustomersList({ todayAppts, recallCustomers, birthdayPet
         <motion.div variants={listContainer} initial="hidden" animate="show" className="space-y-2">
           {recallCustomers.length === 0 ? (
             <div className="rounded-2xl p-8 text-center" style={{ background: "#F2F2F7" }}>
-              <p className="text-sm font-semibold" style={{ color: "#34C759" }}>Aucune cliente à rappeler 🎉</p>
+              <p className="flex items-center justify-center gap-1.5 text-sm font-semibold" style={{ color: "#34C759" }}><PartyPopper className="h-4 w-4" /> Aucune cliente à rappeler</p>
               <p className="mt-1 text-xs" style={{ color: "#8E8E93" }}>Toutes vos clientes sont revenues récemment.</p>
             </div>
           ) : (
@@ -222,10 +222,10 @@ export function GroomingCustomersList({ todayAppts, recallCustomers, birthdayPet
                 >
                   <Link href={`/admin/customers/${p.customerId}`} className="flex flex-1 items-center gap-3 min-w-0">
                     <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                       style={{ background: "#FEF3C7" }}
                     >
-                      🐾
+                      <PawPrint className="h-4 w-4" style={{ color: "#D97706" }} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{p.customerName}</p>

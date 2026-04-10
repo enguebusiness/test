@@ -178,7 +178,7 @@ export function TemplateLibrary({ onSelect }: Props) {
               value={editSubject}
               onChange={(e) => setEditSubject(e.target.value)}
               disabled={isReadOnly}
-              placeholder="Ex: Bonne fête des Mères 💐"
+              placeholder="Ex: Bonne fête des Mères"
               className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#5865F2]"
               style={{ borderColor: T.border }}
             />

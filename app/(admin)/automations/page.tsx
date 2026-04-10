@@ -5,8 +5,8 @@ import { motion } from "framer-motion";
 import { listContainer, listItem, pageEnter } from "@/lib/motion";
 import {
   Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
-  Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint,
-  Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw,
+  Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint, User,
+  Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw, Link,
 } from "lucide-react";
 import { BroadcastEmail } from "./BroadcastEmail";
 import { UI_FEATURES } from "@/lib/ui-flags";
@@ -438,8 +438,8 @@ function CustomerPicker({ selected, onSelect }: {
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
         <span style={{ fontSize: 10, color: T.textQ, fontWeight: 600 }}>Personnalisé pour :</span>
         <span style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 8px", background: T.accentLight, border: "1px solid #C7CCFF", borderRadius: 50, fontSize: 11, color: T.accent }}>
-          👤 {selected.first_name ?? ""} {selected.last_name ?? ""}
-          {selected.pet_name && <span style={{ color: "#6B7EFF" }}>· 🐾 {selected.pet_name}{selected.pet_age ? `, ${Math.round(selected.pet_age)} ans` : ""}</span>}
+          <User size={11} /> {selected.first_name ?? ""} {selected.last_name ?? ""}
+          {selected.pet_name && <span style={{ display: "flex", alignItems: "center", gap: 3, color: "#6B7EFF" }}>· <PawPrint size={11} /> {selected.pet_name}{selected.pet_age ? `, ${Math.round(selected.pet_age)} ans` : ""}</span>}
         </span>
         <button onClick={() => { onSelect(null); setQuery(""); setResults([]); }}
           style={{ width: 18, height: 18, borderRadius: "50%", background: "#F2F2F7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -469,7 +469,7 @@ function CustomerPicker({ selected, onSelect }: {
               <div>
                 <p style={{ fontSize: 12, fontWeight: 600, color: T.text, margin: 0 }}>{c.first_name ?? ""} {c.last_name ?? ""}</p>
                 {c.pet_name ? (
-                  <p style={{ fontSize: 10, color: T.textTer, margin: 0 }}>🐾 {c.pet_name}{c.pet_age ? `, ${Math.round(c.pet_age)} ans` : ""}</p>
+                  <p style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 10, color: T.textTer, margin: 0 }}><PawPrint size={10} /> {c.pet_name}{c.pet_age ? `, ${Math.round(c.pet_age)} ans` : ""}</p>
                 ) : (
                   <p style={{ fontSize: 10, color: T.textQ, margin: 0 }}>Pas d'animal enregistré</p>
                 )}
@@ -826,8 +826,8 @@ export default function AutomationsPage() {
       {/* Performance du mois */}
       {stats.reengagementReturnedMonth > 0 && (
         <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 14, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 32, height: 32, background: "#DCFCE7", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 16 }}>
-            🏆
+          <div style={{ width: 32, height: 32, background: "#DCFCE7", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <Trophy size={16} color="#15803D" />
           </div>
           <div>
             <p style={{ fontSize: 13, fontWeight: 700, color: "#15803D", margin: 0 }}>
@@ -858,14 +858,14 @@ export default function AutomationsPage() {
               type="button"
               style={{ padding: "6px 14px", borderRadius: 50, fontSize: 11, fontWeight: 700, background: "#5865F2", color: "#fff", border: "none", cursor: "pointer" }}
             >
-              ✅ Activer compte-rendu séance
+              Activer compte-rendu séance
             </button>
             <button
               onClick={() => { update("reengagement_enabled", true); handleSave(); }}
               type="button"
               style={{ padding: "6px 14px", borderRadius: 50, fontSize: 11, fontWeight: 700, background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFF", cursor: "pointer" }}
             >
-              ✅ Activer relance silencieuse
+              Activer relance silencieuse
             </button>
           </div>
         </div>
@@ -1146,12 +1146,14 @@ export default function AutomationsPage() {
                   <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 14 }}>Comment ça marche</p>
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {[
-                      { emoji: "🔗", text: "Votre cliente partage son lien unique à ses amies" },
-                      { emoji: "👋", text: "Une amie prend son premier rendez-vous" },
-                      { emoji: "🎁", text: "La marraine et la nouvelle cliente reçoivent chacune leur récompense" },
+                      { Icon: Link,  text: "Votre cliente partage son lien unique à ses amies" },
+                      { Icon: User,  text: "Une amie prend son premier rendez-vous" },
+                      { Icon: Gift,  text: "La marraine et la nouvelle cliente reçoivent chacune leur récompense" },
                     ].map((s, i) => (
                       <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                        <span style={{ fontSize: 18, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>{s.emoji}</span>
+                        <div style={{ width: 24, height: 24, borderRadius: 6, background: T.accentLight, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                          <s.Icon size={12} color="#5865F2" />
+                        </div>
                         <span style={{ fontSize: 12, color: T.textSec, lineHeight: 1.5 }}>{s.text}</span>
                       </div>
                     ))}

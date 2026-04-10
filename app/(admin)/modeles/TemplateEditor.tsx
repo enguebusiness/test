@@ -4,7 +4,7 @@ import { useState, useRef } from "react";
 import {
   X, Check, Send, ChevronDown, ChevronRight,
   Palette, AlignLeft, MousePointer, BarChart2,
-  Layout, ImagePlus, Loader2,
+  Layout, ImagePlus, Loader2, Mail, CreditCard,
 } from "lucide-react";
 import { BlockEmailEditor, BlockEmailPreview, BLOCK_DEFAULTS, genBlockId, type Block } from "./BlockEmailEditor";
 import { TemplatePickerModal } from "../campagnes/TemplatePickerModal";
@@ -949,9 +949,9 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
             {/* Tab switcher — email only (automatic campaigns don't send push notifications) */}
             <div className="sticky top-0 z-10 flex items-center justify-center gap-1 px-4 py-3"
               style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA" }}>
-              <div className="rounded-xl px-3 py-1.5 text-xs font-semibold"
+              <div className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
                 style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }}>
-                📧 Email
+                <Mail className="h-3 w-3" /> Email
               </div>
             </div>
 
@@ -996,7 +996,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
         <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5"
           style={{ borderTop: "1px solid #F2F2F7", background: "#FAFAFA" }}>
           <div className="text-[11px] space-x-2" style={{ color: "#8E8E93" }}>
-            <span>{t.category === "email" ? "📧 Email" : "💳 Wallet"}</span>
+            <span className="inline-flex items-center gap-1">{t.category === "email" ? <><Mail className="h-3 w-3" /> Email</> : <><CreditCard className="h-3 w-3" /> Wallet</>}</span>
             <span>·</span>
             <span className="truncate max-w-40 inline-block align-bottom">{t.trigger}</span>
           </div>

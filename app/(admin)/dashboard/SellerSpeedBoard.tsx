@@ -3,7 +3,7 @@
 import { useState, useTransition, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
-import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays, Pencil, ChevronDown, ChevronUp } from "lucide-react";
+import { Search, Plus, X, Check, AlertCircle, Sparkles, Gift, MailX, QrCode, Dices, Tag, CalendarDays, Pencil, ChevronDown, ChevronUp, Cake } from "lucide-react";
 import Link from "next/link";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { useSeller } from "@/hooks/useSeller";
@@ -270,7 +270,7 @@ function PetFormModal({ customerId, pet, onClose, onSaved }: {
           </div>
 
           <div>
-            <p className="text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Date d'anniversaire 🎂</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}><Cake className="h-3.5 w-3.5" /> Date d'anniversaire</p>
             <input type="date" value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
               className="w-full rounded-2xl px-4 py-3.5 text-base outline-none"

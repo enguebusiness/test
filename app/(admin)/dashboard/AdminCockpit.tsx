@@ -2,7 +2,7 @@ import { getAdminSession } from "@/lib/session";
 import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
-import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Zap, Megaphone, RefreshCw } from "lucide-react";
+import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Zap, Megaphone, RefreshCw, Inbox, Gift, Star } from "lucide-react";
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { KpiCardAnimated } from "./KpiCardAnimated";
@@ -603,7 +603,9 @@ export async function AdminCockpit() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {stats.inactiveCount > 0 && (
           <Link href="/admin/segments" className="bento-card p-4 flex items-center gap-3 transition-all hover:shadow-sm">
-            <span className="text-lg">📩</span>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+              <Inbox className="h-4 w-4" style={{ color: "#5865F2" }} />
+            </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold" style={{ color: T.text }}>{stats.inactiveCount} clients à relancer</p>
               <p className="text-xs" style={{ color: T.textTer }}>Inactifs depuis 30+ jours</p>
@@ -613,7 +615,9 @@ export async function AdminCockpit() {
         )}
         {stats.vouchersThisMonth > 0 && (
           <Link href="/admin/campagnes" className="bento-card p-4 flex items-center gap-3 transition-all hover:shadow-sm">
-            <span className="text-lg">🎁</span>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#FFF7ED" }}>
+              <Gift className="h-4 w-4" style={{ color: "#C2410C" }} />
+            </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold" style={{ color: T.text }}>{stats.vouchersThisMonth} récompenses ce mois</p>
               <p className="text-xs" style={{ color: T.textTer }}>Bons envoyés automatiquement</p>
@@ -622,7 +626,9 @@ export async function AdminCockpit() {
           </Link>
         )}
         <Link href="/admin/segments" className="bento-card p-4 flex items-center gap-3 transition-all hover:shadow-sm">
-          <span className="text-lg">⭐</span>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#FFFBEB" }}>
+            <Star className="h-4 w-4" style={{ color: "#D97706" }} />
+          </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold" style={{ color: T.text }}>Voir les segments</p>
             <p className="text-xs" style={{ color: T.textTer }}>VIP, actifs, inactifs, perdus</p>
@@ -665,7 +671,7 @@ export async function AdminCockpit() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold" style={{ color: T.text }}>{formatCustomerName(c)}</p>
-                  <p className="text-xs" style={{ color: T.textTer }}>Visite {c.visit_count} · prochaine 🎁 {rewardLabel}</p>
+                  <p className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>Visite {c.visit_count} · prochaine <Gift className="h-3 w-3 inline" /> {rewardLabel}</p>
                 </div>
                 <Link
                   href={`/admin/customers/${c.id}`}

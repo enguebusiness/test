@@ -6,22 +6,22 @@ import { motion, AnimatePresence } from "framer-motion";
 
 const BROADCAST_TEMPLATES = [
   {
-    label: "Printemps 🌸",
-    subject: "La toilette de printemps, c'est maintenant 🌸",
+    label: "Printemps",
+    subject: "La toilette de printemps, c'est maintenant",
     body: "Bonjour,\n\nAvec l'arrivée du printemps, c'est le bon moment pour une belle séance de toilettage. Les premiers beaux jours approchent — votre chien mérite d'être au top !\n\nN'attendez plus pour prendre rendez-vous.\n\nÀ très bientôt !",
   },
   {
-    label: "Promo ✨",
-    subject: "Une petite surprise pour vous ✨",
+    label: "Promo",
+    subject: "Une petite surprise pour vous",
     body: "Bonjour,\n\nJ'ai une petite surprise pour mes clients fidèles — passez me voir à la boutique pour en profiter.\n\nÀ bientôt !",
   },
   {
-    label: "Info boutique 📢",
+    label: "Info boutique",
     subject: "Infos pratiques sur la boutique",
     body: "Bonjour,\n\nJe voulais vous informer de quelques nouveautés :\n\n[Votre message ici]\n\nMerci pour votre confiance, à très bientôt !",
   },
   {
-    label: "Événement 📸",
+    label: "Événement",
     subject: "Un événement pas comme les autres !",
     body: "Bonjour,\n\nJ'organise quelque chose de spécial prochainement et je voulais vous en informer en avant-première.\n\n[Détails ici]\n\nJ'espère vous y voir !",
   },

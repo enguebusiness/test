@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import {
-  X, Plus, Trash2, Send,
-  Mail, Bell, Check, ChevronDown, Search, Users,
+  X, Plus, Trash2, Send, Check, Search, Users,
+  Tag, ShoppingBag, AlertTriangle, Clock, Mail, Zap, BookOpen, Save, Minus, Gift,
 } from "lucide-react";
 import type { JSONContent } from "@tiptap/core";
 import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definitions";
@@ -88,7 +88,7 @@ function WalletPushPreview({ pushTitle, pushBody }: { pushTitle: string; pushBod
       </div>
       <div style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(20px)", borderRadius: 16, padding: "12px 14px", border: "1px solid rgba(255,255,255,0.18)" }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 9, background: ACCENT, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 18 }}>🎁</div>
+          <div style={{ width: 36, height: 36, borderRadius: 9, background: ACCENT, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Gift size={18} color="#fff" /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: "#fff", fontFamily: "system-ui, sans-serif" }}>Ma Boutique</p>
@@ -168,9 +168,9 @@ function SegmentBuilder({
       {/* Pills with inline operators between them */}
       <div className="flex flex-wrap items-center gap-1.5 mb-2">
         {conditions.length === 0 ? (
-          <span className="rounded-full px-2.5 py-1 text-xs font-semibold"
+          <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
             style={{ background: "#F2F2F7", color: T.textTer }}>
-            👥 Tous les clients
+            <Users className="h-3 w-3" /> Tous les clients
           </span>
         ) : (
           conditions.map((c, i) => {
@@ -193,8 +193,9 @@ function SegmentBuilder({
                 )}
                 <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
                   style={{ background: c.type === "tag" ? "#F0FDF4" : c.type === "product" ? "#FFF7ED" : "#EEF0FF", color: c.type === "tag" ? "#15803D" : c.type === "product" ? "#C2410C" : ACCENT }}>
-                  {c.icon} {leaf}
-                  <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60">×</button>
+                  {c.type === "tag" ? <Tag className="h-3 w-3 shrink-0" /> : c.type === "product" ? <ShoppingBag className="h-3 w-3 shrink-0" /> : <Users className="h-3 w-3 shrink-0" />}
+                  {leaf}
+                  <button onClick={() => remove(i)} className="ml-0.5 text-sm leading-none hover:opacity-60"><X className="h-2.5 w-2.5" /></button>
                 </span>
               </span>
             );
@@ -228,7 +229,7 @@ function SegmentBuilder({
                           style={already
                             ? { background: "#EEF0FF", color: ACCENT, opacity: 0.5, cursor: "default" }
                             : { background: "#F2F2F7", color: T.text }}>
-                          {s.icon} {s.label}
+                          {s.label}
                           {already && <Check className="inline h-3 w-3 ml-1" />}
                         </button>
                       );
@@ -251,7 +252,7 @@ function SegmentBuilder({
                             style={already
                               ? { background: s.badgeBg, color: s.badgeColor, opacity: 0.5, cursor: "default" }
                               : { background: s.badgeBg, color: s.badgeColor }}>
-                            {s.icon} {s.label}
+                            {s.label}
                             {already && <Check className="inline h-3 w-3 ml-1" />}
                           </button>
                         );
@@ -271,12 +272,12 @@ function SegmentBuilder({
                         const { leaf } = splitTagLabel(tag);
                         return (
                           <button key={tag}
-                            onClick={() => !already && addCondition({ type: "tag", value: tag, label: tag, icon: "🏷️" })}
-                            className="rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
+                            onClick={() => !already && addCondition({ type: "tag", value: tag, label: tag, icon: "" })}
+                            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
                             style={already
                               ? { background: "#F0FDF4", color: "#15803D", opacity: 0.5, cursor: "default" }
                               : { background: "#F2F2F7", color: T.text }}>
-                            🏷️ {leaf}
+                            <Tag className="h-3 w-3" /> {leaf}
                             {already && <Check className="inline h-3 w-3 ml-1" />}
                           </button>
                         );
@@ -295,12 +296,12 @@ function SegmentBuilder({
                         const already = existingKeys.has(key);
                         return (
                           <button key={product}
-                            onClick={() => !already && addCondition({ type: "product", value: product, label: product, icon: "🛍️" })}
-                            className="rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
+                            onClick={() => !already && addCondition({ type: "product", value: product, label: product, icon: "" })}
+                            className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all"
                             style={already
                               ? { background: "#FFF7ED", color: "#C2410C", opacity: 0.5, cursor: "default" }
                               : { background: "#F2F2F7", color: T.text }}>
-                            🛍️ {product}
+                            <ShoppingBag className="h-3 w-3" /> {product}
                             {already && <Check className="inline h-3 w-3 ml-1" />}
                           </button>
                         );
@@ -376,7 +377,7 @@ function CustomerSelector({
               className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
               style={{ background: "#EEF0FF", color: ACCENT }}
             >
-              👤 {customerDisplayName(c)}
+              <Users className="h-3 w-3 shrink-0" /> {customerDisplayName(c)}
               <button
                 onClick={() => onRemove(c.id)}
                 className="ml-0.5 text-sm leading-none hover:opacity-60"
@@ -597,6 +598,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   // Articles SumUp (chargés au mount)
   const [posProducts, setPosProducts] = useState<string[]>([]);
 
+  // Scheduling
+  const [sendMode, setSendMode] = useState<"immediate" | "scheduled">("immediate");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("10:00");
+
   // Summary / send
   const [channelPreview, setChannelPreview] = useState<{
     total: number; email: number; apple: number; web: number; none: number;
@@ -605,6 +611,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [saving, setSaving] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentSuccess, setSentSuccess] = useState(false);
+  const [sentScheduled, setSentScheduled] = useState(false);
   const [sentTotal, setSentTotal] = useState(0);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
@@ -701,8 +708,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           segment_type,
           segment_rules,
           has_email: emailEnabled,
-          has_apple: applePushEnabled,
-          has_web: webPushEnabled,
+          has_apple: false,
+          has_web: false,
         }),
       });
       const data = await res.json() as { total: number; email: number; apple: number; web: number; none: number };
@@ -747,18 +754,15 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
     const offer = {
       ...(emailOffer ? { email: { subject: emailSubject.trim() || undefined, ...emailOffer } } : {}),
-      ...(applePushEnabled && appleTitle.trim() ? { apple_push: { title: appleTitle.trim(), body: appleBody.trim() } } : {}),
-      ...(webPushEnabled && webTitle.trim() ? { web_push: { title: webTitle.trim(), body: webBody.trim() } } : {}),
-      mode: emailEnabled ? "email" : "wallet",
-      pushTitle: applePushEnabled ? appleTitle : webTitle,
-      pushBody: applePushEnabled ? appleBody : webBody,
     };
 
     const channels = [
       ...(emailEnabled && mailyJson ? ["email"] : []),
-      ...(applePushEnabled && appleTitle.trim() ? ["apple_wallet"] : []),
-      ...(webPushEnabled && webTitle.trim() ? ["web_push"] : []),
     ];
+
+    const timing = sendMode === "immediate"
+      ? { immediate: true }
+      : { immediate: false, scheduledDate, scheduledTime };
 
     const { segment_type, segment_rules } = buildSegmentParams();
 
@@ -775,7 +779,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           segment_rules,
           offer,
           channels,
-          timing: { immediate: true },
+          timing,
         }),
       });
       const data = await res.json();
@@ -787,9 +791,10 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
       // Show success overlay then close
       const total = channelPreview?.total ?? estimate ?? 0;
       setSentTotal(total);
+      setSentScheduled(sendMode === "scheduled");
       setSentSuccess(true);
       onCreated();
-      setTimeout(() => { onClose(); }, 2200);
+      setTimeout(() => { onClose(); }, 2800);
     } catch {
       setSendError("Erreur réseau — veuillez réessayer.");
       setSaving(false);
@@ -798,10 +803,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   const canSendFinal =
     !saving &&
-    (emailEnabled || (UI_FEATURES.wallet && applePushEnabled) || (UI_FEATURES.webPush && webPushEnabled)) &&
     (emailEnabled ? !!mailyJson : true) &&
-    (!UI_FEATURES.wallet || (applePushEnabled ? appleTitle.trim().length > 0 : true)) &&
-    (!UI_FEATURES.webPush || (webPushEnabled ? webTitle.trim().length > 0 : true));
+    (sendMode === "scheduled" ? scheduledDate.trim() !== "" && scheduledTime.trim() !== "" : true);
 
   // ── Step navigation — saute Apple (2) et Web (3) si features désactivées ──
   const nextAfterEmail = UI_FEATURES.wallet ? 2 : (UI_FEATURES.webPush ? 3 : 4);
@@ -814,12 +817,22 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(0,0,0,0.5)" }}>
         <div className="flex flex-col items-center gap-4 rounded-3xl px-10 py-10" style={{ background: "#FFFFFF" }}>
-          <div className="flex h-16 w-16 items-center justify-center rounded-full" style={{ background: "#E8F8EE" }}>
-            <Check className="h-8 w-8" style={{ color: "#15803D" }} />
+          <div className="flex h-16 w-16 items-center justify-center rounded-full"
+            style={{ background: sentScheduled ? "#EEF0FF" : "#E8F8EE" }}>
+            {sentScheduled
+              ? <Clock className="h-8 w-8" style={{ color: ACCENT }} />
+              : <Check className="h-8 w-8" style={{ color: "#15803D" }} />}
           </div>
-          <p className="text-xl font-bold text-center" style={{ color: "#1C1C1E" }}>Message envoyé !</p>
+          <p className="text-xl font-bold text-center" style={{ color: "#1C1C1E" }}>
+            {sentScheduled ? "Campagne planifiée !" : "Message envoyé !"}
+          </p>
           <p className="text-sm text-center" style={{ color: "#8E8E93" }}>
-            {sentTotal > 0 ? `${sentTotal} cliente${sentTotal > 1 ? "s" : ""} vont recevoir ce message.` : "Votre campagne est en cours d'envoi."}
+            {sentScheduled
+              ? `Envoi programmé le ${new Date(scheduledDate + "T" + scheduledTime).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.`
+              : sentTotal > 0
+                ? `${sentTotal} cliente${sentTotal > 1 ? "s" : ""} vont recevoir ce message.`
+                : "Votre campagne est en cours d'envoi."
+            }
           </p>
         </div>
       </div>
@@ -944,7 +957,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               ? { background: "#E8F8EE", color: "#15803D", border: "1.5px solid #BBF7D0" }
               : { background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }
             }>
-            {mailyJson ? "✓ Modèle chargé" : "📚 Bibliothèque"}
+            {mailyJson ? <><Check className="h-3 w-3" /> Modèle chargé</> : <><BookOpen className="h-3 w-3" /> Bibliothèque</>}
           </button>
           {mailyJson && (
             <>
@@ -953,7 +966,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                 className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold shrink-0 transition-colors"
                 style={{ background: "#F5F3FF", color: "#7C3AED", border: "1.5px solid #DDD6FE" }}
                 title="Sauvegarder comme modèle réutilisable">
-                💾 Sauvegarder
+                <Save className="h-3 w-3" /> Sauvegarder
               </button>
               <button
                 onClick={() => { setMailyJson(null); setEditorKey(k => k + 1); }}
@@ -1013,7 +1026,11 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
             <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 space-y-4">
               {saveStatus === "done" ? (
                 <div className="text-center py-4 space-y-2">
-                  <p className="text-2xl">✅</p>
+                  <div className="flex justify-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: "#E8F8EE" }}>
+                      <Check className="h-5 w-5" style={{ color: "#15803D" }} />
+                    </div>
+                  </div>
                   <p className="text-sm font-semibold" style={{ color: "#15803D" }}>Modèle sauvegardé !</p>
                   <p className="text-xs" style={{ color: "#8E8E93" }}>Accessible dans Modèles → Bibliothèque</p>
                 </div>
@@ -1275,62 +1292,29 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           <p className="text-base font-bold" style={{ color: T.text }}>{campaignName.trim() || "Nouveau message"}</p>
         </div>
 
-        {/* Canaux */}
-        <div className="rounded-2xl p-5 mb-4 space-y-3" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
-          <p className="text-xs font-semibold" style={{ color: T.textTer }}>Contenu</p>
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm">
-              {emailEnabled ? (
-                <span className="text-green-500 font-bold">✅</span>
+        {/* Contenu */}
+        <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Contenu</p>
+          <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center gap-2">
+              {emailEnabled && mailyJson ? (
+                <Check className="h-4 w-4 shrink-0" style={{ color: "#15803D" }} />
               ) : (
-                <span style={{ color: T.textTer }}>⏭️</span>
+                <Minus className="h-4 w-4 shrink-0" style={{ color: T.textTer }} />
               )}
-              <span style={{ color: emailEnabled ? T.text : T.textTer }}>
-                Email {!emailEnabled && "(ignoré)"}
+              <span style={{ color: emailEnabled && mailyJson ? T.text : T.textTer }}>
+                {emailEnabled && mailyJson
+                  ? <>Email — <span style={{ color: T.textTer }}>{emailSubject.trim() || "Sans objet"}</span></>
+                  : "Email (ignoré)"}
               </span>
             </div>
-            {UI_FEATURES.wallet && (
-              <div className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2">
-                  {applePushEnabled ? (
-                    <span className="text-green-500 font-bold">✅</span>
-                  ) : (
-                    <span style={{ color: T.textTer }}>⏭️</span>
-                  )}
-                  <span style={{ color: applePushEnabled ? T.text : T.textTer }}>
-                    Apple Wallet push {!applePushEnabled && <span style={{ color: T.textTer }}>(ignoré)</span>}
-                  </span>
-                </div>
-                <button
-                  onClick={() => setStep(2)}
-                  className="text-xs font-semibold px-2.5 py-1 rounded-lg"
-                  style={{ background: "#EEF0FF", color: ACCENT }}
-                >
-                  {applePushEnabled ? "Modifier" : "Configurer"}
-                </button>
-              </div>
-            )}
-            {UI_FEATURES.webPush && (
-              <div className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2">
-                  {webPushEnabled ? (
-                    <span className="text-green-500 font-bold">✅</span>
-                  ) : (
-                    <span style={{ color: T.textTer }}>⏭️</span>
-                  )}
-                  <span style={{ color: webPushEnabled ? T.text : T.textTer }}>
-                    Notification web {!webPushEnabled && <span style={{ color: T.textTer }}>(ignorée)</span>}
-                  </span>
-                </div>
-                <button
-                  onClick={() => setStep(3)}
-                  className="text-xs font-semibold px-2.5 py-1 rounded-lg"
-                  style={{ background: "#EEF0FF", color: ACCENT }}
-                >
-                  {webPushEnabled ? "Modifier" : "Configurer"}
-                </button>
-              </div>
-            )}
+            <button
+              onClick={() => setStep(1)}
+              className="text-xs font-semibold px-2.5 py-1 rounded-lg"
+              style={{ background: "#EEF0FF", color: ACCENT }}
+            >
+              Modifier
+            </button>
           </div>
         </div>
 
@@ -1348,41 +1332,23 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               {emailEnabled && (
                 <div className="flex items-center justify-between py-1.5"
                   style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <span style={{ color: T.text }}>📧 Email</span>
+                  <span className="flex items-center gap-1.5" style={{ color: T.text }}><Mail className="h-3.5 w-3.5" /> Email</span>
                   <span className="font-semibold tabular-nums" style={{ color: T.text }}>
                     {channelPreview.email} client{channelPreview.email !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              )}
-              {UI_FEATURES.wallet && applePushEnabled && (
-                <div className="flex items-center justify-between py-1.5"
-                  style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <span style={{ color: T.text }}>🍎 Apple push</span>
-                  <span className="font-semibold tabular-nums" style={{ color: T.text }}>
-                    {channelPreview.apple} client{channelPreview.apple !== 1 ? "s" : ""}
-                  </span>
-                </div>
-              )}
-              {UI_FEATURES.webPush && webPushEnabled && (
-                <div className="flex items-center justify-between py-1.5"
-                  style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <span style={{ color: T.text }}>📲 Web push</span>
-                  <span className="font-semibold tabular-nums" style={{ color: T.text }}>
-                    {channelPreview.web} client{channelPreview.web !== 1 ? "s" : ""}
                   </span>
                 </div>
               )}
               {channelPreview.none > 0 && (
                 <div className="flex items-center justify-between py-1.5"
                   style={{ borderBottom: "1px solid #F2F2F7" }}>
-                  <span style={{ color: "#FF9500" }}>⚠️ Injoignables</span>
+                  <span className="flex items-center gap-1.5" style={{ color: "#FF9500" }}><AlertTriangle className="h-3.5 w-3.5" /> Sans email</span>
                   <span className="font-semibold tabular-nums" style={{ color: "#FF9500" }}>
                     {channelPreview.none} client{channelPreview.none !== 1 ? "s" : ""}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between pt-2">
-                <span className="font-bold" style={{ color: T.text }}>Total</span>
+                <span className="font-bold" style={{ color: T.text }}>Total audience</span>
                 <span className="font-bold tabular-nums" style={{ color: T.text }}>
                   {channelPreview.total} client{channelPreview.total !== 1 ? "s" : ""}
                 </span>
@@ -1392,6 +1358,56 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
             <p className="text-sm py-2 text-center" style={{ color: T.textTer }}>
               Impossible de charger l&apos;estimation.
             </p>
+          )}
+        </div>
+
+        {/* Envoi */}
+        <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Envoi</p>
+          <div className="flex gap-2 mb-4">
+            <button
+              onClick={() => setSendMode("immediate")}
+              className="flex-1 rounded-xl py-2 text-sm font-semibold transition-colors"
+              style={sendMode === "immediate"
+                ? { background: ACCENT, color: "#fff" }
+                : { background: "#F2F2F7", color: T.textTer }}
+            >
+              <Zap className="h-3.5 w-3.5" /> Envoyer maintenant
+            </button>
+            <button
+              onClick={() => setSendMode("scheduled")}
+              className="flex-1 rounded-xl py-2 text-sm font-semibold transition-colors"
+              style={sendMode === "scheduled"
+                ? { background: ACCENT, color: "#fff" }
+                : { background: "#F2F2F7", color: T.textTer }}
+            >
+              <Clock className="h-3.5 w-3.5" /> Programmer
+            </button>
+          </div>
+          {sendMode === "scheduled" && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium block mb-1" style={{ color: T.textTer }}>Date</label>
+                <input
+                  type="date"
+                  value={scheduledDate}
+                  onChange={e => setScheduledDate(e.target.value)}
+                  min={new Date().toISOString().split("T")[0]}
+                  className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium block mb-1" style={{ color: T.textTer }}>Heure</label>
+                <input
+                  type="time"
+                  value={scheduledTime}
+                  onChange={e => setScheduledTime(e.target.value)}
+                  className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                  style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+                />
+              </div>
+            </div>
           )}
         </div>
 
@@ -1415,7 +1431,10 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           style={{ background: "#34C759" }}
         >
           <Send className="h-4 w-4" />
-          {saving ? "Envoi…" : "Envoyer la campagne"}
+          {saving
+            ? (sendMode === "scheduled" ? "Planification…" : "Envoi…")
+            : (sendMode === "scheduled" ? "Planifier la campagne" : "Envoyer la campagne")
+          }
         </button>
       </BottomBar>
     </FullScreenShell>

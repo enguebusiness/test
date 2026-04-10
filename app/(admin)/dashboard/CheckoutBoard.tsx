@@ -13,6 +13,7 @@ import {
   WifiOff,
   Clock,
   Plus,
+  Repeat2,
 } from "lucide-react";
 import { SellerSpeedBoard, NewCustomerModal } from "./SellerSpeedBoard";
 
@@ -179,7 +180,7 @@ function RefundCard({
     >
       {/* Header */}
       <div className="px-4 py-2 flex items-center gap-2" style={{ background: "#FFF1F0" }}>
-        <span className="text-sm font-bold" style={{ color: "#FF3B30" }}>🔄 Remboursement SumUp</span>
+        <span className="flex items-center gap-1.5 text-sm font-bold" style={{ color: "#FF3B30" }}><Repeat2 className="h-3.5 w-3.5" /> Remboursement SumUp</span>
         <span className="ml-auto text-xs" style={{ color: "#FF3B30", opacity: 0.7 }}>{hour}</span>
       </div>
 
@@ -662,7 +663,7 @@ function SumUpMode({
         <div className="ml-auto flex items-center gap-1.5">
           {transactions.filter(tx => tx.type === "refund_full").length > 0 && (
             <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: "#FF3B30", color: "#FFFFFF" }}>
-              🔄 {transactions.filter(tx => tx.type === "refund_full").length}
+              <Repeat2 className="h-2.5 w-2.5 inline mr-0.5" /> {transactions.filter(tx => tx.type === "refund_full").length}
             </span>
           )}
           {transactions.filter(tx => tx.type !== "refund_full").length > 0 && (

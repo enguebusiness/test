@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Plus, Check, AlertCircle, ToggleLeft, ToggleRight, CreditCard } from "lucide-react";
+import { Loader2, Plus, Check, AlertCircle, ToggleLeft, ToggleRight, CreditCard, AlertTriangle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
 
@@ -255,7 +255,7 @@ export function AbonnementsView() {
                   {plan.stripe_price_id ? (
                     <p className="text-[11px]" style={{ color: "#34C759" }}>✓ Paiement Stripe configuré</p>
                   ) : (
-                    <p className="text-[11px]" style={{ color: "#FF9500" }}>⚠ Clé Stripe manquante — configurez-la dans Réglages</p>
+                    <p className="flex items-center gap-1 text-[11px]" style={{ color: "#FF9500" }}><AlertTriangle className="h-3 w-3" /> Clé Stripe manquante — configurez-la dans Réglages</p>
                   )}
                 </div>
                 <button

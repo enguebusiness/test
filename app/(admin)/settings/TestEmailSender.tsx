@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, Check, AlertCircle, Search, X, User, Mail } from "lucide-react";
+import { Send, Check, AlertCircle, Search, X, User, Mail, PawPrint, ShoppingBag, Cake, CalendarCheck, CalendarClock, Clock as ClockIcon, RefreshCw, ClipboardList, type LucideIcon } from "lucide-react";
 
 interface Customer {
   id: string;
@@ -9,16 +9,16 @@ interface Customer {
   last_name: string | null;
 }
 
-const TEMPLATES = [
-  { id: "appointment-confirm",     label: "Confirmation RDV",    icon: "✅" },
-  { id: "appointment-rescheduled", label: "RDV déplacé",         icon: "📅" },
-  { id: "appointment-reminder",    label: "Rappel RDV (J-1)",    icon: "⏰" },
-  { id: "post-session",           label: "Compte-rendu séance",  icon: "🐾" },
-  { id: "consumable-reminder",    label: "Rappel consommable",   icon: "🛍" },
-  { id: "grooming-reengagement",  label: "Relance inactivité",   icon: "💤" },
-  { id: "pet-birthday",           label: "Anniversaire animal",  icon: "🎂" },
-  { id: "new-booking",            label: "Nouvelle réservation (gérant)", icon: "📋" },
-] as const;
+const TEMPLATES: { id: string; label: string; Icon: LucideIcon }[] = [
+  { id: "appointment-confirm",     label: "Confirmation RDV",              Icon: CalendarCheck },
+  { id: "appointment-rescheduled", label: "RDV déplacé",                   Icon: CalendarClock },
+  { id: "appointment-reminder",    label: "Rappel RDV (J-1)",              Icon: ClockIcon },
+  { id: "post-session",           label: "Compte-rendu séance",            Icon: PawPrint },
+  { id: "consumable-reminder",    label: "Rappel consommable",             Icon: ShoppingBag },
+  { id: "grooming-reengagement",  label: "Relance inactivité",             Icon: RefreshCw },
+  { id: "pet-birthday",           label: "Anniversaire animal",            Icon: Cake },
+  { id: "new-booking",            label: "Nouvelle réservation (gérant)",  Icon: ClipboardList },
+];
 
 type Status = "idle" | "sending" | "sent" | "error";
 
@@ -209,7 +209,7 @@ export function TestEmailSender() {
             style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="text-base shrink-0">{t.icon}</span>
+              <t.Icon className="h-4 w-4 shrink-0" style={{ color: "#8E8E93" }} />
               <p className="text-sm font-medium truncate" style={{ color: "#1C1C1E" }}>{t.label}</p>
             </div>
             <button

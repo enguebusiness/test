@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, Tag } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -17,8 +17,8 @@ const STATUS_STYLES: Record<string, { label: string; bg: string; color: string }
   completed: { label: "Terminée",   bg: "#F2F2F7", color: "#8E8E93" },
 };
 
-const OBJECTIVE_ICONS: Record<string, string> = {
-  reactiver: "📩", recompenser: "🎁", promouvoir: "📢", fideliser: "💎", anniversaire: "🎂",
+const OBJECTIVE_ICON_MAP = {
+  reactiver: Inbox, recompenser: Gift, promouvoir: Megaphone, fideliser: Gem, anniversaire: Cake,
 };
 
 interface CampaignOffer {
@@ -67,7 +67,7 @@ function CampaignDetailPanel({ campaign, onClose, onReuse, onDeleted }: {
   };
 
   const s = STATUS_STYLES[campaign.status] ?? STATUS_STYLES.draft;
-  const icon = OBJECTIVE_ICONS[campaign.objective] ?? "📢";
+  const ObjectiveIcon = OBJECTIVE_ICON_MAP[campaign.objective] ?? Megaphone;
   const stats = campaign.stats ?? {};
   const isSent = campaign.status === "completed" || !!campaign.sent_at;
   const sentAt = campaign.sent_at
@@ -103,7 +103,9 @@ function CampaignDetailPanel({ campaign, onClose, onReuse, onDeleted }: {
           {/* Header */}
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="text-2xl">{icon}</span>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+                <ObjectiveIcon className="h-4 w-4" style={{ color: "#5865F2" }} />
+              </div>
               <div className="min-w-0">
                 <p className="font-bold text-base truncate" style={{ color: "#1C1C1E" }}>{campaign.name}</p>
                 {sentAt && (
@@ -265,7 +267,7 @@ export default function CampagnesPage() {
       };
       load();
     } else if (tagId) {
-      setReuseData({ segmentConditions: [{ type: "tag", value: tagId, label: tagId, icon: "🏷️" }], segmentOperators: [] });
+      setReuseData({ segmentConditions: [{ type: "tag", value: tagId, label: tagId, icon: "" }], segmentOperators: [] });
       setShowQuick(true);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -449,7 +451,7 @@ export default function CampagnesPage() {
             <div className="space-y-2">
               {visiblePonctuelle.map(c => {
                 const s = STATUS_STYLES[c.status] ?? STATUS_STYLES.draft;
-                const icon = OBJECTIVE_ICONS[c.objective] ?? "📢";
+                const CIcon = OBJECTIVE_ICON_MAP[c.objective] ?? Megaphone;
                 const sent = c.stats?.sent ?? 0;
                 return (
                   <div
@@ -458,7 +460,9 @@ export default function CampagnesPage() {
                     style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="text-lg">{icon}</span>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+                        <CIcon className="h-3.5 w-3.5" style={{ color: "#5865F2" }} />
+                      </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{c.name}</p>
                         <p className="text-xs mt-0.5" style={{ color: T.textTer }}>
@@ -539,7 +543,7 @@ export default function CampagnesPage() {
                 type: c.type,
                 value: c.value,
                 label: c.label ?? c.value,
-                icon: c.icon ?? (c.type === "tag" ? "🏷️" : "👥"),
+                icon: c.icon ?? "",
               })) ?? [],
               segmentOperators: sr?.operators ?? [],
               channels: detailCampaign.channels ?? ["email"],

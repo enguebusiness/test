@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Camera, FolderOpen, CalendarPlus, AlertTriangle, ZoomIn } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Check, ChevronDown, ChevronUp, Camera, FolderOpen, CalendarPlus, AlertTriangle, ZoomIn, PawPrint } from "lucide-react";
 import { BREEDS, COAT_TYPES } from "@/lib/pet-data";
 import { listContainer, listItem } from "@/lib/motion";
 
@@ -237,7 +237,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
                         </div>
                       </button>
                     ) : (
-                      <span className="text-base shrink-0">🐾</span>
+                      <PawPrint className="h-4 w-4 shrink-0" style={{ color: T.textTer }} />
                     )}
                     <span className="text-sm font-bold truncate" style={{ color: T.text }}>{pet.name}</span>
                     {pet.breed && (
@@ -541,7 +541,9 @@ function PetModal({
               {photo_url ? (
                 <img src={photo_url} alt="Photo" className="h-16 w-16 rounded-2xl object-cover" style={{ border: "1.5px solid #E5E5EA" }} />
               ) : (
-                <div className="h-16 w-16 rounded-2xl flex items-center justify-center text-2xl" style={{ background: T.bg }}>🐾</div>
+                <div className="h-16 w-16 rounded-2xl flex items-center justify-center" style={{ background: T.bg }}>
+                  <PawPrint className="h-7 w-7" style={{ color: T.textTer }} />
+                </div>
               )}
               {uploading && (
                 <div className="absolute inset-0 rounded-2xl flex items-center justify-center" style={{ background: "rgba(0,0,0,0.4)" }}>

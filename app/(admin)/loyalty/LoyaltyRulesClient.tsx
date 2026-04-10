@@ -1,17 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Pencil, X, Trash2 } from "lucide-react";
+import { Plus, Pencil, X, Trash2, Star, Moon, Award, Gem, Sprout, type LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
 import type { RewardRule } from "@/lib/loyalty/evaluate-rules";
 
-const SEGMENT_META: Record<string, { emoji: string; label: string; thresholdLabel: string; thresholdUnit: string }> = {
-  all:       { emoji: "⭐", label: "Toutes les clientes",      thresholdLabel: "", thresholdUnit: "" },
-  dormant:   { emoji: "😴", label: "Clientes endormies",       thresholdLabel: "Absente depuis plus de", thresholdUnit: "jours" },
-  loyal:     { emoji: "🏅", label: "Grandes fidèles",          thresholdLabel: "À partir de", thresholdUnit: "passages" },
-  vip_spend: { emoji: "💎", label: "VIP (dépenses)",           thresholdLabel: "Dépenses estimées ≥", thresholdUnit: "€" },
-  new:       { emoji: "🌱", label: "Nouvelles clientes",        thresholdLabel: "Maximum", thresholdUnit: "passages au total" },
+const SEGMENT_META: Record<string, { Icon: LucideIcon; label: string; thresholdLabel: string; thresholdUnit: string }> = {
+  all:       { Icon: Star,    label: "Toutes les clientes",      thresholdLabel: "", thresholdUnit: "" },
+  dormant:   { Icon: Moon,    label: "Clientes endormies",       thresholdLabel: "Absente depuis plus de", thresholdUnit: "jours" },
+  loyal:     { Icon: Award,   label: "Grandes fidèles",          thresholdLabel: "À partir de", thresholdUnit: "passages" },
+  vip_spend: { Icon: Gem,     label: "VIP (dépenses)",           thresholdLabel: "Dépenses estimées ≥", thresholdUnit: "€" },
+  new:       { Icon: Sprout,  label: "Nouvelles clientes",       thresholdLabel: "Maximum", thresholdUnit: "passages au total" },
 };
 
 function segmentDescription(rule: RewardRule): string {
@@ -145,7 +145,7 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
         <motion.div variants={listItem} className="bento-card p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <span className="text-2xl leading-none mt-0.5">{SEGMENT_META["all"].emoji}</span>
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl mt-0.5" style={{ background: "#FFF9E6" }}><Star className="h-4 w-4" style={{ color: "#D97706" }} /></div>
               <div>
                 <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>{defaultRule.name}</p>
                 <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{segmentDescription(defaultRule)}</p>
@@ -167,7 +167,7 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
           style={{ background: "#FFF9E6", border: "1px dashed #FDE68A" }}
           onClick={() => setDraft({ ...EMPTY_RULE, segment_type: "all", name: "Programme standard" })}
         >
-          <span className="text-xl">⭐</span>
+          <Star className="h-5 w-5 shrink-0" style={{ color: "#D97706" }} />
           <div>
             <p className="text-sm font-semibold" style={{ color: "#92610A" }}>Ajouter une règle par défaut</p>
             <p className="text-xs" style={{ color: "#B07A20" }}>S'applique à toutes les clientes sans autre règle</p>
@@ -182,7 +182,7 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
           <motion.div key={rule.id} variants={listItem} className="bento-card p-5">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
-                <span className="text-2xl leading-none mt-0.5">{meta?.emoji}</span>
+                {meta && <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl mt-0.5" style={{ background: "#F2F2F7" }}><meta.Icon className="h-4 w-4" style={{ color: "#8E8E93" }} /></div>}
                 <div>
                   <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>{rule.name}</p>
                   <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{segmentDescription(rule)}</p>
@@ -276,7 +276,7 @@ export function LoyaltyRulesClient({ initialRules }: Props) {
                           ? { background: "#EEF0FF", border: "1px solid #C7CCFF" }
                           : { background: "#FAFAFA", border: "1px solid #E5E5EA" }}
                       >
-                        <span className="text-xl">{meta.emoji}</span>
+                        <div className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: active ? "#EEF0FF" : "#F2F2F7" }}><meta.Icon className="h-3.5 w-3.5" style={{ color: active ? "#5865F2" : "#8E8E93" }} /></div>
                         <span className="text-[11px] font-semibold leading-tight" style={{ color: active ? "#5865F2" : "#1C1C1E" }}>{meta.label}</span>
                       </button>
                     );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Pencil, Trash2, X, GripVertical } from "lucide-react";
+import { Plus, Pencil, Trash2, X, GripVertical, Award } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { listContainer, listItem } from "@/lib/motion";
 
@@ -98,7 +98,7 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
 
         {rewards.length === 0 && (
           <motion.div variants={listItem} className="rounded-2xl p-8 text-center" style={{ border: "1px dashed #E5E5EA", background: "#FAFAFA" }}>
-            <p className="text-3xl mb-3">🏅</p>
+            <div className="flex justify-center mb-3"><Award className="h-8 w-8" style={{ color: "#AEAEB2" }} /></div>
             <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Aucun palier configuré</p>
             <p className="text-xs mt-1" style={{ color: "#8E8E93" }}>Créez vos premières récompenses</p>
           </motion.div>
