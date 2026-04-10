@@ -5,7 +5,8 @@ import { requireAdmin } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import type { TemplateConfig, LoyaltyTier } from "@/app/(admin)/modeles/TemplateEditor";
-import { buildEmailHtml as buildBlocksEmailHtml } from "@/lib/campaigns/dispatch";
+import { renderMailyTemplate } from "@/lib/campaigns/maily-render";
+import type { JSONContent } from "@tiptap/core";
 
 function getResend() {
   return new Resend(process.env.RESEND_API_KEY ?? "");
@@ -210,12 +211,11 @@ export async function POST(request: NextRequest) {
   const subject = `[TEST] ${body.config.subject || body.config.name}`;
   const appUrl = getAppUrl();
 
-  // Mode blocs : utiliser le renderer partagé de dispatch.ts
+  // Mode Maily : utiliser renderMailyTemplate
   let html: string;
-  if (body.config.emailMode === "blocks" && (body.config.blocks as unknown[])?.length) {
+  if (body.config.mailyJson) {
     const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe` };
-    html = buildBlocksEmailHtml(body.config.blocks as unknown as Parameters<typeof buildBlocksEmailHtml>[0], shopName, vars, appUrl)
-      .replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+    html = await renderMailyTemplate(body.config.mailyJson as JSONContent, vars, appUrl);
   } else {
     html = buildEmailHtml(body.config, shopName, tiers);
   }

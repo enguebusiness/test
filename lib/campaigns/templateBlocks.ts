@@ -1,6 +1,8 @@
 import { getDb } from "@/lib/db/client";
 import { buildEmailHtml } from "./dispatch";
+import { renderMailyTemplate } from "./maily-render";
 import { getAppUrl } from "@/lib/utils";
+import type { JSONContent } from "@tiptap/core";
 
 /** Retourne le sujet configuré pour un template, ou null si non défini. */
 export function getTemplateSubject(shopId: string, templateId: string): string | null {
@@ -43,10 +45,7 @@ export async function renderTemplateBlockEmail(
   const configs = ((theme.template_configs as Record<string, Record<string, unknown>>) ?? {});
   const templateConfig = configs[templateId];
 
-  if (!templateConfig || templateConfig.emailMode !== "blocks") return null;
-
-  const blocks = templateConfig.blocks as unknown[] | null;
-  if (!blocks?.length) return null;
+  if (!templateConfig) return null;
 
   const shopName = (shop.name as string) ?? vars.shopName;
 
@@ -63,6 +62,16 @@ export async function renderTemplateBlockEmail(
     storeHours:   (theme.store_hours   as string) ?? "",
     storeMapUrl:  (theme.store_map_url as string) ?? "",
   };
+
+  // Mode Maily (nouveau)
+  if (templateConfig.mailyJson) {
+    return renderMailyTemplate(templateConfig.mailyJson as JSONContent, fullVars, appUrl);
+  }
+
+  // Mode blocs (ancien)
+  if (templateConfig.emailMode !== "blocks") return null;
+  const blocks = templateConfig.blocks as unknown[] | null;
+  if (!blocks?.length) return null;
 
   return buildEmailHtml(blocks as Parameters<typeof buildEmailHtml>[0], shopName, fullVars, appUrl)
     .replace(/\{unsubscribeUrl\}/g, fullVars.unsubscribeUrl);

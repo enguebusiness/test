@@ -1,14 +1,20 @@
 "use client";
 
 import { useState, useRef } from "react";
+import dynamic from "next/dynamic";
 import {
   X, Check, Send, ChevronDown, ChevronRight,
   Palette, AlignLeft, MousePointer, BarChart2,
   Layout, ImagePlus, Loader2, Mail, CreditCard,
 } from "lucide-react";
-import { BlockEmailEditor, BlockEmailPreview, BLOCK_DEFAULTS, genBlockId, type Block } from "./BlockEmailEditor";
+import type { JSONContent } from "@tiptap/core";
 import { ColorSwatch } from "./ColorSwatch";
-import { TemplatePickerModal } from "../campagnes/TemplatePickerModal";
+import { TemplateLibrary } from "./TemplateLibrary";
+
+const MailyEditor = dynamic(
+  () => import("./MailyEditor").then(m => ({ default: m.MailyEditor })),
+  { ssr: false, loading: () => <div className="flex items-center justify-center h-40"><Loader2 className="h-5 w-5 animate-spin" style={{ color: "#C7C7CC" }} /></div> }
+);
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,9 +65,8 @@ export interface TemplateConfig {
   bannerUrl?: string;  // Email bannière
   // Tiers
   tiersEnabled?: boolean;
-  // Block-based email builder
-  emailMode?: "classic" | "blocks";
-  blocks?: import("./BlockEmailEditor").Block[];
+  // Maily email builder
+  mailyJson?: JSONContent;
   // Filtre mode fidélité : masquer ce template si le mode ne correspond pas
   loyaltyOnly?: "points" | "visits";
   // Email uniquement — pas de preview notifications (ex: bienvenue)
@@ -624,7 +629,8 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
   const [tested, setTested] = useState(false);
   const [showTestInput, setShowTestInput] = useState(false);
   const [testEmail, setTestEmail] = useState("");
-  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
 
   const update = (patch: Partial<TemplateConfig>) => {
     setT(prev => ({ ...prev, ...patch }));
@@ -697,7 +703,7 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
           {/* Left: config */}
           <div className="w-80 xl:w-96 shrink-0 overflow-y-auto flex flex-col" style={{ borderRight: "1px solid #F2F2F7" }}>
 
-            {/* ══ EMAIL : éditeur de blocs ══ */}
+            {/* ══ EMAIL : éditeur Maily ══ */}
             {t.category === "email" ? (
               <div className="flex flex-col flex-1 p-4 gap-3">
 
@@ -708,21 +714,13 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
                     className={inputCls} style={inputStyle} placeholder="Ex: Merci pour votre visite !" />
                 </div>
 
-                {/* Template picker */}
+                {/* Template library picker */}
                 <button
-                  onClick={() => setShowTemplatePicker(true)}
+                  onClick={() => setShowTemplateLibrary(true)}
                   className="shrink-0 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors"
                   style={{ background: "#EEF0FF", color: "#5865F2", border: "1.5px solid #C7D2FE" }}>
-                  ✦ {(t.blocks?.length ?? 0) > 1 ? "Changer de modèle" : "Choisir un modèle"}
+                  ✦ {t.mailyJson ? "Changer de modèle" : "Choisir un modèle"}
                 </button>
-
-                {/* Block editor */}
-                <div className="flex-1 min-h-0 overflow-y-auto">
-                  <BlockEmailEditor
-                    blocks={t.blocks?.length ? t.blocks : [{ ...BLOCK_DEFAULTS.text, id: genBlockId() } as Block]}
-                    onChange={blocks => update({ blocks, emailMode: "blocks" })}
-                  />
-                </div>
 
                 {/* Variables */}
                 <div className="shrink-0 flex flex-wrap gap-1.5">
@@ -946,52 +944,54 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
             )}
           </div>
 
-          {/* Right: preview */}
-          <div className="flex-1 overflow-y-auto flex flex-col" style={{ background: "#F5F5F7" }}>
+          {/* Right: Maily editor (email) or wallet preview */}
+          <div className="flex-1 overflow-y-auto flex flex-col" style={{ background: t.category === "email" ? "#FFFFFF" : "#F5F5F7" }}>
 
-            {/* Tab switcher — email only (automatic campaigns don't send push notifications) */}
-            <div className="sticky top-0 z-10 flex items-center justify-center gap-1 px-4 py-3"
-              style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA" }}>
-              <div className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-                style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }}>
-                <Mail className="h-3 w-3" /> Email
-              </div>
-            </div>
-
-            {/* Phone frame */}
-            <div className="flex-1 flex items-start justify-center py-6 px-4">
-              <div className="w-full max-w-sm">
-                <div className="mx-auto w-64 h-5 rounded-t-3xl"
-                  style={{ background: "#FFFFFF", border: "2px solid #D1D1D6", borderBottom: "none" }} />
-                <div className="rounded-b-3xl overflow-hidden"
-                  style={{
-                    border: "2px solid #D1D1D6",
-                    borderTop: "none",
-                    background: "#F0F0F0",
-                    padding: "0 12px 16px",
-                    minHeight: 520,
-                  }}>
-                  <div className="pt-2">
-                    {t.category === "email"
-                      ? (t.blocks?.length ?? 0) > 0
-                        ? <BlockEmailPreview blocks={t.blocks!} campaignName={t.subject || t.name} />
-                        : (
-                          <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
-                            <div className="text-3xl">✦</div>
-                            <p className="text-xs font-semibold" style={{ color: "#1C1C1E" }}>Choisissez un modèle</p>
-                            <p className="text-[10px]" style={{ color: "#8E8E93" }}>Utilisez le bouton dans le panneau gauche pour sélectionner un modèle de départ</p>
-                          </div>
-                        )
-                      : <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />
-                    }
-                  </div>
-                  <p className="mt-3 text-center text-[9px]" style={{ color: "#C7C7CC" }}>
-                    Aperçu simulé · iPhone 15
-                  </p>
+            {t.category === "email" ? (
+              /* ── Maily editor canvas ── */
+              <div className="flex-1 py-6">
+                <div className="max-w-2xl mx-auto px-4">
+                  {t.mailyJson ? (
+                    <MailyEditor
+                      key={editorKey}
+                      contentJson={t.mailyJson}
+                      onChange={json => update({ mailyJson: json })}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+                      <div className="text-3xl">✦</div>
+                      <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Choisissez un modèle</p>
+                      <p className="text-xs" style={{ color: "#8E8E93" }}>Utilisez le bouton dans le panneau gauche pour sélectionner un modèle de départ</p>
+                    </div>
+                  )}
                 </div>
-                <div className="mx-auto mt-2 h-1 w-24 rounded-full" style={{ background: "#D1D1D6" }} />
               </div>
-            </div>
+            ) : (
+              /* ── Wallet / email classic preview ── */
+              <>
+                <div className="sticky top-0 z-10 flex items-center justify-center gap-1 px-4 py-3"
+                  style={{ background: "#F5F5F7", borderBottom: "1px solid #E5E5EA" }}>
+                  <div className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                    style={{ background: "#FFFFFF", color: "#1C1C1E", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" }}>
+                    <Mail className="h-3 w-3" /> Email
+                  </div>
+                </div>
+                <div className="flex-1 flex items-start justify-center py-6 px-4">
+                  <div className="w-full max-w-sm">
+                    <div className="mx-auto w-64 h-5 rounded-t-3xl"
+                      style={{ background: "#FFFFFF", border: "2px solid #D1D1D6", borderBottom: "none" }} />
+                    <div className="rounded-b-3xl overflow-hidden"
+                      style={{ border: "2px solid #D1D1D6", borderTop: "none", background: "#F0F0F0", padding: "0 12px 16px", minHeight: 520 }}>
+                      <div className="pt-2">
+                        <EmailPreview t={t} shopName={shopName} shopTiers={shopTiers} />
+                      </div>
+                      <p className="mt-3 text-center text-[9px]" style={{ color: "#C7C7CC" }}>Aperçu simulé · iPhone 15</p>
+                    </div>
+                    <div className="mx-auto mt-2 h-1 w-24 rounded-full" style={{ background: "#D1D1D6" }} />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -1034,11 +1034,24 @@ export function TemplateEditor({ template: initial, shopName: shopNameProp, shop
       </div>
     </div>
 
-    {showTemplatePicker && (
-      <TemplatePickerModal
-        onSelect={blocks => { update({ blocks: blocks as Block[], emailMode: "blocks" }); }}
-        onClose={() => setShowTemplatePicker(false)}
-      />
+    {showTemplateLibrary && (
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={e => { if (e.target === e.currentTarget) setShowTemplateLibrary(false); }}>
+        <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>Choisissez un modèle</p>
+            <button onClick={() => setShowTemplateLibrary(false)} className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: "#F2F2F7" }}>
+              <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
+            </button>
+          </div>
+          <TemplateLibrary
+            onSelect={tmpl => {
+              update({ mailyJson: tmpl.content_json, subject: tmpl.subject || t.subject });
+              setEditorKey(k => k + 1);
+              setShowTemplateLibrary(false);
+            }}
+          />
+        </div>
+      </div>
     )}
     </>
   );

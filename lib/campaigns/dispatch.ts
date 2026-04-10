@@ -618,7 +618,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
         };
         const html = mailyJson
-          ? await renderMailyTemplate(mailyJson as JSONContent, vars)
+          ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
           : buildEmailHtml(emailContent!, shopName, vars, appUrl).replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
         return {
           from,

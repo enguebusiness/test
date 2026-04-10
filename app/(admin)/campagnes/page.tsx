@@ -348,7 +348,7 @@ export default function CampagnesPage() {
       ctaUrl: updated.ctaUrl, ctaBorderRadius: updated.ctaBorderRadius,
       tiersEnabled: updated.tiersEnabled,
       stripUrl: updated.stripUrl, bannerUrl: updated.bannerUrl,
-      emailMode: updated.emailMode, blocks: updated.blocks ?? null,
+      mailyJson: updated.mailyJson ?? null,
     };
     localStorage.setItem("template-configs", JSON.stringify(localSaved));
     setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));

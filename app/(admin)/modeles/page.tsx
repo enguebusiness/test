@@ -53,10 +53,6 @@ export default function ModelesPage() {
             const cfg = serverConfigs[t.id];
             if (!cfg) return t;
             const merged = { ...t, ...cfg };
-            // Backward compat: infer emailMode from blocks presence if not explicitly saved
-            if (!merged.emailMode && Array.isArray((cfg as any).blocks) && (cfg as any).blocks.length > 0) {
-              merged.emailMode = "blocks";
-            }
             return merged;
           }));
         }
@@ -78,7 +74,7 @@ export default function ModelesPage() {
     // Update state immediately
     setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
 
-    // Build full config object (includes emailMode + blocks)
+    // Build full config object
     const configToSave = {
       subject: updated.subject,
       message: updated.message,
@@ -97,8 +93,7 @@ export default function ModelesPage() {
       bodyEnabled: updated.bodyEnabled,
       ctaEnabled: updated.ctaEnabled,
       tiersEnabled: updated.tiersEnabled,
-      emailMode: updated.emailMode,
-      blocks: updated.blocks,
+      mailyJson: updated.mailyJson ?? null,
     };
 
     // Save to server (template_configs JSONB on shops)
@@ -161,7 +156,7 @@ export default function ModelesPage() {
                 key={t.id}
                 onClick={() => setEditing(t)}
                 className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
-                style={{ background: "#FFFFFF", border: t.emailMode === "blocks" ? "1.5px solid #5865F2" : "1px solid #E5E5EA" }}
+                style={{ background: "#FFFFFF", border: t.mailyJson ? "1.5px solid #5865F2" : "1px solid #E5E5EA" }}
               >
                 <span className="text-lg">{t.icon}</span>
                 <div className="min-w-0 flex-1">
@@ -174,9 +169,9 @@ export default function ModelesPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {t.emailMode === "blocks" && (
+                  {t.mailyJson && (
                     <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
-                      ✦ Blocs
+                      ✦ Maily
                     </span>
                   )}
                   <span
