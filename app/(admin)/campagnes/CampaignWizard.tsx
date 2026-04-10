@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X, ChevronRight, ChevronLeft, Send, Check } from "lucide-react";
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 interface Props {
   onClose: () => void;
@@ -27,9 +28,11 @@ const SEGMENTS = [
 ];
 
 const CHANNELS = [
-  { id: "email",          label: "Email",          desc: "Message détaillé" },
-  { id: "apple_wallet",   label: "Apple Wallet",   desc: "Notification carte" },
-  { id: "google_wallet",  label: "Google Wallet",  desc: "Mise à jour pass" },
+  { id: "email",         label: "Email",         desc: "Message détaillé" },
+  ...(UI_FEATURES.wallet ? [
+    { id: "apple_wallet",  label: "Apple Wallet",  desc: "Notification carte" },
+    { id: "google_wallet", label: "Google Wallet", desc: "Mise à jour pass" },
+  ] : []),
 ];
 
 const TIMING_OPTIONS = [

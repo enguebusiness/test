@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "./TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "./template-definitions";
 import { TemplateLibrary } from "./TemplateLibrary";
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 const T = { text: "#1C1C1E", textTer: "#8E8E93" };
 
@@ -194,32 +195,34 @@ export default function ModelesPage() {
         </div>
       </div>
 
-      {/* Wallet templates */}
-      <div>
-        <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Notifications Wallet</p>
-        <div className="space-y-2">
-          {walletTemplates.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setEditing(t)}
-              className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
-              style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-            >
-              <span className="text-lg">{t.icon}</span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
-                <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
-              </div>
-              <span
-                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                style={{ background: "#E8F8EE", color: "#15803D" }}
+      {/* Wallet templates — masqués si UI_FEATURES.wallet = false */}
+      {UI_FEATURES.wallet && (
+        <div>
+          <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Notifications Wallet</p>
+          <div className="space-y-2">
+            {walletTemplates.map(t => (
+              <button
+                key={t.id}
+                onClick={() => setEditing(t)}
+                className="w-full flex items-center gap-4 rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
+                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
               >
-                Auto
-              </span>
-            </button>
-          ))}
+                <span className="text-lg">{t.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
+                  <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
+                </div>
+                <span
+                  className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  style={{ background: "#E8F8EE", color: "#15803D" }}
+                >
+                  Auto
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {editing && (
         <TemplateEditor

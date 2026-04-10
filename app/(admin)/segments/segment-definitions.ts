@@ -2,6 +2,7 @@
  * Définitions partagées de tous les segments clients.
  * Utilisé par la page Segments, le builder de campagnes, et l'endpoint estimate.
  */
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 export type SegmentGroup = "rfm" | "fidelite" | "engagement" | "custom";
 
@@ -152,15 +153,15 @@ export const SEGMENT_DEFS: SegmentDef[] = [
     badgeBg: "#FDF2F8",
   },
   // ── Engagement ────────────────────────────────────────────────────────────
-  {
+  ...(UI_FEATURES.wallet ? [{
     id: "sans_wallet",
     label: "Sans Wallet",
     icon: "📲",
     description: "Inscrits mais carte non installée",
-    group: "engagement",
+    group: "engagement" as SegmentGroup,
     badgeColor: "#4B5563",
     badgeBg: "#F3F4F6",
-  },
+  }] : []),
 ];
 
 export const GROUP_META: Record<SegmentGroup, { label: string; description: string }> = {

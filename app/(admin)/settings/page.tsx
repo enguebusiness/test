@@ -11,6 +11,7 @@ import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
 import { EmailTemplateSettings } from "./EmailTemplateSettings";
 import { WalletCardSettings } from "./WalletCardSettings";
+import { UI_FEATURES } from "@/lib/ui-flags";
 import { RebookingPhoneInput } from "./RebookingPhoneInput";
 import { TestEmailSender } from "./TestEmailSender";
 import { SmsOptinCard } from "./SmsOptinCard";
@@ -114,14 +115,14 @@ export default async function SettingsPage() {
         title: "Mon équipe",
         description: "Accès vendeur(euse)s et lien d'invitation.",
       },
-      {
+      ...(UI_FEATURES.wallet ? [{
         href: "/admin/settings/wallet",
         icon: Wallet,
         iconBg: "#FFF0F5",
         iconColor: "#FF2D55",
         title: "Wallet & Carte fidélité",
         description: "Couleur, logo et bannière de votre carte Apple Wallet / Google Wallet.",
-      },
+      }] : []),
       {
         href: "/admin/settings/boutique",
         icon: MapPin,
@@ -206,17 +207,21 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="2" title="Wallet & Carte fidélité" description="Personnalisez l'apparence de votre carte Apple Wallet et Google Wallet.">
-        <WalletCardSettings
-          shopName={shopData?.name ?? ""}
-          initial={{
-            primaryColor: shopData?.wallet_primary_color ?? null,
-            logoUrl:      shopData?.wallet_logo_url      ?? null,
-            stripUrl:     shopData?.wallet_strip_url     ?? null,
-          }}
-        />
-      </SectionCard>
-      <div style={{ borderTop: "1px solid #E5E5EA" }} />
+      {UI_FEATURES.wallet && (
+        <>
+          <SectionCard number="2" title="Wallet & Carte fidélité" description="Personnalisez l'apparence de votre carte Apple Wallet et Google Wallet.">
+            <WalletCardSettings
+              shopName={shopData?.name ?? ""}
+              initial={{
+                primaryColor: shopData?.wallet_primary_color ?? null,
+                logoUrl:      shopData?.wallet_logo_url      ?? null,
+                stripUrl:     shopData?.wallet_strip_url     ?? null,
+              }}
+            />
+          </SectionCard>
+          <div style={{ borderTop: "1px solid #E5E5EA" }} />
+        </>
+      )}
 
       <SectionCard number="3" title="Téléphone de contact" description="Le numéro affiché dans les emails pour reprendre rendez-vous (CTA « Appeler »).">
         <RebookingPhoneInput initial={shopData?.rebooking_phone ?? ""} />

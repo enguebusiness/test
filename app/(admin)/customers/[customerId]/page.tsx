@@ -17,6 +17,7 @@ import { VisitTimelineClient } from "./VisitTimelineClient";
 import { PetsSection } from "./PetsSection";
 import { CustomerNotesClient } from "./CustomerNotesClient";
 import { LoyaltyPointsCard } from "./LoyaltyPointsCard";
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 interface PageProps {
   params: Promise<{ customerId: string }>;
@@ -456,24 +457,19 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 Confirmation en attente
               </span>
             )}
-            {customer.apple_push_token && (
+            {UI_FEATURES.wallet && customer.apple_push_token && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>
                 <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Apple Wallet
               </span>
             )}
-            {customer.google_wallet_object_id && (
+            {UI_FEATURES.wallet && customer.google_wallet_object_id && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1A73E8", color: "#fff" }}>
                 <Wallet className="h-2.5 w-2.5" aria-hidden="true" />Google Wallet
               </span>
             )}
-            {webPushCount > 0 && (
+            {UI_FEATURES.webPush && webPushCount > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#EEF0FF", color: "#5865F2", border: "1px solid #C7CCFF" }}>
                 🔔 Notifications web
-              </span>
-            )}
-            {!customer.apple_push_token && !customer.google_wallet_object_id && webPushCount === 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#F2F2F7", color: "#8E8E93", border: "1px solid #E5E5EA" }}>
-                <Mail className="h-2.5 w-2.5" aria-hidden="true" />Email uniquement
               </span>
             )}
           </div>

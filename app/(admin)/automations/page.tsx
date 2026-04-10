@@ -9,6 +9,7 @@ import {
   Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw,
 } from "lucide-react";
 import { BroadcastEmail } from "./BroadcastEmail";
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -802,7 +803,7 @@ export default function AutomationsPage() {
           : [
               { icon: <RefreshCw size={16} />, bg: "#FFF9E6", color: "#F59E0B", value: stats.inactiveCount, label: "à relancer", hint: "+30j sans visite" },
               { icon: <Cake size={16} />, bg: "#FFF0F6", color: "#EC4899", value: stats.withBirthdateCount, label: "anniversaires", hint: "dans la base" },
-              { icon: <Bell size={16} />, bg: T.accentLight, color: T.accent, value: stats.pushSegmentCount, label: "notifs actives", hint: "wallet ou app" },
+              ...(UI_FEATURES.wallet || UI_FEATURES.webPush ? [{ icon: <Bell size={16} />, bg: T.accentLight, color: T.accent, value: stats.pushSegmentCount, label: "notifs actives", hint: "wallet ou app" }] : []),
             ];
         return (
           <div style={{ background: "#fff", border: `1px solid ${T.border}`, borderRadius: 16, display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, overflow: "hidden" }}>

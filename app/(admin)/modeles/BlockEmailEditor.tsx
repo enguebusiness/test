@@ -6,6 +6,7 @@ import {
   Image as ImageIcon, AlignLeft, AlignCenter, AlignRight,
   Upload,
 } from "lucide-react";
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -64,13 +65,18 @@ export const SOCIAL_PLATFORMS: Record<SocialPlatform, { label: string; emoji: st
     svgPath: "M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.12.063.275.11.44.108.165 0 .33-.045.45-.109.045-.024.09-.036.135-.036.15 0 .27.09.3.225.045.15-.06.3-.24.375-.015.006-.48.195-.945.195-.24 0-.555-.045-.87-.165l-.015.002c-.06 1.2-.285 2.67-.945 3.945.57.225 1.245.336 1.755.336.345 0 .66-.045.84-.12l.03-.012c.075-.03.15-.045.21-.045.255 0 .42.165.42.405 0 .12-.045.24-.135.315-.045.045-1.2 1.125-3.375 1.575-.12.63-.285 1.32-.525 2.01.51.435 1.365 1.23 1.365 1.98 0 .33-.12.615-.345.81-.24.21-.555.315-.855.315-.36 0-.72-.135-1.005-.375-.195-.165-.42-.255-.645-.255-.225 0-.45.09-.645.255-.285.24-.645.375-1.005.375-.3 0-.615-.105-.855-.315-.225-.195-.345-.48-.345-.81 0-.75.855-1.545 1.365-1.98-.24-.69-.405-1.38-.525-2.01-2.175-.45-3.33-1.53-3.375-1.575-.09-.075-.135-.195-.135-.315 0-.24.165-.405.42-.405.06 0 .135.015.21.045l.03.012c.18.075.495.12.84.12.51 0 1.185-.111 1.755-.336-.66-1.275-.885-2.745-.945-3.945l-.015-.002c-.315.12-.63.165-.87.165-.465 0-.93-.189-.945-.195-.18-.075-.285-.225-.24-.375.03-.135.15-.225.3-.225.045 0 .09.012.135.036.12.064.285.109.45.109.165.002.32-.045.44-.108-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.859 1.07 11.216.793 12.206.793z" },
 };
 
-// Définitions des 4 actions smart_cta
+// Définitions des actions smart_cta (wallet/webPush masquées si flags désactivés)
 export const SMART_CTA_ACTIONS: Record<SmartCtaAction, { label: string; color: string; icon: string; description: string }> = {
   optin:        { label: "Confirmer mon inscription", color: "#22C55E", icon: "✅", description: "Valide l'opt-in RGPD" },
   apple_wallet: { label: "Ajouter à Apple Wallet",   color: "#1C1C1E", icon: "🍎", description: "Télécharge le pass Wallet" },
   google_wallet:{ label: "Ajouter à Google Wallet",  color: "#4285F4", icon: "🤖", description: "Ouvre Google Wallet" },
   web_push:     { label: "Activer les notifications", color: "#5865F2", icon: "🔔", description: "Page d'abonnement push" },
 };
+
+// Actions visibles selon les feature flags
+export const VISIBLE_SMART_CTA_ACTIONS = (Object.keys(SMART_CTA_ACTIONS) as SmartCtaAction[]).filter(
+  (a) => (a === "optin") || (UI_FEATURES.wallet && (a === "apple_wallet" || a === "google_wallet")) || (UI_FEATURES.webPush && a === "web_push")
+);
 
 export const BLOCK_DEFAULTS = {
   title:  { type: "title"  as const, level: "h1"    as const, text: "Votre titre", align: "left" as const, color: "#1C1C1E" },
@@ -826,7 +832,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (b: Block) =
     );
   }
   if (block.type === "smart_cta") {
-    const actions = Object.entries(SMART_CTA_ACTIONS) as [SmartCtaAction, typeof SMART_CTA_ACTIONS[SmartCtaAction]][];
+    const actions = VISIBLE_SMART_CTA_ACTIONS.map(k => [k, SMART_CTA_ACTIONS[k]] as [SmartCtaAction, typeof SMART_CTA_ACTIONS[SmartCtaAction]]);
     return (
       <div className="space-y-2 pt-2">
         {/* Action selector */}

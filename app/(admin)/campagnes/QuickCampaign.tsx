@@ -10,6 +10,7 @@ import { SEGMENT_DEFS, type CustomSegmentDef } from "../segments/segment-definit
 import { TemplatePickerModal } from "./TemplatePickerModal";
 import { HeroBlockEditor, ProductGridBlockEditor, ColumnsBlockEditor } from "../modeles/BlockEmailEditor";
 import { TemplateLibrary } from "../modeles/TemplateLibrary";
+import { UI_FEATURES } from "@/lib/ui-flags";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -1109,8 +1110,8 @@ function CustomerSelector({
 function StepProgressBar({ current }: { current: 1 | 2 | 3 }) {
   const steps = [
     { n: 1, label: "Email" },
-    { n: 2, label: "Apple" },
-    { n: 3, label: "Web" },
+    ...(UI_FEATURES.wallet ? [{ n: 2, label: "Apple" }] : []),
+    ...(UI_FEATURES.webPush ? [{ n: 3, label: "Web" }] : []),
   ];
   return (
     <div className="flex items-center justify-center gap-2 mb-6">
@@ -1497,16 +1498,16 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   const canSendFinal =
     !saving &&
-    (emailEnabled || applePushEnabled || webPushEnabled) &&
-    (emailEnabled ? emailBlocks.length > 0 : true) &&
-    (applePushEnabled ? appleTitle.trim().length > 0 : true) &&
-    (webPushEnabled ? webTitle.trim().length > 0 : true);
+    (emailEnabled || (UI_FEATURES.wallet && applePushEnabled) || (UI_FEATURES.webPush && webPushEnabled)) &&
+    (emailEnabled ? (emailBlocks.length > 0 || !!mailyJson) : true) &&
+    (!UI_FEATURES.wallet || (applePushEnabled ? appleTitle.trim().length > 0 : true)) &&
+    (!UI_FEATURES.webPush || (webPushEnabled ? webTitle.trim().length > 0 : true));
 
-  // ── Step navigation — toujours passer par Apple (2) puis Web (3) ──────────
-  const nextAfterEmail = 2;
-  const nextAfterApple = 3;
-  const prevOfSummary  = 3;
-  const prevOfWeb      = 2;
+  // ── Step navigation — saute Apple (2) et Web (3) si features désactivées ──
+  const nextAfterEmail = UI_FEATURES.wallet ? 2 : (UI_FEATURES.webPush ? 3 : 4);
+  const nextAfterApple = UI_FEATURES.webPush ? 3 : 4;
+  const prevOfSummary  = UI_FEATURES.webPush ? 3 : (UI_FEATURES.wallet ? 2 : 1);
+  const prevOfWeb      = UI_FEATURES.wallet ? 2 : 1;
 
   // ── Success overlay ───────────────────────────────────────────────────────
   if (sentSuccess) {
@@ -1765,9 +1766,9 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     );
   }
 
-  // ── Step 2 — Apple Wallet Push ────────────────────────────────────────────
+  // ── Step 2 — Apple Wallet Push (masqué si UI_FEATURES.wallet = false) ──────
 
-  if (step === 2) {
+  if (step === 2 && UI_FEATURES.wallet) {
     return (
       <FullScreenShell onClose={onClose} campaignName={campaignName}>
         <CenteredBody>
@@ -1846,9 +1847,9 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     );
   }
 
-  // ── Step 3 — Web Push ─────────────────────────────────────────────────────
+  // ── Step 3 — Web Push (masqué si UI_FEATURES.webPush = false) ─────────────
 
-  if (step === 3) {
+  if (step === 3 && UI_FEATURES.webPush) {
     return (
       <FullScreenShell onClose={onClose} campaignName={campaignName}>
         <CenteredBody>
@@ -1982,44 +1983,48 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                 Email {!emailEnabled && "(ignoré)"}
               </span>
             </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                {applePushEnabled ? (
-                  <span className="text-green-500 font-bold">✅</span>
-                ) : (
-                  <span style={{ color: T.textTer }}>⏭️</span>
-                )}
-                <span style={{ color: applePushEnabled ? T.text : T.textTer }}>
-                  Apple Wallet push {!applePushEnabled && <span style={{ color: T.textTer }}>(ignoré)</span>}
-                </span>
+            {UI_FEATURES.wallet && (
+              <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2">
+                  {applePushEnabled ? (
+                    <span className="text-green-500 font-bold">✅</span>
+                  ) : (
+                    <span style={{ color: T.textTer }}>⏭️</span>
+                  )}
+                  <span style={{ color: applePushEnabled ? T.text : T.textTer }}>
+                    Apple Wallet push {!applePushEnabled && <span style={{ color: T.textTer }}>(ignoré)</span>}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setStep(2)}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-lg"
+                  style={{ background: "#EEF0FF", color: ACCENT }}
+                >
+                  {applePushEnabled ? "Modifier" : "Configurer"}
+                </button>
               </div>
-              <button
-                onClick={() => setStep(2)}
-                className="text-xs font-semibold px-2.5 py-1 rounded-lg"
-                style={{ background: "#EEF0FF", color: ACCENT }}
-              >
-                {applePushEnabled ? "Modifier" : "Configurer"}
-              </button>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                {webPushEnabled ? (
-                  <span className="text-green-500 font-bold">✅</span>
-                ) : (
-                  <span style={{ color: T.textTer }}>⏭️</span>
-                )}
-                <span style={{ color: webPushEnabled ? T.text : T.textTer }}>
-                  Notification web {!webPushEnabled && <span style={{ color: T.textTer }}>(ignorée)</span>}
-                </span>
+            )}
+            {UI_FEATURES.webPush && (
+              <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2">
+                  {webPushEnabled ? (
+                    <span className="text-green-500 font-bold">✅</span>
+                  ) : (
+                    <span style={{ color: T.textTer }}>⏭️</span>
+                  )}
+                  <span style={{ color: webPushEnabled ? T.text : T.textTer }}>
+                    Notification web {!webPushEnabled && <span style={{ color: T.textTer }}>(ignorée)</span>}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setStep(3)}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-lg"
+                  style={{ background: "#EEF0FF", color: ACCENT }}
+                >
+                  {webPushEnabled ? "Modifier" : "Configurer"}
+                </button>
               </div>
-              <button
-                onClick={() => setStep(3)}
-                className="text-xs font-semibold px-2.5 py-1 rounded-lg"
-                style={{ background: "#EEF0FF", color: ACCENT }}
-              >
-                {webPushEnabled ? "Modifier" : "Configurer"}
-              </button>
-            </div>
+            )}
           </div>
         </div>
 
@@ -2043,7 +2048,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                   </span>
                 </div>
               )}
-              {applePushEnabled && (
+              {UI_FEATURES.wallet && applePushEnabled && (
                 <div className="flex items-center justify-between py-1.5"
                   style={{ borderBottom: "1px solid #F2F2F7" }}>
                   <span style={{ color: T.text }}>🍎 Apple push</span>
@@ -2052,7 +2057,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                   </span>
                 </div>
               )}
-              {webPushEnabled && (
+              {UI_FEATURES.webPush && webPushEnabled && (
                 <div className="flex items-center justify-between py-1.5"
                   style={{ borderBottom: "1px solid #F2F2F7" }}>
                   <span style={{ color: T.text }}>📲 Web push</span>
