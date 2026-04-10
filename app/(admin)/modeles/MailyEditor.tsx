@@ -1,10 +1,11 @@
 "use client";
 
 import "./maily.css";
+import "./maily-overrides.css";
 import dynamic from "next/dynamic";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
-import { VariableExtension, getVariableSuggestions } from "@maily-to/core/extensions";
+import { VariableExtension, getVariableSuggestions, ImageUploadExtension } from "@maily-to/core/extensions";
 import { MAILY_VARIABLES } from "@/lib/campaigns/maily-variables";
 
 // Dynamic import — pas de SSR pour l'éditeur (DOM requis)
@@ -23,16 +24,16 @@ interface Props {
   editable?: boolean;
 }
 
-export function MailyEditor({ contentJson, onChange, editable = true }: Props) {
-  const handleImageUpload = async (file: Blob): Promise<string> => {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-    if (!res.ok) throw new Error("Upload échoué");
-    const data = await res.json();
-    return data.url as string;
-  };
+async function uploadImage(file: Blob): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("/api/admin/upload", { method: "POST", body: form });
+  if (!res.ok) throw new Error("Upload échoué");
+  const data = await res.json();
+  return data.url as string;
+}
 
+export function MailyEditor({ contentJson, onChange, editable = true }: Props) {
   return (
     <Editor
       contentJson={contentJson}
@@ -43,11 +44,14 @@ export function MailyEditor({ contentJson, onChange, editable = true }: Props) {
         wrapClassName: "rounded-2xl border border-[#E5E5EA] bg-white min-h-[400px]",
       }}
       extensions={[
-        // Configure VariableExtension avec nos variables — remplace la version par défaut (vide)
-        // Les blocs slash command par défaut (Logo, Image, Button…) restent intacts
         VariableExtension.configure({
           variables: MAILY_VARIABLES.map((v) => ({ name: v.name, label: v.label })),
           suggestion: getVariableSuggestions(),
+        }),
+        // Active le drag & drop et le clic pour uploader des images
+        ImageUploadExtension.configure({
+          onImageUpload: uploadImage,
+          allowedMimeTypes: ["image/jpeg", "image/png", "image/gif", "image/webp"],
         }),
       ]}
       onUpdate={(editor: TiptapEditor) => {

@@ -1,0 +1,75 @@
+/* ─── Maily overrides : traduction FR + tablette ────────────────────────────
+   Importé APRÈS maily.css dans MailyEditor.tsx
+   Cible uniquement les éléments à l'intérieur de #mly-editor
+──────────────────────────────────────────────────────────────────────────── */
+
+/* ── Traduction : bloc image ──────────────────────────────────────────────── */
+
+/* Cache le texte anglais de toutes les étiquettes de statut image */
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray > span {
+  font-size: 0;
+  line-height: 0;
+}
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray > span::before {
+  font-size: 0.8125rem; /* ~13px, cohérent avec text-sm de Maily */
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+/* État idle (zone de dépôt disponible ou aucune image) */
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray:not(.mly\:text-gray-500):not(.mly\:text-red-500) > span::before {
+  content: "Glissez une image ici ou cliquez pour en choisir une";
+}
+
+/* État chargement (spinner actif) */
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray.mly\:text-gray-500 > span::before {
+  content: "Chargement…";
+}
+
+/* État erreur */
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray.mly\:text-red-500 > span::before {
+  content: "Erreur lors du chargement";
+}
+
+/* ── Traduction : autres textes visibles ──────────────────────────────────── */
+
+/* "Variable Image URL" — remplace le label de l'URL variable */
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray.mly\:text-blue-500 > span::before,
+#mly-editor .mly\:rounded-lg.mly\:bg-soft-gray.mly\:text-blue-600 > span::before {
+  content: "URL de variable";
+}
+
+/* ── Touch targets : tablette paysage ─────────────────────────────────────── */
+
+/* Boutons de la barre d'outils (menu bar) */
+@media (pointer: coarse) {
+  #mly-editor button {
+    min-height: 40px;
+    min-width: 40px;
+  }
+
+  /* Augmente le padding des tooltips-buttons de la barre */
+  #mly-editor [role="toolbar"] button,
+  #mly-editor [data-radix-toolbar-button] {
+    padding: 8px 10px;
+  }
+
+  /* La zone de contenu éditée : plus d'espace pour les blocs */
+  #mly-editor .mly-editable .ProseMirror {
+    padding: 16px;
+  }
+
+  /* Augmente la hauteur de la zone de dépôt image pour faciliter le drag */
+  #mly-editor .mly\:rounded-lg.mly\:bg-soft-gray {
+    min-height: 72px;
+    padding: 16px 20px;
+  }
+
+  /* Bubble menus (apparaissent au survol d'un bloc) — plus grands */
+  #mly-editor [data-tippy-root] button,
+  #mly-editor [role="menu"] button,
+  #mly-editor [role="menuitem"] {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+}
