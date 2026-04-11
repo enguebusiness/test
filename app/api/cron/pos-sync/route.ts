@@ -716,4 +716,3 @@ async function syncHiboutik(
 
   return inserted;
 }
-}
