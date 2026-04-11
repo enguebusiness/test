@@ -34,6 +34,8 @@ interface ShopInfo {
   rewardMinPurchaseEuros: number | null;
   pageBgColor: string | null;
   pageBannerUrl: string | null;
+  pageAccentColor: string | null;
+  pageLogoUrl: string | null;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -46,12 +48,12 @@ function extractEmoji(name: string): { emoji: string; label: string } {
 
 // ─── Composant carte palier ────────────────────────────────────────────────────
 
-function TierCard({ reward, balance, index }: { reward: LoyaltyReward; balance: number; index: number }) {
+function TierCard({ reward, balance, index, accentColor }: { reward: LoyaltyReward; balance: number; index: number; accentColor: string }) {
   const { emoji, label } = extractEmoji(reward.name);
   const unlocked  = balance >= reward.pointsCost;
   const pct       = Math.min(100, Math.round((balance / reward.pointsCost) * 100));
   const remaining = reward.pointsCost - balance;
-  const color     = TIER_COLORS[index % TIER_COLORS.length];
+  const color     = accentColor || TIER_COLORS[index % TIER_COLORS.length];
 
   return (
     <div
@@ -128,7 +130,7 @@ function TierCard({ reward, balance, index }: { reward: LoyaltyReward; balance: 
 
 // ─── Carte « palier unique » (ancien système visites) ────────────────────────
 
-function LegacyTierCard({ shop, balance }: { shop: ShopInfo; balance: number }) {
+function LegacyTierCard({ shop, balance, accentColor }: { shop: ShopInfo; balance: number; accentColor: string }) {
   const threshold = shop.visitThreshold ?? 10;
   const pct       = Math.min(100, Math.round((balance / threshold) * 100));
   const remaining = Math.max(0, threshold - balance);
@@ -140,7 +142,7 @@ function LegacyTierCard({ shop, balance }: { shop: ShopInfo; balance: number }) 
   else if (shop.rewardType === "voucher_fixed") rewardText = `${shop.rewardAmountEuros ?? 0} € offerts`;
   else if (shop.rewardType === "gift")          rewardText = "Un cadeau offert";
 
-  const color = "#6366F1";
+  const color = accentColor || "#6366F1";
 
   return (
     <div
@@ -263,10 +265,11 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
     );
   }
 
-  const brandColor = shop?.brandColor ?? "#1a1a2e";
-  const shopName   = shop?.shopName   ?? "";
-  const balance    = shop?.pointsBalance ?? 0;
-  const pageBg     = shop?.pageBgColor ?? "#F7F8F7";
+  const brandColor  = shop?.pageAccentColor ?? shop?.brandColor ?? "#1a1a2e";
+  const logoUrl     = shop?.pageLogoUrl ?? shop?.logoUrl ?? null;
+  const shopName    = shop?.shopName   ?? "";
+  const balance     = shop?.pointsBalance ?? 0;
+  const pageBg      = shop?.pageBgColor ?? "#F7F8F7";
   const hasNewTiers = (shop?.loyaltyRewards?.length ?? 0) > 0;
   const hasLegacy   = !hasNewTiers && !!shop;
   const showBirthday = optin === "ok" && !!token && !bdSkipped;
@@ -290,13 +293,13 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
 
         {/* ─── Header ─── */}
         <div className="text-center pt-2">
-          {shop?.logoUrl ? (
+          {logoUrl ? (
             <div
               className="mx-auto mb-4 flex items-center justify-center rounded-2xl overflow-hidden shadow"
               style={{ backgroundColor: brandColor, width: 72, height: 72 }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={shop.logoUrl} alt={shopName} style={{ maxWidth: 54, maxHeight: 54, objectFit: "contain" }} />
+              <img src={logoUrl} alt={shopName} style={{ maxWidth: 54, maxHeight: 54, objectFit: "contain" }} />
             </div>
           ) : shop ? (
             <div
@@ -404,7 +407,7 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
               Vos récompenses
             </p>
             {shop!.loyaltyRewards.map((r, i) => (
-              <TierCard key={r.id} reward={r} balance={balance} index={i} />
+              <TierCard key={r.id} reward={r} balance={balance} index={i} accentColor={brandColor} />
             ))}
           </div>
         )}
@@ -415,7 +418,7 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
             <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
               Votre récompense
             </p>
-            <LegacyTierCard shop={shop!} balance={balance} />
+            <LegacyTierCard shop={shop!} balance={balance} accentColor={brandColor} />
           </div>
         )}
 
@@ -475,9 +478,18 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
 
         {/* ─── Footer ─── */}
         {shop && (
-          <p className="text-center text-[11px]" style={{ color: "#C7C7CC" }}>
-            Vos points sont mis à jour automatiquement à chaque visite.
-          </p>
+          <div className="text-center space-y-1.5">
+            <p className="text-[11px]" style={{ color: "#C7C7CC" }}>
+              Vos points sont mis à jour automatiquement à chaque visite.
+            </p>
+            <a
+              href="/politique-confidentialite"
+              className="text-[11px] underline underline-offset-2"
+              style={{ color: "#C7C7CC" }}
+            >
+              Politique de confidentialité
+            </a>
+          </div>
         )}
 
       </div>

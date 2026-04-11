@@ -62,7 +62,9 @@ export async function GET(request: NextRequest) {
     rewardMinPurchaseEuros: shop.reward_min_purchase_euros ?? null,
     pointsBalance,
     loyaltyRewards,
-    pageBgColor:    (shopTheme.welcome_page_bg_color   as string | null) ?? null,
-    pageBannerUrl:  (shopTheme.welcome_page_banner_url as string | null) ?? null,
+    pageBgColor:     (shopTheme.welcome_page_bg_color     as string | null) ?? null,
+    pageBannerUrl:   (shopTheme.welcome_page_banner_url   as string | null) ?? null,
+    pageAccentColor: (shopTheme.welcome_page_accent_color as string | null) ?? null,
+    pageLogoUrl:     (shopTheme.welcome_page_logo_url     as string | null) ?? null,
   });
 }

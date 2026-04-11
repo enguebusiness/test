@@ -7,7 +7,7 @@ interface Props {
   initial: {
     bgColor: string | null;
     bannerUrl: string | null;
-    brandColor: string | null;
+    accentColor: string | null;
     logoUrl: string | null;
   };
 }
@@ -84,14 +84,13 @@ function ImageUploader({
 }
 
 export function WelcomePageSettings({ initial }: Props) {
-  const [bgColor,   setBgColor]   = useState(initial.bgColor   ?? "#F7F8F7");
-  const [bannerUrl, setBannerUrl] = useState(initial.bannerUrl ?? "");
-  const [saved,     setSaved]     = useState(false);
-  const [error,     setError]     = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  const brandColor = initial.brandColor ?? "#1a1a2e";
-  const logoUrl    = initial.logoUrl    ?? "";
+  const [bgColor,     setBgColor]     = useState(initial.bgColor     ?? "#F7F8F7");
+  const [accentColor, setAccentColor] = useState(initial.accentColor ?? "#1a1a2e");
+  const [bannerUrl,   setBannerUrl]   = useState(initial.bannerUrl   ?? "");
+  const [logoUrl,     setLogoUrl]     = useState(initial.logoUrl     ?? "");
+  const [saved,       setSaved]       = useState(false);
+  const [error,       setError]       = useState<string | null>(null);
+  const [isPending,   startTransition] = useTransition();
 
   const save = () => {
     setError(null);
@@ -100,8 +99,10 @@ export function WelcomePageSettings({ initial }: Props) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          welcomePageBgColor:   bgColor   || null,
-          welcomePageBannerUrl: bannerUrl || null,
+          welcomePageBgColor:     bgColor     || null,
+          welcomePageBannerUrl:   bannerUrl   || null,
+          welcomePageAccentColor: accentColor || null,
+          welcomePageLogoUrl:     logoUrl     || null,
         }),
       });
       if (!res.ok) { const d = await res.json(); setError(d.error ?? "Erreur"); return; }
@@ -141,6 +142,38 @@ export function WelcomePageSettings({ initial }: Props) {
           </div>
         </div>
 
+        {/* Couleur d'accent */}
+        <div>
+          <label className="text-xs font-medium" style={{ color: T.textTer }}>Couleur des boutons et paliers</label>
+          <div className="flex items-center gap-2 mt-1">
+            <input
+              type="color"
+              value={accentColor}
+              onChange={e => { setAccentColor(e.target.value); setSaved(false); }}
+              className="h-9 w-9 shrink-0 rounded-xl cursor-pointer border p-0.5"
+              style={{ borderColor: "#E5E5EA" }}
+            />
+            <input
+              type="text"
+              value={accentColor}
+              onChange={e => { setAccentColor(e.target.value); setSaved(false); }}
+              className="flex-1 rounded-xl px-3 py-2 text-sm font-mono outline-none border"
+              style={{ borderColor: "#E5E5EA", color: "#1C1C1E" }}
+              placeholder="#1a1a2e"
+              maxLength={7}
+            />
+          </div>
+        </div>
+
+        {/* Logo */}
+        <ImageUploader
+          value={logoUrl}
+          onChange={url => { setLogoUrl(url); setSaved(false); }}
+          label="Logo de la page"
+          hint="Remplace le logo de l'en-tête email sur la page client · PNG fond transparent"
+          aspectClass="h-16"
+        />
+
         {/* Bannière */}
         <ImageUploader
           value={bannerUrl}
@@ -178,37 +211,39 @@ export function WelcomePageSettings({ initial }: Props) {
             </div>
           )}
           <div className="p-5 space-y-3">
-            {/* Logo mock */}
+            {/* Logo */}
             <div className="flex justify-center">
               {logoUrl ? (
                 <div
                   className="flex h-12 w-12 items-center justify-center rounded-xl overflow-hidden"
-                  style={{ backgroundColor: brandColor }}
+                  style={{ backgroundColor: accentColor }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={logoUrl} alt="" style={{ maxWidth: 36, maxHeight: 36, objectFit: "contain" }} />
                 </div>
               ) : (
-                <div className="h-12 w-12 rounded-full" style={{ backgroundColor: brandColor }} />
+                <div className="h-12 w-12 rounded-full" style={{ backgroundColor: accentColor }} />
               )}
             </div>
             {/* Points mock */}
-            <div className="rounded-xl p-3" style={{ background: "linear-gradient(135deg, #0B1120, #0F1B2E)" }}>
+            <div className="rounded-xl p-3" style={{ background: `linear-gradient(135deg, ${accentColor}, ${accentColor}CC)` }}>
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.6)" }}>Programme de points</p>
-                <p className="text-lg font-black" style={{ color: "#FBBF24" }}>120</p>
+                <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>Programme de points</p>
+                <p className="text-lg font-black text-white">120</p>
               </div>
             </div>
             {/* Tier mock */}
-            <div className="rounded-xl p-3 flex items-center gap-2" style={{ background: "#FFFFFF", border: "1px solid #F2F2F7" }}>
-              <div className="h-8 w-8 rounded-lg flex items-center justify-center text-base" style={{ background: "#F7F7F7" }}>🎁</div>
+            <div className="rounded-xl p-3 flex items-center gap-2" style={{ background: "#FFFFFF", border: `1.5px solid ${accentColor}33` }}>
+              <div className="h-8 w-8 rounded-lg flex items-center justify-center text-base" style={{ background: `${accentColor}18` }}>🎁</div>
               <div className="flex-1">
                 <p className="text-xs font-bold" style={{ color: "#1C1C1E" }}>Remise 10%</p>
-                <div className="mt-1 h-1 w-full rounded-full" style={{ background: "#F2F2F7" }}>
-                  <div className="h-1 w-3/5 rounded-full" style={{ background: "#6366F1" }} />
+                <div className="mt-1 h-1.5 w-full rounded-full" style={{ background: "#F2F2F7" }}>
+                  <div className="h-1.5 w-3/5 rounded-full" style={{ background: accentColor }} />
                 </div>
               </div>
             </div>
+            {/* Footer politique */}
+            <p className="text-center text-[10px]" style={{ color: "#C7C7CC" }}>Politique de confidentialité</p>
           </div>
         </div>
       </div>

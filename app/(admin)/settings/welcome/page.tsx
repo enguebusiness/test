@@ -54,10 +54,10 @@ export default async function WelcomeSettingsPage() {
 
       <WelcomePageSettings
         initial={{
-          bgColor:    (shopTheme.welcome_page_bg_color   as string | null) ?? null,
-          bannerUrl:  (shopTheme.welcome_page_banner_url as string | null) ?? null,
-          brandColor: shopRow?.email_header_bg_color ?? shopRow?.wallet_bg_color ?? null,
-          logoUrl:    shopRow?.email_header_logo_url ?? shopRow?.wallet_logo_url ?? null,
+          bgColor:     (shopTheme.welcome_page_bg_color     as string | null) ?? null,
+          bannerUrl:   (shopTheme.welcome_page_banner_url   as string | null) ?? null,
+          accentColor: (shopTheme.welcome_page_accent_color as string | null) ?? shopRow?.email_header_bg_color ?? shopRow?.wallet_bg_color ?? null,
+          logoUrl:     (shopTheme.welcome_page_logo_url     as string | null) ?? shopRow?.email_header_logo_url ?? shopRow?.wallet_logo_url ?? null,
         }}
       />
     </PageWrapper>

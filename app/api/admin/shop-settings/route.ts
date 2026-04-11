@@ -45,6 +45,8 @@ export async function PATCH(request: NextRequest) {
       pointsExpiryMode,
       welcomePageBgColor,
       welcomePageBannerUrl,
+      welcomePageAccentColor,
+      welcomePageLogoUrl,
     } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
@@ -77,6 +79,8 @@ export async function PATCH(request: NextRequest) {
       pointsExpiryMode?: "inactivity" | "fixed_january" | null;
       welcomePageBgColor?: string | null;
       welcomePageBannerUrl?: string | null;
+      welcomePageAccentColor?: string | null;
+      welcomePageLogoUrl?: string | null;
     };
 
     const db = getDb(shopId);
@@ -196,8 +200,10 @@ export async function PATCH(request: NextRequest) {
     if (pointsExpiryMode !== undefined) { theme.points_expiry_mode = pointsExpiryMode ?? null; themeModified = true; }
 
     // ── Welcome page customization → theme JSON ──
-    if (welcomePageBgColor  !== undefined) { theme.welcome_page_bg_color   = welcomePageBgColor?.trim()   || null; themeModified = true; }
-    if (welcomePageBannerUrl !== undefined) { theme.welcome_page_banner_url = welcomePageBannerUrl?.trim() || null; themeModified = true; }
+    if (welcomePageBgColor     !== undefined) { theme.welcome_page_bg_color     = welcomePageBgColor?.trim()     || null; themeModified = true; }
+    if (welcomePageBannerUrl   !== undefined) { theme.welcome_page_banner_url   = welcomePageBannerUrl?.trim()   || null; themeModified = true; }
+    if (welcomePageAccentColor !== undefined) { theme.welcome_page_accent_color = welcomePageAccentColor?.trim() || null; themeModified = true; }
+    if (welcomePageLogoUrl     !== undefined) { theme.welcome_page_logo_url     = welcomePageLogoUrl?.trim()     || null; themeModified = true; }
 
     // Flush JSON blobs into SET list
     if (themeModified) set("theme",        JSON.stringify(theme));
