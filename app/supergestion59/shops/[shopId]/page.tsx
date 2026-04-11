@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getShop } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
+import { shopKey, decrypt } from "@/lib/db/crypto";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { formatDateShort , getAppUrl} from "@/lib/utils";
 import Link from "next/link";
@@ -20,26 +21,32 @@ export default async function ShopDetailPage({ params }: PageProps) {
   const shop = getShop(shopId);
   if (!shop) notFound();
 
-  // Registration tokens from the shop's own SQLite DB
+  const appUrl   = getAppUrl();
+  const loginUrl = `${appUrl}/login/${shop.slug}`;
+
+  // Admin accounts + registration tokens from the shop's own SQLite DB
   let tokens: { token: string; role: string; used_at: string | null; expires_at: string | null; created_at: string }[] = [];
+  let adminUsers: { id: string; email: string; last_login_at: string | null; created_at: string }[] = [];
+
   try {
-    const db = getDb(shopId);
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
+
     tokens = db.prepare(
-      "SELECT token, role, used_at, expires_at, created_at FROM registration_tokens ORDER BY created_at DESC LIMIT 5"
+      "SELECT token, role, used_at, expires_at, created_at FROM registration_tokens ORDER BY created_at DESC LIMIT 10"
     ).all() as typeof tokens;
+
+    const rawAdmins = db.prepare(
+      "SELECT id, email, last_login_at, created_at FROM admin_users WHERE shop_id = ? ORDER BY created_at ASC"
+    ).all(shopId) as { id: string; email: string; last_login_at: string | null; created_at: string }[];
+
+    adminUsers = rawAdmins.map(a => ({
+      ...a,
+      email: (() => { try { return decrypt(a.email, key) ?? a.email; } catch { return a.email; } })(),
+    }));
   } catch {
     // Shop DB might not exist yet
   }
-
-  // Last active admin token (not used and not expired)
-  const pendingAdminToken = tokens.find(
-    (t) => t.role === "admin" && !t.used_at && t.expires_at && new Date(t.expires_at) > new Date()
-  );
-  const appUrl = getAppUrl();
-  const registrationUrl = pendingAdminToken
-    ? `${appUrl}/register?token=${pendingAdminToken.token}`
-    : null;
-  const loginUrl = `${appUrl}/login/${shop.slug}`;
 
   return (
     <div className="space-y-8">
@@ -49,7 +56,9 @@ export default async function ShopDetailPage({ params }: PageProps) {
             ← Boutiques
           </Link>
           <h1 className="mt-1 text-2xl font-semibold text-white">{shop.name}</h1>
-          <p className="text-sm text-gray-500">{shop.admin_email || "Pas encore de compte"}</p>
+          <p className="text-sm text-gray-500">
+            {adminUsers.length > 0 ? adminUsers.map(a => a.email).join(", ") : "Pas encore de compte"}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <a
@@ -66,14 +75,14 @@ export default async function ShopDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      {/* Lien d'inscription gérante */}
+      {/* Comptes gérants */}
       <div className="rounded-xl border border-gray-800 bg-gray-900 p-5 space-y-3">
-        <h2 className="text-sm font-medium text-gray-300">Lien d'inscription gérante</h2>
+        <h2 className="text-sm font-medium text-gray-300">Comptes gérants</h2>
         <ShopDetailActions
-          registrationUrl={registrationUrl}
           shopId={shopId}
           shopName={shop.name}
           loginUrl={loginUrl}
+          adminUsers={adminUsers}
         />
       </div>
 
