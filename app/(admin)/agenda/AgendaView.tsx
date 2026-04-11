@@ -830,7 +830,7 @@ function AppointmentModal({
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
-        className="w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col"
+        className="w-full max-w-xl rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col"
         style={{ background: "#FFFFFF", maxHeight: "92dvh" }}
         initial={{ opacity: 0, y: 40 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1069,6 +1069,7 @@ function AppointmentModal({
                       placeholder="Nom du chien *"
                       className="flex-1 rounded-xl px-3 py-2.5 text-sm focus:outline-none"
                       style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+                      onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "nearest" }), 300)}
                     />
                     {showNewPetInput && (
                       <button
@@ -1089,18 +1090,19 @@ function AppointmentModal({
                       placeholder="Race *"
                       className="w-full rounded-xl px-3 py-2.5 text-sm focus:outline-none"
                       style={{ background: "#F2F2F7", color: "#1C1C1E", border: newPetBreed ? "1.5px solid #5865F2" : "none" }}
+                      onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "nearest" }), 300)}
                     />
                     {(() => {
                       const suggestions = BREEDS.includes(newPetBreed)
                         ? []
                         : newPetBreed.trim()
-                          ? BREEDS.filter(b => b.toLowerCase().includes(newPetBreed.toLowerCase())).slice(0, 8)
-                          : BREEDS.slice(0, 8);
+                          ? BREEDS.filter(b => b.toLowerCase().includes(newPetBreed.toLowerCase())).slice(0, 6)
+                          : [];
                       return suggestions.length > 0 ? (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <div className="flex gap-1.5 mt-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
                           {suggestions.map(b => (
                             <button key={b} type="button" onClick={() => setNewPetBreed(b)}
-                              className="rounded-full px-3 py-1 text-xs font-medium"
+                              className="shrink-0 rounded-full px-3 py-1 text-xs font-medium"
                               style={{ background: "#F2F2F7", color: "#48484A" }}>
                               {b}
                             </button>
@@ -1110,11 +1112,11 @@ function AppointmentModal({
                     })()}
                   </div>
                   {/* Type de poil — obligatoire */}
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
                     {COAT_TYPES.map(c => (
                       <button key={c.value} type="button"
                         onClick={() => setNewPetCoat(newPetCoat === c.value ? "" : c.value)}
-                        className="rounded-full px-3 py-1 text-xs font-medium transition-all"
+                        className="shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all"
                         style={newPetCoat === c.value
                           ? { background: "#5865F2", color: "#FFFFFF" }
                           : { background: "#F2F2F7", color: "#48484A" }}>
@@ -1127,9 +1129,10 @@ function AppointmentModal({
                     value={newPetNotes}
                     onChange={e => setNewPetNotes(e.target.value)}
                     placeholder="Caractéristiques de l'animal (sensible aux pattes, allergies…)"
-                    rows={2}
+                    rows={1}
                     className="w-full rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none"
                     style={{ background: "#F2F2F7", color: "#1C1C1E", border: "none" }}
+                    onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "nearest" }), 300)}
                   />
                 </div>
               ) : (
@@ -1166,10 +1169,12 @@ function AppointmentModal({
                   {selectedPets.length === 1 && (() => {
                     const pet = selectedPets[0];
                     const COAT_NEEDS: Record<string, string[]> = {
-                      court:      ["Odeurs / peaux sensibles"],
-                      long:       ["Nœuds / emmêlements", "Oreilles"],
-                      frisé:      ["Nœuds serrés", "Oreilles"],
-                      fil_de_fer: ["Nœuds", "Pelage dur"],
+                      court:         ["Odeurs / peaux sensibles"],
+                      mi_long:       ["Nœuds / emmêlements"],
+                      long:          ["Nœuds / emmêlements", "Oreilles"],
+                      frisé:         ["Nœuds serrés", "Oreilles"],
+                      fil_de_fer:    ["Nœuds", "Pelage dur"],
+                      double_couche: ["Sous-poil abondant", "Brossage approfondi"],
                     };
                     const needs = pet.coat_type ? (COAT_NEEDS[pet.coat_type] ?? []) : [];
                     const ALERT_KEYWORDS = ["allergie", "allergique", "sensible", "nerveux", "nerveuse", "agressif", "agressive", "attention", "prudence", "morsure"];
@@ -1232,10 +1237,12 @@ function AppointmentModal({
             </div>
           )}
 
+          <div style={{ height: 1, background: "#F2F2F7" }} />
+
           {/* Service */}
           <div>
             <label className="block text-xs font-semibold mb-1.5" style={{ color: "#8E8E93" }}>Prestation</label>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
               {SERVICES.map(s => (
                 <button
                   key={s.value}

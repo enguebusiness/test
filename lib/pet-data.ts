@@ -361,9 +361,11 @@ export const BREEDS = [
 ];
 
 export const COAT_TYPES = [
-  { value: "court",      label: "Court" },
-  { value: "long",       label: "Long" },
-  { value: "frisé",      label: "Frisé" },
-  { value: "fil_de_fer", label: "Fil de fer" },
-  { value: "autre",      label: "Autre" },
+  { value: "court",         label: "Court"          },
+  { value: "mi_long",       label: "Mi-long"         },
+  { value: "long",          label: "Long"            },
+  { value: "frisé",         label: "Frisé / Bouclé"  },
+  { value: "fil_de_fer",    label: "Fil de fer"      },
+  { value: "double_couche", label: "Double couche"   },
+  { value: "autre",         label: "Autre"           },
 ];

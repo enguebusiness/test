@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import {
-  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft, MapPin, Smartphone,
+  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft, MapPin, Smartphone, Scissors,
 } from "lucide-react";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
@@ -261,7 +261,27 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="6" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
+      <SectionCard number="6" title="Prestations de toilettage" description="Configurez vos prestations et leurs durées par défaut.">
+        <Link
+          href="/admin/settings/services"
+          className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"
+          style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+              <Scissors className="h-4 w-4" style={{ color: "#5865F2" }} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: T.text }}>Gérer les prestations</p>
+              <p className="text-xs" style={{ color: T.textTer }}>Toilettage · Bain · Coupe · Griffes</p>
+            </div>
+          </div>
+          <ChevronLeft className="h-4 w-4 rotate-180" style={{ color: "#C7C7CC" }} />
+        </Link>
+      </SectionCard>
+      <div style={{ borderTop: "1px solid #E5E5EA" }} />
+
+      <SectionCard number="7" title="Rappels SMS" description="Activez les rappels SMS la veille des rendez-vous pour réduire les no-shows.">
         <div className="space-y-3">
           <SmsStatsCard />
           <SmsOptinCard />
@@ -269,7 +289,7 @@ export default async function SettingsPage() {
       </SectionCard>
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
 
-      <SectionCard number="7" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
+      <SectionCard number="8" title="Mon équipe" description="Ajoutez vos vendeur(euse)s et donnez-leur accès à l'application.">
         <div className="space-y-4">
           <SellerManager shopId={shopId} sellers={sellers} />
           <div className="bento-card p-4">
@@ -282,7 +302,7 @@ export default async function SettingsPage() {
       </SectionCard>
 
       <div style={{ borderTop: "1px solid #E5E5EA" }} />
-      <SectionCard id="rgpd" number="8" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
+      <SectionCard id="rgpd" number="9" title="Données &amp; RGPD" description="Demandes de suppression de compte et journal d'audit.">
         <div className="space-y-3">
           <a href="/admin/deletion-requests"
             className="flex items-center justify-between rounded-2xl px-4 py-3 transition-all hover:shadow-sm"

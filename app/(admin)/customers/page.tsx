@@ -120,12 +120,12 @@ export default async function CustomersPage() {
   // Animaux avec anniversaire dans les 7 prochains jours
   const placeholders = next7Days.map(() => "?").join(",");
   const birthdayPetsRaw = db.prepare(
-    `SELECT p.id, p.name, p.birth_month_day, p.customer_id,
+    `SELECT p.id, p.name, strftime('%m-%d', p.birth_date) AS birth_month_day, p.customer_id,
             c.first_name AS cust_first_name, c.last_name AS cust_last_name
      FROM pets p
      LEFT JOIN customers c ON c.id = p.customer_id
-     WHERE p.shop_id=? AND p.birth_month_day IS NOT NULL
-       AND p.birth_month_day IN (${placeholders})`
+     WHERE p.shop_id=? AND p.birth_date IS NOT NULL
+       AND strftime('%m-%d', p.birth_date) IN (${placeholders})`
   ).all(shopId, ...next7Days) as any[];
 
   const birthdayPets = birthdayPetsRaw.map(p => {
