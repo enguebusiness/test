@@ -1,5 +1,6 @@
--- Fréquence maximum d'emails marketing par client / 30 jours
-ALTER TABLE shops ADD COLUMN frequency_cap_30d INTEGER NOT NULL DEFAULT 3;
+-- frequency_cap_30d existe déjà depuis migration 004 avec DEFAULT 0
+-- Corriger les boutiques encore à 0 pour éviter de bloquer tous les envois
+UPDATE shops SET frequency_cap_30d = 3 WHERE frequency_cap_30d = 0;
 
 -- File d'attente emails différés (clients au cap)
 CREATE TABLE IF NOT EXISTS email_queue (
