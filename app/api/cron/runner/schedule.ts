@@ -147,6 +147,17 @@ export const SCHEDULE: CronJob[] = [
     dayOfWeek: null,
   },
 
+  // ── Quotidien 10h50 — file d'attente emails ──────────────────────────────
+  {
+    name: "process-email-queue",
+    path: "process-email-queue",
+    minute: 50,
+    hour: 10,
+    dayOfMonth: null,
+    month: null,
+    dayOfWeek: null,
+  },
+
   // ── Mensuel ───────────────────────────────────────────────────────────────
   {
     name: "monthly-report",
