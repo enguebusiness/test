@@ -614,6 +614,14 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const [sentScheduled, setSentScheduled] = useState(false);
   const [sentTotal, setSentTotal] = useState(0);
 
+  // Frequency cap
+  const [capPreview, setCapPreview] = useState<{ email_eligible: number; email_at_cap: number; cap: number } | null>(null);
+  const [capDecision, setCapDecision] = useState<'queue' | 'override' | 'exclude'>('queue');
+  const [capExpiresAt, setCapExpiresAt] = useState<string>('');  // ISO date string
+
+  // Objective (used for timing suggestions)
+  const [objective] = useState<string>('promouvoir');
+
   // ── Helpers ──────────────────────────────────────────────────────────────
 
   const effectiveOperator = (ops: ("and" | "or")[]): "and" | "or" => {
@@ -712,8 +720,16 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           has_web: false,
         }),
       });
-      const data = await res.json() as { total: number; email: number; apple: number; web: number; none: number };
+      const data = await res.json() as { total: number; email: number; apple: number; web: number; none: number; email_eligible?: number; email_at_cap?: number; cap?: number };
       setChannelPreview(data);
+      // The preview API may return cap info
+      if (data.email_at_cap !== undefined) {
+        setCapPreview({
+          email_eligible: data.email_eligible ?? data.email,
+          email_at_cap: data.email_at_cap ?? 0,
+          cap: data.cap ?? 3,
+        });
+      }
     } catch { /* ignore */ }
     setLoadingPreview(false);
   };
@@ -773,13 +789,15 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         body: JSON.stringify({
           name: campaignName.trim() || "Nouveau message",
           type: "ponctuelle",
-          objective: "promouvoir",
+          objective: objective,
           status: "active",
           segment_type,
           segment_rules,
           offer,
           channels,
           timing,
+          capDecision: capDecision,
+          expiresAt: capExpiresAt || undefined,
         }),
       });
       const data = await res.json();
@@ -800,6 +818,14 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
       setSaving(false);
     }
   };
+
+  const TIMING_SUGGESTIONS: Record<string, { days: string; time: string; reason: string }> = {
+    promouvoir:  { days: "Jeudi ou vendredi", time: "10h–12h", reason: "L'intention d'achat du week-end se forme en fin de semaine" },
+    reactiver:   { days: "Mardi ou mercredi", time: "9h–11h",  reason: "Énergie de début de semaine, sans la surcharge du lundi" },
+    fideliser:   { days: "Mercredi",          time: "10h–12h", reason: "Milieu de semaine, moment calme pour lire ses emails" },
+    recompenser: { days: "Mardi ou jeudi",    time: "10h–12h", reason: "Bon engagement en milieu de semaine" },
+  };
+  const timingSuggestion = TIMING_SUGGESTIONS[objective] ?? { days: "Mardi ou mercredi", time: "10h", reason: "Bon taux d'ouverture en milieu de semaine" };
 
   const canSendFinal =
     !saving &&
@@ -1364,6 +1390,55 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         {/* Envoi */}
         <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
           <p className="text-xs font-semibold mb-3" style={{ color: T.textTer }}>Envoi</p>
+
+          {/* Cap awareness */}
+          {capPreview && capPreview.email_at_cap > 0 && (
+            <div className="rounded-xl px-4 py-3 mb-4" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+              <p className="text-xs font-semibold mb-2" style={{ color: "#92400E" }}>
+                {capPreview.email_at_cap} client{capPreview.email_at_cap > 1 ? "s" : ""} au cap — déjà {capPreview.cap} emails ce mois
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {[
+                  { value: 'queue' as const, label: "Mettre en file d'attente", desc: "Envoi dès qu'ils repassent sous le cap" },
+                  { value: 'override' as const, label: 'Envoyer quand même', desc: 'Cette campagne est importante — passer outre' },
+                  { value: 'exclude' as const, label: 'Les exclure', desc: `Seuls les ${capPreview.email_eligible} autres clients recevront l'email` },
+                ].map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setCapDecision(opt.value)}
+                    className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
+                    style={capDecision === opt.value
+                      ? { background: "#EEF0FF", border: "1px solid #C7D2FE" }
+                      : { background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+                  >
+                    <span className="mt-0.5 h-4 w-4 rounded-full flex-shrink-0 flex items-center justify-center"
+                      style={{ border: `2px solid ${capDecision === opt.value ? "#5865F2" : "#C7C7CC"}` }}>
+                      {capDecision === opt.value && <span className="h-2 w-2 rounded-full" style={{ background: "#5865F2" }} />}
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold" style={{ color: "#1C1C1E" }}>{opt.label}</p>
+                      <p className="text-[11px]" style={{ color: "#8E8E93" }}>{opt.desc}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {capDecision === 'queue' && (
+                <div className="mt-3">
+                  <label className="text-[11px] font-medium block mb-1" style={{ color: "#92400E" }}>Date limite d&apos;envoi (optionnel)</label>
+                  <input
+                    type="date"
+                    value={capExpiresAt ? capExpiresAt.split('T')[0] : ''}
+                    onChange={e => setCapExpiresAt(e.target.value ? new Date(e.target.value + 'T23:59:59').toISOString() : '')}
+                    min={new Date().toISOString().split('T')[0]}
+                    className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                    style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+                  />
+                  <p className="text-[10px] mt-1" style={{ color: "#8E8E93" }}>Passée cette date, les emails non envoyés seront annulés</p>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex gap-2 mb-4">
             <button
               onClick={() => setSendMode("immediate")}
@@ -1409,6 +1484,15 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               </div>
             </div>
           )}
+
+          {/* Timing suggestion */}
+          <div className="mt-3 rounded-xl px-3 py-2.5" style={{ background: "#EEF0FF", border: "1px solid #C7D2FE" }}>
+            <p className="text-xs font-semibold mb-0.5" style={{ color: "#3730A3" }}>Recommandation</p>
+            <p className="text-xs" style={{ color: "#4338CA" }}>
+              <span className="font-semibold">{timingSuggestion.days}</span> · {timingSuggestion.time}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: "#6366F1" }}>{timingSuggestion.reason}</p>
+          </div>
         </div>
 
         {/* Error banner */}

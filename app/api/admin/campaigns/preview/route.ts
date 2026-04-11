@@ -167,6 +167,9 @@ export async function POST(request: NextRequest) {
 
   const db = getDb(shopId);
 
+  const shopRow = db.prepare("SELECT frequency_cap_30d FROM shops WHERE id = ? LIMIT 1").get(shopId) as { frequency_cap_30d: number } | undefined;
+  const cap = shopRow?.frequency_cap_30d ?? 3;
+
   const body = await request.json() as {
     segment_type?: string | null;
     segment_rules?: any;
@@ -182,7 +185,7 @@ export async function POST(request: NextRequest) {
   // Résoudre l'audience
   const audienceIds = resolveAudienceIds(db, shopId, body.segment_type ?? null, body.segment_rules ?? null);
   if (!audienceIds.length) {
-    return NextResponse.json({ total: 0, email: 0, apple: 0, web: 0, none: 0 });
+    return NextResponse.json({ total: 0, email: 0, email_eligible: 0, email_at_cap: 0, cap, apple: 0, web: 0, none: 0 });
   }
 
   // Charger les colonnes pertinentes pour tous les clients de l'audience (par chunks de 500)
@@ -195,6 +198,22 @@ export async function POST(request: NextRequest) {
       .prepare(`SELECT id, email, opted_in, unsubscribed_at, apple_push_token FROM customers WHERE shop_id = ? AND id IN (${placeholders})`)
       .all(shopId, ...chunk) as CustomerRow[];
     customers = customers.concat(rows);
+  }
+
+  // Batch-count recent sends for email customers (frequency cap)
+  const emailCustomerIds = customers.filter(c => !!c.email && !!c.opted_in && !c.unsubscribed_at).map(c => c.id);
+  const sendCounts = new Map<string, number>();
+  if (emailCustomerIds.length > 0) {
+    for (let i = 0; i < emailCustomerIds.length; i += 500) {
+      const chunk = emailCustomerIds.slice(i, i + 500);
+      const ph = chunk.map(() => "?").join(",");
+      const rows = db.prepare(
+        `SELECT customer_id, COUNT(*) as cnt FROM campaign_sends
+         WHERE customer_id IN (${ph}) AND shop_id = ? AND sent_at > datetime('now', '-30 days')
+         GROUP BY customer_id`
+      ).all(...chunk, shopId) as { customer_id: string; cnt: number }[];
+      for (const r of rows) sendCounts.set(r.customer_id, r.cnt);
+    }
   }
 
   // Clients avec web push subscription
@@ -211,6 +230,7 @@ export async function POST(request: NextRequest) {
   }
 
   let emailCount = 0, appleCount = 0, webCount = 0, noneCount = 0;
+  let emailEligible = 0, emailAtCap = 0;
 
   for (const c of customers) {
     const canEmail = hasEmail && !!c.email && !!c.opted_in && !c.unsubscribed_at;
@@ -219,7 +239,15 @@ export async function POST(request: NextRequest) {
 
     // Priorité : Apple push > Web push pour éviter double notification push
     // Email est toujours envoyé s'il est disponible (canal différent)
-    if (canEmail) emailCount++;
+    if (canEmail) {
+      emailCount++;
+      const recentCount = sendCounts.get(c.id) ?? 0;
+      if (recentCount >= cap) {
+        emailAtCap++;
+      } else {
+        emailEligible++;
+      }
+    }
     if (canApple) appleCount++;
     else if (canWeb) webCount++; // web push seulement si pas de Apple push
 
@@ -229,6 +257,9 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     total: customers.length,
     email: emailCount,
+    email_eligible: emailEligible,
+    email_at_cap: emailAtCap,
+    cap,
     apple: appleCount,
     web:   webCount,
     none:  noneCount,

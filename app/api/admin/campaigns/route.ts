@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   const { shopId } = ctx!;
 
   const body = await request.json();
-  const { name, type, objective, segment_type, segment_rules, offer, channels, timing, status } = body;
+  const { name, type, objective, segment_type, segment_rules, offer, channels, timing, status, capDecision, expiresAt } = body;
 
   if (!name?.trim()) return NextResponse.json({ error: "Nom requis" }, { status: 400 });
 
@@ -83,7 +83,10 @@ export async function POST(request: NextRequest) {
   // Si envoi immédiat, exécuter le dispatch de manière synchrone
   if (status === "active" && timing?.immediate === true) {
     try {
-      await dispatchCampaign(id, shopId);
+      await dispatchCampaign(id, shopId, {
+        capDecision: capDecision ?? "queue",
+        expiresAt: expiresAt ?? undefined,
+      });
     } catch (e) {
       console.error("[campaigns POST] dispatch error", e);
       // La campagne est créée même si le dispatch échoue — le statut sera corrigé manuellement

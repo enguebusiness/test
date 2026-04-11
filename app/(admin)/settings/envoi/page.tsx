@@ -5,10 +5,10 @@ import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
-import { SmartSendSettings } from "../SmartSendSettings";
+import { FrequencyCapSettings } from "../SmartSendSettings";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 
-export const metadata: Metadata = { title: "Envoi intelligent" };
+export const metadata: Metadata = { title: "Fréquence des emails" };
 export const dynamic = "force-dynamic";
 
 export default async function EnvoiPage() {
@@ -21,10 +21,8 @@ export default async function EnvoiPage() {
   const db = getDb(shopId);
 
   const shopRow = db.prepare(
-    "SELECT shop_type, channel_auto_enabled, channel_fallback_hours, frequency_cap_7d, frequency_cap_30d, stop_on_purchase_days FROM shops WHERE id = ?"
+    "SELECT frequency_cap_30d FROM shops WHERE id = ?"
   ).get(shopId) as any;
-
-  if (shopRow?.shop_type === "grooming") redirect("/admin/settings");
 
   return (
     <PageWrapper className="max-w-xl space-y-6">
@@ -33,17 +31,13 @@ export default async function EnvoiPage() {
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-xl font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>Envoi intelligent</h1>
-          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Canal automatique, fréquence et délais</p>
+          <h1 className="text-xl font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>Fréquence des emails</h1>
+          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Anti-spam et cadence de communication</p>
         </div>
       </div>
-      <SmartSendSettings
+      <FrequencyCapSettings
         initial={{
-          channelAutoEnabled: (shopRow?.channel_auto_enabled as boolean) ?? true,
-          channelFallbackHours: (shopRow?.channel_fallback_hours as number) ?? 48,
-          frequencyCap7d: (shopRow?.frequency_cap_7d as number) ?? 2,
-          frequencyCap30d: (shopRow?.frequency_cap_30d as number) ?? 4,
-          stopOnPurchaseDays: (shopRow?.stop_on_purchase_days as number) ?? 3,
+          frequencyCap30d: (shopRow?.frequency_cap_30d as number) ?? 3,
         }}
       />
     </PageWrapper>

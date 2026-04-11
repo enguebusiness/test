@@ -490,7 +490,11 @@ function resolveAudience(
 const BATCH = 50;
 const PII_FIELDS = ["email", "first_name", "last_name", "phone"] as const;
 
-export async function dispatchCampaign(campaignId: string, shopId: string): Promise<{ sent: number; skipped: number }> {
+export async function dispatchCampaign(
+  campaignId: string,
+  shopId: string,
+  opts?: { capDecision?: "queue" | "override" | "exclude"; expiresAt?: string },
+): Promise<{ sent: number; queued: number; skipped: number }> {
   const db  = getDb(shopId);
   const key = shopKey(shopId);
 
@@ -500,7 +504,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   ).get(campaignId, shopId) as any;
 
   if (!campaignRow) throw new Error("Campagne introuvable");
-  if (campaignRow.sent_at) return { sent: 0, skipped: 0 }; // already sent
+  if (campaignRow.sent_at) return { sent: 0, queued: 0, skipped: 0 }; // already sent
 
   const campaign = {
     ...campaignRow,
@@ -532,7 +536,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   const applePushContent: { title: string; body: string } | null = offer.apple_push ?? null;
   const webPushContent: { title: string; body: string } | null = offer.web_push ?? null;
 
-  if (!emailContent && !mailyJson && !applePushContent && !webPushContent) return { sent: 0, skipped: 0 };
+  if (!emailContent && !mailyJson && !applePushContent && !webPushContent) return { sent: 0, queued: 0, skipped: 0 };
 
   // Fetch shop info
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
@@ -550,7 +554,7 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
 
   // Resolve audience
   const audienceIds = resolveAudience(db, shopId, campaign);
-  if (!audienceIds.length) return { sent: 0, skipped: 0 };
+  if (!audienceIds.length) return { sent: 0, queued: 0, skipped: 0 };
 
   // Fetch & decrypt customer details in chunks
   type FullCustomerRow = CustomerRow & { apple_push_token: string | null };
@@ -567,7 +571,11 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
     customers = customers.concat(decrypted);
   }
 
-  if (!customers.length) return { sent: 0, skipped: 0 };
+  if (!customers.length) return { sent: 0, queued: 0, skipped: 0 };
+
+  // ── Frequency cap accumulators (email only) ───────────────────────────────
+  let queuedCount = 0;
+  let skippedCount = 0;
 
   // Web push: load subscriptions for audience customers
   type PushSub = { customer_id: string; endpoint: string; p256dh: string; auth: string };
@@ -606,12 +614,70 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
   if (emailContent || mailyJson) {
     const emailCustomers = customers.filter(c => !!c.email);
 
+    // ── Frequency cap ───────────────────────────────────────────────────────
+    const cap = (shop?.frequency_cap_30d as number) ?? 3;
+    const capDecision = opts?.capDecision ?? "queue";
+    const expiresAt = opts?.expiresAt ?? new Date(Date.now() + 7 * 86_400_000).toISOString();
+
+    const sendCounts = new Map<string, number>();
+    if (emailCustomers.length > 0) {
+      for (let i = 0; i < emailCustomers.length; i += 500) {
+        const chunk = emailCustomers.slice(i, i + 500).map(c => c.id);
+        const ph = chunk.map(() => "?").join(",");
+        const rows = db.prepare(
+          `SELECT customer_id, COUNT(*) as cnt FROM campaign_sends
+           WHERE customer_id IN (${ph}) AND shop_id = ? AND sent_at > datetime('now', '-30 days')
+           GROUP BY customer_id`
+        ).all(...chunk, shopId) as { customer_id: string; cnt: number }[];
+        for (const r of rows) sendCounts.set(r.customer_id, r.cnt);
+      }
+    }
+
+    const toSend: typeof emailCustomers = [];
+    const toQueue: typeof emailCustomers = [];
+
+    for (const c of emailCustomers) {
+      const recentCount = sendCounts.get(c.id) ?? 0;
+      if (recentCount >= cap) {
+        if (capDecision === "override") {
+          toSend.push(c);
+        } else if (capDecision === "queue") {
+          toQueue.push(c);
+        } else {
+          skippedCount++;
+        }
+      } else {
+        toSend.push(c);
+      }
+    }
+
+    // Insert queued customers
+    if (toQueue.length > 0) {
+      const insertQueue = db.prepare(
+        "INSERT OR IGNORE INTO email_queue (shop_id, campaign_id, customer_id, estimated_send_at, expires_at) VALUES (?, ?, ?, ?, ?)"
+      );
+      for (const c of toQueue) {
+        const oldest = db.prepare(
+          `SELECT sent_at FROM campaign_sends WHERE customer_id = ? AND shop_id = ?
+           AND sent_at > datetime('now', '-30 days') ORDER BY sent_at ASC LIMIT 1`
+        ).get(c.id, shopId) as { sent_at: string } | undefined;
+        let estimatedSendAt: string | null = null;
+        if (oldest) {
+          const d = new Date(oldest.sent_at);
+          d.setDate(d.getDate() + 30);
+          estimatedSendAt = d.toISOString();
+        }
+        insertQueue.run(shopId, campaignId, c.id, estimatedSendAt, expiresAt);
+      }
+      queuedCount = toQueue.length;
+    }
+
     const insertSend = db.prepare(
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
     );
 
-    for (let i = 0; i < emailCustomers.length; i += BATCH) {
-      const batch = emailCustomers.slice(i, i + BATCH);
+    for (let i = 0; i < toSend.length; i += BATCH) {
+      const batch = toSend.slice(i, i + BATCH);
       const emails = await Promise.all(batch.map(async c => {
         const loyaltyBalance = loyaltyMode === "visits"
           ? String(c.visit_count ?? 0)
@@ -748,5 +814,100 @@ export async function dispatchCampaign(campaignId: string, shopId: string): Prom
     "UPDATE campaigns SET sent_at = ?, status = 'completed', stats = json_set(COALESCE(stats, '{}'), '$.sent', ?) WHERE id = ? AND shop_id = ?"
   ).run(new Date().toISOString(), sent, campaignId, shopId);
 
-  return { sent, skipped: customers.length - sent };
+  return { sent, queued: queuedCount, skipped: skippedCount };
+}
+
+// ─── Dispatch a single queued email ──────────────────────────────────────────
+
+export async function dispatchQueuedEmail(campaignId: string, customerId: string, shopId: string): Promise<boolean> {
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
+
+  const campaignRow = db.prepare(
+    "SELECT * FROM campaigns WHERE id = ? AND shop_id = ? LIMIT 1"
+  ).get(campaignId, shopId) as any;
+  if (!campaignRow) return false;
+
+  const campaign = {
+    ...campaignRow,
+    offer:         JSON.parse(campaignRow.offer         || "null"),
+    channels:      JSON.parse(campaignRow.channels      || "null"),
+    segment_rules: JSON.parse(campaignRow.segment_rules || "null"),
+    timing:        JSON.parse(campaignRow.timing        || "null"),
+  };
+
+  const offer = campaign.offer ?? {};
+  const mailyJson = offer.email?.maily_json ?? null;
+  const emailContent: Block[] | null = (() => {
+    if (mailyJson) return null;
+    if (offer.email?.blocks?.length) return offer.email.blocks;
+    if ((offer.mode === "email" || offer.mode === "both") && offer.blocks?.length) return offer.blocks;
+    return null;
+  })();
+
+  if (!emailContent && !mailyJson) return false;
+
+  const customerRow = db.prepare(
+    "SELECT id, email, first_name, visit_count, points_balance FROM customers WHERE id = ? AND shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL LIMIT 1"
+  ).get(customerId, shopId) as any;
+  if (!customerRow || !customerRow.email) return false;
+
+  const customer = decryptRow(customerRow, key, ["email", "first_name"]) as any;
+  if (!customer.email) return false;
+
+  const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
+  const shopName: string = shop?.name ?? "Ma Boutique";
+  const loyaltyMode: "visits" | "points" = shop?.loyalty_mode === "points" ? "points" : "visits";
+  const appUrl = getAppUrl();
+
+  let shopTheme: Record<string, string> = {};
+  try { if (shop?.theme) shopTheme = JSON.parse(shop.theme); } catch { /* ignore */ }
+  const storeAddress = shopTheme.store_address ?? "";
+  const storePhone   = shopTheme.store_phone   ?? "";
+  const storeHours   = shopTheme.store_hours   ?? "";
+  const storeMapUrl  = shopTheme.store_map_url  ?? "";
+
+  const optinSecret = process.env.OPTIN_SECRET ?? "";
+  const optinToken = await signOptinToken(shopId, customer.email, optinSecret).catch(() => "");
+
+  const loyaltyBalance = loyaltyMode === "visits"
+    ? String(customer.visit_count ?? 0)
+    : String(customer.points_balance ?? 0);
+  const vars = {
+    firstName:      customer.first_name ?? "",
+    shopName,
+    points:         loyaltyBalance,
+    visitCount:     String(customer.visit_count ?? 0),
+    reward:         "",
+    optinToken,
+    unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
+    storeAddress, storePhone, storeHours, storeMapUrl,
+  };
+
+  let html: string;
+  try {
+    const rawHtml = mailyJson
+      ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
+      : buildEmailHtml(emailContent!, shopName, vars, appUrl);
+    html = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+  } catch (e) {
+    console.error("[dispatchQueuedEmail] render error:", e);
+    return false;
+  }
+
+  const resend = getResend();
+  const from = buildFrom(shopName);
+  const subject = campaignRow.name as string;
+
+  try {
+    const result = await resend.emails.send({ from, to: customer.email, subject, html });
+    const resendId = (result as any)?.data?.id ?? (result as any)?.id ?? null;
+    db.prepare(
+      "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
+    ).run(campaignId, shopId, customerId, resendId);
+    return true;
+  } catch (e) {
+    console.error("[dispatchQueuedEmail] send error:", e);
+    return false;
+  }
 }
