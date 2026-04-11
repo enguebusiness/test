@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
     id, shopId,
     customerId || null,
     petId || null,
-    userId,
+    null,
     service || null,
     startsAt, endsAt,
     notes?.trim() || null,
