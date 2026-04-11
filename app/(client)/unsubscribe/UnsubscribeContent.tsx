@@ -36,8 +36,9 @@ const OPTIONS: { action: Action; icon: React.ReactNode; title: string; descripti
 
 export function UnsubscribeContent() {
   const searchParams = useSearchParams();
-  const token = searchParams.get("token");
-  const [status, setStatus] = useState<Status>(token ? "choice" : "error");
+  const token   = searchParams.get("token");
+  const preview = searchParams.get("preview") === "1";
+  const [status, setStatus] = useState<Status>(!token || preview ? "error" : "choice");
   const [doneAction, setDoneAction] = useState<Action | null>(null);
 
   const handleAction = async (action: Action) => {
@@ -136,11 +137,25 @@ export function UnsubscribeContent() {
         {/* Erreur */}
         {status === "error" && (
           <div className="text-center">
-            <AlertCircle className="mx-auto mb-4 h-10 w-10 text-red-400" />
-            <h1 className="text-lg font-semibold text-gray-900">Lien invalide</h1>
-            <p className="mt-2 text-sm text-gray-500">
-              Ce lien est invalide ou a expiré. Contactez directement {theme.shopName}.
-            </p>
+            {preview ? (
+              <>
+                <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
+                  <span className="text-lg">🔍</span>
+                </div>
+                <h1 className="text-lg font-semibold text-gray-900">Aperçu email de test</h1>
+                <p className="mt-2 text-sm text-gray-500">
+                  Ce lien fonctionne uniquement dans les vraies campagnes envoyées aux clients — pas dans les emails de test.
+                </p>
+              </>
+            ) : (
+              <>
+                <AlertCircle className="mx-auto mb-4 h-10 w-10 text-red-400" />
+                <h1 className="text-lg font-semibold text-gray-900">Lien invalide</h1>
+                <p className="mt-2 text-sm text-gray-500">
+                  Ce lien est invalide ou a expiré. Contactez directement {theme.shopName}.
+                </p>
+              </>
+            )}
           </div>
         )}
       </div>

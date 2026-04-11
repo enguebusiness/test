@@ -215,7 +215,7 @@ export async function POST(request: NextRequest) {
   let html: string;
   try {
     if (body.config.mailyJson) {
-      const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe` };
+      const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe?preview=1` };
       html = await renderMailyTemplate(body.config.mailyJson as JSONContent, vars, appUrl);
     } else {
       html = buildEmailHtml(body.config, shopName, tiers);
