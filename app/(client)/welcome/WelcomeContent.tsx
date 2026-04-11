@@ -371,12 +371,9 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
             {/* Prochain palier inline */}
             {nextTier && (
               <div className="relative mt-4 rounded-2xl px-3 py-2.5" style={{ background: "rgba(0,0,0,0.2)" }}>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="mb-1.5">
                   <p className="text-xs font-medium" style={{ color: "rgba(255,255,255,0.8)" }}>
                     Prochain palier · {nextTier.name.replace(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\s*/u, "")}
-                  </p>
-                  <p className="text-xs font-bold tabular-nums" style={{ color: "rgba(255,255,255,0.9)" }}>
-                    {balance}/{nextTier.pointsCost}
                   </p>
                 </div>
                 <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.15)" }}>
