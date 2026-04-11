@@ -3,14 +3,15 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, X, Mail } from "lucide-react";
+import { ShieldCheck, Trash2, X, Mail } from "lucide-react";
 
 interface DeletionReviewButtonsProps {
   requestId: string;
   customerEmail?: string;
+  deletionType?: string;
 }
 
-export function DeletionReviewButtons({ requestId, customerEmail }: DeletionReviewButtonsProps) {
+export function DeletionReviewButtons({ requestId, customerEmail, deletionType = "pseudonymise" }: DeletionReviewButtonsProps) {
   const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -64,10 +65,14 @@ export function DeletionReviewButtons({ requestId, customerEmail }: DeletionRevi
           onClick={() => handle("approve")}
           disabled={!!loading}
           className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-40 transition-all hover:opacity-70"
-          style={{ background: "#FFF3CD", border: "1px solid #FDE68A", color: "#92400E" }}
+          style={deletionType === "full_delete"
+            ? { background: "#FEE2E2", border: "1px solid #FECACA", color: "#B91C1C" }
+            : { background: "#FFF3CD", border: "1px solid #FDE68A", color: "#92400E" }}
         >
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {loading === "approve" ? "…" : "Pseudonymiser"}
+          {deletionType === "full_delete"
+            ? <><Trash2 className="h-3.5 w-3.5" />{loading === "approve" ? "…" : "Supprimer"}</>
+            : <><ShieldCheck className="h-3.5 w-3.5" />{loading === "approve" ? "…" : "Pseudonymiser"}</>
+          }
         </button>
       </div>
       <AnimatePresence>

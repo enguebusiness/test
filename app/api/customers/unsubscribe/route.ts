@@ -5,7 +5,7 @@ import { verifyOptinToken } from "@/lib/utils";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { randomBytes, createHash } from "crypto";
 
-type Action = "email" | "data" | "both";
+type Action = "email" | "data" | "both" | "full_delete";
 
 function opaqueId() {
   return createHash("md5").update(randomBytes(16)).digest("hex");
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     const { token, action } = (await request.json()) as { token: string; action: Action };
 
-    if (!token || !["email", "data", "both"].includes(action)) {
+    if (!token || !["email", "data", "both", "full_delete"].includes(action)) {
       return NextResponse.json({ error: "Paramètres invalides" }, { status: 400 });
     }
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       .find(c => c.email === email) ?? null;
 
     // Désinscrire des emails
-    if (action === "email" || action === "both") {
+    if (action === "email" || action === "both" || action === "full_delete") {
       if (customer) {
         db.prepare(
           "UPDATE customers SET unsubscribed_at = ? WHERE id = ? AND unsubscribed_at IS NULL"
@@ -55,21 +55,26 @@ export async function POST(request: NextRequest) {
     }
 
     // Créer une demande de suppression RGPD
-    if (action === "data" || action === "both") {
+    if (action === "data" || action === "both" || action === "full_delete") {
       const customerName = customer
         ? [customer.first_name, customer.last_name].filter(Boolean).join(" ") || null
         : null;
+      const deletionType = action === "full_delete" ? "full_delete" : "pseudonymise";
+      const reason = action === "full_delete"
+        ? "Demande de suppression complète via lien RGPD"
+        : "Demande de pseudonymisation via lien RGPD (email)";
 
       db.prepare(`
-        INSERT INTO deletion_requests (id, shop_id, customer_id, customer_email, customer_name, reason, status)
-        VALUES (?, ?, ?, ?, ?, ?, 'pending')
+        INSERT INTO deletion_requests (id, shop_id, customer_id, customer_email, customer_name, reason, status, deletion_type)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
       `).run(
         opaqueId(),
         shopId,
         customer?.id ?? null,
         email,
         customerName,
-        "Demande de suppression via lien RGPD (email)",
+        reason,
+        deletionType,
       );
     }
 

@@ -41,7 +41,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     // Récupérer la demande
     const req = db.prepare(`
-      SELECT id, customer_id, customer_email, customer_name, shop_id, status, requested_by_name
+      SELECT id, customer_id, customer_email, customer_name, shop_id, status, requested_by_name, deletion_type
       FROM deletion_requests
       WHERE id = ? AND shop_id = ?
     `).get(requestId, shopId) as any;
@@ -56,26 +56,30 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     if (action === "approve") {
       if (req.customer_id) {
-        // RGPD art. 17 — pseudonymisation : on efface l'identité mais on conserve
-        // l'historique des séances et les données animal (non personnelles une fois
-        // l'identité retirée).
-        const pseudoEmail = `deleted_${req.customer_id}@noreply.invalid`;
         const now = new Date().toISOString();
-        db.prepare(`
-          UPDATE customers SET
-            first_name              = NULL,
-            last_name               = NULL,
-            phone                   = NULL,
-            phone_normalized        = NULL,
-            email                   = ?,
-            opted_in                = 0,
-            marketing_accepted      = 0,
-            unsubscribed_at         = ?,
-            deleted_at              = ?,
-            apple_push_token        = NULL,
-            google_wallet_object_id = NULL
-          WHERE id = ? AND shop_id = ?
-        `).run(encrypt(pseudoEmail, key), now, now, req.customer_id, shopId);
+        if (req.deletion_type === "full_delete") {
+          // Suppression complète — efface toutes les données y compris l'historique
+          db.prepare("DELETE FROM customers WHERE id = ? AND shop_id = ?")
+            .run(req.customer_id, shopId);
+        } else {
+          // Pseudonymisation — efface l'identité mais conserve l'historique
+          const pseudoEmail = `deleted_${req.customer_id}@noreply.invalid`;
+          db.prepare(`
+            UPDATE customers SET
+              first_name              = NULL,
+              last_name               = NULL,
+              phone                   = NULL,
+              phone_normalized        = NULL,
+              email                   = ?,
+              opted_in                = 0,
+              marketing_accepted      = 0,
+              unsubscribed_at         = ?,
+              deleted_at              = ?,
+              apple_push_token        = NULL,
+              google_wallet_object_id = NULL
+            WHERE id = ? AND shop_id = ?
+          `).run(encrypt(pseudoEmail, key), now, now, req.customer_id, shopId);
+        }
       }
 
       // Audit log

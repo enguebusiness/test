@@ -43,11 +43,11 @@ export default async function DeletionRequestsPage() {
   if (!adminUser) redirect("/admin/dashboard");
 
   const requests = db.prepare(
-    "SELECT id, status, customer_id, customer_name, customer_email, requested_by_name, reason, created_at, reviewed_at FROM deletion_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 200"
+    "SELECT id, status, customer_id, customer_name, customer_email, requested_by_name, reason, created_at, reviewed_at, deletion_type FROM deletion_requests WHERE shop_id=? ORDER BY created_at DESC LIMIT 200"
   ).all(shopId) as {
     id: string; status: string; customer_id: string; customer_name: string | null;
     customer_email: string | null; requested_by_name: string | null; reason: string | null;
-    created_at: string; reviewed_at: string | null;
+    created_at: string; reviewed_at: string | null; deletion_type: string | null;
   }[];
 
   const pending = requests.filter((r) => r.status === "pending");
@@ -65,7 +65,7 @@ export default async function DeletionRequestsPage() {
           En attente ({pending.length})
         </p>
 
-        <DeletionPendingList pending={pending} />
+        <DeletionPendingList pending={pending as any} />
       </div>
 
       {processed.length > 0 && (

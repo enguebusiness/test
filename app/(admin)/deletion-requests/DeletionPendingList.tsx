@@ -39,6 +39,7 @@ interface PendingRequest {
   reason: string | null;
   created_at: string;
   reviewed_at: string | null;
+  deletion_type: string | null;
 }
 
 export function DeletionPendingList({ pending }: { pending: PendingRequest[] }) {
@@ -108,7 +109,7 @@ export function DeletionPendingList({ pending }: { pending: PendingRequest[] }) 
                   <p className="mt-1.5 text-xs" style={{ color: "#FF9500" }}>Le compte a déjà été supprimé</p>
                 )}
               </div>
-              <DeletionReviewButtons requestId={req.id} customerEmail={req.customer_email ?? undefined} />
+              <DeletionReviewButtons requestId={req.id} customerEmail={req.customer_email ?? undefined} deletionType={req.deletion_type ?? "pseudonymise"} />
             </div>
           </motion.div>
         );
