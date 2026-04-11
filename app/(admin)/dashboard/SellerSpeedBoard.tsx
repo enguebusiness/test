@@ -355,7 +355,7 @@ function parseTagTree(tags: string[]): TagTreeNode[] {
   }));
 }
 
-// ─── Modal Nouveau(elle) client(e) ───────────────────────────────────────────────────
+// ─── Modal Nouveau client ─────────────────────────────────────────────────────
 
 const MONTHS_FR = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
 
@@ -397,15 +397,15 @@ export function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
-        className="w-full max-w-lg space-y-4 rounded-t-[32px] p-6 pb-10"
-        style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
+        className="w-full max-w-lg overflow-y-auto rounded-t-[32px] p-6 pb-10"
+        style={{ background: "#FFFFFF", border: "1px solid #EBEBED", maxHeight: "90dvh" }}
         onClick={(e) => e.stopPropagation()}
         aria-modal="true"
         {...swipe}
       >
         <div className="mx-auto h-1 w-10 rounded-full" style={{ background: "#E5E5EA" }} />
         <div className="flex items-center justify-between pt-1">
-          <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>Nouveau(elle) client(e)</h2>
+          <h2 className="text-lg font-bold" style={{ color: "#1C1C1E" }}>Nouveau client</h2>
           <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F2F2F7]" style={{ color: "#8E8E93" }}>
             <X className="h-4 w-4" />
           </button>
@@ -419,6 +419,7 @@ export function NewCustomerModal({ shopId, onClose, onCreated, initialFirstName 
             <input
               key={placeholder} type={type} value={value} autoFocus={autoFocus}
               onChange={(e) => setter(e.target.value)}
+              onFocus={(e) => setTimeout(() => e.target.scrollIntoView({ behavior: "smooth", block: "nearest" }), 300)}
               onKeyDown={(e) => e.key === "Enter" && placeholder === "Email" && handleSubmit()}
               placeholder={placeholder}
               className="w-full rounded-2xl px-4 py-3.5 text-base outline-none placeholder:text-[#AEAEB2]"
@@ -1159,7 +1160,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
               style={{ background: "#FFFFFF", border: "1px solid #EBEBED", color: "#5865F2" }}
             >
               <Plus className="h-4 w-4 shrink-0" />
-              <span>Créer <strong>"{query}"</strong> comme nouveau(elle) client(e)</span>
+              <span>Créer <strong>"{query}"</strong> comme nouveau client</span>
             </button>
           )}
         </div>
