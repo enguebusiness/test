@@ -14,6 +14,8 @@ import {
   Clock,
   Plus,
   Repeat2,
+  RotateCcw,
+  ChevronDown,
 } from "lucide-react";
 import { SellerSpeedBoard, NewCustomerModal } from "./SellerSpeedBoard";
 
@@ -55,6 +57,7 @@ interface PendingTransaction {
   type?: string;
   customer_name?: string | null;
   loyalty_reversed?: string | null;
+  dismissed_at?: string | null;
 }
 
 interface CustomerResult {
@@ -517,11 +520,13 @@ function SumUpMode({
   loyaltyRewards: LoyaltyReward[];
 }) {
   const [transactions, setTransactions] = useState<PendingTransaction[]>([]);
+  const [dismissedTxs, setDismissedTxs] = useState<PendingTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [assignTarget, setAssignTarget] = useState<PendingTransaction | null>(null);
   const [showManual, setShowManual] = useState(false);
   const [ignoring, setIgnoring] = useState<string | null>(null);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [showDismissed, setShowDismissed] = useState(false);
 
   // Client pré-sélectionné avant encaissement
   const [preSelected, setPreSelected] = useState<CustomerResult | null>(null);
@@ -547,6 +552,7 @@ function SumUpMode({
       if (!res.ok) return;
       const json = await res.json();
       const incoming: PendingTransaction[] = json.transactions ?? [];
+      const incomingDismissed: PendingTransaction[] = json.dismissedTransactions ?? [];
 
       // Détecter les nouvelles transactions
       const newTxs = incoming.filter((t) => !knownIdsRef.current.has(t.id));
@@ -558,6 +564,7 @@ function SumUpMode({
       }
 
       setTransactions(incoming);
+      setDismissedTxs(incomingDismissed);
     } finally {
       setLoading(false);
     }
@@ -623,6 +630,7 @@ function SumUpMode({
     fetch("/api/admin/pos/pending").then(r => r.json()).then(json => {
       (json.transactions ?? []).forEach((t: PendingTransaction) => knownIdsRef.current.add(t.id));
       setTransactions(json.transactions ?? []);
+      setDismissedTxs(json.dismissedTransactions ?? []);
       setLoading(false);
     });
     const interval = setInterval(fetchPending, 5000);
@@ -632,15 +640,24 @@ function SumUpMode({
   async function handleIgnore(id: string) {
     setIgnoring(id);
     try {
-      await fetch("/api/admin/pos/assign", {
+      const res = await fetch("/api/admin/pos/assign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transactionId: id, action: "ignore" }),
+        body: JSON.stringify({ transactionId: id, action: "dismiss" }),
       });
-      setTransactions((prev) => prev.filter((t) => t.id !== id));
+      if (res.ok) {
+        const tx = transactions.find(t => t.id === id);
+        if (tx) setDismissedTxs(prev => [{ ...tx, dismissed_at: new Date().toISOString() }, ...prev]);
+        setTransactions((prev) => prev.filter((t) => t.id !== id));
+      }
     } finally {
       setIgnoring(null);
     }
+  }
+
+  function handleDismissedAssignSuccess(id: string) {
+    setDismissedTxs((prev) => prev.filter((t) => t.id !== id));
+    setAssignTarget(null);
   }
 
   function handleAssignSuccess(id: string) {
@@ -900,6 +917,81 @@ function SumUpMode({
         </div>
       )}
 
+      {/* Transactions écartées (récupérables sous 24h) */}
+      {dismissedTxs.length > 0 && (
+        <div>
+          <button
+            onClick={() => setShowDismissed(v => !v)}
+            className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-all"
+            style={{ background: T.bg, color: T.textSec, border: `1px solid ${T.border}` }}
+          >
+            <span className="flex items-center gap-2">
+              <RotateCcw className="h-4 w-4" />
+              Transactions écartées
+              <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#FF9500", color: "#fff" }}>
+                {dismissedTxs.length}
+              </span>
+            </span>
+            <ChevronDown
+              className="h-4 w-4 transition-transform"
+              style={{ transform: showDismissed ? "rotate(180deg)" : "none" }}
+            />
+          </button>
+          {showDismissed && (
+            <div className="mt-2 space-y-2">
+              <p className="px-1 text-xs" style={{ color: T.textTer }}>
+                Ces transactions seront supprimées automatiquement après 24h si non réclamées.
+              </p>
+              {dismissedTxs.map(tx => {
+                const amountEur = (tx.amount_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: tx.currency ?? "EUR" });
+                const hour = new Date(tx.transacted_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+                const dismissedAt = tx.dismissed_at ? new Date(tx.dismissed_at) : null;
+                const expiresInMs = dismissedAt ? (dismissedAt.getTime() + 24 * 60 * 60 * 1000) - Date.now() : null;
+                const expiresInH = expiresInMs ? Math.max(0, Math.ceil(expiresInMs / 3_600_000)) : null;
+                return (
+                  <div
+                    key={tx.id}
+                    className="rounded-xl p-4"
+                    style={{ background: T.surface, border: `1px solid ${T.border}`, opacity: 0.9 }}
+                  >
+                    <div className="flex items-start justify-between mb-2">
+                      <span className="text-xl font-bold" style={{ color: T.text }}>{amountEur}</span>
+                      <div className="flex items-center gap-2">
+                        {expiresInH !== null && (
+                          <span className="text-[10px] font-medium" style={{ color: "#FF9500" }}>
+                            expire dans {expiresInH}h
+                          </span>
+                        )}
+                        <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
+                          <Clock className="h-3.5 w-3.5" />{hour}
+                        </span>
+                      </div>
+                    </div>
+                    {tx.items && tx.items.length > 0 && (
+                      <ul className="mb-3 space-y-0.5">
+                        {tx.items.map((item, i) => (
+                          <li key={i} className="text-sm" style={{ color: T.textSec }}>
+                            {item.name} · {item.quantity} × {(item.price_cents / 100).toLocaleString("fr-FR", { style: "currency", currency: tx.currency ?? "EUR" })}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <button
+                      onClick={() => setAssignTarget(tx)}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all active:scale-95"
+                      style={{ background: "#FF9500", color: "#FFFFFF" }}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Récupérer et assigner
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Bouton fallback manuel */}
       <div>
         <button
@@ -929,7 +1021,11 @@ function SumUpMode({
         <AssignSheet
           tx={assignTarget}
           onClose={() => setAssignTarget(null)}
-          onSuccess={handleAssignSuccess}
+          onSuccess={(id) => {
+            const isDismissed = dismissedTxs.some(t => t.id === id);
+            if (isDismissed) handleDismissedAssignSuccess(id);
+            else handleAssignSuccess(id);
+          }}
         />
       )}
 

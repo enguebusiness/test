@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
   // Vérifier que la transaction existe et appartient au shop
   const tx = db.prepare(
-    "SELECT id, amount, raw FROM pos_transactions WHERE id = ? AND shop_id = ? AND status = 'pending' LIMIT 1"
+    "SELECT id, amount, raw FROM pos_transactions WHERE id = ? AND shop_id = ? AND status IN ('pending', 'dismissed') LIMIT 1"
   ).get(transactionId, shopId) as { id: string; amount: number | null; raw: string | null } | undefined;
 
   if (!tx) return NextResponse.json({ error: "Transaction introuvable ou déjà traitée" }, { status: 404 });
@@ -57,7 +57,14 @@ export async function POST(request: NextRequest) {
   const amountCents: number = raw.amount_cents ?? (tx.amount != null ? Math.round(tx.amount * 100) : 0);
   const items: Array<{ name: string; quantity: number; price_cents: number }> = raw.items ?? [];
 
-  // Action "ignore" — marquer comme ignorée
+  // Action "dismiss" — écarter temporairement (24h)
+  if (action === "dismiss") {
+    db.prepare("UPDATE pos_transactions SET status = 'dismissed', dismissed_at = ? WHERE id = ?")
+      .run(new Date().toISOString(), transactionId);
+    return NextResponse.json({ success: true, action: "dismissed" });
+  }
+
+  // Action "ignore" — ignorer définitivement
   if (action === "ignore") {
     db.prepare("UPDATE pos_transactions SET status = 'ignored' WHERE id = ?").run(transactionId);
     return NextResponse.json({ success: true, action: "ignored" });

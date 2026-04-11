@@ -110,11 +110,19 @@ export async function GET() {
     }
   }
 
-  const rows = db.prepare(
-    "SELECT id, raw, amount, status, created_at FROM pos_transactions WHERE shop_id = ? AND status IN ('pending', 'pending_refund') ORDER BY created_at DESC LIMIT 20"
-  ).all(shopId) as Array<{ id: string; raw: string | null; amount: number | null; status: string; created_at: string }>;
+  // Auto-cleanup : les transactions écartées depuis > 24h passent définitivement en 'ignored'
+  db.prepare(`
+    UPDATE pos_transactions
+    SET status = 'ignored'
+    WHERE shop_id = ? AND status = 'dismissed'
+      AND dismissed_at < datetime('now', '-1 day')
+  `).run(shopId);
 
-  const transactions = rows.map((r) => {
+  const rows = db.prepare(
+    "SELECT id, raw, amount, status, created_at, dismissed_at FROM pos_transactions WHERE shop_id = ? AND status IN ('pending', 'pending_refund', 'dismissed') ORDER BY created_at DESC LIMIT 40"
+  ).all(shopId) as Array<{ id: string; raw: string | null; amount: number | null; status: string; created_at: string; dismissed_at: string | null }>;
+
+  function mapRow(r: typeof rows[0]) {
     const raw = r.raw ? JSON.parse(r.raw) : {};
     return {
       id: r.id,
@@ -126,10 +134,14 @@ export async function GET() {
       type: (["REFUND", "CHARGE_BACK", "refund_full"].includes(raw.type)) ? "refund_full" : (raw.type ?? "sale"),
       customer_name: raw.customer_name ?? null,
       loyalty_reversed: raw.loyalty_reversed ?? null,
+      dismissed_at: r.dismissed_at ?? null,
     };
-  });
+  }
 
-  return NextResponse.json({ transactions });
+  const transactions         = rows.filter(r => r.status !== "dismissed").map(mapRow);
+  const dismissedTransactions = rows.filter(r => r.status === "dismissed").map(mapRow);
+
+  return NextResponse.json({ transactions, dismissedTransactions });
 }
 
 async function syncFromSumUp(
