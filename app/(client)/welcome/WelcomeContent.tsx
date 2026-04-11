@@ -1,193 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle, Smartphone, AlertCircle, Cake, Check, Star, Bell, BellOff } from "lucide-react";
-
-// ─── Utilitaire VAPID ────────────────────────────────────────────────────────
-function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = window.atob(base64);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes.buffer as ArrayBuffer;
-}
-
-// ─── Détection plateforme ────────────────────────────────────────────────────
-function detectPlatform() {
-  if (typeof window === "undefined") return { isIOS: false, isStandalone: false, supportsPush: false };
-  const ua = navigator.userAgent;
-  const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
-  const isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as any).standalone === true;
-  const supportsPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  return { isIOS, isStandalone, supportsPush };
-}
-
-// ─── Composant notifications push ────────────────────────────────────────────
-type PushState = "idle" | "loading" | "subscribed" | "denied" | "error" | "ios_guide";
-
-function PushNotificationPrompt({ token, brandColor, vapidKey }: { token: string; brandColor: string; vapidKey: string }) {
-  const [state, setState] = useState<PushState>("idle");
-  const [platform, setPlatform] = useState({ isIOS: false, isStandalone: false, supportsPush: false });
-  const checked = useRef(false);
-
-  useEffect(() => {
-    const p = detectPlatform();
-    setPlatform(p);
-    if (!p.supportsPush || checked.current) return;
-    checked.current = true;
-    // Vérifier si déjà abonné
-    navigator.serviceWorker.getRegistration("/sw.js").then((reg) => {
-      if (!reg) return;
-      reg.pushManager.getSubscription().then((sub) => {
-        if (sub) setState("subscribed");
-      });
-    });
-  }, []);
-
-  const vapidReady = vapidKey && vapidKey !== "votre_cle_publique_vapid";
-
-  const handleSubscribe = async () => {
-    if (!vapidReady) return;
-    setState("loading");
-    try {
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setState("denied");
-        return;
-      }
-
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      });
-
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, subscription: sub.toJSON() }),
-      });
-
-      setState(res.ok ? "subscribed" : "error");
-    } catch {
-      setState("error");
-    }
-  };
-
-  // iOS hors standalone : proposer l'ajout à l'écran d'accueil (indépendant de VAPID)
-  if (platform.isIOS && !platform.isStandalone) {
-    if (state === "ios_guide") {
-      return (
-        <div
-          className="rounded-2xl border p-4 space-y-3"
-          style={{ borderColor: `${brandColor}33`, backgroundColor: `${brandColor}08` }}
-        >
-          <p className="text-sm font-semibold text-gray-800">Activer les notifications sur iPhone</p>
-          <ol className="space-y-2 text-sm text-gray-600">
-            <li className="flex items-start gap-2">
-              <span
-                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                style={{ backgroundColor: brandColor }}
-              >1</span>
-              <span>
-                Appuyez sur{" "}
-                <span className="inline-flex items-center gap-0.5 align-middle">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className="inline">
-                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
-                  </svg>
-                </span>{" "}
-                <strong>Partager</strong> en bas de Safari
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span
-                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                style={{ backgroundColor: brandColor }}
-              >2</span>
-              <span>Faites défiler et choisissez <strong>« Sur l'écran d'accueil »</strong></span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span
-                className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                style={{ backgroundColor: brandColor }}
-              >3</span>
-              <span>Ouvrez l'app depuis votre écran d'accueil — les notifications seront disponibles</span>
-            </li>
-          </ol>
-          <p className="text-[11px] text-gray-400">Requiert iOS 16.4 ou supérieur.</p>
-        </div>
-      );
-    }
-
-    return (
-      <button
-        onClick={() => setState("ios_guide")}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity hover:opacity-80"
-        style={{ borderColor: `${brandColor}44`, color: brandColor }}
-      >
-        <Bell className="h-4 w-4" />
-        Activer les notifications push
-      </button>
-    );
-  }
-
-  // Android / desktop : Push natif — nécessite VAPID
-  if (!platform.supportsPush || !vapidReady) return null;
-
-  if (state === "subscribed") {
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium" style={{ color: "#22C55E" }}>
-        <Check className="h-4 w-4" />
-        Notifications activées
-      </div>
-    );
-  }
-
-  if (state === "denied") {
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-xl py-3 text-sm text-gray-400">
-        <BellOff className="h-4 w-4" />
-        Notifications bloquées dans les réglages
-      </div>
-    );
-  }
-
-  if (state === "error") {
-    return (
-      <button
-        onClick={handleSubscribe}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity hover:opacity-80"
-        style={{ borderColor: "#FF3B3044", color: "#FF3B30" }}
-      >
-        <Bell className="h-4 w-4" />
-        Réessayer l&apos;activation
-      </button>
-    );
-  }
-
-  return (
-    <button
-      onClick={handleSubscribe}
-      disabled={state === "loading"}
-      className="flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-50"
-      style={{ borderColor: `${brandColor}44`, color: brandColor }}
-    >
-      <Bell className="h-4 w-4" />
-      {state === "loading" ? "Activation…" : "Activer les notifications push"}
-    </button>
-  );
-}
+import { CheckCircle, AlertCircle, Cake, Check, Star, Trophy } from "lucide-react";
 
 const errorMessages: Record<string, string> = {
-  "token-manquant":    "Lien invalide.",
-  "lien-expire":       "Ce lien a expiré (72h). Demandez un nouvel email à la boutique.",
-  "client-introuvable":"Compte introuvable. Contactez la boutique.",
+  "token-manquant":     "Lien invalide.",
+  "lien-expire":        "Ce lien a expiré (72h). Demandez un nouvel email à la boutique.",
+  "client-introuvable": "Compte introuvable. Contactez la boutique.",
 };
 
 const MONTHS_FR = [
@@ -195,15 +15,10 @@ const MONTHS_FR = [
   "Juillet","Août","Septembre","Octobre","Novembre","Décembre",
 ];
 
-const TIER_COLORS = [
-  "#22C55E", "#6366F1", "#F59E0B", "#EC4899", "#0EA5E9", "#14B8A6",
-];
+// Palette de couleurs pour les paliers (cycle si > 6)
+const TIER_COLORS = ["#6366F1","#F59E0B","#22C55E","#EC4899","#0EA5E9","#14B8A6"];
 
-interface LoyaltyReward {
-  id: string;
-  name: string;
-  pointsCost: number;
-}
+interface LoyaltyReward { id: string; name: string; pointsCost: number; }
 
 interface ShopInfo {
   shopName: string;
@@ -211,14 +26,17 @@ interface ShopInfo {
   logoUrl: string | null;
   pointsBalance: number;
   loyaltyRewards: LoyaltyReward[];
-  // legacy visit-based (kept for backwards compat)
   visitThreshold: number;
   discountPct: number;
   rewardType: "voucher_pct" | "gift" | "voucher_fixed";
   rewardLabel: string | null;
   rewardAmountEuros: number | null;
   rewardMinPurchaseEuros: number | null;
+  pageBgColor: string | null;
+  pageBannerUrl: string | null;
 }
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function extractEmoji(name: string): { emoji: string; label: string } {
   const match = name.match(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\s*/u);
@@ -226,82 +44,156 @@ function extractEmoji(name: string): { emoji: string; label: string } {
   return { emoji: "🎁", label: name };
 }
 
-function PointsTierCard({
-  reward,
-  balance,
-  index,
-}: {
-  reward: LoyaltyReward;
-  balance: number;
-  index: number;
-}) {
+// ─── Composant carte palier ────────────────────────────────────────────────────
+
+function TierCard({ reward, balance, index }: { reward: LoyaltyReward; balance: number; index: number }) {
   const { emoji, label } = extractEmoji(reward.name);
-  const unlocked = balance >= reward.pointsCost;
-  const progress = Math.min(100, Math.round((balance / reward.pointsCost) * 100));
+  const unlocked  = balance >= reward.pointsCost;
+  const pct       = Math.min(100, Math.round((balance / reward.pointsCost) * 100));
   const remaining = reward.pointsCost - balance;
-  const color = TIER_COLORS[index % TIER_COLORS.length];
+  const color     = TIER_COLORS[index % TIER_COLORS.length];
 
   return (
     <div
-      className="flex items-center gap-3 rounded-2xl p-3.5"
-      style={{ background: "#FFFFFF", border: `1px solid ${unlocked ? "#BBF7D0" : "#F2F2F7"}` }}
+      className="relative overflow-hidden rounded-2xl p-4 transition-all"
+      style={{
+        background: unlocked ? `linear-gradient(135deg, ${color}14, ${color}08)` : "#FFFFFF",
+        border: `1.5px solid ${unlocked ? color + "44" : "#F0F0F5"}`,
+      }}
     >
-      {/* Emoji circle */}
-      <div
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl"
-        style={{ background: unlocked ? `${color}18` : "#F7F7F7" }}
-      >
-        {emoji}
-      </div>
-
-      {/* Name + points */}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold truncate" style={{ color: "#1C1C1E" }}>{label}</p>
-        <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>{reward.pointsCost} points</p>
-        {!unlocked && (
-          <div className="mt-1.5">
-            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "#F2F2F7" }}>
-              <div
-                className="h-1.5 rounded-full transition-all"
-                style={{ width: `${progress}%`, background: color }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Status */}
-      {unlocked ? (
+      <div className="flex items-center gap-3">
+        {/* Icône */}
         <div
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-          style={{ background: color }}
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl"
+          style={{ background: unlocked ? `${color}20` : "#F5F5F7" }}
         >
-          ✓
+          {emoji}
         </div>
-      ) : (
-        <div className="shrink-0 text-right">
-          <p className="text-xs font-semibold" style={{ color: "#8E8E93" }}>encore</p>
-          <p className="text-sm font-black tabular-nums" style={{ color: "#1C1C1E" }}>{remaining}</p>
-          <p className="text-[10px]" style={{ color: "#AEAEB2" }}>pts</p>
+
+        {/* Contenu */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <p className="text-sm font-bold truncate" style={{ color: "#1C1C1E" }}>{label}</p>
+            {unlocked && (
+              <span
+                className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                style={{ background: `${color}20`, color }}
+              >
+                Débloqué
+              </span>
+            )}
+          </div>
+          <p className="text-xs mb-2" style={{ color: "#8E8E93" }}>
+            {reward.pointsCost} points
+          </p>
+          {/* Barre de progression */}
+          <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#F0F0F5" }}>
+            <div
+              className="h-2 rounded-full transition-all duration-700"
+              style={{ width: `${pct}%`, background: unlocked ? color : `linear-gradient(90deg, ${color}99, ${color})` }}
+            />
+          </div>
         </div>
+
+        {/* Badge droite */}
+        <div className="shrink-0 ml-1">
+          {unlocked ? (
+            <div
+              className="flex h-11 w-11 items-center justify-center rounded-full"
+              style={{ background: color }}
+            >
+              <Trophy className="h-5 w-5 text-white" />
+            </div>
+          ) : (
+            <div className="text-center">
+              <p className="text-xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>
+                {remaining}
+              </p>
+              <p className="text-[10px] font-medium" style={{ color: "#AEAEB2" }}>pts restants</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Shimmer sur carte débloquée */}
+      {unlocked && (
+        <div
+          className="pointer-events-none absolute inset-0 rounded-2xl"
+          style={{ background: `linear-gradient(135deg, transparent 60%, ${color}18 100%)` }}
+        />
       )}
     </div>
   );
 }
 
-export function WelcomeContent({
-  vapidPublicKey = "",
-  cookieToken = "",
-}: {
-  vapidPublicKey?: string;
-  cookieToken?: string;
-}) {
+// ─── Carte « palier unique » (ancien système visites) ────────────────────────
+
+function LegacyTierCard({ shop, balance }: { shop: ShopInfo; balance: number }) {
+  const threshold = shop.visitThreshold ?? 10;
+  const pct       = Math.min(100, Math.round((balance / threshold) * 100));
+  const remaining = Math.max(0, threshold - balance);
+  const unlocked  = balance >= threshold;
+
+  let rewardText = "";
+  if      (shop.rewardLabel)              rewardText = shop.rewardLabel;
+  else if (shop.rewardType === "voucher_pct")   rewardText = `${shop.discountPct}% de remise`;
+  else if (shop.rewardType === "voucher_fixed") rewardText = `${shop.rewardAmountEuros ?? 0} € offerts`;
+  else if (shop.rewardType === "gift")          rewardText = "Un cadeau offert";
+
+  const color = "#6366F1";
+
+  return (
+    <div
+      className="relative overflow-hidden rounded-2xl p-4"
+      style={{
+        background: unlocked ? `linear-gradient(135deg, ${color}14, ${color}08)` : "#FFFFFF",
+        border: `1.5px solid ${unlocked ? color + "44" : "#F0F0F5"}`,
+      }}
+    >
+      <div className="flex items-center gap-3">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl" style={{ background: unlocked ? `${color}20` : "#F5F5F7" }}>
+          🎁
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>{rewardText}</p>
+            {unlocked && (
+              <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: `${color}20`, color }}>Débloqué</span>
+            )}
+          </div>
+          <p className="text-xs mb-2" style={{ color: "#8E8E93" }}>après {threshold} visites</p>
+          <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: "#F0F0F5" }}>
+            <div
+              className="h-2 rounded-full transition-all duration-700"
+              style={{ width: `${pct}%`, background: unlocked ? color : `linear-gradient(90deg, ${color}99, ${color})` }}
+            />
+          </div>
+        </div>
+        <div className="shrink-0 ml-1">
+          {unlocked ? (
+            <div className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: color }}>
+              <Trophy className="h-5 w-5 text-white" />
+            </div>
+          ) : (
+            <div className="text-center">
+              <p className="text-xl font-black tabular-nums leading-none" style={{ color: "#1C1C1E" }}>{remaining}</p>
+              <p className="text-[10px] font-medium" style={{ color: "#AEAEB2" }}>restantes</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Composant principal ───────────────────────────────────────────────────────
+
+export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
   const searchParams = useSearchParams();
   const tokenFromUrl = searchParams.get("token");
   const optin  = searchParams.get("optin");
   const error  = searchParams.get("error");
 
-  // Priorité : token URL > cookie HTTP (posé par le serveur, partagé Safari/PWA iOS)
   const token = tokenFromUrl ?? (cookieToken || null);
 
   const [shop, setShop] = useState<ShopInfo | null>(null);
@@ -313,11 +205,17 @@ export function WelcomeContent({
   const [bdSkipped,  setBdSkipped]  = useState(false);
   const [bdError,    setBdError]    = useState<string | null>(null);
 
-  const googleWalletUrl = token ? `/api/wallet/google?token=${token}` : null;
+  const loadShop = useCallback(() => {
+    if (!token) return;
+    fetch(`/api/customers/shop-info?token=${token}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.shopName) setShop(d); })
+      .catch(() => {});
+  }, [token]);
 
   useEffect(() => {
     if (!token) return;
-    // Si le token vient de l'URL, poser le cookie HTTP (partagé Safari/PWA)
+    // Cookie HTTP pour Safari/PWA
     if (tokenFromUrl) {
       fetch("/api/customers/session", {
         method: "POST",
@@ -325,32 +223,33 @@ export function WelcomeContent({
         body: JSON.stringify({ token: tokenFromUrl }),
       }).catch(() => {});
     }
-    fetch(`/api/customers/shop-info?token=${token}`)
-      .then((r) => r.json())
-      .then((d) => { if (d.shopName) setShop(d); })
-      .catch(() => {});
-  }, [token, tokenFromUrl]);
+    loadShop();
+
+    // Refresh au retour sur la page
+    const onVisible = () => { if (document.visibilityState === "visible") loadShop(); };
+    document.addEventListener("visibilitychange", onVisible);
+
+    // Polling léger toutes les 60s
+    const timer = setInterval(loadShop, 60_000);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, [token, tokenFromUrl, loadShop]);
 
   const handleSaveBirthday = async () => {
     if (!birthDay || !birthMonth || !token) return;
     const birthMonthDay = `${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`;
-    setBdSaving(true);
-    setBdError(null);
+    setBdSaving(true); setBdError(null);
     const res = await fetch("/api/customers/birthday", {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ token, birthMonthDay }),
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, birthMonthDay }),
     });
     setBdSaving(false);
     if (res.ok) setBdSaved(true);
-    else {
-      const d = await res.json().catch(() => ({}));
-      setBdError(d.error ?? "Erreur");
-    }
+    else { const d = await res.json().catch(() => ({})); setBdError(d.error ?? "Erreur"); }
   };
-
-  const brandColor = shop?.brandColor ?? "#1a1a2e";
-  const shopName   = shop?.shopName   ?? "notre programme";
 
   if (error) {
     return (
@@ -358,109 +257,173 @@ export function WelcomeContent({
         <div className="w-full max-w-sm text-center">
           <AlertCircle className="mx-auto mb-4 h-10 w-10 text-red-400" />
           <h1 className="text-lg font-semibold text-gray-900">Lien invalide</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            {errorMessages[error] ?? "Une erreur est survenue."}
-          </p>
+          <p className="mt-2 text-sm text-gray-500">{errorMessages[error] ?? "Une erreur est survenue."}</p>
         </div>
       </div>
     );
   }
 
-  const showBirthdaySection = optin === "ok" && token && !bdSkipped;
-  const hasPointsTiers = (shop?.loyaltyRewards?.length ?? 0) > 0;
+  const brandColor = shop?.brandColor ?? "#1a1a2e";
+  const shopName   = shop?.shopName   ?? "";
+  const balance    = shop?.pointsBalance ?? 0;
+  const pageBg     = shop?.pageBgColor ?? "#F7F8F7";
+  const hasNewTiers = (shop?.loyaltyRewards?.length ?? 0) > 0;
+  const hasLegacy   = !hasNewTiers && !!shop;
+  const showBirthday = optin === "ok" && !!token && !bdSkipped;
+
+  // Calcul du prochain palier (pour l'affichage du solde)
+  const nextTier = shop?.loyaltyRewards?.find(r => balance < r.pointsCost) ?? null;
+  const maxTier  = shop?.loyaltyRewards?.[shop.loyaltyRewards.length - 1] ?? null;
+  const allUnlocked = hasNewTiers && !!maxTier && balance >= maxTier.pointsCost;
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12" style={{ backgroundColor: "#F7F8F7" }}>
-      <div className="w-full max-w-sm space-y-6">
+    <div className="min-h-screen" style={{ backgroundColor: pageBg }}>
+      <div className="mx-auto max-w-sm px-4 py-10 space-y-5">
+
+        {/* ─── Bannière ─── */}
+        {shop?.pageBannerUrl && (
+          <div className="overflow-hidden rounded-2xl shadow-sm" style={{ maxHeight: 180 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={shop.pageBannerUrl} alt={shopName} className="w-full object-cover" style={{ maxHeight: 180 }} />
+          </div>
+        )}
 
         {/* ─── Header ─── */}
-        <div className="text-center">
+        <div className="text-center pt-2">
           {shop?.logoUrl ? (
             <div
-              className="mx-auto mb-5 flex items-center justify-center rounded-2xl overflow-hidden"
-              style={{ backgroundColor: brandColor, width: 80, height: 80 }}
+              className="mx-auto mb-4 flex items-center justify-center rounded-2xl overflow-hidden shadow"
+              style={{ backgroundColor: brandColor, width: 72, height: 72 }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={shop.logoUrl} alt={shopName} style={{ maxWidth: 64, maxHeight: 64, objectFit: "contain" }} />
+              <img src={shop.logoUrl} alt={shopName} style={{ maxWidth: 54, maxHeight: 54, objectFit: "contain" }} />
             </div>
-          ) : (
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: brandColor }}>
+          ) : shop ? (
+            <div
+              className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full shadow"
+              style={{ backgroundColor: brandColor }}
+            >
               {optin === "ok"
-                ? <CheckCircle className="h-8 w-8 text-white" />
-                : <Smartphone className="h-8 w-8 text-white" />
+                ? <CheckCircle className="h-7 w-7 text-white" />
+                : <span className="text-2xl font-bold text-white">{shopName.charAt(0)}</span>
               }
             </div>
+          ) : null}
+
+          {shop && (
+            <>
+              <h1 className="text-xl font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>
+                {optin === "ok" ? "Bienvenue !" : shopName}
+              </h1>
+              {optin === "ok" && (
+                <p className="mt-1 text-sm" style={{ color: "#8E8E93" }}>
+                  Vous êtes inscrit(e) au programme de fidélité {shopName}.
+                </p>
+              )}
+            </>
           )}
-          <h1 className="text-2xl font-bold" style={{ color: brandColor }}>
-            {optin === "ok" ? "Inscription confirmée !" : "Votre carte de fidélité"}
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            {optin === "ok"
-              ? `Bienvenue dans le programme de fidélité ${shopName}.`
-              : `Ajoutez votre carte à votre téléphone pour ne rien manquer.`}
-          </p>
         </div>
 
-        {/* ─── Programme de points ─── */}
-        {shop && hasPointsTiers && (
-          <div className="space-y-3">
-            {/* Solde */}
+        {/* ─── Carte solde de points ─── */}
+        {shop && (
+          <div
+            className="relative overflow-hidden rounded-3xl p-5 shadow-lg"
+            style={{ background: `linear-gradient(135deg, ${brandColor}, ${brandColor}CC)` }}
+          >
+            {/* Cercle décoratif */}
             <div
-              className="rounded-2xl p-4"
-              style={{ background: "linear-gradient(135deg, #0B1120, #0F1B2E)" }}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "rgba(251,191,36,0.12)" }}>
-                    <Star className="h-4 w-4" style={{ color: "#FBBF24" }} />
+              className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 rounded-full opacity-20"
+              style={{ background: "rgba(255,255,255,0.3)" }}
+            />
+            <div
+              className="pointer-events-none absolute -bottom-8 -left-4 h-28 w-28 rounded-full opacity-10"
+              style={{ background: "rgba(255,255,255,0.4)" }}
+            />
+
+            <div className="relative flex items-end justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: "rgba(255,255,255,0.2)" }}>
+                    <Star className="h-3.5 w-3.5 text-white" />
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.5)" }}>Programme de points</p>
-                    <p className="text-sm font-bold" style={{ color: "#FFFFFF" }}>1€ dépensé = 1 point</p>
-                  </div>
+                  <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.75)" }}>
+                    Programme fidélité
+                  </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-2xl font-black tabular-nums" style={{ color: "#FBBF24" }}>{shop.pointsBalance}</p>
-                  <p className="text-[10px] font-semibold" style={{ color: "rgba(255,255,255,0.4)" }}>points</p>
-                </div>
+                <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+                  1 € dépensé = 1 point
+                </p>
+              </div>
+              <div className="text-right">
+                <p
+                  className="text-5xl font-black tabular-nums leading-none"
+                  style={{ color: "#FFFFFF", textShadow: "0 2px 12px rgba(0,0,0,0.2)" }}
+                >
+                  {balance.toLocaleString("fr-FR")}
+                </p>
+                <p className="mt-1 text-xs font-semibold" style={{ color: "rgba(255,255,255,0.6)" }}>points</p>
               </div>
             </div>
 
-            {/* Reward cards */}
-            <div className="space-y-2">
-              {shop.loyaltyRewards.map((r, i) => (
-                <PointsTierCard key={r.id} reward={r} balance={shop.pointsBalance} index={i} />
-              ))}
-            </div>
+            {/* Prochain palier inline */}
+            {nextTier && (
+              <div className="relative mt-4 rounded-2xl px-3 py-2.5" style={{ background: "rgba(0,0,0,0.2)" }}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <p className="text-xs font-medium" style={{ color: "rgba(255,255,255,0.8)" }}>
+                    Prochain palier · {nextTier.name.replace(/^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\s*/u, "")}
+                  </p>
+                  <p className="text-xs font-bold tabular-nums" style={{ color: "rgba(255,255,255,0.9)" }}>
+                    {balance}/{nextTier.pointsCost}
+                  </p>
+                </div>
+                <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.15)" }}>
+                  <div
+                    className="h-1.5 rounded-full"
+                    style={{
+                      width: `${Math.min(100, Math.round((balance / nextTier.pointsCost) * 100))}%`,
+                      background: "#FFFFFF",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {allUnlocked && (
+              <div className="relative mt-4 flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.15)" }}>
+                <Trophy className="h-4 w-4 text-white" />
+                <p className="text-xs font-semibold text-white">Tous vos paliers sont débloqués !</p>
+              </div>
+            )}
           </div>
         )}
 
-        {/* ─── Bouton Wallet ─── */}
-        {token && (
-          <div className="space-y-3">
-            <p className="text-center text-xs font-semibold uppercase tracking-wider" style={{ color: "#aaa9a5" }}>
-              Ajouter à mon téléphone
+        {/* ─── Paliers (nouveau système) ─── */}
+        {hasNewTiers && (
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
+              Vos récompenses
             </p>
-            <a
-              href={googleWalletUrl!}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: brandColor }}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ opacity: 0.9 }}>
-                <path d="M21.17 3.25Q21.5 3.25 21.76 3.5 22 3.74 22 4.08V4.9L20 12V19.08Q20 19.41 19.76 19.66 19.5 19.92 19.17 19.92H4.83Q4.5 19.92 4.24 19.66 4 19.41 4 19.08V12L2 4.9V4.08Q2 3.74 2.24 3.5 2.5 3.25 2.83 3.25H21.17M8.93 12.5H15.07L16.57 7H7.43L8.93 12.5M11 14.5V17H13V14.5H11Z"/>
-              </svg>
-              Ajouter à Google Wallet
-            </a>
+            {shop!.loyaltyRewards.map((r, i) => (
+              <TierCard key={r.id} reward={r} balance={balance} index={i} />
+            ))}
           </div>
         )}
 
-        {/* ─── Section anniversaire ─── */}
-        {showBirthdaySection && (
+        {/* ─── Palier unique (ancien système) ─── */}
+        {hasLegacy && (
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
+              Votre récompense
+            </p>
+            <LegacyTierCard shop={shop!} balance={balance} />
+          </div>
+        )}
+
+        {/* ─── Anniversaire ─── */}
+        {showBirthday && (
           <div
             className="rounded-2xl border border-dashed px-4 py-5"
-            style={{ borderColor: `${brandColor}44`, backgroundColor: `${brandColor}08` }}
+            style={{ borderColor: `${brandColor}40`, backgroundColor: `${brandColor}08` }}
           >
             {bdSaved ? (
               <div className="flex items-center gap-2 text-sm font-medium" style={{ color: brandColor }}>
@@ -478,21 +441,15 @@ export function WelcomeContent({
                   On ne collecte ni l'année ni aucune autre information.
                 </p>
                 <div className="grid grid-cols-2 gap-2 mb-3">
-                  <select
-                    value={birthDay}
-                    onChange={(e) => setBirthDay(e.target.value)}
-                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none"
-                  >
+                  <select value={birthDay} onChange={(e) => setBirthDay(e.target.value)}
+                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none">
                     <option value="">Jour</option>
                     {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                       <option key={d} value={String(d)}>{d}</option>
                     ))}
                   </select>
-                  <select
-                    value={birthMonth}
-                    onChange={(e) => setBirthMonth(e.target.value)}
-                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none"
-                  >
+                  <select value={birthMonth} onChange={(e) => setBirthMonth(e.target.value)}
+                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none">
                     <option value="">Mois</option>
                     {MONTHS_FR.map((m, i) => (
                       <option key={m} value={String(i + 1)}>{m}</option>
@@ -501,18 +458,13 @@ export function WelcomeContent({
                 </div>
                 {bdError && <p className="mb-2 text-xs text-red-500">{bdError}</p>}
                 <div className="flex gap-2">
-                  <button
-                    onClick={handleSaveBirthday}
-                    disabled={!birthDay || !birthMonth || bdSaving}
+                  <button onClick={handleSaveBirthday} disabled={!birthDay || !birthMonth || bdSaving}
                     className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
-                    style={{ backgroundColor: brandColor }}
-                  >
+                    style={{ backgroundColor: brandColor }}>
                     {bdSaving ? "Enregistrement…" : "Enregistrer"}
                   </button>
-                  <button
-                    onClick={() => setBdSkipped(true)}
-                    className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:text-gray-600 transition-colors"
-                  >
+                  <button onClick={() => setBdSkipped(true)}
+                    className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:text-gray-600 transition-colors">
                     Passer
                   </button>
                 </div>
@@ -521,14 +473,13 @@ export function WelcomeContent({
           </div>
         )}
 
-        {/* ─── Notifications push ─── */}
-        {token && (
-          <PushNotificationPrompt token={token} brandColor={brandColor} vapidKey={vapidPublicKey} />
+        {/* ─── Footer ─── */}
+        {shop && (
+          <p className="text-center text-[11px]" style={{ color: "#C7C7CC" }}>
+            Vos points sont mis à jour automatiquement à chaque visite.
+          </p>
         )}
 
-        <p className="text-center text-xs text-gray-400">
-          Votre carte se mettra à jour automatiquement à chaque visite.
-        </p>
       </div>
     </div>
   );

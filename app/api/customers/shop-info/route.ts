@@ -21,12 +21,15 @@ export async function GET(request: NextRequest) {
   const key = shopKey(shopId);
 
   const shop = db.prepare(
-    "SELECT name, wallet_bg_color, wallet_logo_url, email_header_bg_color, email_header_logo_url, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, reward_amount_euros, reward_min_purchase_euros FROM shops WHERE id = ?"
+    "SELECT name, wallet_bg_color, wallet_logo_url, email_header_bg_color, email_header_logo_url, visit_reward_threshold, visit_reward_discount_pct, reward_type, reward_label, reward_amount_euros, reward_min_purchase_euros, theme FROM shops WHERE id = ?"
   ).get(shopId) as any;
 
   if (!shop) {
     return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
   }
+
+  let shopTheme: Record<string, unknown> = {};
+  try { if (shop.theme) shopTheme = JSON.parse(shop.theme); } catch { /* ignore */ }
 
   // Find customer by encrypted email to get points balance
   const rows = db.prepare(
@@ -59,5 +62,7 @@ export async function GET(request: NextRequest) {
     rewardMinPurchaseEuros: shop.reward_min_purchase_euros ?? null,
     pointsBalance,
     loyaltyRewards,
+    pageBgColor:    (shopTheme.welcome_page_bg_color   as string | null) ?? null,
+    pageBannerUrl:  (shopTheme.welcome_page_banner_url as string | null) ?? null,
   });
 }

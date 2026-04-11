@@ -131,34 +131,55 @@ function ValueScoreBar({ score }: { score: number }) {
   );
 }
 
-function SpendBarsChart({ visits }: { visits: { spend_range: string | null }[] }) {
-  const last10 = visits.slice(0, 10).reverse();
+const SPEND_LABEL_SHORT: Record<string, string> = { "<50": "<50€", "50-100": "50€", "100-200": "100€", "200+": "200€+" };
+
+function SpendBarsChart({ visits }: { visits: { spend_range: string | null; created_at: string }[] }) {
+  const sorted = [...visits].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  const last10 = sorted.slice(-10);
   if (last10.length === 0) return null;
+
+  const weights = last10.map((v) => (v.spend_range ? SPEND_WEIGHTS[v.spend_range] ?? 0 : 0));
+  const maxW = Math.max(...weights, 1);
+
   return (
     <div>
       <p className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
         Évolution du panier
       </p>
-      <div className="flex items-end gap-1 h-8">
+      {/* Barres */}
+      <div className="flex items-end gap-1.5" style={{ height: 64 }}>
         {last10.map((v, i) => {
-          const w = v.spend_range ? SPEND_WEIGHTS[v.spend_range] ?? 0 : 0;
-          const heightPct = w > 0 ? (w / 6) * 100 : 10;
-          const opacity = w === 6 ? 1 : w === 4 ? 0.7 : w === 2 ? 0.45 : w === 1 ? 0.3 : 0.12;
+          const w    = weights[i];
+          const hPx  = w > 0 ? Math.max(8, Math.round((w / maxW) * 64)) : 4;
+          const opacity = w === 0 ? 0.1 : 0.25 + (w / maxW) * 0.75;
           return (
-            <div
-              key={i}
-              className="flex-1 rounded-sm transition-all"
-              style={{ height: `${heightPct}%`, background: `rgba(88,101,242,${opacity})`, minHeight: "2px" }}
-            />
+            <div key={i} className="group relative flex-1 flex flex-col items-center justify-end" style={{ height: 64 }}>
+              <div
+                className="w-full rounded-t-md transition-all"
+                style={{
+                  height: hPx,
+                  background: w === 0 ? "#E5E5EA" : `rgba(88,101,242,${opacity})`,
+                }}
+              />
+              {/* Tooltip au survol */}
+              {v.spend_range && (
+                <div
+                  className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap"
+                  style={{ background: "#1C1C1E", color: "#FFFFFF" }}
+                >
+                  {SPEND_LABEL_SHORT[v.spend_range] ?? v.spend_range}
+                </div>
+              )}
+            </div>
           );
         })}
-        {Array.from({ length: Math.max(0, 10 - last10.length) }).map((_, i) => (
-          <div key={`empty-${i}`} className="flex-1 rounded-sm" style={{ height: "10%", background: "#F2F2F7", minHeight: "2px" }} />
-        ))}
       </div>
-      <div className="mt-1 flex justify-between">
-        <span className="text-[11px]" style={{ color: "#D1D1D6" }}>{last10.length < 10 ? "1ère visite" : "-10 visites"}</span>
-        <span className="text-[11px]" style={{ color: "#D1D1D6" }}>Dernière</span>
+      {/* Axe X */}
+      <div className="mt-1.5 flex justify-between">
+        <span className="text-[11px]" style={{ color: "#C7C7CC" }}>
+          {last10.length < 10 ? "1ère visite" : "−10 visites"}
+        </span>
+        <span className="text-[11px]" style={{ color: "#C7C7CC" }}>Dernière</span>
       </div>
     </div>
   );

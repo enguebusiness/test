@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { verifySession } from "@/lib/db/auth";
 import { getDb } from "@/lib/db/client";
 import {
-  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft, MapPin,
+  Store, Zap, CreditCard, Users, Award, Shield, ChevronRight, Mail, Phone, Send, MessageSquare, Wallet, ChevronLeft, MapPin, Smartphone,
 } from "lucide-react";
 import { SellerManager } from "./SellerManager";
 import { SellerInviteLink } from "./SellerInviteLink";
@@ -130,6 +130,14 @@ export default async function SettingsPage() {
         iconColor: "#3B82F6",
         title: "Coordonnées boutique",
         description: "Adresse, téléphone, horaires et expiration des points de fidélité.",
+      },
+      {
+        href: "/admin/settings/welcome",
+        icon: Smartphone,
+        iconBg: "#F0FFF4",
+        iconColor: "#22C55E",
+        title: "Page fidélité client",
+        description: "Fond et bannière de la page de suivi des points de vos clients.",
       },
       {
         href: "/admin/deletion-requests",

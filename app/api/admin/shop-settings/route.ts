@@ -43,6 +43,8 @@ export async function PATCH(request: NextRequest) {
       storeMapUrl,
       pointsExpiryDays,
       pointsExpiryMode,
+      welcomePageBgColor,
+      welcomePageBannerUrl,
     } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
@@ -73,6 +75,8 @@ export async function PATCH(request: NextRequest) {
       storeMapUrl?: string | null;
       pointsExpiryDays?: number | null;
       pointsExpiryMode?: "inactivity" | "fixed_january" | null;
+      welcomePageBgColor?: string | null;
+      welcomePageBannerUrl?: string | null;
     };
 
     const db = getDb(shopId);
@@ -190,6 +194,10 @@ export async function PATCH(request: NextRequest) {
     // ── Points expiry → theme JSON ──
     if (pointsExpiryDays !== undefined) { theme.points_expiry_days = pointsExpiryDays ?? null; themeModified = true; }
     if (pointsExpiryMode !== undefined) { theme.points_expiry_mode = pointsExpiryMode ?? null; themeModified = true; }
+
+    // ── Welcome page customization → theme JSON ──
+    if (welcomePageBgColor  !== undefined) { theme.welcome_page_bg_color   = welcomePageBgColor?.trim()   || null; themeModified = true; }
+    if (welcomePageBannerUrl !== undefined) { theme.welcome_page_banner_url = welcomePageBannerUrl?.trim() || null; themeModified = true; }
 
     // Flush JSON blobs into SET list
     if (themeModified) set("theme",        JSON.stringify(theme));

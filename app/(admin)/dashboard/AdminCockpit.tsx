@@ -686,25 +686,6 @@ export async function AdminCockpit() {
         </div>
       )}
 
-      {/* KPI wallet + programme */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-2">
-        <KpiCardAnimated
-          label="Carte sur téléphone"
-          value={stats.walletTotal}
-          sub={stats.walletApple > 0 || stats.walletGoogle > 0
-            ? `${stats.walletApple} Apple · ${stats.walletGoogle} Google`
-            : "aucun wallet installé"}
-          icon={<Smartphone className="h-4 w-4" />}
-        />
-        <KpiCardAnimated
-          label="Bons envoyés"
-          value={stats.vouchersThisMonth}
-          delta={{ value: stats.voucherDelta }}
-          sub="ce mois-ci"
-          icon={<Tag className="h-4 w-4" />}
-        />
-      </div>
-
       {/* Heatmap + Top catégories */}
       <div className="grid gap-3 lg:grid-cols-5">
         <div className="bento-card p-5 lg:col-span-3">
