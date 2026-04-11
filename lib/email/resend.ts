@@ -58,7 +58,7 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams) {
     html = await renderTemplateBlockEmail(params.shopId, "welcome", {
       firstName: params.firstName,
       shopName: params.shopName,
-      unsubscribeUrl: `${appUrl}/unsubscribe`,
+      unsubscribeUrl: `${appUrl}/unsubscribe?token=${params.optinToken}`,
       optinToken: params.optinToken,
       appUrl,
     }).catch(() => null);

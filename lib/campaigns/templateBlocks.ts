@@ -55,7 +55,7 @@ export async function renderTemplateBlockEmail(
     points: vars.points ?? "0",
     visitCount: vars.visitCount ?? "0",
     reward: vars.reward ?? "",
-    unsubscribeUrl: vars.unsubscribeUrl ?? `${appUrl}/unsubscribe`,
+    unsubscribeUrl: vars.unsubscribeUrl ?? "",
     optinToken: vars.optinToken ?? "",
     storeAddress: (theme.store_address as string) ?? "",
     storePhone:   (theme.store_phone   as string) ?? "",
