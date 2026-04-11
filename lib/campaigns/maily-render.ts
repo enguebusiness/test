@@ -65,9 +65,13 @@ export async function renderMailyTemplate(
     storePhone:     vars.storePhone     ?? "",
     storeHours:     vars.storeHours     ?? "",
     unsubscribeUrl: vars.unsubscribeUrl ?? "",
+    optinToken:     vars.optinToken     ?? "",
   });
 
   const html = await maily.render();
-  // Maily doesn't substitute variables in link href attributes — handle it here
-  return html.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl ?? "");
+
+  // Maily URL-encodes { } in href attributes → replace both raw and encoded forms
+  return html
+    .replace(/\{unsubscribeUrl\}|%7BunsubscribeUrl%7D/g, vars.unsubscribeUrl ?? "")
+    .replace(/\{optinToken\}|%7BoptinToken%7D/g,         vars.optinToken     ?? "");
 }
