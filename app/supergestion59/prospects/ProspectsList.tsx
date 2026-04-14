@@ -7,7 +7,7 @@ import { Users, Plus, ScanLine, Download, Search, X, Trash2, Mail } from "lucide
 
 type ProspectSource = "carte_main" | "carte_posée" | "manuel";
 
-interface Prospect {
+export interface Prospect {
   id: string;
   first_name: string | null;
   last_name: string | null;
@@ -114,13 +114,11 @@ function Avatar({ first, last }: { first: string | null; last: string | null }) 
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
-  initialProspects: Record<string, unknown>[];
+  initialProspects: Prospect[];
 }
 
 export function ProspectsList({ initialProspects }: Props) {
-  const [prospects, setProspects] = useState<Prospect[]>(
-    initialProspects as Prospect[]
-  );
+  const [prospects, setProspects] = useState<Prospect[]>(initialProspects);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
   const [search, setSearch] = useState("");

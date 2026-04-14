@@ -6,10 +6,11 @@ import { getPlatformConfig } from "@/lib/db/superadmin";
 import { AdminSidebar } from "./AdminSidebar";
 import { SellerNav } from "./SellerNav";
 import { InactivityGuard } from "./InactivityGuard";
+import { SimplifiedAdminShell } from "./SimplifiedAdminShell";
 import type { UserRole } from "@/types/database";
 
 type ShopRow = {
-  id: string; name: string; active: number; shop_type: string;
+  id: string; name: string; active: number; shop_type: string; simplified_view: number;
 };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -25,13 +26,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const { shopId, userId } = session;
 
   const db   = getDb(shopId);
-  const shop = db.prepare("SELECT id, name, active, shop_type FROM shops WHERE id = ? LIMIT 1")
+  const shop = db.prepare("SELECT id, name, active, shop_type, simplified_view FROM shops WHERE id = ? LIMIT 1")
     .get(shopId) as ShopRow | undefined;
 
   const platformLogoUrl = getPlatformConfig("recurrence_logo_url");
 
   if (!shop) redirect("/login?error=shop-not-found");
   if (!shop.active) redirect("/login?error=suspended");
+
+  // Vue simplifiée : le gérant ne voit que les stats et les résultats de campagnes
+  if (shop.simplified_view === 1) {
+    return <SimplifiedAdminShell shopId={shopId} shopName={shop.name} />;
+  }
 
   // Compte les demandes en attente pour le badge de nav
   const pendingDeletions = (db.prepare(

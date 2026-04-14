@@ -15,7 +15,7 @@ const MailyEditor = dynamic(
 
 type CampaignStatus = "draft" | "sending" | "sent" | "failed";
 
-interface Campaign {
+export interface Campaign {
   id: string;
   name: string;
   subject: string;
@@ -62,14 +62,12 @@ function StatusBadge({ status }: { status: string }) {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
-  initialCampaigns: Record<string, unknown>[];
+  initialCampaigns: Campaign[];
   eligibleCount: number;
 }
 
 export function CommunicationsClient({ initialCampaigns, eligibleCount }: Props) {
-  const [campaigns, setCampaigns] = useState<Campaign[]>(
-    initialCampaigns as Campaign[]
-  );
+  const [campaigns, setCampaigns] = useState<Campaign[]>(initialCampaigns);
   const [showModal, setShowModal] = useState(false);
 
   // Form state

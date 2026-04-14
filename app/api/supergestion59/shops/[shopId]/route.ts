@@ -4,6 +4,7 @@ import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { logAdminAction } from "@/lib/audit";
 import { decrypt } from "@/lib/db/crypto";
 import { getMasterKey, deriveShopKey } from "@/lib/db/keystore";
+import { getDb } from "@/lib/db/client";
 import { createHmac } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -18,7 +19,23 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const { shopId } = await params;
   const body = await request.json();
 
-  // Champs autorisés
+  // simplified_view : écrit dans la DB de la boutique (lue par admin layout)
+  if ("simplified_view" in body) {
+    try {
+      const shopDb = getDb(shopId);
+      shopDb.prepare("UPDATE shops SET simplified_view = ? WHERE id = ?")
+        .run(body.simplified_view ? 1 : 0, shopId);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return NextResponse.json({ error: msg }, { status: 500 });
+    }
+    // Si c'est le seul champ, on répond directement
+    if (Object.keys(body).length === 1) {
+      return NextResponse.json({ success: true });
+    }
+  }
+
+  // Champs autorisés dans shops_registry
   const allowed = [
     "active", "setup_paid", "notes", "plan_price_cents",
     "email_header_bg_color", "email_header_logo_url",
@@ -31,7 +48,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
 
   if (Object.keys(updates).length === 0) {
-    return NextResponse.json({ error: "Aucun champ modifiable fourni" }, { status: 400 });
+    return NextResponse.json({ success: true });
   }
 
   try {

@@ -3,7 +3,7 @@ import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { getSuperadminDb } from "@/lib/db/superadmin";
 import { getMasterKey } from "@/lib/db/keystore";
 import { decrypt } from "@/lib/db/crypto";
-import { ProspectsList } from "./ProspectsList";
+import { ProspectsList, type Prospect } from "./ProspectsList";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Prospects — SG59" };
@@ -22,12 +22,12 @@ export default async function ProspectsPage() {
     .get();
 
   const prospects = tableExists
-    ? (db.prepare("SELECT * FROM prospects ORDER BY created_at DESC").all() as Record<string, unknown>[])
-    : [];
+    ? (db.prepare("SELECT * FROM prospects ORDER BY created_at DESC").all() as unknown as Prospect[])
+    : [] as Prospect[];
 
   const key = getMasterKey();
 
-  const decrypted = prospects.map((row) => {
+  const decrypted: Prospect[] = prospects.map((row) => {
     const out = { ...row };
     for (const field of PII_FIELDS) {
       const v = row[field];

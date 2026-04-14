@@ -7,6 +7,7 @@ import { formatDateShort , getAppUrl} from "@/lib/utils";
 import Link from "next/link";
 import { ShopDetailActions } from "./ShopDetailActions";
 import { EmailConfigForm } from "./EmailConfigForm";
+import { SimplifiedViewToggle } from "./SimplifiedViewToggle";
 import { Download } from "lucide-react";
 
 interface PageProps {
@@ -27,6 +28,7 @@ export default async function ShopDetailPage({ params }: PageProps) {
   // Admin accounts + registration tokens from the shop's own SQLite DB
   let tokens: { token: string; role: string; used_at: string | null; expires_at: string | null; created_at: string }[] = [];
   let adminUsers: { id: string; email: string; last_login_at: string | null; created_at: string }[] = [];
+  let simplifiedView = false;
 
   try {
     const db  = getDb(shopId);
@@ -44,6 +46,9 @@ export default async function ShopDetailPage({ params }: PageProps) {
       ...a,
       email: (() => { try { return decrypt(a.email, key) ?? a.email; } catch { return a.email; } })(),
     }));
+
+    const shopRow = db.prepare("SELECT simplified_view FROM shops WHERE id = ? LIMIT 1").get(shopId) as { simplified_view: number } | undefined;
+    simplifiedView = (shopRow?.simplified_view ?? 0) === 1;
   } catch {
     // Shop DB might not exist yet
   }
@@ -84,6 +89,12 @@ export default async function ShopDetailPage({ params }: PageProps) {
           loginUrl={loginUrl}
           adminUsers={adminUsers}
         />
+      </div>
+
+      {/* Mode gestion */}
+      <div className="rounded-xl border border-gray-800 bg-gray-900 p-5 space-y-3">
+        <h2 className="text-sm font-medium text-gray-300">Mode gestion</h2>
+        <SimplifiedViewToggle shopId={shopId} initialValue={simplifiedView} />
       </div>
 
       {/* Infos boutique */}

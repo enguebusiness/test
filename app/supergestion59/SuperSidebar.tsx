@@ -13,14 +13,16 @@ import {
   Settings,
   Users,
   Mail,
+  BarChart2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/supergestion59/dashboard", label: "Vue globale",     icon: LayoutDashboard },
-  { href: "/supergestion59/shops",     label: "Boutiques",        icon: Store },
-  { href: "/supergestion59/monitoring",label: "Monitoring",       icon: Monitor },
-  { href: "/supergestion59/flags",     label: "Feature flags",    icon: ToggleLeft },
+  { href: "/supergestion59/dashboard",      label: "Vue globale",     icon: LayoutDashboard },
+  { href: "/supergestion59/pilotage",       label: "Pilotage",         icon: BarChart2 },
+  { href: "/supergestion59/shops",          label: "Boutiques",        icon: Store },
+  { href: "/supergestion59/monitoring",     label: "Monitoring",       icon: Monitor },
+  { href: "/supergestion59/flags",          label: "Feature flags",    icon: ToggleLeft },
   { href: "/supergestion59/insights",       label: "Tendances",        icon: TrendingUp },
   { href: "/supergestion59/prospects",      label: "Prospects",        icon: Users },
   { href: "/supergestion59/communications", label: "Communications",   icon: Mail },

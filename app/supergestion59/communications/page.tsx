@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { getSuperadminDb } from "@/lib/db/superadmin";
-import { CommunicationsClient } from "./CommunicationsClient";
+import { CommunicationsClient, type Campaign } from "./CommunicationsClient";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Communications — SG59" };
@@ -18,7 +18,7 @@ export default async function CommunicationsPage() {
     .get();
 
   const campaigns = tableExists
-    ? (db.prepare("SELECT * FROM sg_campaigns ORDER BY created_at DESC").all() as Record<string, unknown>[])
+    ? (db.prepare("SELECT * FROM sg_campaigns ORDER BY created_at DESC").all() as unknown as Campaign[])
     : [];
 
   // Count opted-in prospects with email, not unsubscribed
