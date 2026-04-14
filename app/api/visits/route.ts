@@ -76,7 +76,16 @@ export async function POST(request: NextRequest) {
     // Trigger trg_visit_insert auto-increments customers.visit_count and sets visits.visit_count
     const updatedCustomer = db.prepare("SELECT visit_count, points_balance FROM customers WHERE id = ?").get(customerId) as any;
     const visitCount = updatedCustomer.visit_count;
-    const pointsBalance = updatedCustomer.points_balance ?? 0;
+    let pointsBalance = updatedCustomer.points_balance ?? 0;
+
+    // ── Mode points : créditer points_balance (1€ = 1 point) ─────────────────
+    if ((shop.loyalty_mode as string) === "points" && spendRange) {
+      const pointsToAdd = Math.floor(parseFloat(spendRange));
+      if (pointsToAdd > 0) {
+        pointsBalance = pointsBalance + pointsToAdd;
+        db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(pointsBalance, customerId, shopId);
+      }
+    }
 
     const visit = db.prepare("SELECT * FROM visits WHERE id = ?").get(visitId) as any;
 
@@ -237,7 +246,7 @@ export async function POST(request: NextRequest) {
       ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
     });
 
-    return NextResponse.json({ success: true, visitId: visit.id, visitCount, isReward });
+    return NextResponse.json({ success: true, visitId: visit.id, visitCount, isReward, newPointsBalance: pointsBalance });
   } catch (error) {
     console.error("[POST /api/visits]", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });

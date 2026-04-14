@@ -688,7 +688,12 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
       setSelectedTags([]);
       setExpandedTagParent(null);
       setExpandedTagChild(null);
-      setSelectedSummary((prev) => prev ? { ...prev, customer: { ...prev.customer, visit_count: newCount } } : prev);
+      setSelectedSummary((prev) => {
+        if (!prev) return prev;
+        const updates: Partial<typeof prev.customer> = { visit_count: newCount };
+        if (typeof data.newPointsBalance === "number") updates.points_balance = data.newPointsBalance;
+        return { ...prev, customer: { ...prev.customer, ...updates } };
+      });
 
       // Capture nom animal pour le message de succès
       if (shopType === "grooming") {
@@ -1271,7 +1276,17 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                       Solde points
                     </p>
                     <span className="text-xl font-black" style={{ color: "#FBBF24" }}>
-                      {(customer?.points_balance ?? 0).toLocaleString("fr-FR")} pts
+                      {(() => {
+                        const base = customer?.points_balance ?? 0;
+                        const preview = spendRange ? Math.floor(parseFloat(spendRange)) : 0;
+                        const total = base + (preview > 0 ? preview : 0);
+                        return total.toLocaleString("fr-FR");
+                      })()} pts
+                      {spendRange && Math.floor(parseFloat(spendRange)) > 0 && (
+                        <span className="ml-1.5 text-sm font-semibold" style={{ color: "rgba(251,191,36,0.6)" }}>
+                          +{Math.floor(parseFloat(spendRange))}
+                        </span>
+                      )}
                     </span>
                   </div>
                   {loyaltyRewards.length === 0 ? (
