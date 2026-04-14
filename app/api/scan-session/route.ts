@@ -17,10 +17,12 @@ export async function POST() {
   const sessionToken = crypto.randomUUID();
 
   try {
+    // Expiry : 10 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     db.prepare(`
-      INSERT INTO scan_sessions (shop_id, session_token)
-      VALUES (?, ?)
-    `).run(shopId, sessionToken);
+      INSERT INTO scan_sessions (shop_id, session_token, expires_at)
+      VALUES (?, ?, ?)
+    `).run(shopId, sessionToken, expiresAt);
   } catch (error) {
     console.error("[POST /api/scan-session]", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });

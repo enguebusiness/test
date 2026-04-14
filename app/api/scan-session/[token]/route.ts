@@ -34,7 +34,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
       const now = new Date();
 
-      if (!session.claimed_at && new Date(session.expires_at) < now) {
+      if (!session.claimed_at && session.expires_at && new Date(session.expires_at) < now) {
         return NextResponse.json({ status: "expired" });
       }
 
