@@ -107,14 +107,13 @@ export async function PATCH(request: NextRequest) {
       params.push(value);
     }
 
-    // ── visitTags → stored in theme.visit_tags ──
+    // ── visitTags → flat column (read by dashboard + caisse pages) ──
     if (Array.isArray(visitTags)) {
       const cleaned = [...new Set(visitTags.map((t) => t.trim()).filter(Boolean))];
       if (cleaned.length === 0) {
         return NextResponse.json({ error: "Au moins un tag est requis" }, { status: 400 });
       }
-      theme.visit_tags = cleaned;
-      themeModified = true;
+      set("visit_tags", JSON.stringify(cleaned));
     }
 
     // ── rewardThreshold → flat column ──
