@@ -512,12 +512,14 @@ function SumUpMode({
   rewardThreshold,
   loyaltyMode,
   loyaltyRewards = [],
+  onForceManual,
 }: {
   shopId: string;
   visitTags: string[];
   rewardThreshold: number;
   loyaltyMode: "visits" | "points";
   loyaltyRewards: LoyaltyReward[];
+  onForceManual: () => void;
 }) {
   const [transactions, setTransactions] = useState<PendingTransaction[]>([]);
   const [dismissedTxs, setDismissedTxs] = useState<PendingTransaction[]>([]);
@@ -992,19 +994,19 @@ function SumUpMode({
         </div>
       )}
 
-      {/* Bouton fallback manuel */}
-      <div>
+      {/* Fallback manuel */}
+      <div className="space-y-2">
         <button
           onClick={() => setShowManual((v) => !v)}
           className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium transition-all"
           style={{ background: T.bg, color: T.textSec, border: `1px solid ${T.border}` }}
         >
           <Plus className="h-4 w-4" />
-          {showManual ? "Masquer la saisie manuelle" : "Ajouter manuellement"}
+          {showManual ? "Masquer la saisie manuelle" : "Ajouter un passage manuellement"}
         </button>
 
         {showManual && (
-          <div className="mt-4">
+          <div className="mt-2">
             <SellerSpeedBoard
               shopId={shopId}
               visitTags={visitTags}
@@ -1014,6 +1016,15 @@ function SumUpMode({
             />
           </div>
         )}
+
+        {/* Forcer le mode manuel complet (bug POS) */}
+        <button
+          onClick={onForceManual}
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-medium transition-all"
+          style={{ color: T.textTer }}
+        >
+          Problème avec le terminal ? Passer en mode manuel complet
+        </button>
       </div>
 
       {/* Bottom sheet assignation (fallback) */}
@@ -1107,7 +1118,9 @@ export function CheckoutBoard({
   loyaltyMode,
   loyaltyRewards = [],
 }: Props) {
-  if (hasPosConnection) {
+  const [forceManual, setForceManual] = useState(false);
+
+  if (hasPosConnection && !forceManual) {
     return (
       <SumUpMode
         shopId={shopId}
@@ -1115,16 +1128,38 @@ export function CheckoutBoard({
         rewardThreshold={rewardThreshold}
         loyaltyMode={loyaltyMode}
         loyaltyRewards={loyaltyRewards}
+        onForceManual={() => setForceManual(true)}
       />
     );
   }
 
   return (
-    <ManualMode
-      shopId={shopId}
-      visitTags={visitTags}
-      rewardThreshold={rewardThreshold}
-      loyaltyMode={loyaltyMode}
-    />
+    <div>
+      {/* Bannière retour SumUp si on a forcé le manuel */}
+      {hasPosConnection && forceManual && (
+        <div
+          className="mb-4 flex items-center justify-between rounded-xl px-4 py-3"
+          style={{ background: T.bg, border: `1px solid ${T.border}` }}
+        >
+          <div className="flex items-center gap-2">
+            <WifiOff className="h-4 w-4 shrink-0" style={{ color: T.textTer }} />
+            <span className="text-sm font-medium" style={{ color: T.textSec }}>Mode manuel forcé</span>
+          </div>
+          <button
+            onClick={() => setForceManual(false)}
+            className="text-xs font-semibold"
+            style={{ color: T.accent }}
+          >
+            Revenir à SumUp
+          </button>
+        </div>
+      )}
+      <ManualMode
+        shopId={shopId}
+        visitTags={visitTags}
+        rewardThreshold={rewardThreshold}
+        loyaltyMode={loyaltyMode}
+      />
+    </div>
   );
 }
