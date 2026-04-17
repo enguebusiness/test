@@ -16,6 +16,7 @@ interface SumUpTransactionProduct {
   unit_price?: string | number;
   total_price?: number;
   price?: number;
+  single_price_with_vat?: number; // prix unitaire TTC avant remise
 }
 
 interface SumUpTransaction {
@@ -241,11 +242,20 @@ async function processTx(
     }
 
     const items = products.length > 0
-      ? products.map(p => ({
-          name: p.name,
-          quantity: p.quantity ?? 1,
-          price_cents: Math.round(((p.total_price ?? p.price ?? 0) as number) * 100),
-        }))
+      ? products.map(p => {
+          const qty = p.quantity ?? 1;
+          const priceCents = Math.round(((p.total_price ?? p.price ?? 0) as number) * 100);
+          // unit_price / single_price_with_vat = prix unitaire avant remise
+          const rawUnit = p.single_price_with_vat ?? (typeof p.unit_price === "number" ? p.unit_price : parseFloat(p.unit_price as string || "0"));
+          const unitPriceCents = rawUnit > 0 ? Math.round(rawUnit * 100) : null;
+          const baseCents = unitPriceCents ? unitPriceCents * qty : null;
+          return {
+            name: p.name,
+            quantity: qty,
+            price_cents: priceCents,
+            ...(baseCents && baseCents !== priceCents ? { unit_price_cents: unitPriceCents, base_cents: baseCents } : {}),
+          };
+        })
       : tx.product_summary
         ? [{ name: tx.product_summary, quantity: 1, price_cents: amountCents }]
         : [];

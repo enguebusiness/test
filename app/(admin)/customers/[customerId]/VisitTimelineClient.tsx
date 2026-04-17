@@ -20,9 +20,13 @@ function formatSpend(range: string): string {
   return n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " €";
 }
 
+function formatCents(cents: number): string {
+  return (cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
+
 function parsePoints(spend: string | null): number {
   if (!spend) return 0;
-  if (SPEND_LABEL[spend]) return 0; // range bucket — not a direct amount
+  if (SPEND_LABEL[spend]) return 0;
   const n = parseFloat(spend);
   return isNaN(n) ? 0 : Math.round(n);
 }
@@ -38,26 +42,29 @@ function formatDateTime(iso: string): string {
   return `${date} · ${time}`;
 }
 
+interface PosItem {
+  name: string;
+  quantity: number;
+  price_cents: number;
+  unit_price_cents?: number;  // prix unitaire avant remise
+  base_cents?: number;        // = unit_price_cents × quantity (avant remise)
+}
+
 interface Visit {
   id: string;
   visit_count: number;
   tags: string[] | null;
   spend_range: string | null;
+  amount_cents?: number | null;
+  pos_items?: PosItem[] | null;
   created_at: string;
   refunded_amount?: number | null;
   refunded_items?: string[] | null;
 }
 
-interface Session {
-  dayKey: string;
-  visits: Visit[];
-}
-
-
 function TagBadges({ tags, refundedItems }: { tags: string[]; refundedItems?: string[] | null }) {
   const refunded = new Set((refundedItems ?? []).map(s => s.toLowerCase()));
   const leaves = tags.map(leafTag);
-  // Montrer tous les tags (pas de cap à 3) pour que le remboursement partiel soit lisible
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
       {leaves.map((t, i) => {
@@ -103,6 +110,62 @@ function RefundBadge({ amount, full }: { amount: number; full: boolean }) {
     >
       {full ? "Remboursé" : `Remboursé −${amount.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`}
     </span>
+  );
+}
+
+function PosItemsTable({ items, refundedItems }: { items: PosItem[]; refundedItems?: string[] | null }) {
+  const refunded = new Set((refundedItems ?? []).map(s => s.toLowerCase()));
+  return (
+    <div className="mt-2 rounded-xl overflow-hidden" style={{ border: "1px solid #F2F2F7" }}>
+      {items.map((item, i) => {
+        const isRefunded = refunded.has(item.name.toLowerCase());
+        const hasDiscount = item.base_cents && item.base_cents !== item.price_cents;
+        const discountPct = hasDiscount
+          ? Math.round((1 - item.price_cents / item.base_cents!) * 100)
+          : 0;
+        return (
+          <div
+            key={i}
+            className="flex items-center justify-between gap-3 px-3 py-2"
+            style={{
+              borderTop: i > 0 ? "1px solid #F2F2F7" : undefined,
+              opacity: isRefunded ? 0.5 : 1,
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {item.quantity > 1 && (
+                <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                  style={{ background: "#F2F2F7", color: T.textTer }}>
+                  ×{item.quantity}
+                </span>
+              )}
+              <span className="text-[12px] truncate" style={{ color: isRefunded ? "#D0021B" : T.textSec, textDecoration: isRefunded ? "line-through" : undefined }}>
+                {item.name}
+              </span>
+              {isRefunded && (
+                <span className="shrink-0 text-[10px] font-semibold" style={{ color: "#D0021B" }}>remb.</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {hasDiscount && (
+                <span className="text-[11px] tabular-nums line-through" style={{ color: "#C7C7CC" }}>
+                  {formatCents(item.base_cents!)}
+                </span>
+              )}
+              <span className="text-[12px] font-semibold tabular-nums" style={{ color: hasDiscount ? "#DC2626" : T.textSec }}>
+                {formatCents(item.price_cents)}
+              </span>
+              {hasDiscount && discountPct > 0 && (
+                <span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                  style={{ background: "#FEF2F2", color: "#DC2626", border: "1px solid #FECACA" }}>
+                  -{discountPct}%
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -155,6 +218,7 @@ export function VisitTimelineClient({
           const refSet     = new Set((v.refunded_items ?? []).map((s: string) => s.toLowerCase()));
           const allLeaves  = (v.tags ?? []).map(leafTag);
           const isFullRefund = isRefunded && (allLeaves.length === 0 || allLeaves.every(t => refSet.has(t.toLowerCase())));
+          const hasPosItems = (v.pos_items?.length ?? 0) > 0;
           return (
             <motion.div key={v.id} variants={listItem} className="flex gap-3 relative">
               {showLine && (
@@ -178,17 +242,30 @@ export function VisitTimelineClient({
                       {isGrooming && pts > 0 && (
                         <span className="text-[11px] font-bold" style={{ color: "#FBBF24" }}>+{pts} pts</span>
                       )}
-                      {v.spend_range && (
+                      {/* Montant total exact en priorité, sinon tranche */}
+                      {v.amount_cents && v.amount_cents > 0 ? (
+                        <span className="rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                          style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
+                          {formatCents(v.amount_cents)}
+                        </span>
+                      ) : v.spend_range ? (
                         <span className="rounded-full px-1.5 py-0.5 text-[11px] font-medium"
                           style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                           {formatSpend(v.spend_range)}
                         </span>
-                      )}
+                      ) : null}
                     </div>
-                    {(v.tags?.length ?? 0) > 0 && (
+
+                    {/* Articles SumUp détaillés */}
+                    {hasPosItems && (
+                      <PosItemsTable items={v.pos_items!} refundedItems={v.refunded_items} />
+                    )}
+
+                    {/* Tags manuels (si pas d'items POS) */}
+                    {!hasPosItems && (v.tags?.length ?? 0) > 0 && (
                       <TagBadges tags={v.tags!} refundedItems={v.refunded_items} />
                     )}
-                    {isRefunded && (v.refunded_items?.length ?? 0) > 0 && (v.tags?.length ?? 0) === 0 && (
+                    {!hasPosItems && isRefunded && (v.refunded_items?.length ?? 0) > 0 && (v.tags?.length ?? 0) === 0 && (
                       <RefundedItemBadges items={v.refunded_items!} />
                     )}
                   </div>

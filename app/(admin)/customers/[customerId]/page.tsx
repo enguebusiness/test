@@ -133,51 +133,89 @@ function ValueScoreBar({ score }: { score: number }) {
 
 const SPEND_LABEL_SHORT: Record<string, string> = { "<50": "<50€", "50-100": "50€", "100-200": "100€", "200+": "200€+" };
 
-function SpendBarsChart({ visits }: { visits: { spend_range: string | null; created_at: string }[] }) {
-  const sorted = [...visits].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-  const last10 = sorted.slice(-10);
-  if (last10.length === 0) return null;
+function SpendBarsChart({ visits }: { visits: { spend_range: string | null; amount_cents?: number | null; created_at: string }[] }) {
+  const sorted = [...visits]
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  const last12 = sorted.slice(-12);
+  if (last12.length < 2) return null;
 
-  const weights = last10.map((v) => (v.spend_range ? SPEND_WEIGHTS[v.spend_range] ?? 0 : 0));
-  const maxW = Math.max(...weights, 1);
+  // Préférer amount_cents exact, sinon fallback sur midpoint de la tranche
+  const SPEND_MID: Record<string, number> = { "<50": 2500, "50-100": 7500, "100-200": 15000, "200+": 25000 };
+  const values = last12.map(v => {
+    if (v.amount_cents && v.amount_cents > 0) return v.amount_cents;
+    if (v.spend_range && SPEND_MID[v.spend_range]) return SPEND_MID[v.spend_range];
+    return null;
+  });
+  const hasAny = values.some(v => v !== null);
+  if (!hasAny) return null;
+
+  const nonNull = values.filter((v): v is number => v !== null);
+  const maxVal = Math.max(...nonNull, 1);
+  const minVal = Math.min(...nonNull);
+  const range = maxVal - minVal || 1;
+
+  const W = 280, H = 72, PAD_X = 4, PAD_Y = 8;
+  const innerW = W - PAD_X * 2;
+  const innerH = H - PAD_Y * 2;
+  const n = last12.length;
+
+  const xOf = (i: number) => PAD_X + (i / (n - 1)) * innerW;
+  const yOf = (val: number) => PAD_Y + innerH - ((val - minVal) / range) * innerH;
+
+  // Construire le chemin en ignorant les nulls
+  const pts = last12.map((_, i) => values[i] !== null ? { x: xOf(i), y: yOf(values[i]!), val: values[i]! } : null);
+  const segments: string[] = [];
+  let pen = false;
+  for (const p of pts) {
+    if (!p) { pen = false; continue; }
+    segments.push(pen ? `L${p.x.toFixed(1)},${p.y.toFixed(1)}` : `M${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+    pen = true;
+  }
+  const pathD = segments.join(" ");
+
+  // Zone remplie sous la courbe
+  const firstPt = pts.find(p => p);
+  const lastPt  = [...pts].reverse().find(p => p);
+  const areaD = firstPt && lastPt
+    ? `${pathD} L${lastPt.x.toFixed(1)},${(H - PAD_Y + 4).toFixed(1)} L${firstPt.x.toFixed(1)},${(H - PAD_Y + 4).toFixed(1)} Z`
+    : "";
+
+  const fmtEuros = (cents: number) =>
+    (cents / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " €";
 
   return (
     <div>
-      <p className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>
         Évolution du panier
       </p>
-      {/* Barres */}
-      <div className="flex items-end gap-1.5" style={{ height: 64 }}>
-        {last10.map((v, i) => {
-          const w    = weights[i];
-          const hPx  = w > 0 ? Math.max(8, Math.round((w / maxW) * 64)) : 4;
-          const opacity = w === 0 ? 0.1 : 0.25 + (w / maxW) * 0.75;
-          return (
-            <div key={i} className="group relative flex-1 flex flex-col items-center justify-end" style={{ height: 64 }}>
-              <div
-                className="w-full rounded-t-md transition-all"
-                style={{
-                  height: hPx,
-                  background: w === 0 ? "#E5E5EA" : `rgba(88,101,242,${opacity})`,
-                }}
-              />
-              {/* Tooltip au survol */}
-              {v.spend_range && (
-                <div
-                  className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap"
-                  style={{ background: "#1C1C1E", color: "#FFFFFF" }}
-                >
-                  {SPEND_LABEL_SHORT[v.spend_range] ?? v.spend_range}
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <div className="relative" style={{ width: W, maxWidth: "100%" }}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ overflow: "visible" }}>
+          <defs>
+            <linearGradient id="spendGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#5865F2" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#5865F2" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {/* Zone */}
+          {areaD && <path d={areaD} fill="url(#spendGrad)" />}
+          {/* Ligne */}
+          <path d={pathD} fill="none" stroke="#5865F2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Points */}
+          {pts.map((p, i) => p ? (
+            <g key={i} className="group">
+              <circle cx={p.x} cy={p.y} r={3.5} fill="#5865F2" />
+              {/* Tooltip SVG */}
+              <g style={{ opacity: 0 }} className="group-hover:opacity-100" transform={`translate(${p.x},${p.y - 22})`}>
+                <rect x={-28} y={-10} width={56} height={18} rx={4} fill="#1C1C1E" />
+                <text textAnchor="middle" dy="3" fontSize="10" fontWeight="700" fill="#FFFFFF">{fmtEuros(p.val)}</text>
+              </g>
+            </g>
+          ) : null)}
+        </svg>
       </div>
-      {/* Axe X */}
-      <div className="mt-1.5 flex justify-between">
+      <div className="mt-1 flex justify-between">
         <span className="text-[11px]" style={{ color: "#C7C7CC" }}>
-          {last10.length < 10 ? "1ère visite" : "−10 visites"}
+          {last12.length < 12 ? "1ère visite" : `−${last12.length} visites`}
         </span>
         <span className="text-[11px]" style={{ color: "#C7C7CC" }}>Dernière</span>
       </div>
@@ -284,13 +322,31 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
   // Visits
   const visitsRaw = db.prepare(
-    "SELECT id, created_at, visit_count, tags, spend_range, added_by, store_location, refunded_amount, refunded_items FROM visits WHERE customer_id=? AND shop_id=? ORDER BY created_at DESC LIMIT 50"
+    "SELECT id, created_at, visit_count, tags, spend_range, amount_cents, added_by, store_location, refunded_amount, refunded_items FROM visits WHERE customer_id=? AND shop_id=? ORDER BY created_at DESC LIMIT 50"
   ).all(customerId, shopId) as any[];
-  const visits = visitsRaw.map(v => ({
-    ...v,
-    tags: v.tags ? JSON.parse(v.tags) : null,
-    refunded_items: v.refunded_items ? JSON.parse(v.refunded_items) : null,
-  }));
+
+  // POS transactions liées aux visites (pour les items détaillés)
+  const posTransactionsRaw = db.prepare(
+    "SELECT visit_id, amount_cents, currency, items, transacted_at FROM pos_transactions WHERE customer_id=? AND shop_id=? AND visit_id IS NOT NULL AND type='sale' ORDER BY transacted_at DESC LIMIT 100"
+  ).all(customerId, shopId) as any[];
+  const posTransactionsByVisit = new Map<string, { amount_cents: number; items: Array<{ name: string; quantity: number; price_cents: number; unit_price_cents?: number; base_cents?: number }> }>();
+  for (const tx of posTransactionsRaw) {
+    posTransactionsByVisit.set(tx.visit_id, {
+      amount_cents: tx.amount_cents ?? 0,
+      items: tx.items ? JSON.parse(tx.items) : [],
+    });
+  }
+
+  const visits = visitsRaw.map(v => {
+    const posTx = posTransactionsByVisit.get(v.id);
+    return {
+      ...v,
+      tags: v.tags ? JSON.parse(v.tags) : null,
+      refunded_items: v.refunded_items ? JSON.parse(v.refunded_items) : null,
+      amount_cents: v.amount_cents ?? posTx?.amount_cents ?? null,
+      pos_items: posTx?.items ?? null,
+    };
+  });
 
   // Visites "actives" : exclure les visites entièrement remboursées.
   // Une visite partiellement remboursée reste active — seuls les articles remboursés sont ignorés.
