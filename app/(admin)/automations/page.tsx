@@ -29,6 +29,7 @@ interface AutomationConfig {
   birthday_channel: "email" | "push";
   birthday_subject: string;
   birthday_message: string;
+  birthday_reward_label: string;
   post_session_enabled: boolean;
   post_session_delay_hours: number;
   post_session_subject: string;
@@ -71,6 +72,7 @@ const DEFAULT_CONFIG: AutomationConfig = {
   birthday_channel: "email",
   birthday_subject: "Joyeux anniversaire ! 🎂",
   birthday_message: "Toute l'équipe vous souhaite un très joyeux anniversaire. Un petit cadeau vous attend en boutique !",
+  birthday_reward_label: "",
   post_session_enabled: false,
   post_session_delay_hours: 20,
   post_session_subject: "Le compte-rendu de {petName} ✨",
@@ -977,6 +979,13 @@ export default function AutomationsPage() {
                   <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
                   <InputField label="Objet de l'email" value={config.birthday_subject} onChange={(v) => update("birthday_subject", v)} />
                   <TextareaField label="Message" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} />
+                  <InputField
+                    label="Cadeau d'anniversaire (variable {reward})"
+                    value={config.birthday_reward_label}
+                    onChange={(v) => update("birthday_reward_label", v)}
+                    placeholder="ex : -15% sur votre prochaine visite, Pochette offerte…"
+                  />
+                  <p style={{ fontSize: 11, color: "#AEAEB2", marginTop: -6 }}>Utilisez <code style={{ background: "#F2F2F7", padding: "1px 4px", borderRadius: 4 }}>{"{reward}"}</code> dans le message ou l&apos;objet pour insérer ce libellé.</p>
                 </>
               )}
               {config.birthday_channel === "push" && (
@@ -1229,6 +1238,13 @@ export default function AutomationsPage() {
                   <VariantChips variants={BIRTHDAY_VARIANTS} onSelect={(v) => { update("birthday_subject", v.subject); update("birthday_message", v.message); }} />
                   <InputField label="Objet de l'email" value={config.birthday_subject} onChange={(v) => update("birthday_subject", v)} />
                   <TextareaField label="Message" value={config.birthday_message} onChange={(v) => update("birthday_message", v)} />
+                  <InputField
+                    label="Cadeau d'anniversaire (variable {reward})"
+                    value={config.birthday_reward_label}
+                    onChange={(v) => update("birthday_reward_label", v)}
+                    placeholder="ex : -15% sur votre prochaine visite, Pochette offerte…"
+                  />
+                  <p style={{ fontSize: 11, color: "#AEAEB2", marginTop: -6 }}>Utilisez <code style={{ background: "#F2F2F7", padding: "1px 4px", borderRadius: 4 }}>{"{reward}"}</code> dans le message ou l&apos;objet pour insérer ce libellé.</p>
                 </>
               )}
               {config.birthday_channel === "push" && (

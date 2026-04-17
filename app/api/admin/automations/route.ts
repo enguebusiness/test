@@ -106,6 +106,7 @@ export async function PUT(request: NextRequest) {
     birthday_channel?: string;
     birthday_subject?: string;
     birthday_message?: string;
+    birthday_reward_label?: string;
     offer_expiring_enabled?: boolean | number;
     offer_expiring_reminder_days?: number;
     offer_expiring_second_reminder?: number;
@@ -128,7 +129,7 @@ export async function PUT(request: NextRequest) {
     INSERT OR REPLACE INTO automation_configs (
       shop_id,
       reengagement_enabled, reengagement_days, reengagement_channel, reengagement_subject, reengagement_message,
-      birthday_enabled, birthday_channel, birthday_subject, birthday_message,
+      birthday_enabled, birthday_channel, birthday_subject, birthday_message, birthday_reward_label,
       offer_expiring_enabled, offer_expiring_reminder_days, offer_expiring_second_reminder, offer_expiring_subject, offer_expiring_message,
       points_expiring_enabled, points_expiring_warning_days, points_expiring_subject, points_expiring_message,
       tier_almost_enabled, tier_almost_threshold, tier_almost_subject, tier_almost_message,
@@ -136,7 +137,7 @@ export async function PUT(request: NextRequest) {
     ) VALUES (
       ?,
       ?, ?, ?, ?, ?,
-      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?, ?,
@@ -153,6 +154,7 @@ export async function PUT(request: NextRequest) {
     body.birthday_channel ?? "email",
     body.birthday_subject ?? "Joyeux anniversaire !",
     body.birthday_message ?? "Nous vous souhaitons un merveilleux anniversaire.",
+    body.birthday_reward_label ?? null,
     body.offer_expiring_enabled ? 1 : 0,
     body.offer_expiring_reminder_days ?? 7,
     body.offer_expiring_second_reminder ?? 2,
