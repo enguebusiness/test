@@ -61,12 +61,12 @@ function daysSince(iso: string | null | undefined): number | null {
 function computeVisitFrequency(visits: { created_at: string }[]): number | null {
   const sorted = [...visits].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   if (sorted.length < 2) return null;
-  const deltas: number[] = [];
-  for (let i = 1; i < sorted.length; i++) {
-    const diff = new Date(sorted[i].created_at).getTime() - new Date(sorted[i - 1].created_at).getTime();
-    deltas.push(diff / (24 * 60 * 60 * 1000));
-  }
-  return Math.round(deltas.reduce((a, b) => a + b, 0) / deltas.length);
+  // Utiliser premier et dernier passage pour avoir l'intervalle moyen réel
+  const first = new Date(sorted[0].created_at).getTime();
+  const last  = new Date(sorted[sorted.length - 1].created_at).getTime();
+  const days  = (last - first) / (24 * 60 * 60 * 1000) / (sorted.length - 1);
+  const rounded = Math.round(days);
+  return rounded >= 1 ? rounded : null;
 }
 
 // ─── Indice de Valeur ────────────────────────────────────────────────────────
