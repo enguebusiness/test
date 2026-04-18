@@ -303,64 +303,36 @@ class MailyExtended extends Maily {
     const textAlign = align as React.CSSProperties["textAlign"];
     const bg = bgColor || "#0A0A0A";
 
-    if (!bgImage) {
-      // Sans photo : rendu simple fond coloré
-      return (
-        <Section style={{ backgroundColor: bg }}>
-          <Row>
-            <Column style={{ padding: "72px 48px 80px", textAlign }}>
-              {overline && (
-                <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-                  {this.v(overline)}
-                </Text>
-              )}
-              <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-                {this.v(headline)}
-              </Heading>
-              {subline && (
-                <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
-              )}
-            </Column>
-          </Row>
-        </Section>
-      );
-    }
+    const textContent = (
+      <>
+        {overline && (
+          <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+            {this.v(overline)}
+          </Text>
+        )}
+        <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+          {this.v(headline)}
+        </Heading>
+        {subline && (
+          <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
+        )}
+      </>
+    );
 
-    // Photo + texte : <img> dans le flux normal (visible dans tous les clients email,
-    // y compris Gmail web et app). Texte en-dessous sur fond coloré — pattern universel.
+    // background: url() center/cover inline sur <td> = fonctionne dans Gmail web + iOS + Android.
+    // Un <div> rgba imbriqué crée le voile sombre sans position/z-index (non supportés dans Gmail).
     return (
-      <Section style={{ backgroundColor: bg }}>
-        {/* Photo pleine largeur — même technique que le bloc image standard */}
+      <Section>
         <Row>
-          <Column style={{ padding: 0, lineHeight: "0px", fontSize: "0px" }}>
-            <img
-              src={bgImage}
-              alt=""
-              width="600"
-              style={{
-                display: "block",
-                width: "100%",
-                maxWidth: "600px",
-                height: "auto",
-                border: 0,
-              }}
-            />
-          </Column>
-        </Row>
-        {/* Texte sur fond coloré */}
-        <Row>
-          <Column style={{ padding: "56px 48px 64px", textAlign, backgroundColor: bg }}>
-            {overline && (
-              <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-                {this.v(overline)}
-              </Text>
-            )}
-            <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-              {this.v(headline)}
-            </Heading>
-            {subline && (
-              <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
-            )}
+          <Column style={bgImage
+            ? { background: `url('${bgImage}') center/cover no-repeat ${bg}`, padding: 0 }
+            : { backgroundColor: bg, padding: "72px 48px 80px", textAlign }
+          }>
+            {bgImage ? (
+              <div style={{ background: "rgba(0,0,0,0.42)", padding: "72px 48px 80px", textAlign }}>
+                {textContent}
+              </div>
+            ) : textContent}
           </Column>
         </Row>
       </Section>
