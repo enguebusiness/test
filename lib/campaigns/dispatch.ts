@@ -515,7 +515,7 @@ export async function dispatchCampaign(
   };
 
   const offer = (campaign.offer ?? {}) as {
-    email?: { blocks?: Block[]; maily_json?: unknown };
+    email?: { blocks?: Block[]; maily_json?: unknown; subject?: string };
     apple_push?: { title: string; body: string };
     web_push?: { title: string; body: string };
     // Ancien format (compat)
@@ -554,7 +554,11 @@ export async function dispatchCampaign(
 
   // Resolve audience
   const audienceIds = resolveAudience(db, shopId, campaign);
-  if (!audienceIds.length) return { sent: 0, queued: 0, skipped: 0 };
+  console.log(`[dispatchCampaign] ${campaignId} audience=${audienceIds.length} segment_type=${campaign.segment_type}`);
+  if (!audienceIds.length) {
+    console.log(`[dispatchCampaign] ${campaignId} → 0 destinataires (audience vide)`);
+    return { sent: 0, queued: 0, skipped: 0 };
+  }
 
   // Fetch & decrypt customer details in chunks
   type FullCustomerRow = CustomerRow & { apple_push_token: string | null };
@@ -571,7 +575,11 @@ export async function dispatchCampaign(
     customers = customers.concat(decrypted);
   }
 
-  if (!customers.length) return { sent: 0, queued: 0, skipped: 0 };
+  console.log(`[dispatchCampaign] ${campaignId} customers opted_in with email=${customers.filter(c => !!c.email).length}/${customers.length}`);
+  if (!customers.length) {
+    console.log(`[dispatchCampaign] ${campaignId} → 0 clients opted_in trouvés`);
+    return { sent: 0, queued: 0, skipped: 0 };
+  }
 
   // ── Frequency cap accumulators (email only) ───────────────────────────────
   let queuedCount = 0;
@@ -598,7 +606,7 @@ export async function dispatchCampaign(
 
   const resend = getResend();
   const from = buildFrom(shopName);
-  const subject = campaign.name as string;
+  const subject = (offer.email?.subject as string | undefined)?.trim() || (campaign.name as string);
 
   let sent = 0;
 
@@ -676,18 +684,25 @@ export async function dispatchCampaign(
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
     );
 
+    // Query rewards once for {reward} variable injection
+    const rewardRows = db.prepare(
+      "SELECT name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
+    ).all(shopId) as { name: string; points_cost: number }[];
+
     for (let i = 0; i < toSend.length; i += BATCH) {
       const batch = toSend.slice(i, i + BATCH);
       const emails = await Promise.all(batch.map(async c => {
         const loyaltyBalance = loyaltyMode === "visits"
           ? String(c.visit_count ?? 0)
           : String(c.points_balance ?? 0);
+        const balance = loyaltyMode === "visits" ? (c.visit_count ?? 0) : (c.points_balance ?? 0);
+        const nextReward = rewardRows.find(r => r.points_cost > balance);
         const vars = {
           firstName:    c.first_name ?? "",
           shopName,
           points:       loyaltyBalance,
           visitCount:   String(c.visit_count ?? 0),
-          reward:       "",
+          reward:       nextReward?.name ?? "",
           optinToken:   optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
           storeAddress, storePhone, storeHours, storeMapUrl,
@@ -879,12 +894,17 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
   const loyaltyBalance = loyaltyMode === "visits"
     ? String(customer.visit_count ?? 0)
     : String(customer.points_balance ?? 0);
+  const queuedRewardRows = db.prepare(
+    "SELECT name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
+  ).all(shopId) as { name: string; points_cost: number }[];
+  const queuedBalance = loyaltyMode === "visits" ? (customer.visit_count ?? 0) : (customer.points_balance ?? 0);
+  const queuedNextReward = queuedRewardRows.find(r => r.points_cost > queuedBalance);
   const vars = {
     firstName:      customer.first_name ?? "",
     shopName,
     points:         loyaltyBalance,
     visitCount:     String(customer.visit_count ?? 0),
-    reward:         "",
+    reward:         queuedNextReward?.name ?? "",
     optinToken,
     unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
     storeAddress, storePhone, storeHours, storeMapUrl,
