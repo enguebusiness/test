@@ -736,8 +736,9 @@ export async function dispatchCampaign(
 
       try {
         const result = await resend.batch.send(validEmails);
-        const resultData = (result as unknown as { data?: { id: string }[] }).data;
-        if (resultData) {
+        // Resend v6 wraps the response: { data: { data: [...] }, error } — two levels of .data
+        const resultData = (result as any)?.data?.data as { id: string }[] | undefined;
+        if (Array.isArray(resultData)) {
           sent += resultData.length;
           db.transaction(() => {
             resultData.forEach((r: { id: string }, idx: number) => {
