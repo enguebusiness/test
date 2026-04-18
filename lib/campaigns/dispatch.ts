@@ -547,10 +547,11 @@ export async function dispatchCampaign(
   // Parse shop theme for store info variables
   let shopTheme: Record<string, string> = {};
   try { if (shop?.theme) shopTheme = JSON.parse(shop.theme); } catch { /* ignore */ }
-  const storeAddress = shopTheme.store_address ?? "";
-  const storePhone   = shopTheme.store_phone   ?? "";
-  const storeHours   = shopTheme.store_hours   ?? "";
-  const storeMapUrl  = shopTheme.store_map_url  ?? "";
+  const storeAddress   = shopTheme.store_address   ?? "";
+  const storePhone     = shopTheme.store_phone     ?? "";
+  const storeHours     = shopTheme.store_hours     ?? "";
+  const storeMapUrl    = shopTheme.store_map_url   ?? "";
+  const birthdayReward = shopTheme.birthday_reward ?? "";
 
   // Resolve audience
   const audienceIds = resolveAudience(db, shopId, campaign);
@@ -707,6 +708,7 @@ export async function dispatchCampaign(
           optinToken:   optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
           storeAddress, storePhone, storeHours, storeMapUrl,
+          birthdayReward,
         };
         let html: string;
         try {
@@ -898,10 +900,11 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
 
   let shopTheme: Record<string, string> = {};
   try { if (shop?.theme) shopTheme = JSON.parse(shop.theme); } catch { /* ignore */ }
-  const storeAddress = shopTheme.store_address ?? "";
-  const storePhone   = shopTheme.store_phone   ?? "";
-  const storeHours   = shopTheme.store_hours   ?? "";
-  const storeMapUrl  = shopTheme.store_map_url  ?? "";
+  const storeAddress   = shopTheme.store_address   ?? "";
+  const storePhone     = shopTheme.store_phone     ?? "";
+  const storeHours     = shopTheme.store_hours     ?? "";
+  const storeMapUrl    = shopTheme.store_map_url   ?? "";
+  const birthdayReward = shopTheme.birthday_reward ?? "";
 
   const optinSecret = process.env.OPTIN_SECRET ?? "";
   const optinToken = await signOptinToken(shopId, customer.email, optinSecret).catch(() => "");
@@ -922,7 +925,7 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
     reward:         queuedNextReward?.name ?? "",
     optinToken,
     unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
-    storeAddress, storePhone, storeHours, storeMapUrl,
+    storeAddress, storePhone, storeHours, storeMapUrl, birthdayReward,
   };
 
   let html: string;

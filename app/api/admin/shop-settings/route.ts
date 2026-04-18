@@ -47,6 +47,7 @@ export async function PATCH(request: NextRequest) {
       welcomePageBannerUrl,
       welcomePageAccentColor,
       welcomePageLogoUrl,
+      birthdayReward,
     } = body as {
       visitTags?: string[];
       rewardThreshold?: number;
@@ -81,6 +82,7 @@ export async function PATCH(request: NextRequest) {
       welcomePageBannerUrl?: string | null;
       welcomePageAccentColor?: string | null;
       welcomePageLogoUrl?: string | null;
+      birthdayReward?: string | null;
     };
 
     const db = getDb(shopId);
@@ -203,6 +205,9 @@ export async function PATCH(request: NextRequest) {
     if (welcomePageBannerUrl   !== undefined) { theme.welcome_page_banner_url   = welcomePageBannerUrl?.trim()   || null; themeModified = true; }
     if (welcomePageAccentColor !== undefined) { theme.welcome_page_accent_color = welcomePageAccentColor?.trim() || null; themeModified = true; }
     if (welcomePageLogoUrl     !== undefined) { theme.welcome_page_logo_url     = welcomePageLogoUrl?.trim()     || null; themeModified = true; }
+
+    // ── Cadeau anniversaire → theme JSON ──
+    if (birthdayReward !== undefined) { theme.birthday_reward = birthdayReward?.trim() || null; themeModified = true; }
 
     // Flush JSON blobs into SET list
     if (themeModified) set("theme",        JSON.stringify(theme));

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db/client";
 import type { Metadata } from "next";
 import { LoyaltyRewardsClient } from "./LoyaltyRewardsClient";
 import { LoyaltyModeToggle } from "./LoyaltyModeToggle";
+import { BirthdayRewardClient } from "./BirthdayRewardClient";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { Star } from "lucide-react";
 
@@ -28,11 +29,15 @@ export default async function LoyaltyPage() {
   ).all(shopId) as { id: string; name: string; points_cost: number; sort_order: number }[];
 
   const shopRow = db.prepare(
-    "SELECT loyalty_mode, visit_reward_threshold FROM shops WHERE id=?"
-  ).get(shopId) as { loyalty_mode?: string; visit_reward_threshold?: number } | null;
+    "SELECT loyalty_mode, visit_reward_threshold, theme FROM shops WHERE id=?"
+  ).get(shopId) as { loyalty_mode?: string; visit_reward_threshold?: number; theme?: string | null } | null;
 
   const loyaltyMode: "visits" | "points" = shopRow?.loyalty_mode === "points" ? "points" : "visits";
   const visitRewardThreshold: number = shopRow?.visit_reward_threshold ?? 10;
+
+  let shopTheme: Record<string, unknown> = {};
+  try { if (shopRow?.theme) shopTheme = JSON.parse(shopRow.theme); } catch { /* ignore */ }
+  const birthdayReward: string = (shopTheme.birthday_reward as string | null) ?? "";
 
   return (
     <PageWrapper className="space-y-8 max-w-xl">
@@ -83,6 +88,17 @@ export default async function LoyaltyPage() {
           {loyaltyMode === "visits" ? "Paliers de visite" : "Paliers de récompense"}
         </p>
         <LoyaltyRewardsClient initialRewards={rewards} loyaltyMode={loyaltyMode} />
+      </div>
+
+      {/* Birthday reward */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "#AEAEB2" }}>
+          Cadeau anniversaire
+        </p>
+        <p className="text-xs mb-4" style={{ color: "#8E8E93" }}>
+          Récompense offerte à vos clientes le jour de leur anniversaire
+        </p>
+        <BirthdayRewardClient initialValue={birthdayReward} />
       </div>
     </PageWrapper>
   );

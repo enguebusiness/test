@@ -368,8 +368,9 @@ export async function renderMailyTemplate(
     storeAddress:   vars.storeAddress   ?? "",
     storePhone:     vars.storePhone     ?? "",
     storeHours:     vars.storeHours     ?? "",
-    unsubscribeUrl: vars.unsubscribeUrl ?? "",
-    optinToken:     vars.optinToken     ?? "",
+    unsubscribeUrl:  vars.unsubscribeUrl  ?? "",
+    optinToken:      vars.optinToken      ?? "",
+    birthdayReward:  vars.birthdayReward  ?? "",
   });
 
   const html = await maily.render();
