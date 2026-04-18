@@ -283,7 +283,44 @@ function useMailyDomExtras(editorRef: RefObject<TiptapEditor | null>) {
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+
+    // ── Auto-scroll pendant le drag-and-drop ────────────────────────────────
+    // Quand on glisse un bloc vers le haut/bas de l'écran, scrolle la page
+    // automatiquement pour permettre de repositionner partout dans le mail.
+    const SCROLL_ZONE = 100; // px depuis le bord de la fenêtre
+    const MAX_SPEED   = 14;  // px par frame
+    let dragging = false;
+    let lastY = 0;
+    let rafId: number | null = null;
+
+    const scrollLoop = () => {
+      if (!dragging) { rafId = null; return; }
+      const h = window.innerHeight;
+      if (lastY < SCROLL_ZONE) {
+        window.scrollBy(0, -MAX_SPEED * (1 - lastY / SCROLL_ZONE));
+      } else if (lastY > h - SCROLL_ZONE) {
+        window.scrollBy(0,  MAX_SPEED * ((lastY - (h - SCROLL_ZONE)) / SCROLL_ZONE));
+      }
+      rafId = requestAnimationFrame(scrollLoop);
+    };
+
+    const onDragStart = () => { dragging = true;  if (!rafId) rafId = requestAnimationFrame(scrollLoop); };
+    const onDragEnd   = () => { dragging = false; };
+    const onDragOver  = (e: DragEvent) => { lastY = e.clientY; };
+
+    document.addEventListener('dragstart', onDragStart);
+    document.addEventListener('dragend',   onDragEnd);
+    document.addEventListener('drop',      onDragEnd);
+    document.addEventListener('dragover',  onDragOver);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('dragstart', onDragStart);
+      document.removeEventListener('dragend',   onDragEnd);
+      document.removeEventListener('drop',      onDragEnd);
+      document.removeEventListener('dragover',  onDragOver);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [editorRef]);
 }
 
