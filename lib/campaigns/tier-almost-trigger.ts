@@ -68,6 +68,7 @@ export async function checkTierAlmost(
   // 6. Claim atomique : UPDATE WHERE notified_level != nextTier.points_cost
   //    Si changes = 0 → un autre process a déjà pris le slot → on sort sans envoyer.
   //    Garantit qu'un seul email est envoyé même si cron et trigger sont simultanés.
+  const prevLevel = customer.tier_almost_notified_level;
   const claim = db.prepare(
     "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND tier_almost_notified_level != ?"
   ).run(nextTier.points_cost, customerId, nextTier.points_cost);
@@ -97,26 +98,31 @@ export async function checkTierAlmost(
     config.tier_almost_subject ?? "{firstName}, il vous manque seulement {remaining} points pour votre prochaine récompense 🏆"
   );
 
-  const blocksHtml = await renderTemplateBlockEmail(shopId, "tier-almost", {
-    firstName, shopName, points: String(newBalance), unsubscribeUrl,
-  });
+  try {
+    const blocksHtml = await renderTemplateBlockEmail(shopId, "tier-almost", {
+      firstName, shopName, points: String(newBalance), unsubscribeUrl,
+    });
 
-  const fallback = buildFallbackHtml({
-    shopName, firstName, subject,
-    message: injectVars(config.tier_almost_message ?? ""),
-    points: newBalance, remaining,
-    nextTierName: nextTier.name, nextTierCost: nextTier.points_cost,
-    unsubUrl: unsubscribeUrl,
-  });
+    const fallback = buildFallbackHtml({
+      shopName, firstName, subject,
+      message: injectVars(config.tier_almost_message ?? ""),
+      points: newBalance, remaining,
+      nextTierName: nextTier.name, nextTierCost: nextTier.points_cost,
+      unsubUrl: unsubscribeUrl,
+    });
 
-  await getResend().emails.send({
-    from: `"${shopName.replace(/"/g, "'")}" <${from}>`,
-    to: email,
-    subject,
-    html: blocksHtml ?? fallback,
-  });
-
-  // (tier_almost_notified_level déjà mis à jour par le claim atomique ci-dessus)
+    await getResend().emails.send({
+      from: `"${shopName.replace(/"/g, "'")}" <${from}>`,
+      to: email,
+      subject,
+      html: blocksHtml ?? fallback,
+    });
+  } catch (err) {
+    // Rollback : remettre le niveau précédent pour que le prochain cron puisse réessayer
+    db.prepare("UPDATE customers SET tier_almost_notified_level = ? WHERE id = ?")
+      .run(prevLevel, customerId);
+    throw err;
+  }
 }
 
 function buildFallbackHtml(p: {

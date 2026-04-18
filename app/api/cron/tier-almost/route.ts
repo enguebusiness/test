@@ -93,6 +93,7 @@ export async function GET(request: import("next/server").NextRequest) {
         if (remaining > threshold) continue;
 
         // Claim atomique : un seul process peut prendre le slot (cron OU trigger temps réel)
+        const prevLevel = customer.tier_almost_notified_level;
         const claim = db.prepare(
           "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND tier_almost_notified_level != ?"
         ).run(nextTier.points_cost, customer.id, nextTier.points_cost);
@@ -123,9 +124,11 @@ export async function GET(request: import("next/server").NextRequest) {
             from, to: email, subject,
             html: blocksHtml ?? buildFallbackHtml({ shopName, firstName, subject, message: injectVars(config.tier_almost_message), points: customer.points_balance, remaining, nextTierName: nextTier.name, nextTierCost: nextTier.points_cost, unsubUrl }),
           });
-          // (tier_almost_notified_level déjà mis à jour par le claim atomique)
           sent++;
         } catch (err) {
+          // Rollback : remettre le niveau précédent pour que le prochain cron puisse réessayer
+          db.prepare("UPDATE customers SET tier_almost_notified_level = ? WHERE id = ?")
+            .run(prevLevel, customer.id);
           const msg = `customer ${customer.id}: ${err}`;
           console.error(`[cron/tier-almost] shopId=${shopId}`, msg);
           errors.push(msg);
