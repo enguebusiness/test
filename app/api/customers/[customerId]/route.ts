@@ -84,7 +84,7 @@ export async function PATCH(
             rewardAmountEuros:      (shop.reward_amount_euros        as number | null) ?? null,
             rewardMinPurchaseEuros: (shop.reward_min_purchase_euros  as number | null) ?? null,
           });
-          return NextResponse.json({ ...data, welcomeSent: true });
+          return NextResponse.json({ ...(data as object), welcomeSent: true });
         }
       } catch (err) {
         console.error("[PATCH customer] welcome email failed:", err);
