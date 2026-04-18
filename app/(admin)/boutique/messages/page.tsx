@@ -22,7 +22,7 @@ export default async function MessagesPage({
   const db = getDb(shopId);
 
   const shopRow = db.prepare("SELECT shop_type FROM shops WHERE id = ?").get(shopId) as any;
-  if (shopRow?.shop_type !== "grooming") redirect("/admin/automations");
+  if (shopRow?.shop_type !== "grooming") redirect("/admin/campagnes");
 
   const { tab } = await searchParams;
   const activeTab = tab === "manual" ? "manual" : "auto";

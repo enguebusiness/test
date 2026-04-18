@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, Search, ExternalLink, type LucideIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, Search, type LucideIcon } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -234,8 +234,8 @@ export default function CampagnesPage() {
   const [customSegments, setCustomSegments] = useState<import("../segments/segment-definitions").CustomSegmentDef[]>([]);
   const [loyaltyMode, setLoyaltyMode] = useState<"visits" | "points">("visits");
   const [autoConfigs, setAutoConfigs] = useState<Record<string, boolean>>({});
+  const [automationConfigFull, setAutomationConfigFull] = useState<Record<string, unknown>>({});
 
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   // Ouverture automatique depuis URL params
@@ -301,53 +301,72 @@ export default function CampagnesPage() {
       .then(data => { if (data?.loyaltyMode) setLoyaltyMode(data.loyaltyMode); })
       .catch(() => null);
 
-    // Load automation enabled states (source de vérité pour les badges Actif/Inactif)
-    fetch("/api/admin/automations")
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!data?.config) return;
-        const c = data.config;
+    // Load template configs + automation configs together so automation_configs always wins for active + specific fields
+    Promise.all([
+      fetch("/api/admin/template-configs").then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch("/api/admin/automations").then(r => r.ok ? r.json() : null).catch(() => null),
+    ]).then(([tcData, autoData]) => {
+      // 1. Apply template_configs (design fields)
+      if (tcData) {
+        if (tcData.shopName) setShopName(tcData.shopName);
+        if (Array.isArray(tcData.visitTags) && tcData.visitTags.length > 0) setVisitTags(tcData.visitTags);
+        const remote = tcData.templateConfigs as Record<string, Partial<TemplateConfig>>;
+        const primary = tcData.primaryColor as string | null;
+        const logoUrl  = tcData.logoUrl as string | null;
+        setTemplates(prev => prev.map(t => {
+          const saved = { ...(remote?.[t.id] ?? {}) };
+          if (!saved.primaryColor && primary) saved.primaryColor = primary;
+          if (!saved.logoUrl && logoUrl) saved.logoUrl = logoUrl;
+          return { ...t, ...saved };
+        }));
+      }
+
+      // 2. Apply automation_configs (overrides active + automation-specific fields)
+      if (autoData?.config) {
+        const c = autoData.config as Record<string, unknown>;
+        setAutomationConfigFull(c);
         setAutoConfigs({
-          birthday:        !!c.birthday_enabled,
-          reengagement:    !!c.reengagement_enabled,
+          birthday:          !!c.birthday_enabled,
+          reengagement:      !!c.reengagement_enabled,
           "reward-unlocked": !!c.reward_unlocked_enabled,
           "offer-expiring":  !!c.offer_expiring_enabled,
           "points-expiring": !!c.points_expiring_enabled,
           "tier-almost":     !!c.tier_almost_enabled,
         });
-      })
-      .catch(() => null);
-
-    // Load template configs from Supabase (with localStorage fallback)
-    fetch("/api/admin/template-configs")
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!data) return;
-        if (data.shopName) setShopName(data.shopName);
-        if (Array.isArray(data.visitTags) && data.visitTags.length > 0) setVisitTags(data.visitTags);
-
-        const remote = data.templateConfigs as Record<string, Partial<TemplateConfig>>;
-        const primary = data.primaryColor as string | null;
-        const logoUrl = data.logoUrl as string | null;
-
         setTemplates(prev => prev.map(t => {
-          const saved = remote?.[t.id] ?? {};
-          // Apply shop-level theme if no per-template override
-          if (!saved.primaryColor && primary) saved.primaryColor = primary;
-          if (!saved.logoUrl && logoUrl) saved.logoUrl = logoUrl;
-          return { ...t, ...saved };
+          switch (t.id) {
+            case "birthday":
+              return { ...t, active: !!c.birthday_enabled };
+            case "reengagement":
+              return { ...t, active: !!c.reengagement_enabled,
+                ...(c.reengagement_days != null ? { inactivityDays: Number(c.reengagement_days) } : {}) };
+            case "offer-expiring":
+              return { ...t, active: !!c.offer_expiring_enabled,
+                ...(c.offer_expiring_reminder_days != null ? { reminderDaysBefore: Number(c.offer_expiring_reminder_days) } : {}),
+                ...(c.offer_expiring_second_reminder != null ? { secondReminder: Number(c.offer_expiring_second_reminder) } : {}) };
+            case "points-expiring":
+              return { ...t, active: !!c.points_expiring_enabled,
+                ...(c.points_expiring_warning_days != null ? { expiryWarningDays: Number(c.points_expiring_warning_days) } : {}) };
+            case "tier-almost":
+              return { ...t, active: !!c.tier_almost_enabled,
+                ...(c.tier_almost_threshold != null ? { pointsThreshold: Number(c.tier_almost_threshold) } : {}),
+                ...(c.tier_almost_subject ? { subject: c.tier_almost_subject as string } : {}),
+                ...(c.tier_almost_message ? { message: c.tier_almost_message as string } : {}) };
+            default:
+              return t;
+          }
         }));
-      })
-      .catch(() => {
-        // Fallback to localStorage if API fails
-        const saved = localStorage.getItem("template-configs");
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved) as Record<string, Partial<TemplateConfig>>;
-            setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
-          } catch { /* ignore */ }
-        }
-      });
+      }
+    }).catch(() => {
+      // Fallback to localStorage if both APIs fail
+      const saved = localStorage.getItem("template-configs");
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved) as Record<string, Partial<TemplateConfig>>;
+          setTemplates(prev => prev.map(t => ({ ...t, ...parsed[t.id] })));
+        } catch { /* ignore */ }
+      }
+    });
 
     // visitTags loaded from template-configs API above; keep a fallback
     setVisitTags(prev => prev.length > 0 ? prev : ["Robe", "Haut", "Bas", "Accessoire", "Chaussures", "Veste / Manteau", "Lingerie"]);
@@ -383,7 +402,7 @@ export default function CampagnesPage() {
     localStorage.setItem("template-configs", JSON.stringify(localSaved));
     setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
 
-    // Persist to Supabase
+    // Persist design config to template_configs
     await fetch("/api/admin/template-configs", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -394,6 +413,43 @@ export default function CampagnesPage() {
         logoUrl: updated.logoUrl,
       }),
     });
+
+    // Persist automation params to automation_configs
+    const u = updated as Record<string, unknown>;
+    const base = { ...automationConfigFull }; // preserve all existing automation fields
+    let automationPatch: Record<string, unknown> | null = null;
+
+    if (updated.id === "birthday") {
+      automationPatch = { ...base, birthday_enabled: updated.active ? 1 : 0 };
+    } else if (updated.id === "reengagement") {
+      automationPatch = { ...base, reengagement_enabled: updated.active ? 1 : 0,
+        reengagement_days: Number(u.inactivityDays) || 60 };
+    } else if (updated.id === "offer-expiring") {
+      automationPatch = { ...base, offer_expiring_enabled: updated.active ? 1 : 0,
+        offer_expiring_reminder_days: Number(u.reminderDaysBefore) || 7,
+        offer_expiring_second_reminder: Number(u.secondReminder) || 2 };
+    } else if (updated.id === "points-expiring") {
+      automationPatch = { ...base, points_expiring_enabled: updated.active ? 1 : 0,
+        points_expiring_warning_days: Number(u.expiryWarningDays) || 30 };
+    } else if (updated.id === "tier-almost") {
+      automationPatch = { ...base, tier_almost_enabled: updated.active ? 1 : 0,
+        tier_almost_threshold: Number(u.pointsThreshold) || 20,
+        tier_almost_subject: updated.subject ?? base.tier_almost_subject,
+        tier_almost_message: updated.message ?? base.tier_almost_message };
+    }
+
+    if (automationPatch) {
+      const result = await fetch("/api/admin/automations", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(automationPatch),
+      });
+      if (result.ok) {
+        const saved = await result.json() as Record<string, unknown>;
+        setAutomationConfigFull(saved);
+        setAutoConfigs(prev => ({ ...prev, [updated.id]: !!updated.active }));
+      }
+    }
   };
 
   const ponctuelle = campaigns.filter(c => c.type !== "automatique");
@@ -578,14 +634,11 @@ export default function CampagnesPage() {
           <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: T.textTer }}>Scénarios automatiques</p>
           <div className="space-y-2">
             {autoTemplates.map(t => {
-              // Les 3 automations gérées dans la page Automations → redirige là-bas
-              const managedInAutomations = ["tier-almost", "offer-expiring", "points-expiring"].includes(t.id);
-              // Actif/Inactif depuis automation_configs si disponible, sinon depuis template_configs
               const isActive = t.id in autoConfigs ? autoConfigs[t.id] : t.active;
               return (
                 <button
                   key={t.id}
-                  onClick={() => managedInAutomations ? router.push("/automations") : setEditingAuto(t)}
+                  onClick={() => setEditingAuto(t)}
                   className="w-full flex items-center justify-between rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
                   style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
                 >
@@ -606,10 +659,7 @@ export default function CampagnesPage() {
                     >
                       {isActive ? "Actif" : "Inactif"}
                     </span>
-                    {managedInAutomations
-                      ? <ExternalLink className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
-                      : <Settings className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
-                    }
+                    <Settings className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
                   </div>
                 </button>
               );
