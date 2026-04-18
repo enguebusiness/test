@@ -92,8 +92,11 @@ export async function GET(request: import("next/server").NextRequest) {
         // Déclencher seulement si on est dans la fenêtre `threshold` points
         if (remaining > threshold) continue;
 
-        // Ne pas re-envoyer si déjà notifié pour CE palier (même points_cost)
-        if (customer.tier_almost_notified_level === nextTier.points_cost) continue;
+        // Claim atomique : un seul process peut prendre le slot (cron OU trigger temps réel)
+        const claim = db.prepare(
+          "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND tier_almost_notified_level != ?"
+        ).run(nextTier.points_cost, customer.id, nextTier.points_cost);
+        if (claim.changes === 0) continue; // Déjà notifié (ou pris par le trigger temps réel)
 
         const email = customer.email ? decrypt(customer.email, key) : null;
         if (!email) continue;
@@ -120,9 +123,7 @@ export async function GET(request: import("next/server").NextRequest) {
             from, to: email, subject,
             html: blocksHtml ?? buildFallbackHtml({ shopName, firstName, subject, message: injectVars(config.tier_almost_message), points: customer.points_balance, remaining, nextTierName: nextTier.name, nextTierCost: nextTier.points_cost, unsubUrl }),
           });
-          // Marquer ce palier comme notifié pour ce client
-          db.prepare("UPDATE customers SET tier_almost_notified_level = ? WHERE id = ?")
-            .run(nextTier.points_cost, customer.id);
+          // (tier_almost_notified_level déjà mis à jour par le claim atomique)
           sent++;
         } catch (err) {
           const msg = `customer ${customer.id}: ${err}`;

@@ -59,12 +59,19 @@ export async function checkTierAlmost(
   } | undefined;
 
   if (!customer) return;
-  if (customer.tier_almost_notified_level === nextTier.points_cost) return;
 
   // 5. Client opté et non désabonné
   const optin = db.prepare("SELECT opted_in, unsubscribed_at FROM customers WHERE id = ? LIMIT 1")
     .get(customerId) as { opted_in: number; unsubscribed_at: string | null } | undefined;
   if (!optin?.opted_in || optin.unsubscribed_at) return;
+
+  // 6. Claim atomique : UPDATE WHERE notified_level != nextTier.points_cost
+  //    Si changes = 0 → un autre process a déjà pris le slot → on sort sans envoyer.
+  //    Garantit qu'un seul email est envoyé même si cron et trigger sont simultanés.
+  const claim = db.prepare(
+    "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND tier_almost_notified_level != ?"
+  ).run(nextTier.points_cost, customerId, nextTier.points_cost);
+  if (claim.changes === 0) return;
 
   const key       = shopKey(shopId);
   const email     = customer.email     ? decrypt(customer.email, key)      : null;
@@ -109,9 +116,7 @@ export async function checkTierAlmost(
     html: blocksHtml ?? fallback,
   });
 
-  // Marquer ce palier comme notifié
-  db.prepare("UPDATE customers SET tier_almost_notified_level = ? WHERE id = ?")
-    .run(nextTier.points_cost, customerId);
+  // (tier_almost_notified_level déjà mis à jour par le claim atomique ci-dessus)
 }
 
 function buildFallbackHtml(p: {
