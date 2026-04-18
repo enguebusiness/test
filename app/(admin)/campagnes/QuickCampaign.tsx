@@ -686,7 +686,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   const buildSegmentParams = () => {
     const isSpecific = targeting === "specific";
     if (isSpecific) {
-      return { segment_type: "specific", segment_rules: { customer_ids: specificCustomers.map(c => c.id) } };
+      return { segment_type: "specific", segment_rules: { customer_ids: specificCustomers.map(c => c.id), customer_names: specificCustomers.map(c => customerDisplayName(c)) } };
     }
     const hasCompound = segmentConditions.length > 1 || (segmentConditions.length === 1 && segmentConditions[0].type === "tag");
     const segment_type = segmentConditions.length === 0

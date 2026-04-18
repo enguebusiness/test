@@ -60,24 +60,23 @@ export async function POST(req: NextRequest) {
 
   const db = getDb(shopId);
 
-  // Récupérer les stats actuelles (stockées dans segment_rules.stats)
+  // Récupérer les stats actuelles depuis la colonne stats (JSON)
   const campaign = db.prepare(
-    "SELECT segment_rules FROM campaigns WHERE id = ? AND shop_id = ? LIMIT 1"
+    "SELECT stats FROM campaigns WHERE id = ? AND shop_id = ? LIMIT 1"
   ).get(sendRow.campaign_id, shopId) as any;
 
   if (!campaign) return NextResponse.json({ ok: true });
 
-  let segRules: Record<string, any> = {};
-  try { segRules = JSON.parse(campaign.segment_rules || "{}"); } catch { /* empty */ }
+  let stats: Record<string, number> = {};
+  try { stats = JSON.parse(campaign.stats || "{}"); } catch { /* empty */ }
 
-  const stats = (segRules.stats ?? {}) as Record<string, number>;
   const field = type === "email.opened" ? "opened" : "clicked";
   const updatedStats = { ...stats, [field]: (stats[field] ?? 0) + 1 };
 
   db.prepare(
-    "UPDATE campaigns SET segment_rules = ? WHERE id = ? AND shop_id = ?"
+    "UPDATE campaigns SET stats = ? WHERE id = ? AND shop_id = ?"
   ).run(
-    JSON.stringify({ ...segRules, stats: updatedStats }),
+    JSON.stringify(updatedStats),
     sendRow.campaign_id,
     shopId,
   );

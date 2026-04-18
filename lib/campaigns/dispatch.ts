@@ -697,7 +697,13 @@ export async function dispatchCampaign(
           const rawHtml = mailyJson
             ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
             : buildEmailHtml(emailContent!, shopName, vars, appUrl);
-          html = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+          const withVars = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+          // Inject 1×1 tracking pixel for open tracking
+          const trackToken = Buffer.from(campaignId).toString("base64url");
+          const pixelTag = `<img src="${appUrl}/api/track/open/${trackToken}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" />`;
+          html = withVars.includes("</body>")
+            ? withVars.replace(/<\/body>/i, `${pixelTag}</body>`)
+            : withVars + pixelTag;
         } catch (renderErr) {
           console.error("[dispatch] renderMailyTemplate error:", renderErr);
           return null;

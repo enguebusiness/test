@@ -80,7 +80,16 @@ function CampaignDetailPanel({ campaign, onClose, onReuse, onDeleted }: {
 
   const segmentLabel = (() => {
     const { segment_type, segment_rules } = campaign;
-    if (!segment_type || segment_type === "tous") return "Tous les clients";
+    if (!segment_type || segment_type === "tous") return "Toutes les clientes";
+    if (segment_type === "specific") {
+      const names = (segment_rules as any)?.customer_names as string[] | undefined;
+      if (names?.length) {
+        const shown = names.slice(0, 4).join(", ");
+        return names.length > 4 ? `${shown} +${names.length - 4}` : shown;
+      }
+      const ids = (segment_rules as any)?.customer_ids as string[] | undefined;
+      return ids?.length ? `${ids.length} cliente${ids.length > 1 ? "s" : ""}` : "Clientes spécifiques";
+    }
     if (segment_type === "custom" && segment_rules?.conditions?.length) {
       return segment_rules.conditions.map((c, i) => {
         const label = c.label ?? c.value;
@@ -428,8 +437,15 @@ export default function CampagnesPage() {
                 const dateStr = new Date(c.sent_at ?? c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
                 const { segment_type, segment_rules } = c;
+                const emailSubject = c.offer?.email?.subject ?? null;
                 const segLabel = (() => {
-                  if (!segment_type || segment_type === "tous") return null;
+                  if (!segment_type || segment_type === "tous") return "Toutes";
+                  if (segment_type === "specific") {
+                    const names = (segment_rules as any)?.customer_names as string[] | undefined;
+                    if (names?.length) return names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "");
+                    const ids = (segment_rules as any)?.customer_ids as string[] | undefined;
+                    return ids?.length ? `${ids.length} cliente${ids.length > 1 ? "s" : ""}` : "Spécifique";
+                  }
                   if (segment_type === "custom" && segment_rules?.conditions?.length) {
                     return segment_rules.conditions.map((cond, i) => {
                       const label = cond.label ?? cond.value;
@@ -457,6 +473,11 @@ export default function CampagnesPage() {
                           {s.label}
                         </span>
                       </div>
+                      {emailSubject && (
+                        <p className="text-xs mt-0.5 truncate italic" style={{ color: "#48484A" }}>
+                          {emailSubject}
+                        </p>
+                      )}
                       <p className="text-xs mt-0.5 truncate" style={{ color: T.textTer }}>
                         {dateStr}
                         {segLabel && ` · ${segLabel}`}

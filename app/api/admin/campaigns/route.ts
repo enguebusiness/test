@@ -22,6 +22,11 @@ function parseCampaign(row: Record<string, unknown>) {
   if (computedSent > 0 && (parsed.stats?.sent ?? 0) === 0) {
     parsed.stats = { ...(parsed.stats ?? {}), sent: computedSent };
   }
+  // Merge open_count (pixel tracker) into stats.opened if higher
+  const openCount = (row.open_count as number) ?? 0;
+  if (openCount > (parsed.stats?.opened ?? 0)) {
+    parsed.stats = { ...(parsed.stats ?? {}), opened: openCount };
+  }
   // Remove internal computed column
   delete (parsed as Record<string, unknown>)._sends_count;
   return parsed;
