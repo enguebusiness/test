@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, type LucideIcon } from "lucide-react";
+import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, Search, type LucideIcon } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -219,12 +219,10 @@ function CampaignDetailPanel({ campaign, onClose, onReuse, onDeleted }: {
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 8;
-
 export default function CampagnesPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState("");
   const [showQuick, setShowQuick] = useState(false);
   const [editingAuto, setEditingAuto] = useState<TemplateConfig | null>(null);
   const [detailCampaign, setDetailCampaign] = useState<Campaign | null>(null);
@@ -380,8 +378,25 @@ export default function CampagnesPage() {
   };
 
   const ponctuelle = campaigns.filter(c => c.type !== "automatique");
-  const visiblePonctuelle = showAll ? ponctuelle : ponctuelle.slice(0, PAGE_SIZE);
-  const hiddenCount = ponctuelle.length - PAGE_SIZE;
+  const filteredPonctuelle = search.trim()
+    ? ponctuelle.filter(c => {
+        const q = search.toLowerCase();
+        return c.name.toLowerCase().includes(q) || (c.offer?.email?.subject ?? "").toLowerCase().includes(q);
+      })
+    : ponctuelle;
+
+  // Group by month
+  const byMonth = (() => {
+    const map = new Map<string, Campaign[]>();
+    for (const c of filteredPonctuelle) {
+      const d = new Date(c.sent_at ?? c.created_at);
+      const key = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(c);
+    }
+    return map;
+  })();
+
   // Filtrer les templates selon le mode fidélité de la boutique
   const autoTemplates = templates.filter(t =>
     t.category === "email" &&
@@ -415,100 +430,124 @@ export default function CampagnesPage() {
 
       {/* Historique des campagnes (ponctuelles) */}
       {!loading && (
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: T.textTer }}>Historique</p>
+        <div className="space-y-4">
+          {/* Barre de recherche */}
+          {ponctuelle.length > 0 && (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none" style={{ color: "#AEAEB2" }} />
+              <input
+                type="text"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Rechercher une campagne…"
+                className="w-full rounded-2xl py-2.5 pl-9 pr-4 text-sm outline-none transition-shadow focus:ring-2 focus:ring-[#5865F2]/30"
+                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA", color: "#1C1C1E" }}
+              />
+            </div>
+          )}
+
           {ponctuelle.length === 0 ? (
             <div className="rounded-2xl py-10 text-center" style={{ background: "#F8F9FA", border: "1px solid #E5E5EA" }}>
               <p className="text-sm font-medium" style={{ color: T.textTer }}>Aucun message envoyé pour le moment.</p>
-              <p className="text-xs mt-1" style={{ color: "#AEAEB2" }}>
-                Utilisez le bouton ci-dessus pour contacter vos clientes.
-              </p>
+              <p className="text-xs mt-1" style={{ color: "#AEAEB2" }}>Utilisez le bouton ci-dessus pour contacter vos clientes.</p>
             </div>
+          ) : filteredPonctuelle.length === 0 ? (
+            <p className="text-sm text-center py-6" style={{ color: T.textTer }}>Aucun résultat pour « {search} »</p>
           ) : (
-            <div className="space-y-2">
-              {visiblePonctuelle.map(c => {
-                const s = STATUS_STYLES[c.status] ?? STATUS_STYLES.draft;
-                const CIcon = OBJECTIVE_ICON_MAP[c.objective] ?? Megaphone;
-                const stats = c.stats ?? {};
-                const sent = stats.sent ?? 0;
-                const opened = stats.opened ?? 0;
-                const isSent = c.status === "completed" || !!c.sent_at;
-                const openRate = isSent && sent > 0 ? Math.round(opened / sent * 100) : null;
-                const dateStr = new Date(c.sent_at ?? c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+            <div className="space-y-6">
+              {Array.from(byMonth.entries()).map(([month, group]) => (
+                <div key={month}>
+                  {/* En-tête de mois */}
+                  <div className="flex items-center gap-3 mb-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider capitalize" style={{ color: T.textTer }}>{month}</p>
+                    <span className="text-[11px] font-semibold rounded-full px-2 py-0.5" style={{ background: "#F2F2F7", color: "#AEAEB2" }}>
+                      {group.length}
+                    </span>
+                  </div>
 
-                const { segment_type, segment_rules } = c;
-                const emailSubject = c.offer?.email?.subject ?? null;
-                const segLabel = (() => {
-                  if (!segment_type || segment_type === "tous") return "Toutes";
-                  if (segment_type === "specific") {
-                    const names = (segment_rules as any)?.customer_names as string[] | undefined;
-                    if (names?.length) return names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "");
-                    const ids = (segment_rules as any)?.customer_ids as string[] | undefined;
-                    return ids?.length ? `${ids.length} cliente${ids.length > 1 ? "s" : ""}` : "Spécifique";
-                  }
-                  if (segment_type === "custom" && segment_rules?.conditions?.length) {
-                    return segment_rules.conditions.map((cond, i) => {
-                      const label = cond.label ?? cond.value;
-                      const op = segment_rules.operators?.[i - 1] ?? segment_rules.operator;
-                      return i === 0 ? label : `${op === "or" ? " OU " : " ET "}${label}`;
-                    }).join("");
-                  }
-                  return segment_type;
-                })();
+                  {/* Carte du groupe */}
+                  <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid #E5E5EA" }}>
+                    {group.map((c, idx) => {
+                      const CIcon = OBJECTIVE_ICON_MAP[c.objective] ?? Megaphone;
+                      const stats = c.stats ?? {};
+                      const sent = stats.sent ?? 0;
+                      const opened = stats.opened ?? 0;
+                      const isSent = c.status === "completed" || !!c.sent_at;
+                      const openRate = isSent && sent > 0 ? Math.round(opened / sent * 100) : null;
+                      const dateStr = new Date(c.sent_at ?? c.created_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+                      const emailSubject = c.offer?.email?.subject ?? null;
 
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => setDetailCampaign(c)}
-                    className="w-full flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-all hover:shadow-sm active:scale-[0.99]"
-                    style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
-                      <CIcon className="h-4 w-4" style={{ color: "#5865F2" }} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{c.name}</p>
-                        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: s.bg, color: s.color }}>
-                          {s.label}
-                        </span>
-                      </div>
-                      {emailSubject && (
-                        <p className="text-xs mt-0.5 truncate italic" style={{ color: "#48484A" }}>
-                          {emailSubject}
-                        </p>
-                      )}
-                      <p className="text-xs mt-0.5 truncate" style={{ color: T.textTer }}>
-                        {dateStr}
-                        {segLabel && ` · ${segLabel}`}
-                        {isSent && sent > 0 && ` · ✉\u202f${sent.toLocaleString("fr-FR")}`}
-                        {openRate !== null && ` · ${openRate}\u202f% ouverts`}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0" style={{ color: "#C7C7CC" }} />
-                  </button>
-                );
-              })}
+                      const { segment_type, segment_rules } = c;
+                      const segLabel = (() => {
+                        if (!segment_type || segment_type === "tous") return "Toutes";
+                        if (segment_type === "specific") {
+                          const names = (segment_rules as any)?.customer_names as string[] | undefined;
+                          if (names?.length) return names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "");
+                          const ids = (segment_rules as any)?.customer_ids as string[] | undefined;
+                          return ids?.length ? `${ids.length} cliente${ids.length > 1 ? "s" : ""}` : "Spécifique";
+                        }
+                        if (segment_type === "custom" && (segment_rules as any)?.conditions?.length) {
+                          return (segment_rules as any).conditions.map((cond: { label?: string; value: string }, i: number) => {
+                            const label = cond.label ?? cond.value;
+                            const op = (segment_rules as any).operators?.[i - 1] ?? (segment_rules as any).operator;
+                            return i === 0 ? label : `${op === "or" ? " OU " : " ET "}${label}`;
+                          }).join("");
+                        }
+                        return segment_type;
+                      })();
 
-              {/* Pagination */}
-              {!showAll && hiddenCount > 0 && (
-                <button
-                  onClick={() => setShowAll(true)}
-                  className="w-full rounded-2xl py-3 text-sm font-semibold transition-all hover:opacity-80"
-                  style={{ background: "#F2F2F7", color: T.textTer }}
-                >
-                  Voir les {hiddenCount} précédente{hiddenCount > 1 ? "s" : ""}
-                </button>
-              )}
-              {showAll && ponctuelle.length > PAGE_SIZE && (
-                <button
-                  onClick={() => setShowAll(false)}
-                  className="w-full rounded-2xl py-3 text-sm font-semibold transition-all hover:opacity-80"
-                  style={{ background: "#F2F2F7", color: T.textTer }}
-                >
-                  Réduire
-                </button>
-              )}
+                      // Open rate color
+                      const openRateStyle = openRate === null ? null
+                        : openRate >= 30 ? { bg: "#DCFCE7", color: "#15803D" }
+                        : openRate >= 20 ? { bg: "#EEF0FF", color: "#5865F2" }
+                        : openRate >= 10 ? { bg: "#FEF9C3", color: "#92610A" }
+                        : { bg: "#F2F2F7", color: "#8E8E93" };
+
+                      return (
+                        <button
+                          key={c.id}
+                          onClick={() => setDetailCampaign(c)}
+                          className="w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FAFAFA] active:bg-[#F5F5F7]"
+                          style={{ borderTop: idx > 0 ? "1px solid #F2F2F7" : undefined, background: "transparent" }}
+                        >
+                          {/* Icône objectif */}
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}>
+                            <CIcon className="h-3.5 w-3.5" style={{ color: "#5865F2" }} />
+                          </div>
+
+                          {/* Nom + sujet + méta */}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold truncate leading-snug" style={{ color: "#1C1C1E" }}>{c.name}</p>
+                            {emailSubject ? (
+                              <p className="text-xs truncate mt-0.5" style={{ color: "#48484A" }}>
+                                {emailSubject}
+                              </p>
+                            ) : null}
+                            <p className="text-[11px] mt-0.5 truncate" style={{ color: "#AEAEB2" }}>
+                              {dateStr} · {segLabel}
+                            </p>
+                          </div>
+
+                          {/* Stats */}
+                          <div className="flex items-center gap-2 shrink-0">
+                            {isSent && sent > 0 && (
+                              <span className="text-xs font-semibold tabular-nums" style={{ color: "#8E8E93" }}>
+                                ✉ {sent.toLocaleString("fr-FR")}
+                              </span>
+                            )}
+                            {openRateStyle && (
+                              <span className="rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums" style={{ background: openRateStyle.bg, color: openRateStyle.color }}>
+                                {openRate} %
+                              </span>
+                            )}
+                            <ChevronRight className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
