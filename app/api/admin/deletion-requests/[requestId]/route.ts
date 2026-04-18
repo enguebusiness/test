@@ -91,9 +91,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         resourceType: "deletion_request",
         resourceId:   req.id,
         metadata: {
-          customer_email: req.customer_email,
-          customer_name:  req.customer_name,
-          requested_by:   req.requested_by_name,
+          customer_ref:  req.customer_id,
+          requested_by:  req.requested_by_name,
         },
         ip,
       });
@@ -135,8 +134,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         resourceType: "deletion_request",
         resourceId:   req.id,
         metadata: {
-          customer_email: req.customer_email,
-          customer_name:  req.customer_name,
+          customer_ref: req.customer_id,
         },
         ip,
       });

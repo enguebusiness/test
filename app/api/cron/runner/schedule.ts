@@ -179,6 +179,15 @@ export const SCHEDULE: CronJob[] = [
     month: null,
     dayOfWeek: 0,      // dimanche
   },
+  {
+    name: "purge-logs",
+    path: "purge-logs",
+    minute: 0,
+    hour: 2,
+    dayOfMonth: null,
+    month: null,
+    dayOfWeek: 1,      // lundi
+  },
 ];
 
 /** Vérifie si un job doit être lancé à l'instant donné */

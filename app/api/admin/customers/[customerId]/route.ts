@@ -99,7 +99,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       action:       "customer.delete",
       resourceType: "customer",
       resourceId:   customerId,
-      metadata:     { customer_email: customer.email, customer_name: customerName },
+      metadata:     { customer_ref: customerId },
       ip,
     });
 

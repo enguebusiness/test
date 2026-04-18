@@ -174,10 +174,9 @@ export async function POST(request: NextRequest) {
 
   // Send confirmation email (non-blocking)
   const customerEmail = data.customer?.email;
-  console.log("[appointments POST] confirm email check — customerId:", data.customer_id, "email:", customerEmail ?? "(none)");
+  console.log("[appointments POST] confirm email check — customerId:", data.customer_id, "has_email:", !!customerEmail);
   if (customerEmail) {
     const shopRow = db.prepare("SELECT name, slug, shop_type, email_header_bg_color, email_header_logo_url, email_header_banner_url FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
-    console.log("[appointments POST] shop for email:", JSON.stringify(shopRow));
     const isGrooming = shopRow?.shop_type === "grooming";
     let unsubscribeUrl: string | null = null;
     if (isGrooming) {

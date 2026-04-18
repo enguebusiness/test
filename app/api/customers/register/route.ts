@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
       action: "customer.register",
       resourceType: "customer",
       resourceId: customer.id,
-      metadata: { email: decCustomer.email, name: `${decCustomer.last_name ?? ""} ${decCustomer.first_name ?? ""}`.trim() },
+      metadata: { customer_ref: customer.id },
       ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined,
     });
 

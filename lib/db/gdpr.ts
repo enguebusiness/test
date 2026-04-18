@@ -9,13 +9,13 @@
  */
 
 import Database from "better-sqlite3";
-import { shopKey, decryptRow } from "./crypto";
+import { shopKey, decryptRow, decrypt } from "./crypto";
 
 // Colonnes PII chiffrées par table
 const PII_FIELDS: Record<string, string[]> = {
   customers: ["email", "first_name", "last_name", "phone"],
   pets:      ["name"],
-  sms_logs:  ["phone"],
+  sms_logs:  ["to_phone"],   // la colonne s'appelle to_phone, pas phone
 };
 
 /**
@@ -57,6 +57,10 @@ export function deleteCustomerData(
 
   if (!customer) throw new Error("Client introuvable");
 
+  // Déchiffrer l'email avant de le hacher (sinon on hache la valeur chiffrée)
+  const key = shopKey(shopId);
+  const plainEmail = decrypt(customer.email, key) ?? customer.email;
+
   db.transaction(() => {
     // Suppression dans l'ordre FK
     const tables = [
@@ -84,7 +88,7 @@ export function deleteCustomerData(
     `).run(
       shopId,
       customerId,
-      JSON.stringify({ requested_by: requestedBy, email_hash: hashEmail(customer.email) })
+      JSON.stringify({ requested_by: requestedBy, email_hash: hashEmail(plainEmail) })
     );
   })();
 }

@@ -42,11 +42,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     // Supprimer le compte
     db.prepare("DELETE FROM admin_users WHERE id = ? AND shop_id = ?").run(adminId, shopId);
 
-    // Décrypter l'email pour le log
-    let emailDisplay = "(chiffré)";
-    try { emailDisplay = decrypt(admin.email, key) ?? "(chiffré)"; } catch { /* non-fatal */ }
-
-    console.log(`[superadmin] Compte gérant supprimé : ${emailDisplay} (shop: ${shopId})`);
+    console.log(`[superadmin] Compte gérant supprimé : userId=${adminId} (shop: ${shopId})`);
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {

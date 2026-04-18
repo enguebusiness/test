@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const shopIds = allShopIds();
-    console.log(`[forgot-password] ${shopIds.length} shops à scanner pour ${email}`);
+    console.log(`[forgot-password] ${shopIds.length} shops à scanner`);
 
     let foundShopId:   string | null = null;
     let foundUserId:   string | null = null;
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!foundShopId || !foundUserId) {
-      console.log(`[forgot-password] aucun utilisateur trouvé pour ${email}`);
+      console.log(`[forgot-password] aucun utilisateur trouvé`);
       await enforce200ms();
       return ok;
     }
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     const rawToken = await createPasswordResetToken(db, foundShopId, foundUserId);
     const appUrl   = getAppUrl();
     const resetUrl = `${appUrl}/reset-password?token=${rawToken}&shop=${foundShopId}`;
-    console.log(`[forgot-password] token créé, envoi email à ${email}`);
+    console.log(`[forgot-password] token créé, envoi en cours`);
 
     const resend   = getResend();
     const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
