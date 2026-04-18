@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
-import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, Search, type LucideIcon } from "lucide-react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, Search, ExternalLink, type LucideIcon } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
@@ -233,7 +233,9 @@ export default function CampagnesPage() {
   const [shopTiers, setShopTiers] = useState<LoyaltyTier[]>([]);
   const [customSegments, setCustomSegments] = useState<import("../segments/segment-definitions").CustomSegmentDef[]>([]);
   const [loyaltyMode, setLoyaltyMode] = useState<"visits" | "points">("visits");
+  const [autoConfigs, setAutoConfigs] = useState<Record<string, boolean>>({});
 
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   // Ouverture automatique depuis URL params
@@ -297,6 +299,23 @@ export default function CampagnesPage() {
     fetch("/api/admin/loyalty/mode")
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data?.loyaltyMode) setLoyaltyMode(data.loyaltyMode); })
+      .catch(() => null);
+
+    // Load automation enabled states (source de vérité pour les badges Actif/Inactif)
+    fetch("/api/admin/automations")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data?.config) return;
+        const c = data.config;
+        setAutoConfigs({
+          birthday:        !!c.birthday_enabled,
+          reengagement:    !!c.reengagement_enabled,
+          "reward-unlocked": !!c.reward_unlocked_enabled,
+          "offer-expiring":  !!c.offer_expiring_enabled,
+          "points-expiring": !!c.points_expiring_enabled,
+          "tier-almost":     !!c.tier_almost_enabled,
+        });
+      })
       .catch(() => null);
 
     // Load template configs from Supabase (with localStorage fallback)
@@ -558,34 +577,43 @@ export default function CampagnesPage() {
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider mb-3" style={{ color: T.textTer }}>Scénarios automatiques</p>
           <div className="space-y-2">
-            {autoTemplates.map(t => (
-              <button
-                key={t.id}
-                onClick={() => setEditingAuto(t)}
-                className="w-full flex items-center justify-between rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
-                style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {(() => { const TIcon = TEMPLATE_ICON_MAP[t.icon] ?? Megaphone; return <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}><TIcon className="h-4 w-4" style={{ color: "#5865F2" }} /></div>; })()}
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
-                    <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
+            {autoTemplates.map(t => {
+              // Les 3 automations gérées dans la page Automations → redirige là-bas
+              const managedInAutomations = ["tier-almost", "offer-expiring", "points-expiring"].includes(t.id);
+              // Actif/Inactif depuis automation_configs si disponible, sinon depuis template_configs
+              const isActive = t.id in autoConfigs ? autoConfigs[t.id] : t.active;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => managedInAutomations ? router.push("/automations") : setEditingAuto(t)}
+                  className="w-full flex items-center justify-between rounded-2xl px-5 py-3.5 text-left transition-all hover:shadow-sm"
+                  style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {(() => { const TIcon = TEMPLATE_ICON_MAP[t.icon] ?? Megaphone; return <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: "#EEF0FF" }}><TIcon className="h-4 w-4" style={{ color: "#5865F2" }} /></div>; })()}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
+                      <p className="text-xs mt-0.5" style={{ color: T.textTer }}>{t.trigger}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                    style={t.active
-                      ? { background: "#E8F8EE", color: "#15803D" }
-                      : { background: "#F2F2F7", color: "#8E8E93" }
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                      style={isActive
+                        ? { background: "#E8F8EE", color: "#15803D" }
+                        : { background: "#F2F2F7", color: "#8E8E93" }
+                      }
+                    >
+                      {isActive ? "Actif" : "Inactif"}
+                    </span>
+                    {managedInAutomations
+                      ? <ExternalLink className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
+                      : <Settings className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
                     }
-                  >
-                    {t.active ? "Actif" : "Inactif"}
-                  </span>
-                  <Settings className="h-3.5 w-3.5" style={{ color: "#C7C7CC" }} />
-                </div>
-              </button>
-            ))}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
