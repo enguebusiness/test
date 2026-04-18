@@ -8,13 +8,21 @@ import { progressBarEmail } from "./maily-extensions/render-utils";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+function toAbs(url: string, base: string): string {
+  if (!url || url.startsWith("http://") || url.startsWith("https://")) return url;
+  return `${base}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
 function makeUrlsAbsolute(node: JSONContent, base: string): JSONContent {
   const out: JSONContent = { ...node };
   if ((out.type === "image" || out.type === "logo") && out.attrs?.src) {
-    const src = out.attrs.src as string;
-    if (src && !src.startsWith("http://") && !src.startsWith("https://")) {
-      out.attrs = { ...out.attrs, src: `${base}${src.startsWith("/") ? "" : "/"}${src}` };
-    }
+    out.attrs = { ...out.attrs, src: toAbs(out.attrs.src as string, base) };
+  }
+  if (out.type === "editorialHero" && out.attrs?.bgImage) {
+    out.attrs = { ...out.attrs, bgImage: toAbs(out.attrs.bgImage as string, base) };
+  }
+  if (out.type === "imageOverlay" && out.attrs?.imageSrc) {
+    out.attrs = { ...out.attrs, imageSrc: toAbs(out.attrs.imageSrc as string, base) };
   }
   if (out.content) out.content = out.content.map(n => makeUrlsAbsolute(n, base));
   return out;
@@ -318,15 +326,13 @@ class MailyExtended extends Maily {
       );
     }
 
-    // Avec photo : <img> réel (visible partout dont Gmail) +
-    // position:absolute pour le mettre en fond (fonctionne sur Gmail app mobile, iOS Mail, Apple Mail).
-    // Sur Gmail web bureau position:absolute est ignoré → image visible au-dessus du texte (dégradation gracieuse).
-    const minH = 320;
+    // Photo + texte : <img> dans le flux normal (visible dans tous les clients email,
+    // y compris Gmail web et app). Texte en-dessous sur fond coloré — pattern universel.
     return (
       <Section style={{ backgroundColor: bg }}>
+        {/* Photo pleine largeur — même technique que le bloc image standard */}
         <Row>
-          <Column style={{ padding: 0, position: "relative", minHeight: minH, backgroundColor: bg }}>
-            {/* Photo : tag <img> universel, positionné en fond via position:absolute */}
+          <Column style={{ padding: 0, lineHeight: "0px", fontSize: "0px" }}>
             <img
               src={bgImage}
               alt=""
@@ -336,34 +342,25 @@ class MailyExtended extends Maily {
                 width: "100%",
                 maxWidth: "600px",
                 height: "auto",
-                minHeight: minH,
-                objectFit: "cover",
-                position: "absolute",
-                top: 0,
-                left: 0,
                 border: 0,
-              } as React.CSSProperties}
+              }}
             />
-            {/* Voile sombre pour lisibilité du texte */}
-            <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.42)" } as React.CSSProperties} />
-            {/* Texte par-dessus, z-index élevé */}
-            <table width="100%" cellPadding={0} cellSpacing={0} role="presentation" style={{ position: "relative", zIndex: 2, minHeight: minH } as React.CSSProperties}>
-              <tbody><tr>
-                <td style={{ padding: "72px 48px 80px", textAlign, verticalAlign: "middle" }}>
-                  {overline && (
-                    <Text style={{ color: textColor, opacity: 0.85, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-                      {this.v(overline)}
-                    </Text>
-                  )}
-                  <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-                    {this.v(headline)}
-                  </Heading>
-                  {subline && (
-                    <Text style={{ color: textColor, fontSize: 18, opacity: 0.9, margin: 0 }}>{this.v(subline)}</Text>
-                  )}
-                </td>
-              </tr></tbody>
-            </table>
+          </Column>
+        </Row>
+        {/* Texte sur fond coloré */}
+        <Row>
+          <Column style={{ padding: "56px 48px 64px", textAlign, backgroundColor: bg }}>
+            {overline && (
+              <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                {this.v(overline)}
+              </Text>
+            )}
+            <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+              {this.v(headline)}
+            </Heading>
+            {subline && (
+              <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
+            )}
           </Column>
         </Row>
       </Section>
