@@ -290,22 +290,63 @@ class MailyExtended extends Maily {
   editorialHero(node: JSONContent): React.ReactElement {
     const {
       overline = "", headline = "", subline = "",
-      bgColor = "#0A0A0A", textColor = "#FFFFFF", align = "left",
+      bgColor = "#0A0A0A", bgImage = "", textColor = "#FFFFFF", align = "left",
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
+
+    // Email-safe background-image via inline style sur la <td>
+    const colStyle: React.CSSProperties = bgImage
+      ? {
+          padding: "64px 48px",
+          textAlign,
+          backgroundColor: bgColor || "#0A0A0A",
+          backgroundImage: `url('${bgImage}')`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }
+      : { padding: "64px 48px", textAlign };
+
     return (
       <Row style={{ backgroundColor: bgColor }}>
-        <Column style={{ padding: "64px 48px", textAlign }}>
-          {overline && (
-            <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-              {this.v(overline)}
-            </Text>
+        <Column style={colStyle}>
+          {/* Overlay sombre sur la photo pour lisibilité du texte */}
+          {bgImage && (
+            <table width="100%" cellPadding={0} cellSpacing={0} role="presentation">
+              <tbody><tr>
+                <td style={{ backgroundColor: "rgba(0,0,0,0.38)", padding: "0" }}>
+                  <table width="100%" cellPadding={0} cellSpacing={0} role="presentation">
+                    <tbody><tr><td style={{ padding: "64px 48px", textAlign }}>
+                      {overline && (
+                        <Text style={{ color: textColor, opacity: 0.75, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                          {this.v(overline)}
+                        </Text>
+                      )}
+                      <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+                        {this.v(headline)}
+                      </Heading>
+                      {subline && (
+                        <Text style={{ color: textColor, fontSize: 18, opacity: 0.8, margin: 0 }}>{this.v(subline)}</Text>
+                      )}
+                    </td></tr></tbody>
+                  </table>
+                </td>
+              </tr></tbody>
+            </table>
           )}
-          <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-            {this.v(headline)}
-          </Heading>
-          {subline && (
-            <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
+          {!bgImage && (
+            <>
+              {overline && (
+                <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                  {this.v(overline)}
+                </Text>
+              )}
+              <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+                {this.v(headline)}
+              </Heading>
+              {subline && (
+                <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
+              )}
+            </>
           )}
         </Column>
       </Row>
@@ -313,12 +354,17 @@ class MailyExtended extends Maily {
   }
 
   milestoneTrail(node: JSONContent): React.ReactElement {
-    const { accentColor = "#5865F2", bgColor = "#FFFFFF" } = (node.attrs ?? {}) as Record<string, string>;
+    const {
+      accentColor = "#5865F2",
+      bgColor = "#FFFFFF",
+      showPointsCallout,
+    } = (node.attrs ?? {}) as Record<string, string | boolean>;
+    const showCallout = showPointsCallout === true || showPointsCallout === "true";
     let steps: Array<{ label: string; done: boolean }> = [];
     try { steps = JSON.parse(String(node.attrs?.steps ?? "[]")); } catch { steps = []; }
 
     return (
-      <Row style={{ backgroundColor: bgColor }}>
+      <Row style={{ backgroundColor: bgColor as string }}>
         <Column style={{ padding: "32px 28px" }}>
           {steps.map((step, i) => {
             const isLast = i === steps.length - 1;
@@ -327,11 +373,11 @@ class MailyExtended extends Maily {
               <table key={i} width="100%" cellPadding={0} cellSpacing={0} role="presentation">
                 <tbody><tr>
                   <td style={{ width: 28, verticalAlign: "top", paddingRight: 16 }}>
-                    <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: step.done ? accentColor : isCurrent ? "#FFFFFF" : "#F2F2F7", border: isCurrent ? `3px solid ${accentColor}` : step.done ? "none" : "2px solid #E5E5EA", textAlign: "center", lineHeight: "28px", fontSize: 12, color: step.done ? "#fff" : isCurrent ? accentColor : "#AEAEB2", fontWeight: 700 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: step.done ? accentColor as string : isCurrent ? "#FFFFFF" : "#F2F2F7", border: isCurrent ? `3px solid ${accentColor}` : step.done ? "none" : "2px solid #E5E5EA", textAlign: "center", lineHeight: "28px", fontSize: 12, color: step.done ? "#fff" : isCurrent ? accentColor as string : "#AEAEB2", fontWeight: 700 }}>
                       {step.done ? "✓" : i + 1}
                     </div>
                     {!isLast && (
-                      <div style={{ width: 2, height: 28, backgroundColor: step.done ? accentColor : "#E5E5EA", margin: "2px auto 0" }} />
+                      <div style={{ width: 2, height: 28, backgroundColor: step.done ? accentColor as string : "#E5E5EA", margin: "2px auto 0" }} />
                     )}
                   </td>
                   <td style={{ paddingBottom: isLast ? 0 : 28, paddingTop: 4 }}>
@@ -343,6 +389,25 @@ class MailyExtended extends Maily {
               </table>
             );
           })}
+
+          {/* Bandeau "points manquants" dynamique */}
+          {showCallout && (
+            <table width="100%" cellPadding={0} cellSpacing={0} role="presentation" style={{ marginTop: 20 }}>
+              <tbody><tr>
+                <td style={{
+                  backgroundColor: `${accentColor}15`,
+                  border: `1px solid ${accentColor}40`,
+                  borderRadius: 10,
+                  padding: "10px 16px",
+                  textAlign: "center",
+                }}>
+                  <Text style={{ fontSize: 13, fontWeight: 600, color: accentColor as string, margin: 0 }}>
+                    ✦ Plus que <strong>{this.v("{pointsNext}")}</strong> point(s) pour votre prochaine récompense
+                  </Text>
+                </td>
+              </tr></tbody>
+            </table>
+          )}
         </Column>
       </Row>
     );
@@ -372,6 +437,7 @@ export async function renderMailyTemplate(
     unsubscribeUrl:  vars.unsubscribeUrl  ?? "",
     optinToken:      vars.optinToken      ?? "",
     birthdayReward:  vars.birthdayReward  ?? "",
+    pointsNext:      vars.pointsNext      ?? "",
   });
 
   const raw = await maily.render();

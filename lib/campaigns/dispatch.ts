@@ -706,6 +706,7 @@ export async function dispatchCampaign(
           points:       loyaltyBalance,
           visitCount:   String(c.visit_count ?? 0),
           reward:       nextReward?.name ?? "",
+          pointsNext:   nextReward ? String(nextReward.points_cost - balance) : "",
           optinToken:   optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
           storeAddress, storePhone, storeHours, storeMapUrl,
@@ -918,12 +919,16 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
   ).all(shopId) as { name: string; points_cost: number }[];
   const queuedBalance = loyaltyMode === "visits" ? (customer.visit_count ?? 0) : (customer.points_balance ?? 0);
   const queuedNextReward = queuedRewardRows.find(r => r.points_cost > queuedBalance);
+  const pointsNext = queuedNextReward
+    ? String(queuedNextReward.points_cost - queuedBalance)
+    : "";
   const vars = {
     firstName:      customer.first_name ?? "",
     shopName,
     points:         loyaltyBalance,
     visitCount:     String(customer.visit_count ?? 0),
     reward:         queuedNextReward?.name ?? "",
+    pointsNext,
     optinToken,
     unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
     storeAddress, storePhone, storeHours, storeMapUrl, birthdayReward,

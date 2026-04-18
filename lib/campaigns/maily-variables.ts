@@ -11,6 +11,7 @@ export const MAILY_VARIABLES = [
   { name: "unsubscribeUrl",   label: "Lien désabonnement" },
   { name: "optinToken",       label: "Token client (lien page fidélité)" },
   { name: "birthdayReward",   label: "Cadeau anniversaire" },
+  { name: "pointsNext",       label: "Points manquants (prochaine récompense)" },
 ];
 
 export type MailyVars = {
@@ -25,4 +26,5 @@ export type MailyVars = {
   unsubscribeUrl?: string;
   optinToken?: string;
   birthdayReward?: string;
+  pointsNext?: string;
 };

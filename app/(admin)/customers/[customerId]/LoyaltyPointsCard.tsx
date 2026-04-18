@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { CheckCircle } from "lucide-react";
+import { useState, useTransition, useRef } from "react";
+import { CheckCircle, Plus, X } from "lucide-react";
 
 interface Reward {
   id: string;
@@ -32,6 +32,40 @@ export function LoyaltyPointsCard({ customerId, initialBalance, visitCount, rewa
   const [redeemedIds, setRedeemedIds] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  // Formulaire cadeau de points
+  const [showGift, setShowGift] = useState(false);
+  const [giftPoints, setGiftPoints] = useState("");
+  const [giftLabel, setGiftLabel] = useState("");
+  const [giftPending, startGiftTransition] = useTransition();
+  const [giftSuccess, setGiftSuccess] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const openGift = () => {
+    setShowGift(true);
+    setGiftPoints("");
+    setGiftLabel("");
+    setGiftSuccess(false);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  const submitGift = () => {
+    const pts = parseInt(giftPoints, 10);
+    if (!Number.isFinite(pts) || pts === 0) return;
+    setError(null);
+    startGiftTransition(async () => {
+      const res = await fetch(`/api/admin/customers/${customerId}/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ points: pts, label: giftLabel.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Erreur"); return; }
+      setBalance(data.newBalance);
+      setGiftSuccess(true);
+      setTimeout(() => { setShowGift(false); setGiftSuccess(false); }, 1200);
+    });
+  };
 
   const redeem = (reward: Reward) => {
     setError(null);
@@ -160,6 +194,74 @@ export function LoyaltyPointsCard({ customerId, initialBalance, visitCount, rewa
             );
           })}
         </div>
+
+        {/* Cadeau de points */}
+        {!showGift ? (
+          <button
+            onClick={openGift}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all hover:opacity-80"
+            style={{ background: "rgba(251,191,36,0.1)", color: "#FBBF24", border: "1px solid rgba(251,191,36,0.2)" }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Offrir des points
+          </button>
+        ) : (
+          <div
+            className="rounded-xl p-3 space-y-2.5"
+            style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.18)" }}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#FBBF24" }}>
+                Offrir des points
+              </p>
+              <button onClick={() => setShowGift(false)} style={{ color: "rgba(255,255,255,0.3)" }}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                ref={inputRef}
+                type="number"
+                value={giftPoints}
+                onChange={e => setGiftPoints(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && submitGift()}
+                placeholder="Ex: 50"
+                min={-99999}
+                max={99999}
+                className="w-24 rounded-lg px-3 py-2 text-sm font-bold tabular-nums text-center outline-none"
+                style={{
+                  background: "rgba(255,255,255,0.07)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  color: "#F9FAFB",
+                }}
+              />
+              <input
+                type="text"
+                value={giftLabel}
+                onChange={e => setGiftLabel(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && submitGift()}
+                placeholder="Motif (optionnel)"
+                maxLength={200}
+                className="flex-1 rounded-lg px-3 py-2 text-xs outline-none"
+                style={{
+                  background: "rgba(255,255,255,0.07)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  color: "#F9FAFB",
+                }}
+              />
+            </div>
+
+            <button
+              onClick={submitGift}
+              disabled={giftPending || !giftPoints || parseInt(giftPoints, 10) === 0}
+              className="w-full rounded-xl py-2 text-xs font-bold transition-all disabled:opacity-40"
+              style={{ background: giftSuccess ? "#22C55E" : "#FBBF24", color: "#000" }}
+            >
+              {giftSuccess ? "Ajouté ✓" : giftPending ? "…" : `Confirmer ${giftPoints ? (parseInt(giftPoints, 10) > 0 ? `+${giftPoints}` : giftPoints) + " pts" : ""}`}
+            </button>
+          </div>
+        )}
 
         {error && (
           <p className="text-xs text-center" style={{ color: "#FCA5A5" }}>{error}</p>

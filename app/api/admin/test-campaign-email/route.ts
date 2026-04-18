@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
   }
 
   const appUrl = getAppUrl();
-  const testVars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe?preview=1` };
+  const testVars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", pointsNext: "30", unsubscribeUrl: `${appUrl}/unsubscribe?preview=1` };
   const subject = `[TEST] ${injectVars(body.config.subject || body.config.name, testVars)}`;
 
   // Mode Maily : utiliser renderMailyTemplate

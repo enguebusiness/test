@@ -9,7 +9,9 @@ import React from "react";
 interface Step { label: string; done: boolean }
 
 function MilestoneTrailView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
-  const { accentColor, bgColor } = node.attrs as { accentColor: string; bgColor: string };
+  const { accentColor, bgColor, showPointsCallout } = node.attrs as {
+    accentColor: string; bgColor: string; showPointsCallout: boolean;
+  };
   let steps: Step[] = [];
   try { steps = JSON.parse(node.attrs.steps as string); } catch { steps = []; }
   if (!steps.length) steps = [
@@ -85,9 +87,26 @@ function MilestoneTrailView({ node, updateAttributes, selected, editor, getPos }
           })}
         </div>
 
+        {/* Bandeau "points manquants" */}
+        {showPointsCallout && (
+          <div style={{
+            marginTop: 20,
+            padding: "10px 16px",
+            borderRadius: 10,
+            background: `${accentColor}12`,
+            border: `1px solid ${accentColor}30`,
+            fontSize: 13,
+            fontWeight: 600,
+            color: accentColor,
+            textAlign: "center",
+          }}>
+            ✦ Plus que <span style={{ fontWeight: 800 }}>{"{pointsNext}"}</span> point(s) pour votre prochaine récompense
+          </div>
+        )}
+
         {selected && (
           <div
-            style={{ display: "flex", gap: 8, marginTop: 16, alignItems: "center" }}
+            style={{ display: "flex", gap: 8, marginTop: 16, alignItems: "center", flexWrap: "wrap" }}
             contentEditable={false}
             onMouseDown={e => e.stopPropagation()}
           >
@@ -98,6 +117,20 @@ function MilestoneTrailView({ node, updateAttributes, selected, editor, getPos }
             <input type="color" value={accentColor} onChange={e => updateAttributes({ accentColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
             <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Fond</label>
             <input type="color" value={bgColor} onChange={e => updateAttributes({ bgColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
+            <div style={{ width: 1, height: 16, background: "#E5E5EA" }} />
+            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Points manquants</label>
+            <button
+              onClick={() => updateAttributes({ showPointsCallout: !showPointsCallout })}
+              style={{
+                fontSize: 11, padding: "3px 8px", border: `1px solid ${showPointsCallout ? accentColor : "#E5E5EA"}`,
+                borderRadius: 5, cursor: "pointer",
+                background: showPointsCallout ? `${accentColor}15` : "#fff",
+                color: showPointsCallout ? accentColor : "#48484A",
+                fontWeight: 600, fontFamily: "inherit",
+              }}
+            >
+              {showPointsCallout ? "✓ Activé" : "Désactivé"}
+            </button>
           </div>
         )}
       </div>
@@ -122,8 +155,9 @@ export const MilestoneTrailExtension = Node.create({
           { label: "20 visites — prochaine récompense", done: false },
         ]),
       },
-      accentColor: { default: "#5865F2" },
-      bgColor:     { default: "#FFFFFF" },
+      accentColor:       { default: "#5865F2" },
+      bgColor:           { default: "#FFFFFF" },
+      showPointsCallout: { default: true },
     };
   },
 
@@ -134,8 +168,8 @@ export const MilestoneTrailExtension = Node.create({
 
 export const milestoneTrailBlock = {
   title: "Parcours de fidélité",
-  description: "Timeline d'étapes avec progression — style Starbucks.",
-  searchTerms: ["milestone", "parcours", "étapes", "timeline", "progression", "fidélité"],
+  description: "Timeline d'étapes avec progression et points manquants — style Starbucks.",
+  searchTerms: ["milestone", "parcours", "étapes", "timeline", "progression", "fidélité", "points"],
   command: ({ editor, range }: { editor: any; range: any }) => {
     editor.chain().focus().deleteRange(range).insertContent({ type: "milestoneTrail" }).run();
   },
