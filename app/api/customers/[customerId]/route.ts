@@ -28,10 +28,9 @@ export async function PATCH(
   const newEmail = emailChanging ? (body.email?.trim().toLowerCase() || null) : null;
 
   if (emailChanging && newEmail) {
-    patch.email        = encrypt(newEmail, key);
-    patch.opted_in     = 0;
-    patch.opted_in_at  = null;
-    // Réinitialise le désabonnement : nouvelle adresse = nouvelle chance
+    patch.email = encrypt(newEmail, key);
+    // Le consentement a été donné en personne (case "j'accepte") → on garde opted_in tel quel.
+    // On réinitialise juste le désabonnement : nouvelle adresse = nouvelle chance.
     patch.unsubscribed_at = null;
   }
 
