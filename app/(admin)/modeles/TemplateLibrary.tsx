@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import type { JSONContent } from "@tiptap/core";
+import { Copy, Pencil, Trash2, Plus } from "lucide-react";
 import { MailyEditor } from "./MailyEditor";
 
 const T = {
@@ -16,11 +17,11 @@ const CATEGORY_LABELS: Record<string, string> = {
   custom:     "Mes modèles",
 };
 
-const CATEGORY_COLORS: Record<string, { bg: string; color: string }> = {
-  saisonnier: { bg: "#FFF0F5", color: "#D0021B" },
-  actualite:  { bg: "#ECFDF5", color: "#15803D" },
-  promo:      { bg: "#FFF9E6", color: "#92610A" },
-  custom:     { bg: T.accentLight, color: T.accent },
+const CATEGORY_COLORS: Record<string, { bg: string; color: string; accent: string }> = {
+  saisonnier: { bg: "#FFF0F5", color: "#D0021B",  accent: "#F9A8C9" },
+  actualite:  { bg: "#ECFDF5", color: "#15803D",  accent: "#86EFAC" },
+  promo:      { bg: "#FFF9E6", color: "#92610A",  accent: "#FCD34D" },
+  custom:     { bg: T.accentLight, color: T.accent, accent: "#A5B4FC" },
 };
 
 interface EmailTemplate {
@@ -34,20 +35,62 @@ interface EmailTemplate {
 }
 
 interface Props {
-  /** Si défini, la bibliothèque est en mode sélection — pas d'édition, juste choisir */
   onSelect?: (template: EmailTemplate) => void;
 }
 
+function formatDate(iso: string) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Mini email thumbnail — skeleton visuel */
+function EmailThumbnail({ category, size = "md" }: { category: string; size?: "sm" | "md" }) {
+  const cat = CATEGORY_COLORS[category] ?? CATEGORY_COLORS.custom;
+  const isSmall = size === "sm";
+  return (
+    <div
+      className="w-full h-full rounded-lg overflow-hidden bg-white"
+      style={{ border: `1px solid ${T.border}` }}
+    >
+      {/* Colored top bar */}
+      <div style={{ height: isSmall ? 6 : 10, background: cat.accent }} />
+      {/* Body skeleton */}
+      <div style={{ padding: isSmall ? "4px 6px" : "8px 10px", display: "flex", flexDirection: "column", gap: isSmall ? 3 : 5 }}>
+        <div style={{ height: isSmall ? 5 : 8, borderRadius: 3, background: "#E5E5EA", width: "70%" }} />
+        <div style={{ height: isSmall ? 3 : 5, borderRadius: 3, background: "#F2F2F7", width: "90%" }} />
+        <div style={{ height: isSmall ? 3 : 5, borderRadius: 3, background: "#F2F2F7", width: "75%" }} />
+        {!isSmall && <div style={{ height: 5, borderRadius: 3, background: "#F2F2F7", width: "60%" }} />}
+        <div style={{
+          height: isSmall ? 7 : 12,
+          borderRadius: isSmall ? 3 : 6,
+          background: cat.accent,
+          width: isSmall ? "50%" : "55%",
+          marginTop: isSmall ? 2 : 4,
+          alignSelf: "center",
+          opacity: 0.7,
+        }} />
+        {!isSmall && (
+          <>
+            <div style={{ height: 4, borderRadius: 3, background: "#F2F2F7", width: "80%", marginTop: 2 }} />
+            <div style={{ height: 4, borderRadius: 3, background: "#F2F2F7", width: "55%" }} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function TemplateLibrary({ onSelect }: Props) {
-  const [templates, setTemplates]     = useState<EmailTemplate[]>([]);
-  const [loading, setLoading]         = useState(true);
-  const [editing, setEditing]         = useState<EmailTemplate | null>(null);
-  const [creating, setCreating]       = useState(false);
-  const [editContent, setEditContent] = useState<JSONContent | null>(null);
-  const [editName, setEditName]       = useState("");
-  const [editSubject, setEditSubject] = useState("");
+  const [templates, setTemplates]       = useState<EmailTemplate[]>([]);
+  const [loading, setLoading]           = useState(true);
+  const [editing, setEditing]           = useState<EmailTemplate | null>(null);
+  const [creating, setCreating]         = useState(false);
+  const [editContent, setEditContent]   = useState<JSONContent | null>(null);
+  const [editName, setEditName]         = useState("");
+  const [editSubject, setEditSubject]   = useState("");
   const [editCategory, setEditCategory] = useState("custom");
-  const [saving, setSaving]           = useState(false);
+  const [saving, setSaving]             = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -81,11 +124,7 @@ export function TemplateLibrary({ onSelect }: Props) {
     setEditCategory("custom");
   };
 
-  const closeEditor = () => {
-    setEditing(null);
-    setCreating(false);
-    setEditContent(null);
-  };
+  const closeEditor = () => { setEditing(null); setCreating(false); setEditContent(null); };
 
   const saveEdit = async () => {
     if (!editContent) return;
@@ -121,6 +160,15 @@ export function TemplateLibrary({ onSelect }: Props) {
     closeEditor();
   };
 
+  const duplicateTemplate = async (t: EmailTemplate) => {
+    await fetch("/api/admin/email-templates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: `${t.name} (copie)`, subject: t.subject, category: "custom", content_json: t.content_json }),
+    });
+    await load();
+  };
+
   const deleteTemplate = async (id: string) => {
     if (!confirm("Supprimer ce modèle ?")) return;
     await fetch(`/api/admin/email-templates/${id}`, { method: "DELETE" });
@@ -132,7 +180,6 @@ export function TemplateLibrary({ onSelect }: Props) {
     const isReadOnly = editing?.is_global ?? false;
     return (
       <div className="space-y-4">
-        {/* Header */}
         <div className="flex items-center gap-3">
           <button onClick={closeEditor} className="text-sm font-medium px-3 py-1.5 rounded-xl hover:bg-[#F2F2F7] transition-colors" style={{ color: T.textSec }}>
             ← Retour
@@ -144,7 +191,6 @@ export function TemplateLibrary({ onSelect }: Props) {
           )}
         </div>
 
-        {/* Métadonnées */}
         <div className="bg-white rounded-2xl border p-4 space-y-3" style={{ borderColor: T.border }}>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -173,12 +219,12 @@ export function TemplateLibrary({ onSelect }: Props) {
             </div>
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1" style={{ color: T.textTer }}>Sujet de l'email</label>
+            <label className="text-xs font-medium block mb-1" style={{ color: T.textTer }}>Sujet de l&apos;email</label>
             <input
               value={editSubject}
               onChange={(e) => setEditSubject(e.target.value)}
               disabled={isReadOnly}
-              placeholder="Ex: Bonne fête des Mères"
+              placeholder="Ex : Bonne fête des Mères"
               className="w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#5865F2]"
               style={{ borderColor: T.border }}
             />
@@ -188,7 +234,6 @@ export function TemplateLibrary({ onSelect }: Props) {
           </p>
         </div>
 
-        {/* Éditeur Maily — key force le remount si on change de template */}
         <MailyEditor
           key={editing?.id ?? "new"}
           contentJson={editContent ?? editing?.content_json}
@@ -196,7 +241,6 @@ export function TemplateLibrary({ onSelect }: Props) {
           onChange={(json) => setEditContent(json)}
         />
 
-        {/* Actions */}
         <div className="flex items-center gap-2 justify-end pb-4">
           {onSelect && (
             <button
@@ -234,6 +278,8 @@ export function TemplateLibrary({ onSelect }: Props) {
   }
 
   // ── Vue bibliothèque ─────────────────────────────────────────────────────────
+  const isMyTemplates = activeCategory === "custom";
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -250,18 +296,19 @@ export function TemplateLibrary({ onSelect }: Props) {
             className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors"
             style={{ background: T.accent, color: "#fff" }}
           >
-            + Nouveau modèle
+            <Plus className="h-3.5 w-3.5" />
+            Nouveau
           </button>
         )}
       </div>
 
-      {/* Filtres par catégorie */}
+      {/* Filtres */}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setActiveCategory(null)}
-          className="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+          className="rounded-full px-4 py-1.5 text-sm font-semibold transition-colors"
           style={!activeCategory
-            ? { background: T.accent, color: "#fff" }
+            ? { background: T.text, color: "#fff" }
             : { background: T.bg, color: T.textSec }
           }
         >
@@ -271,9 +318,9 @@ export function TemplateLibrary({ onSelect }: Props) {
           <button
             key={c}
             onClick={() => setActiveCategory(c === activeCategory ? null : c)}
-            className="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+            className="rounded-full px-4 py-1.5 text-sm font-semibold transition-colors"
             style={activeCategory === c
-              ? { background: T.accent, color: "#fff" }
+              ? { background: T.text, color: "#fff" }
               : { background: T.bg, color: T.textSec }
             }
           >
@@ -282,77 +329,195 @@ export function TemplateLibrary({ onSelect }: Props) {
         ))}
       </div>
 
-      {/* Grille */}
       {loading ? (
         <div className="text-sm text-center py-12" style={{ color: T.textTer }}>Chargement…</div>
       ) : filtered.length === 0 ? (
-        <div className="text-sm text-center py-12" style={{ color: T.textTer }}>Aucun modèle dans cette catégorie.</div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {filtered.map((t) => {
+        <div className="rounded-2xl py-16 text-center" style={{ background: "#FAFAFA", border: `1px dashed ${T.border}` }}>
+          <p className="text-sm font-semibold mb-1" style={{ color: T.text }}>Aucun modèle dans cette catégorie</p>
+          {isMyTemplates && !onSelect && (
+            <button onClick={openCreate} className="mt-3 text-sm font-semibold" style={{ color: T.accent }}>
+              + Créer mon premier modèle
+            </button>
+          )}
+        </div>
+      ) : isMyTemplates ? (
+        // ── Mes modèles : vue liste style Klaviyo ─────────────────────────────
+        <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${T.border}` }}>
+          {filtered.map((t, idx) => {
             const cat = CATEGORY_COLORS[t.category] ?? CATEGORY_COLORS.custom;
             return (
               <div
                 key={t.id}
-                className="bg-white rounded-2xl border p-4 flex flex-col gap-3 transition-shadow hover:shadow-sm"
-                style={{ borderColor: T.border }}
+                className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-[#FAFAFA]"
+                style={{ borderTop: idx > 0 ? `1px solid ${T.border}` : undefined }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold truncate" style={{ color: T.text }}>{t.name}</p>
-                    {t.subject && (
-                      <p className="text-xs mt-0.5 truncate" style={{ color: T.textTer }}>Sujet : {t.subject}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={cat}>
-                      {CATEGORY_LABELS[t.category] ?? t.category}
-                    </span>
-                    {t.is_global && (
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: T.bg, color: T.textTer }}>
-                        Hooklab
-                      </span>
-                    )}
-                  </div>
+                {/* Thumbnail */}
+                <div className="shrink-0" style={{ width: 72, height: 52 }}>
+                  <EmailThumbnail category={t.category} size="sm" />
                 </div>
 
-                <div className="flex items-center gap-2 mt-auto">
+                {/* Name + subject */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold" style={{ color: T.text }}>{t.name}</p>
+                  {t.subject && (
+                    <p className="text-xs mt-0.5 truncate" style={{ color: T.textTer }}>
+                      {t.subject}
+                    </p>
+                  )}
+                </div>
+
+                {/* Date */}
+                <p className="text-xs shrink-0 hidden sm:block" style={{ color: T.textQ }}>
+                  {formatDate(t.created_at)}
+                </p>
+
+                {/* Category badge */}
+                <span
+                  className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold hidden sm:inline-block"
+                  style={cat}
+                >
+                  {CATEGORY_LABELS[t.category] ?? t.category}
+                </span>
+
+                {/* Actions */}
+                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                   {onSelect ? (
                     <>
                       <button
                         onClick={() => onSelect(t)}
-                        className="flex-1 rounded-xl py-2 text-xs font-semibold transition-colors"
+                        className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
                         style={{ background: T.accent, color: "#fff" }}
                       >
                         Utiliser
                       </button>
                       <button
                         onClick={() => openEdit(t)}
-                        className="rounded-xl px-3 py-2 text-xs font-medium border transition-colors hover:bg-[#F2F2F7]"
-                        style={{ borderColor: T.border, color: T.textSec }}
+                        className="rounded-lg p-1.5 transition-colors hover:bg-[#F2F2F7]"
+                        style={{ color: T.textTer }}
+                        title="Aperçu"
                       >
-                        Aperçu
+                        <Pencil className="h-3.5 w-3.5" />
                       </button>
                     </>
                   ) : (
                     <>
                       <button
                         onClick={() => openEdit(t)}
-                        className="flex-1 rounded-xl py-2 text-xs font-semibold transition-colors"
-                        style={{ background: T.accentLight, color: T.accent }}
+                        className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[#F2F2F7]"
+                        style={{ color: T.textSec }}
                       >
-                        {t.is_global ? "Voir / Copier" : "Modifier"}
+                        Modifier
+                      </button>
+                      <button
+                        onClick={() => duplicateTemplate(t)}
+                        className="rounded-lg p-1.5 transition-colors hover:bg-[#F2F2F7]"
+                        style={{ color: T.textTer }}
+                        title="Dupliquer"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
                       </button>
                       {!t.is_global && (
                         <button
                           onClick={() => deleteTemplate(t.id)}
-                          className="rounded-xl px-3 py-2 text-xs font-medium border transition-colors hover:bg-[#FFF0F0]"
-                          style={{ borderColor: T.border, color: "#D0021B" }}
+                          className="rounded-lg p-1.5 transition-colors hover:bg-[#FFF0F0]"
+                          style={{ color: "#AEAEB2" }}
+                          title="Supprimer"
                         >
-                          ✕
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        // ── Grille cartes avec aperçu ─────────────────────────────────────────
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((t) => {
+            const cat = CATEGORY_COLORS[t.category] ?? CATEGORY_COLORS.custom;
+            return (
+              <div
+                key={t.id}
+                className="group bg-white rounded-2xl overflow-hidden flex flex-col transition-all hover:shadow-md"
+                style={{ border: `1px solid ${T.border}` }}
+              >
+                {/* Preview zone */}
+                <div
+                  className="relative overflow-hidden"
+                  style={{ height: 160, background: "#F7F7F9", padding: "12px 12px 0" }}
+                >
+                  <EmailThumbnail category={t.category} size="md" />
+
+                  {/* Hover overlay */}
+                  <div
+                    className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                    style={{ background: "rgba(15,15,20,0.45)" }}
+                  >
+                    {onSelect ? (
+                      <>
+                        <button
+                          onClick={() => onSelect(t)}
+                          className="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
+                          style={{ background: "#fff", color: T.accent }}
+                        >
+                          Utiliser
+                        </button>
+                        <button
+                          onClick={() => openEdit(t)}
+                          className="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
+                          style={{ background: "rgba(255,255,255,0.15)", color: "#fff", border: "1px solid rgba(255,255,255,0.3)" }}
+                        >
+                          Aperçu
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => openEdit(t)}
+                          className="rounded-xl px-4 py-2 text-xs font-bold transition-colors"
+                          style={{ background: "#fff", color: T.accent }}
+                        >
+                          {t.is_global ? "Voir / Copier" : "Modifier"}
+                        </button>
+                        {!t.is_global && (
+                          <button
+                            onClick={() => duplicateTemplate(t)}
+                            className="rounded-xl p-2 transition-colors"
+                            style={{ background: "rgba(255,255,255,0.15)", color: "#fff", border: "1px solid rgba(255,255,255,0.3)" }}
+                            title="Dupliquer"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Info */}
+                <div className="p-3 flex-1 flex flex-col gap-1.5">
+                  <div className="flex items-start gap-2">
+                    <p className="text-sm font-semibold leading-snug flex-1" style={{ color: T.text }}>
+                      {t.name}
+                    </p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={cat}>
+                        {CATEGORY_LABELS[t.category] ?? t.category}
+                      </span>
+                      {t.is_global && (
+                        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ background: T.bg, color: T.textQ }}>
+                          Hooklab
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {t.subject && (
+                    <p className="text-xs leading-relaxed" style={{ color: T.textTer }}>
+                      {t.subject}
+                    </p>
                   )}
                 </div>
               </div>
