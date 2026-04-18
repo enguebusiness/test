@@ -1047,6 +1047,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
                   setMailyJson(t.content_json as JSONContent);
                   setEditorKey(k => k + 1);
                   if (t.subject && !emailSubject) setEmailSubject(t.subject);
+                  if (t.preheader && !emailPreheader) setEmailPreheader(t.preheader);
                   setShowMailyLibrary(false);
                 }}
               />

@@ -46,10 +46,14 @@ export async function GET() {
     content_json: string; is_global: number; created_at: string;
   }[];
 
+  // Build preheader lookup from source-of-truth TypeScript definitions
+  const preheaderMap = new Map(GLOBAL_TEMPLATES.map(t => [t.id, t.preheader ?? ""]));
+
   return NextResponse.json(rows.map((r) => ({
     ...r,
     content_json: JSON.parse(r.content_json),
     is_global:    r.is_global === 1,
+    preheader:    preheaderMap.get(r.id) ?? "",
   })));
 }
 

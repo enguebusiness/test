@@ -29,6 +29,7 @@ interface EmailTemplate {
   name: string;
   category: string;
   subject: string;
+  preheader?: string;
   content_json: JSONContent;
   is_global: boolean;
   created_at: string;
