@@ -6,7 +6,7 @@ import { listContainer, listItem, pageEnter } from "@/lib/motion";
 import {
   Bot, RefreshCw, Cake, ToggleLeft, ToggleRight, Save,
   Mail, Bell, Scissors, ShoppingBag, Share2, PawPrint, User,
-  Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw, Link,
+  Sparkles, TrendingUp, Trophy, Gift, Send, Info, X, RotateCw, Link, Clock, Zap,
 } from "lucide-react";
 import { BroadcastEmail } from "./BroadcastEmail";
 import { UI_FEATURES } from "@/lib/ui-flags";
@@ -48,6 +48,19 @@ interface AutomationConfig {
   reward_unlocked_enabled: boolean;
   reward_unlocked_subject: string;
   reward_unlocked_message: string;
+  tier_almost_enabled: boolean;
+  tier_almost_threshold: number;
+  tier_almost_subject: string;
+  tier_almost_message: string;
+  offer_expiring_enabled: boolean;
+  offer_expiring_reminder_days: number;
+  offer_expiring_second_reminder: number;
+  offer_expiring_subject: string;
+  offer_expiring_message: string;
+  points_expiring_enabled: boolean;
+  points_expiring_warning_days: number;
+  points_expiring_subject: string;
+  points_expiring_message: string;
 }
 
 interface Stats {
@@ -91,6 +104,19 @@ const DEFAULT_CONFIG: AutomationConfig = {
   reward_unlocked_enabled: false,
   reward_unlocked_subject: "Votre récompense vous attend ! 🎁",
   reward_unlocked_message: "Bonjour {firstName}, votre carte de fidélité chez {shopName} est complète. Votre récompense vous attend en boutique !",
+  tier_almost_enabled: false,
+  tier_almost_threshold: 20,
+  tier_almost_subject: "{firstName}, il vous manque {remaining} points pour votre prochaine récompense 🏆",
+  tier_almost_message: "Bonjour {firstName},\n\nVous êtes si proche de votre prochaine récompense chez {shopName} !",
+  offer_expiring_enabled: false,
+  offer_expiring_reminder_days: 7,
+  offer_expiring_second_reminder: 2,
+  offer_expiring_subject: "Plus que {days} jours — votre offre expire bientôt",
+  offer_expiring_message: "Bonjour {firstName},\n\nVotre offre chez {shopName} arrive à expiration. Présentez cet email ou votre pass Wallet en caisse.",
+  points_expiring_enabled: false,
+  points_expiring_warning_days: 30,
+  points_expiring_subject: "{firstName}, vos {points} points expirent dans {days} jours",
+  points_expiring_message: "Bonjour {firstName},\n\nVos {points} points de fidélité chez {shopName} arrivent à expiration.",
 };
 
 const T = {
@@ -764,6 +790,7 @@ export default function AutomationsPage() {
   const activeCount = [
     config.reengagement_enabled, config.birthday_enabled,
     config.loyalty_milestone_enabled, config.reward_unlocked_enabled,
+    config.tier_almost_enabled, config.offer_expiring_enabled, config.points_expiring_enabled,
     ...(shopType === "grooming" ? [config.post_session_enabled, config.consumable_enabled, config.pet_birthday_enabled, referral.referral_enabled] : []),
   ].filter(Boolean).length;
 
@@ -1307,6 +1334,111 @@ export default function AutomationsPage() {
               <VariantChips variants={REWARD_VARIANTS} onSelect={(v) => { update("reward_unlocked_subject", v.subject); update("reward_unlocked_message", v.message); }} />
               <InputField label="Objet de l'email" value={config.reward_unlocked_subject} onChange={(v) => update("reward_unlocked_subject", v)} />
               <TextareaField label="Message" value={config.reward_unlocked_message} onChange={(v) => update("reward_unlocked_message", v)} />
+            </AutomationCard></motion.div>
+
+            {/* Tier almost */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Trophy size={20} />} iconBg="#FBF7EC" iconColor="#C9A84C"
+              title="Palier presque atteint"
+              triggerHint={`Déclenché quand il reste moins de ${config.tier_almost_threshold} points avant le palier suivant`}
+              enabled={config.tier_almost_enabled} onToggle={(v) => update("tier_almost_enabled", v)}
+              infoTitle="Palier presque atteint (points)"
+              infoContent={`Déclencheur : Un(e) client(e) est à moins de ${config.tier_almost_threshold} points de la prochaine récompense.\n\nQui reçoit : Les client(e)s en mode "points" opt-in, qui entrent dans la fenêtre de proximité.\n\nGoal Gradient Effect : plus on est proche du but, plus on s'implique. Cet email crée une impulsion d'achat au bon moment.\n\nVariables disponibles : {firstName}, {shopName}, {points}, {remaining}, {nextTier}, {threshold}`}
+              onSave={handleSave}
+              previewSubject={config.tier_almost_subject} previewMessage={config.tier_almost_message} previewType="tier_almost"
+              audienceType="tier_almost"
+              testType="tier_almost" shopName={shopName}
+            >
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Prévenir quand il reste moins de X points
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={5} max={100} step={5} value={config.tier_almost_threshold}
+                    onChange={(e) => update("tier_almost_threshold", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#C9A84C" }} />
+                  <span style={{ width: 62, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FBF7EC", color: "#92610A", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
+                    {config.tier_almost_threshold} pts
+                  </span>
+                </div>
+              </div>
+              <InputField label="Objet de l'email" value={config.tier_almost_subject} onChange={(v) => update("tier_almost_subject", v)} />
+              <TextareaField label="Message" value={config.tier_almost_message} onChange={(v) => update("tier_almost_message", v)} />
+            </AutomationCard></motion.div>
+
+            {sectionDivider("Bons & points")}
+
+            {/* Offer expiring */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Clock size={20} />} iconBg="#FFF1F2" iconColor="#E11D48"
+              title="Offre bientôt expirée"
+              triggerHint={`Rappels à J-${config.offer_expiring_reminder_days} et J-${config.offer_expiring_second_reminder}`}
+              enabled={config.offer_expiring_enabled} onToggle={(v) => update("offer_expiring_enabled", v)}
+              infoTitle="Rappel d'expiration d'offre"
+              infoContent={`Déclencheur : Une offre (bon de réduction) d'un(e) client(e) arrive à expiration.\n\nDeux rappels sont envoyés : le premier ${config.offer_expiring_reminder_days} jours avant, le second ${config.offer_expiring_second_reminder} jours avant.\n\nVariables disponibles : {firstName}, {shopName}, {days}`}
+              onSave={handleSave}
+              previewSubject={config.offer_expiring_subject} previewMessage={config.offer_expiring_message} previewType="offer_expiring"
+              audienceType="offer_expiring"
+              testType="offer_expiring" shopName={shopName}
+            >
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Premier rappel (jours avant expiration)
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={3} max={30} step={1} value={config.offer_expiring_reminder_days}
+                    onChange={(e) => update("offer_expiring_reminder_days", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#E11D48" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF1F2", color: "#BE123C", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+                    J-{config.offer_expiring_reminder_days}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Second rappel (jours avant expiration)
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={1} max={7} step={1} value={config.offer_expiring_second_reminder}
+                    onChange={(e) => update("offer_expiring_second_reminder", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#E11D48" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF1F2", color: "#BE123C", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+                    J-{config.offer_expiring_second_reminder}
+                  </span>
+                </div>
+              </div>
+              <InputField label="Objet de l'email" value={config.offer_expiring_subject} onChange={(v) => update("offer_expiring_subject", v)} />
+              <TextareaField label="Message" value={config.offer_expiring_message} onChange={(v) => update("offer_expiring_message", v)} />
+            </AutomationCard></motion.div>
+
+            {/* Points expiring */}
+            <motion.div variants={listItem}><AutomationCard
+              icon={<Zap size={20} />} iconBg="#FFF7ED" iconColor="#EA580C"
+              title="Points bientôt expirés"
+              triggerHint={`Rappel ${config.points_expiring_warning_days}j avant expiration`}
+              enabled={config.points_expiring_enabled} onToggle={(v) => update("points_expiring_enabled", v)}
+              infoTitle="Rappel d'expiration de points"
+              infoContent={`Déclencheur : Les points d'un(e) client(e) arrivent à expiration.\n\nUn email est envoyé ${config.points_expiring_warning_days} jours avant la date d'expiration.\n\nVariables disponibles : {firstName}, {shopName}, {points}, {days}`}
+              onSave={handleSave}
+              previewSubject={config.points_expiring_subject} previewMessage={config.points_expiring_message} previewType="points_expiring"
+              audienceType="points_expiring"
+              testType="points_expiring" shopName={shopName}
+            >
+              <div>
+                <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.textQ, marginBottom: 6 }}>
+                  Rappel avant expiration (jours)
+                </p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="range" min={7} max={60} step={1} value={config.points_expiring_warning_days}
+                    onChange={(e) => update("points_expiring_warning_days", Number(e.target.value))}
+                    style={{ flex: 1, accentColor: "#EA580C" }} />
+                  <span style={{ width: 52, textAlign: "center", padding: "4px 10px", borderRadius: 8, background: "#FFF7ED", color: "#C2410C", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+                    {config.points_expiring_warning_days}j
+                  </span>
+                </div>
+              </div>
+              <InputField label="Objet de l'email" value={config.points_expiring_subject} onChange={(v) => update("points_expiring_subject", v)} />
+              <TextareaField label="Message" value={config.points_expiring_message} onChange={(v) => update("points_expiring_message", v)} />
             </AutomationCard></motion.div>
           </>
         )}
