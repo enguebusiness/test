@@ -293,43 +293,77 @@ class MailyExtended extends Maily {
       bgColor = "#0A0A0A", bgImage = "", textColor = "#FFFFFF", align = "left",
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
+    const bg = bgColor || "#0A0A0A";
 
-    // Fonctionne sur : iOS Mail, Apple Mail, Gmail app iOS/Android.
-    // Gmail web bureau : affiche le texte sur bgColor (fallback lisible).
+    if (!bgImage) {
+      // Sans photo : rendu simple fond coloré
+      return (
+        <Section style={{ backgroundColor: bg }}>
+          <Row>
+            <Column style={{ padding: "72px 48px 80px", textAlign }}>
+              {overline && (
+                <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                  {this.v(overline)}
+                </Text>
+              )}
+              <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+                {this.v(headline)}
+              </Heading>
+              {subline && (
+                <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
+              )}
+            </Column>
+          </Row>
+        </Section>
+      );
+    }
+
+    // Avec photo : <img> réel (visible partout dont Gmail) +
+    // position:absolute pour le mettre en fond (fonctionne sur Gmail app mobile, iOS Mail, Apple Mail).
+    // Sur Gmail web bureau position:absolute est ignoré → image visible au-dessus du texte (dégradation gracieuse).
+    const minH = 320;
     return (
-      <Section
-        style={{
-          backgroundColor: bgColor || "#0A0A0A",
-          ...(bgImage && {
-            backgroundImage: `url(${bgImage})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            backgroundRepeat: "no-repeat",
-          }),
-        }}
-      >
+      <Section style={{ backgroundColor: bg }}>
         <Row>
-          <Column
-            style={{
-              padding: "72px 48px 80px",
-              textAlign,
-              // Voile sombre sur la photo pour lisibilité
-              ...(bgImage && { backgroundColor: "rgba(0,0,0,0.42)" }),
-            }}
-          >
-            {overline && (
-              <Text style={{ color: textColor, opacity: bgImage ? 0.85 : 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-                {this.v(overline)}
-              </Text>
-            )}
-            <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-              {this.v(headline)}
-            </Heading>
-            {subline && (
-              <Text style={{ color: textColor, fontSize: 18, opacity: bgImage ? 0.9 : 0.7, margin: 0 }}>
-                {this.v(subline)}
-              </Text>
-            )}
+          <Column style={{ padding: 0, position: "relative", minHeight: minH, backgroundColor: bg }}>
+            {/* Photo : tag <img> universel, positionné en fond via position:absolute */}
+            <img
+              src={bgImage}
+              alt=""
+              width="600"
+              style={{
+                display: "block",
+                width: "100%",
+                maxWidth: "600px",
+                height: "auto",
+                minHeight: minH,
+                objectFit: "cover",
+                position: "absolute",
+                top: 0,
+                left: 0,
+                border: 0,
+              } as React.CSSProperties}
+            />
+            {/* Voile sombre pour lisibilité du texte */}
+            <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.42)" } as React.CSSProperties} />
+            {/* Texte par-dessus, z-index élevé */}
+            <table width="100%" cellPadding={0} cellSpacing={0} role="presentation" style={{ position: "relative", zIndex: 2, minHeight: minH } as React.CSSProperties}>
+              <tbody><tr>
+                <td style={{ padding: "72px 48px 80px", textAlign, verticalAlign: "middle" }}>
+                  {overline && (
+                    <Text style={{ color: textColor, opacity: 0.85, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                      {this.v(overline)}
+                    </Text>
+                  )}
+                  <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+                    {this.v(headline)}
+                  </Heading>
+                  {subline && (
+                    <Text style={{ color: textColor, fontSize: 18, opacity: 0.9, margin: 0 }}>{this.v(subline)}</Text>
+                  )}
+                </td>
+              </tr></tbody>
+            </table>
           </Column>
         </Row>
       </Section>
