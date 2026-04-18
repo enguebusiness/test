@@ -105,7 +105,7 @@ export default async function SettingsPage() {
         iconBg: "#FEF9C3",
         iconColor: "#CA8A04",
         title: "Fidélité",
-        description: "Programme de points, paliers et récompenses clients.",
+        description: "Programme de points et récompenses pour vos clientes fidèles.",
       },
       {
         href: "/admin/settings/equipe",

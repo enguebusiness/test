@@ -99,7 +99,7 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
         {rewards.length === 0 && (
           <motion.div variants={listItem} className="rounded-2xl p-8 text-center" style={{ border: "1px dashed #E5E5EA", background: "#FAFAFA" }}>
             <div className="flex justify-center mb-3"><Award className="h-8 w-8" style={{ color: "#AEAEB2" }} /></div>
-            <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Aucun palier configuré</p>
+            <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Aucune récompense configurée</p>
             <p className="text-xs mt-1" style={{ color: "#8E8E93" }}>Créez vos premières récompenses</p>
           </motion.div>
         )}
@@ -175,7 +175,7 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
             style={{ border: "1px dashed #C7CCFF", color: "#5865F2", background: "#FAFAFE" }}
           >
             <Plus className="h-4 w-4" />
-            {loyaltyMode === "visits" ? "Définir la récompense" : "Ajouter un palier"}
+            {loyaltyMode === "visits" ? "Définir la récompense" : "Ajouter une récompense"}
           </motion.button>
         )}
 
@@ -199,7 +199,7 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid #F2F2F7" }}>
                 <h2 className="text-base font-bold" style={{ color: "#1C1C1E" }}>
-                  {draft.id ? "Modifier le palier" : "Nouveau palier"}
+                  {draft.id ? "Modifier la récompense" : "Nouvelle récompense"}
                 </h2>
                 <button onClick={close} className="rounded-full p-1.5 hover:bg-[#F2F2F7] transition-colors">
                   <X className="h-4 w-4" style={{ color: "#8E8E93" }} />
@@ -290,7 +290,7 @@ export function LoyaltyRewardsClient({ initialRewards, loyaltyMode = "points" }:
                   className="w-full rounded-xl py-3 text-sm font-bold transition-all disabled:opacity-40"
                   style={{ background: "#5865F2", color: "#fff" }}
                 >
-                  {isPending ? "Enregistrement…" : draft.id ? "Enregistrer" : "Créer le palier"}
+                  {isPending ? "Enregistrement…" : draft.id ? "Enregistrer" : "Créer la récompense"}
                 </button>
               </div>
             </motion.div>

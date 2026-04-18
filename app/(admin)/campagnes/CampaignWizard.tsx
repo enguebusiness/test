@@ -21,7 +21,7 @@ const SEGMENTS = [
   { id: "tous",        label: "Tous les clients", Icon: Users },
   { id: "nouveau",     label: "Nouveaux clients", Icon: UserPlus },
   { id: "actif",       label: "Actifs réguliers", Icon: Repeat2 },
-  { id: "vip",         label: "VIP",              Icon: Star },
+  { id: "vip",         label: "Grandes fidèles",   Icon: Star },
   { id: "a_relancer",  label: "À relancer",       Icon: Inbox },
   { id: "perdu",       label: "Perdus",           Icon: MoonStar },
   { id: "gros_panier", label: "Gros paniers",     Icon: DollarSign },

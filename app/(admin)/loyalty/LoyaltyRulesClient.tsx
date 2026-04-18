@@ -10,7 +10,7 @@ const SEGMENT_META: Record<string, { Icon: LucideIcon; label: string; thresholdL
   all:       { Icon: Star,    label: "Toutes les clientes",      thresholdLabel: "", thresholdUnit: "" },
   dormant:   { Icon: Moon,    label: "Clientes endormies",       thresholdLabel: "Absente depuis plus de", thresholdUnit: "jours" },
   loyal:     { Icon: Award,   label: "Grandes fidèles",          thresholdLabel: "À partir de", thresholdUnit: "passages" },
-  vip_spend: { Icon: Gem,     label: "VIP (dépenses)",           thresholdLabel: "Dépenses estimées ≥", thresholdUnit: "€" },
+  vip_spend: { Icon: Gem,     label: "Grandes acheteuses",       thresholdLabel: "Dépenses estimées ≥", thresholdUnit: "€" },
   new:       { Icon: Sprout,  label: "Nouvelles clientes",       thresholdLabel: "Maximum", thresholdUnit: "passages au total" },
 };
 

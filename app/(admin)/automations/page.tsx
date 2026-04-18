@@ -1064,11 +1064,11 @@ export default function AutomationsPage() {
             {/* Loyalty milestone */}
             <motion.div variants={listItem}><AutomationCard
               icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
-              title="Féliciter les paliers de fidélité"
+              title="Célébrer les étapes de fidélité"
               triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
               enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
               infoTitle="Paliers intermédiaires de fidélité"
-              infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
+              infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque étape, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
               onSave={handleSave}
               previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
               audienceType="loyalty_milestone"
@@ -1099,7 +1099,7 @@ export default function AutomationsPage() {
               triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
               enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
               infoTitle="Récompense débloquée (carte complète)"
-              infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
+              infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Étapes de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". L'étape est une célébration en cours de route.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
               onSave={handleSave}
               previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
               audienceType="reward_unlocked"
@@ -1262,11 +1262,11 @@ export default function AutomationsPage() {
             {/* Loyalty milestone */}
             <motion.div variants={listItem}><AutomationCard
               icon={<Trophy size={20} />} iconBg="#FFF9E6" iconColor="#F59E0B"
-              title="Féliciter les paliers de fidélité"
+              title="Célébrer les étapes de fidélité"
               triggerHint={`Déclenché tous les ${config.loyalty_milestone_visits} passages`}
               enabled={config.loyalty_milestone_enabled} onToggle={(v) => update("loyalty_milestone_enabled", v)}
               infoTitle="Paliers intermédiaires de fidélité"
-              infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque palier, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
+              infoContent={`Déclencheur : Un(e) client(e) atteint un multiple de ${config.loyalty_milestone_visits} passages — donc à ${config.loyalty_milestone_visits}, ${config.loyalty_milestone_visits * 2}, ${config.loyalty_milestone_visits * 3}… visites.\n\nDifférence avec "Récompense débloquée" : cet email est une célébration à chaque étape, sans coupon. La récompense, elle, arrive uniquement quand la carte fidélité est COMPLÈTE et qu'un bon est généré.\n\nConseil : si votre carte est à ${config.loyalty_milestone_visits} passages, n'activez pas les deux en même temps — choisissez l'un ou l'autre.\n\nVariables disponibles : {firstName}, {visits}, {shopName}`}
               onSave={handleSave}
               previewSubject={config.loyalty_milestone_subject} previewMessage={config.loyalty_milestone_message} previewType="loyalty_milestone" previewVisits={config.loyalty_milestone_visits}
               audienceType="loyalty_milestone"
@@ -1297,7 +1297,7 @@ export default function AutomationsPage() {
               triggerHint="Déclenché quand la carte fidélité est complète et un bon généré"
               enabled={config.reward_unlocked_enabled} onToggle={(v) => update("reward_unlocked_enabled", v)}
               infoTitle="Récompense débloquée (carte complète)"
-              infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Paliers de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". Le palier est juste une célébration à mi-chemin.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
+              infoContent={`Déclencheur : La carte de fidélité d'un(e) client(e) est COMPLÈTE et un bon de réduction a été automatiquement créé.\n\nDifférence avec "Étapes de fidélité" : cet email est actionnable — il dit "venez chercher votre cadeau". L'étape est une célébration en cours de route.\n\nQui reçoit : Le/la client(e) concerné(e), par email, dans les 48h suivant la génération du bon.\n\nCe qui est envoyé : Un email avec le bon de réduction mis en avant — à présenter en boutique.\n\nVariables disponibles : {firstName}, {shopName}`}
               onSave={handleSave}
               previewSubject={config.reward_unlocked_subject} previewMessage={config.reward_unlocked_message} previewType="reward_unlocked"
               audienceType="reward_unlocked"

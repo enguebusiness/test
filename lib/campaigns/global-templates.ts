@@ -83,35 +83,11 @@ function paragraphColored(
   };
 }
 
-function paragraphColoredParts(
-  parts: (string | { var: string })[],
-  color: string,
-  align: "left" | "center" = "left"
-): JSONContent {
-  return {
-    type: "paragraph",
-    attrs: { textAlign: align },
-    content: parts.map((p) =>
-      typeof p === "string"
-        ? { type: "text", text: p, marks: [{ type: "textStyle", attrs: { color } }] }
-        : { type: "variable", attrs: { id: p.var, fallback: "", required: false } }
-    ),
-  };
-}
-
 function heading(text: string, level: 1 | 2 | 3 = 2): JSONContent {
   return {
     type: "heading",
     attrs: { textAlign: "center", level },
     content: [{ type: "text", text }],
-  };
-}
-
-function headingColored(text: string, color: string, level: 1 | 2 | 3 = 1): JSONContent {
-  return {
-    type: "heading",
-    attrs: { textAlign: "center", level },
-    content: [{ type: "text", text, marks: [{ type: "textStyle", attrs: { color } }] }],
   };
 }
 
@@ -149,22 +125,6 @@ function headingColoredBreak(
       { type: "hardBreak" },
       { type: "text", text: line2, marks: [{ type: "textStyle", attrs: { color } }] },
     ],
-  };
-}
-
-function badge(text: string, color: string): JSONContent {
-  return {
-    type: "paragraph",
-    attrs: { textAlign: "center" },
-    content: [{ type: "text", text, marks: [{ type: "textStyle", attrs: { color } }] }],
-  };
-}
-
-function boldLine(text: string, align: "left" | "center" = "left"): JSONContent {
-  return {
-    type: "paragraph",
-    attrs: { textAlign: align },
-    content: [{ type: "text", text, marks: [{ type: "bold" }] }],
   };
 }
 
@@ -213,41 +173,6 @@ function buttonStyled(
   };
 }
 
-function buttonOutline(text: string, url = "#"): JSONContent {
-  return {
-    type: "button",
-    attrs: {
-      text, url,
-      alignment: "center",
-      variant: "outline",
-      borderRadius: "smooth",
-      buttonColor: "#1C1C1E",
-      textColor: "#1C1C1E",
-      paddingTop: 12, paddingRight: 32,
-      paddingBottom: 12, paddingLeft: 32,
-    },
-  };
-}
-
-function imagePlaceholder(alt = "Image", borderRadius = 0): JSONContent {
-  return {
-    type: "image",
-    attrs: {
-      src: "",
-      alt,
-      title: null,
-      width: "auto",
-      height: "auto",
-      alignment: "center",
-      externalLink: null,
-      isExternalLinkVariable: false,
-      isSrcVariable: false,
-      borderRadius,
-      showIfKey: null,
-    },
-  };
-}
-
 function columns2(
   leftContent: JSONContent[],
   rightContent: JSONContent[],
@@ -276,7 +201,7 @@ function footer(): JSONContent {
     type: "footer",
     attrs: { textAlign: "center", maily: true },
     content: [
-      { type: "text", text: "Vous recevez cet email car vous êtes inscrit(e) au programme de fidélité de " },
+      { type: "text", text: "Vous recevez cet email car vous êtes inscrite au programme de fidélité de " },
       { type: "variable", attrs: { id: "shopName", fallback: "la boutique", required: false } },
       { type: "text", text: ". " },
       {
@@ -378,25 +303,6 @@ function imageOverlay(opts: {
   };
 }
 
-function loyaltyCard(opts: {
-  tierName?: string;
-  tierColor?: string;
-  accentColor?: string;
-  showProgress?: boolean;
-  pointsNext?: number;
-}): JSONContent {
-  return {
-    type: "loyaltyCard",
-    attrs: {
-      tierName:     opts.tierName     ?? "Membre",
-      tierColor:    opts.tierColor    ?? "#1C1C1E",
-      accentColor:  opts.accentColor  ?? "#5865F2",
-      showProgress: opts.showProgress ?? true,
-      pointsNext:   opts.pointsNext   ?? 50,
-    },
-  };
-}
-
 function ownerNote(opts: {
   message: string;
   ownerName?: string;
@@ -407,11 +313,11 @@ function ownerNote(opts: {
   return {
     type: "ownerNote",
     attrs: {
-      message:    opts.message,
-      ownerName:  opts.ownerName  ?? "[ Votre prénom ]",
-      ownerRole:  opts.ownerRole  ?? "Votre gérante",
+      message:     opts.message,
+      ownerName:   opts.ownerName   ?? "[ Votre prénom ]",
+      ownerRole:   opts.ownerRole   ?? "Votre gérante",
       accentColor: opts.accentColor ?? "#5865F2",
-      bgColor:    opts.bgColor    ?? "#F9F9FB",
+      bgColor:     opts.bgColor     ?? "#F9F9FB",
     },
   };
 }
@@ -431,9 +337,9 @@ function rewardUnlocked(opts: {
       icon:        opts.icon        ?? "🎁",
       headline:    opts.headline,
       subline:     opts.subline     ?? "À présenter en caisse chez {shopName}",
-      bgColor:     opts.bgColor     ?? "#FFFBEB",
-      accentColor: opts.accentColor ?? "#D97706",
-      buttonText:  opts.buttonText  ?? "Je viens chercher ma récompense",
+      bgColor:     opts.bgColor     ?? "#FFF5F0",
+      accentColor: opts.accentColor ?? "#E85D26",
+      buttonText:  opts.buttonText  ?? "Je viens chercher mon cadeau",
       buttonUrl:   opts.buttonUrl   ?? "#",
     },
   };
@@ -453,15 +359,15 @@ function exclusiveInvite(opts: {
   return {
     type: "exclusiveInvite",
     attrs: {
-      eventTitle:        opts.eventTitle,
-      eventDescription:  opts.eventDescription ?? "",
-      eventDate:         opts.eventDate         ?? "[ Date ]",
-      eventTime:         opts.eventTime         ?? "[ Heure ]",
-      location:          opts.location          ?? "{storeAddress}",
-      bgColor:           opts.bgColor           ?? "#FFFFFF",
-      accentColor:       opts.accentColor       ?? "#5865F2",
-      textColor:         opts.textColor         ?? "#1C1C1E",
-      buttonUrl:         opts.buttonUrl         ?? "#",
+      eventTitle:       opts.eventTitle,
+      eventDescription: opts.eventDescription ?? "",
+      eventDate:        opts.eventDate         ?? "[ Date ]",
+      eventTime:        opts.eventTime         ?? "[ Heure ]",
+      location:         opts.location          ?? "{storeAddress}",
+      bgColor:          opts.bgColor           ?? "#FFFFFF",
+      accentColor:      opts.accentColor       ?? "#5865F2",
+      textColor:        opts.textColor         ?? "#1C1C1E",
+      buttonUrl:        opts.buttonUrl         ?? "#",
     },
   };
 }
@@ -487,50 +393,47 @@ const feteMeres: GlobalTemplate = {
   id:        "global-fete-meres",
   name:      "Fête des Mères",
   category:  "saisonnier",
-  subject:   "C'est bientôt la fête des Mères, on a des idées pour vous",
-  preheader: "Des cadeaux pensés pour elle, disponibles en boutique dès maintenant",
+  subject:   "{firstName}, j'ai pensé à vous pour la fête des Mères",
+  preheader: "J'ai sélectionné quelques idées rien que pour vous",
   content_json: doc([
-    editorialHero({
-      overline:  "FÊTE DES MÈRES",
-      headline:  "Un cadeau qui dit\nje t'aime.",
-      subline:   "Pour toutes les mamans qui méritent ce qu'il y a de mieux.",
-      bgColor:   "#BE185D",
-      textColor: "#FFFFFF",
-      align:     "center",
-    }),
     imageOverlay({
-      title:        "Idées cadeaux en boutique",
-      subtitle:     "Coffrets, bijoux, accessoires... on vous aide à choisir.",
-      overlayColor: "rgba(190,24,93,0.55)",
-      buttonText:   "Trouver le cadeau parfait",
+      title:        "Pour toutes les mamans qui méritent ce qu'il y a de mieux.",
+      overlayColor: "rgba(155,20,75,0.5)",
+      textColor:    "#FFFFFF",
+      align:        "center",
+    }),
+    ownerNote({
+      message:    "Chaque année, la fête des Mères est un moment que j'adore. J'ai sélectionné des idées avec soin — venez me voir en boutique, on trouvera ensemble quelque chose qui va lui faire plaisir.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#BE185D",
+      bgColor:    "#FFF0F5",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
-      paragraph("Les mamans méritent ce qu'il y a de mieux, et on est là pour vous aider à trouver l'attention parfaite."),
+      paragraph("La fête des Mères approche, et comme chaque année, on a pensé à vous pour vous aider à trouver l'attention parfaite."),
       spacer(12),
-      boldLine("Nos idées en boutique :"),
+      paragraph("Quelques idées en boutique qui feront sourire :"),
       spacer(4),
-      paragraph("· Coffrets soins et beauté"),
+      paragraph("✿  Coffrets soins et beauté"),
       spacer(2),
-      paragraph("· Accessoires et bijoux"),
+      paragraph("✿  Accessoires et bijoux"),
       spacer(2),
-      paragraph("· [ Votre sélection personnalisée ]"),
+      paragraph("✿  [ Votre sélection personnalisée ]"),
+      spacer(12),
+      paragraph("On emballe avec amour sur place. Passez nous voir, on s'occupe de tout !"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
-    ownerNote({
-      message:    "Pour la fête des Mères, je prends le temps de vous conseiller personnellement. Passez à la boutique, on trouvera ensemble.",
-      ownerName:  "[ Votre prénom ]",
-      ownerRole:  "Votre gérante",
-      accentColor: "#BE185D",
-    }),
     section([
       spacer(8),
-      paragraphColored("Disponible en boutique jusqu'au [ date ]", "#8E8E93", "center"),
+      buttonStyled("Je viens choisir son cadeau", "#", "#BE185D", "#FFFFFF"),
+      spacer(8),
+      paragraphColored("En boutique jusqu'au [ date ]", "#AEAEB2", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFF8FB", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -538,46 +441,48 @@ const fetePeres: GlobalTemplate = {
   id:        "global-fete-peres",
   name:      "Fête des Pères",
   category:  "saisonnier",
-  subject:   "Fête des Pères : des idées pour gâter papa",
-  preheader: "Des cadeaux qu'il ne s'attendait pas à recevoir, disponibles en boutique",
+  subject:   "Un cadeau pour papa ? J'ai des idées pour vous",
+  preheader: "La fête des Pères approche — on vous aide à trouver le cadeau parfait",
   content_json: doc([
     editorialHero({
       overline:  "FÊTE DES PÈRES",
-      headline:  "Un cadeau à la hauteur\nde son rôle.",
-      subline:   "Pour tous les papas qui méritent d'être gâtés.",
-      bgColor:   "#1D4ED8",
+      headline:  "Pour un papa\nqui mérite le meilleur.",
+      bgColor:   "#1E3A5F",
       textColor: "#FFFFFF",
       align:     "center",
     }),
-    imageOverlay({
-      title:        "[ Votre sélection pour lui ]",
-      subtitle:     "Choisie avec soin, disponible en boutique.",
-      overlayColor: "rgba(29,78,216,0.5)",
-      buttonText:   "Voir nos idées cadeaux",
+    ownerNote({
+      message:    "Je sais que trouver un cadeau pour un papa c'est parfois compliqué ! Passez me voir, j'ai quelques idées toutes simples qui font toujours leur effet.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#1D4ED8",
+      bgColor:    "#F0F5FF",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
-      paragraph("La fête des Pères approche. L'occasion de montrer à papa combien on y tient, avec un cadeau qui lui ressemble vraiment."),
+      paragraph("La fête des Pères, c'est le moment parfait pour lui montrer qu'on pense à lui avec un cadeau qui lui ressemble vraiment."),
       spacer(12),
-      boldLine("Nos idées pour lui :"),
+      paragraph("Mes idées pour lui :"),
       spacer(4),
-      paragraph("· [ Sélection 1 — décrivez votre produit phare ]"),
+      paragraph("✦  [ Sélection 1 — votre produit phare ]"),
       spacer(2),
-      paragraph("· [ Sélection 2 ]"),
+      paragraph("✦  [ Sélection 2 ]"),
       spacer(2),
-      paragraph("· [ Votre sélection personnalisée ]"),
+      paragraph("✦  [ Votre coup de cœur du moment ]"),
       spacer(12),
-      paragraph("Emballage cadeau disponible sur demande. On s'en occupe pour vous !"),
+      paragraph("Emballage cadeau disponible sur demande, c'est compris !"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
     section([
       spacer(8),
-      paragraphColored("Disponible en boutique jusqu'au [ date ]", "#8E8E93", "center"),
+      buttonStyled("Je viens trouver son cadeau", "#", "#1D4ED8", "#FFFFFF"),
+      spacer(8),
+      paragraphColored("En boutique jusqu'au [ date ]", "#AEAEB2", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F5F8FF", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -585,49 +490,49 @@ const noel: GlobalTemplate = {
   id:        "global-noel",
   name:      "Noël / Fin d'année",
   category:  "saisonnier",
-  subject:   "Joyeuses fêtes, notre sélection cadeaux est prête pour vous",
-  preheader: "Découvrez nos idées en boutique avant les fêtes",
+  subject:   "Joyeuses fêtes, {firstName} — on a pensé à vous",
+  preheader: "Notre sélection de Noël est prête, venez découvrir",
   content_json: doc([
     bigTypography({
       text:      "Joyeuses\nfêtes.",
-      bgColor:   "#0A0A0A",
-      textColor: "#FFFFFF",
+      bgColor:   "#1C0A3B",
+      textColor: "#F9D65A",
       fontSize:  56,
     }),
-    imageOverlay({
-      title:        "Notre sélection de Noël",
-      subtitle:     "Disponible maintenant en boutique.",
-      overlayColor: "rgba(185,28,28,0.5)",
-      buttonText:   "Voir notre sélection",
+    ownerNote({
+      message:    "C'est ma période préférée de l'année ! J'ai sélectionné des idées cadeaux avec beaucoup de soin. Venez, on va trouver quelque chose qui va leur faire vraiment plaisir.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#7C3AED",
+      bgColor:    "#F8F5FF",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
-        "Les fêtes de fin d'année sont là, et avec elles l'envie de faire plaisir à ceux qu'on aime. Chez ",
+        "Les fêtes approchent et toute l'équipe de ",
         { var: "shopName" },
-        ", on a sélectionné les meilleures idées pour vous :",
+        " a préparé une belle sélection pour vous aider à gâter vos proches.",
       ]),
       spacer(12),
-      paragraph("· [ Idée cadeau 1 ]"),
-      spacer(2),
-      paragraph("· [ Idée cadeau 2 ]"),
-      spacer(2),
-      paragraph("· [ Idée cadeau 3 ]"),
-      spacer(16),
-      boldLine("Horaires des fêtes :"),
+      paragraph("Quelques idées qui font toujours leur effet :"),
       spacer(4),
-      paragraph("[ Complétez avec vos horaires spéciaux ]"),
+      paragraph("✦  [ Idée cadeau 1 ]"),
+      spacer(2),
+      paragraph("✦  [ Idée cadeau 2 ]"),
+      spacer(2),
+      paragraph("✦  [ Idée cadeau 3 ]"),
+      spacer(12),
+      paragraph("Emballage cadeau offert sur demande. On s'occupe de tout avec plaisir !"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
-    ownerNote({
-      message:    "Toute l'équipe se réjouit de vous accueillir en boutique pour les fêtes. Venez, on vous réserve le meilleur accueil.",
-      ownerName:  "[ Votre prénom ]",
-      ownerRole:  "Votre gérante",
-      accentColor: "#B91C1C",
-    }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([
+      spacer(8),
+      buttonStyled("Je viens faire mes cadeaux", "#", "#7C3AED", "#FFFFFF"),
+      spacer(24),
+    ], { paddingTop: 0, paddingBottom: 0 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F8F5FF", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -635,50 +540,53 @@ const finAnneeMaitresse: GlobalTemplate = {
   id:        "global-fin-annee-maitresse",
   name:      "Fin d'année de maîtresse",
   category:  "saisonnier",
-  subject:   "Idées cadeaux pour la fin d'année scolaire",
-  preheader: "Pour la maîtresse, le maître, l'ATSEM — des idées disponibles en boutique",
+  subject:   "Un petit cadeau pour la maîtresse ? On a des idées",
+  preheader: "Pour remercier celles qui s'occupent si bien de vos enfants",
   content_json: doc([
     editorialHero({
       overline:  "FIN D'ANNÉE SCOLAIRE",
-      headline:  "Un cadeau qui dit\nmerci du fond du cœur.",
-      subline:   "Pour la maîtresse, le maître, l'ATSEM… ils le méritent !",
+      headline:  "Un merci qui vient\ndu cœur.",
+      subline:   "Pour la maîtresse, le maître, l'ATSEM...",
       bgColor:   "#064E3B",
       textColor: "#FFFFFF",
       align:     "center",
+    }),
+    ownerNote({
+      message:    "Trouver un cadeau pour la maîtresse, c'est toujours une belle attention. Je vous ai préparé quelques idées originales — pas les fleurs ni le chocolat du coin !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#059669",
+      bgColor:    "#F0FDF4",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
-        "La fin d'année approche, et avec elle l'occasion de remercier celles et ceux qui ont accompagné vos enfants toute l'année. Chez ",
+        "La fin d'année approche — et avec elle l'occasion de dire merci à celles et ceux qui ont accompagné vos enfants avec tant de patience. Chez ",
         { var: "shopName" },
-        ", nous avons sélectionné des idées cadeaux qui feront sourire.",
+        ", j'ai quelques idées qui feront vraiment sourire.",
       ]),
       spacer(12),
-      boldLine("Nos idées en boutique :"),
+      paragraph("Mes coups de cœur pour les remercier :"),
       spacer(4),
-      paragraph("· Coffrets gourmands et bougies"),
+      paragraph("✿  Coffrets gourmands et bougies"),
       spacer(2),
-      paragraph("· Articles de papeterie et carnets"),
+      paragraph("✿  Articles de papeterie et carnets"),
       spacer(2),
-      paragraph("· [ Votre sélection personnalisée ]"),
+      paragraph("✿  [ Votre sélection personnalisée ]"),
       spacer(12),
-      paragraph("Besoin d'un emballage cadeau ? On s'en occupe pour vous en boutique."),
+      paragraph("On emballe sur place avec plaisir. Passez nous voir avant la fin de l'année !"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
-    ownerNote({
-      message:    "Chaque cadeau est emballé avec soin. Passez me voir en boutique, on trouvera quelque chose qui fera vraiment plaisir.",
-      ownerName:  "[ Votre prénom ]",
-      ownerRole:  "Votre gérante",
-      accentColor: "#059669",
-    }),
     section([
       spacer(8),
-      paragraphColored("En boutique jusqu'au [ date ] · Dernières semaines scolaires", "#8E8E93", "center"),
+      buttonStyled("Je passe voir vos idées", "#", "#059669", "#FFFFFF"),
+      spacer(8),
+      paragraphColored("En boutique jusqu'au [ date ]", "#AEAEB2", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F0FDF4", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -688,47 +596,50 @@ const nouveauProduit: GlobalTemplate = {
   id:        "global-nouveau-produit",
   name:      "Nouveau produit",
   category:  "actualite",
-  subject:   "En avant-première : notre toute dernière nouveauté",
-  preheader: "Découvrez-la avant tout le monde, disponible dès maintenant en boutique",
+  subject:   "{firstName}, j'ai quelque chose à vous montrer",
+  preheader: "Une nouveauté que j'ai sélectionnée avec soin, juste pour vous",
   content_json: doc([
-    bigTypography({
-      text:      "NOUVEAUTÉ.",
-      bgColor:   "#7C3AED",
-      textColor: "#FFFFFF",
-      fontSize:  52,
-    }),
     imageOverlay({
       title:        "[ Nom du produit ]",
-      subtitle:     "[ Une phrase qui capture l'essence du produit. ]",
-      overlayColor: "rgba(124,58,237,0.45)",
-      buttonText:   "Je veux le voir en boutique",
+      subtitle:     "[ Une phrase qui donne envie. ]",
+      overlayColor: "rgba(88,28,135,0.5)",
+      buttonText:   "Je veux le découvrir",
+    }),
+    ownerNote({
+      message:    "J'ai reçu quelque chose qui m'a vraiment emballée — et je pense que ça va vous plaire aussi. Je voulais vous le montrer en avant-première.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#7C3AED",
+      bgColor:    "#F5F3FF",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
-        "Chez ",
+        "On a une toute nouvelle arrivée chez ",
         { var: "shopName" },
-        ", nous avons le plaisir de vous présenter notre toute dernière nouveauté, disponible dès maintenant.",
+        " que j'avais très envie de vous faire découvrir en avant-première.",
       ]),
       spacer(16),
       headingLeft("[ Nom du produit ]", 3),
       spacer(4),
-      paragraph("[ Une phrase qui capture l'essence du produit. Ce qui le rend unique et pourquoi vous allez l'aimer. ]"),
+      paragraph("[ Ce qui le rend spécial — une phrase sincère, comme vous le diriez à une amie. ]"),
       spacer(16),
-      boldLine("Ce que vous allez apprécier :"),
+      paragraph("Ce que j'adore dedans :"),
       spacer(4),
-      paragraph("· [ Bénéfice 1 ]"),
+      paragraph("✦  [ Bénéfice 1 ]"),
       spacer(2),
-      paragraph("· [ Bénéfice 2 ]"),
+      paragraph("✦  [ Bénéfice 2 ]"),
       spacer(2),
-      paragraph("· [ Prix · Disponibilité ]"),
+      paragraph("✦  [ Prix · Disponibilité ]"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
     section([
       spacer(8),
-      paragraphColored("Disponible chez [ votre boutique ] · Quantités limitées", "#8E8E93", "center"),
+      buttonStyled("Je viens le voir en boutique", "#", "#7C3AED", "#FFFFFF"),
+      spacer(8),
+      paragraphColored("Quantités limitées — première arrivée, première servie !", "#AEAEB2", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
     section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
@@ -739,15 +650,22 @@ const ouvertureExceptionnelle: GlobalTemplate = {
   id:        "global-ouverture-exceptionnelle",
   name:      "Ouverture exceptionnelle",
   category:  "actualite",
-  subject:   "On ouvre exceptionnellement, on vous attend !",
-  preheader: "[ Date ] · [ Horaires ] · C'est l'occasion parfaite de passer nous voir",
+  subject:   "On ouvre exceptionnellement, vous êtes les premières à le savoir",
+  preheader: "[ Date ] · [ Horaires ] — venez, on vous attend",
   content_json: doc([
     eventBanner({
       line1:       "[ JOUR ET DATE ]",
-      line2:       "OUVERTURE EXCEPTIONNELLE",
+      line2:       "ON OUVRE POUR VOUS",
       line3:       "[ OUVERTURE ] À [ FERMETURE ]",
       bgColor:     "#064E3B",
       accentColor: "#6EE7B7",
+    }),
+    ownerNote({
+      message:    "On ouvre exceptionnellement et j'avais envie que vous le sachiez en premier. Ce sera l'occasion de découvrir nos dernières arrivées dans une atmosphère plus tranquille.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#059669",
+      bgColor:    "#F0FDF4",
     }),
     section([
       spacer(8),
@@ -755,7 +673,7 @@ const ouvertureExceptionnelle: GlobalTemplate = {
       spacer(8),
       paragraphWithVar([
         { var: "shopName" },
-        " ouvre exceptionnellement ses portes. C'est l'occasion parfaite pour venir découvrir nos nouveautés et profiter d'un accueil personnalisé.",
+        " ouvre ses portes exceptionnellement. On a pensé à vous en premier — passez nous voir, ce sera un plaisir de vous accueillir !",
       ]),
       spacer(8),
       paragraph("[ Ce que vous préparez pour cette ouverture : animations, offres, nouveautés… ]"),
@@ -763,10 +681,10 @@ const ouvertureExceptionnelle: GlobalTemplate = {
     ], { paddingTop: 20, paddingBottom: 0 }),
     section([
       spacer(8),
-      buttonStyled("Voir l'itinéraire", "#", "#059669", "#FFFFFF"),
+      buttonStyled("Je passe vous voir", "#", "#059669", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F0FDF4", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -774,50 +692,51 @@ const reouvertureVacances: GlobalTemplate = {
   id:        "global-reouverture-vacances",
   name:      "Réouverture après vacances",
   category:  "actualite",
-  subject:   "On est de retour, et on a des nouveautés pour vous",
-  preheader: "Réouverture le [ date ] · Venez découvrir ce qui vous attend",
+  subject:   "On est de retour ! Et on a plein de choses à vous montrer",
+  preheader: "Réouverture le [ date ] — vous allez adorer ce qu'on a ramené",
   content_json: doc([
     editorialHero({
       overline:  "ON EST DE RETOUR",
-      headline:  "Les vacances sont terminées.\nLes nouveautés arrivent.",
+      headline:  "Les vacances c'est bien.\nVous retrouver, c'est mieux.",
       subline:   "Réouverture le [ date ]",
-      bgColor:   "#92400E",
-      textColor: "#FFFFFF",
-      align:     "left",
+      bgColor:   "#78350F",
+      textColor: "#FEF3C7",
+      align:     "center",
+    }),
+    ownerNote({
+      message:    "Je rentre ressourcée, la tête pleine d'idées et les bras chargés de nouveautés ! J'ai vraiment hâte de vous montrer tout ça. À très vite.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#D97706",
+      bgColor:    "#FFFBEB",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
-        "Après quelques semaines de repos, toute l'équipe de ",
+        "Toute l'équipe de ",
         { var: "shopName" },
-        " est de retour, rechargée et impatiente de vous accueillir.",
+        " est de retour, rechargée et impatiente de vous retrouver.",
       ]),
       spacer(12),
-      boldLine("Ce qui vous attend :"),
+      paragraph("Ce qui vous attend :"),
       spacer(4),
-      paragraph("· [ Nouveauté 1 : collection, produit, service ]"),
+      paragraph("✦  [ Nouveauté 1 : collection, produit, service ]"),
       spacer(2),
-      paragraph("· [ Nouveauté 2 ]"),
+      paragraph("✦  [ Nouveauté 2 ]"),
       spacer(2),
-      paragraph("· [ Offre de réouverture pour nos clients fidèles ]"),
+      paragraph("✦  [ Petite surprise de retour pour nos fidèles ]"),
       spacer(12),
       paragraphWithVar(["Horaires : ", { var: "storeHours" }]),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
-    ownerNote({
-      message:    "Je reviens avec plein d'envies et de nouveautés pour vous. Au plaisir de vous retrouver très vite !",
-      ownerName:  "[ Votre prénom ]",
-      ownerRole:  "Votre gérante",
-      accentColor: "#D97706",
-    }),
     section([
       spacer(8),
       buttonStyled("On se retrouve bientôt ?", "#", "#D97706", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFFBEB", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -825,14 +744,14 @@ const ouvertDimancheEvenement: GlobalTemplate = {
   id:        "global-ouvert-dimanche-evenement",
   name:      "Ouvert le dimanche — événement local",
   category:  "actualite",
-  subject:   "On ouvre le dimanche pour l'occasion !",
-  preheader: "[ Nom de l'événement ] · [ Date ] · On vous attend en famille ou entre amis",
+  subject:   "On ouvre le dimanche pour l'occasion — passez nous voir !",
+  preheader: "[ Nom de l'événement ] · [ Date ] · On vous attend",
   content_json: doc([
     eventBanner({
       line1:       "DIMANCHE [ DATE ]",
       line2:       "[ NOM DE L'ÉVÉNEMENT ]",
       line3:       "[ OUVERTURE ] À [ FERMETURE ]",
-      bgColor:     "#7C2D12",
+      bgColor:     "#431407",
       accentColor: "#FED7AA",
     }),
     section([
@@ -842,10 +761,10 @@ const ouvertDimancheEvenement: GlobalTemplate = {
       paragraphWithVar([
         "À l'occasion de [ nom de l'événement ], ",
         { var: "shopName" },
-        " ouvre exceptionnellement ses portes ce dimanche. C'est l'occasion de passer nous voir pendant votre journée !",
+        " ouvre ses portes ce dimanche. C'est l'occasion de passer nous voir en famille ou entre amis !",
       ]),
       spacer(8),
-      paragraph("On vous attend en famille, entre amis. Ce sera une belle journée !"),
+      paragraph("On vous prépare [ une petite animation / une offre spéciale / une surprise ]. Ce sera une belle journée !"),
       spacer(16),
     ], { paddingTop: 20, paddingBottom: 0 }),
     section([
@@ -853,7 +772,7 @@ const ouvertDimancheEvenement: GlobalTemplate = {
       buttonStyled("Passer nous voir", "#", "#EA580C", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFF7ED", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -861,13 +780,13 @@ const jourDePont: GlobalTemplate = {
   id:        "global-jour-de-pont",
   name:      "Jour de pont — on est ouvert",
   category:  "actualite",
-  subject:   "Pont du [ fête ] : on est ouvert !",
-  preheader: "On vous accueille dans nos horaires habituels, profitez du pont",
+  subject:   "Pont du [ fête ] : on est là, venez nous voir !",
+  preheader: "Profitez du pont pour passer nous dire bonjour",
   content_json: doc([
     bigTypography({
       text:      "ON EST\nOUVERT.",
       bgColor:   "#1E3A5F",
-      textColor: "#FFFFFF",
+      textColor: "#BAE6FD",
       fontSize:  52,
     }),
     section([
@@ -899,7 +818,7 @@ const jourDePont: GlobalTemplate = {
         ],
       },
       spacer(16),
-    ], { bgColor: "#DBEAFE", paddingTop: 0, paddingBottom: 0 }),
+    ], { bgColor: "#EFF6FF", paddingTop: 0, paddingBottom: 0 }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
@@ -907,18 +826,18 @@ const jourDePont: GlobalTemplate = {
       paragraphWithVar([
         "Vous vous demandez si ",
         { var: "shopName" },
-        " est ouvert pendant le pont ? La réponse est oui, on vous accueille dans nos horaires habituels.",
+        " est ouvert pendant le pont ? Oui, on est là ! Le pont, c'est le moment idéal pour flâner tranquillement.",
       ]),
       spacer(8),
-      paragraph("Le pont, c'est aussi l'occasion parfaite pour flâner sans se presser. On vous réserve le meilleur accueil !"),
+      paragraph("On vous réserve le meilleur accueil — à très vite !"),
       spacer(16),
     ], { paddingTop: 20, paddingBottom: 0 }),
     section([
       spacer(8),
-      buttonStyled("Nous rendre visite", "#", "#2563EB", "#FFFFFF"),
+      buttonStyled("Venir nous rendre visite", "#", "#2563EB", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F5F8FF", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -926,35 +845,38 @@ const fermetureVacances: GlobalTemplate = {
   id:        "global-fermeture-vacances",
   name:      "Fermeture vacances",
   category:  "actualite",
-  subject:   "Congés d'été, on ferme bientôt",
-  preheader: "Fermeture le [ date ] · Réouverture le [ date ] · On pense à vous",
+  subject:   "On part se ressourcer — à très bientôt !",
+  preheader: "Fermeture le [ date ] · Réouverture le [ date ] · On vous fait la bise",
   content_json: doc([
     editorialHero({
-      overline:  "CONGÉS D'ÉTÉ",
-      headline:  "On part en vacances.\nÀ très bientôt !",
+      overline:  "ON PART EN VACANCES",
+      headline:  "On revient\ntrès vite avec plein de choses pour vous.",
       subline:   "Fermeture le [ date ] · Réouverture le [ date ]",
-      bgColor:   "#4C1D95",
-      textColor: "#FFFFFF",
+      bgColor:   "#312E81",
+      textColor: "#E0E7FF",
       align:     "center",
     }),
     ownerNote({
-      message:    "On part se ressourcer et on reviendra avec plein de nouveautés pour vous. Merci pour votre fidélité tout au long de l'année.",
+      message:    "Merci du fond du cœur pour votre fidélité tout au long de l'année. Je pars me ressourcer et je reviens avec plein d'énergie et de nouveautés rien que pour vous.",
       ownerName:  "[ Votre prénom ]",
       ownerRole:  "Votre gérante",
-      accentColor: "#7C3AED",
+      accentColor: "#6366F1",
+      bgColor:    "#EEF2FF",
     }),
     section([
+      spacer(8),
+      paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
         "Toute l'équipe de ",
         { var: "shopName" },
-        " prend des vacances bien méritées. Nous fermons le [ date ] et serons de retour pour vous accueillir le [ date de réouverture ].",
+        " prend des vacances bien méritées. On ferme le [ date ] et on sera ravis de vous retrouver le [ date de réouverture ].",
       ]),
       spacer(8),
-      paragraph("Pendant notre absence, vous pouvez nous contacter par email. Nous vous répondrons dès notre retour."),
+      paragraph("Pendant notre absence, vous pouvez nous écrire par email — on vous répond dès notre retour."),
       spacer(16),
     ], { paddingTop: 20, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#EEF2FF", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -962,24 +884,31 @@ const rappelReouverture: GlobalTemplate = {
   id:        "global-rappel-reouverture",
   name:      "Rappel réouverture (J-3)",
   category:  "actualite",
-  subject:   "On rouvre dans 3 jours, les nouveautés vous attendent",
-  preheader: "[ Date ] · On a hâte de vous retrouver, voici ce qui vous attend",
+  subject:   "Dans [ 3 jours ] on rouvre, et on a hâte de vous retrouver !",
+  preheader: "[ Date ] · On vous prépare quelques surprises",
   content_json: doc([
     bigTypography({
-      text:      "DANS [ 3 JOURS ]\non rouvre.",
-      bgColor:   "#92400E",
-      textColor: "#FDE68A",
-      fontSize:  44,
+      text:      "On rouvre\ndans [ 3 jours ] !",
+      bgColor:   "#78350F",
+      textColor: "#FEF3C7",
+      fontSize:  42,
     }),
     milestoneTrail({
       steps: [
-        { label: "Fermeture pour vacances", done: true },
+        { label: "Boutique fermée pour vacances", done: true },
         { label: "Préparation des nouveautés", done: true },
         { label: "Réouverture le [ date ]", done: false },
-        { label: "Vous accueillir !", done: false },
+        { label: "On se retrouve !", done: false },
       ],
       accentColor: "#D97706",
       bgColor:     "#FFFBEB",
+    }),
+    ownerNote({
+      message:    "Je rentre pleine d'énergie et j'ai préparé plein de choses pour vous. J'ai tellement hâte de vous retrouver et de vous montrer les nouveautés !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#D97706",
+      bgColor:    "#FFFBEB",
     }),
     section([
       spacer(8),
@@ -988,16 +917,16 @@ const rappelReouverture: GlobalTemplate = {
       paragraphWithVar([
         "La boutique ",
         { var: "shopName" },
-        " rouvre ses portes le [ date d'ouverture ] ! Après ces vacances, on vous revient avec plein de bonnes choses.",
+        " rouvre ses portes le [ date ] ! On vous prépare quelques belles choses.",
       ]),
       spacer(12),
-      boldLine("Ce qui vous attend :"),
+      paragraph("Ce qui vous attend :"),
       spacer(4),
-      paragraph("· [ Nouveauté 1 : nouvelle collection, produit phare… ]"),
+      paragraph("✦  [ Nouveauté 1 ]"),
       spacer(2),
-      paragraph("· [ Nouveauté 2 : service, animation… ]"),
+      paragraph("✦  [ Nouveauté 2 ]"),
       spacer(2),
-      paragraph("· [ Surprise à découvrir en boutique ]"),
+      paragraph("✦  [ Petite surprise à découvrir ]"),
       spacer(16),
     ], { paddingTop: 20, paddingBottom: 0 }),
     section([
@@ -1005,7 +934,7 @@ const rappelReouverture: GlobalTemplate = {
       buttonStyled("Je marque la date !", "#", "#D97706", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFFBEB", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1015,39 +944,47 @@ const promoFlash: GlobalTemplate = {
   id:        "global-promo-flash",
   name:      "Promotion / Offre spéciale",
   category:  "promo",
-  subject:   "[ Votre offre ] · Valable jusqu'au [ date ] uniquement",
-  preheader: "Votre avantage exclusif clients fidèles, à saisir avant qu'il expire",
+  subject:   "{firstName}, j'ai une offre pour vous — valable jusqu'au [ date ]",
+  preheader: "Un petit coup de pouce réservé à mes fidèles",
   content_json: doc([
-    bigTypography({
-      text:      "[ VOTRE OFFRE ]\nJUSQU'AU [ DATE ].",
+    editorialHero({
+      overline:  "OFFRE EXCLUSIVE",
+      headline:  "[ Votre offre ] —\njusqu'au [ date ].",
       bgColor:   "#1C1C1E",
-      textColor: "#C9A96E",
-      fontSize:  40,
+      textColor: "#F5F0E8",
+      align:     "left",
+    }),
+    ownerNote({
+      message:    "Je voulais faire un petit geste pour vous remercier de votre fidélité. Cette offre, c'est ma façon de vous dire merci d'être là.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#C9A96E",
+      bgColor:    "#FDFAF4",
     }),
     section([
       spacer(8),
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
-        "En tant que client(e) fidèle de ",
+        "En remerciement de votre fidélité chez ",
         { var: "shopName" },
-        ", vous bénéficiez d'une offre exclusive, réservée à un nombre limité de clients et valable pour une durée limitée.",
+        ", j'ai une petite surprise pour vous, valable jusqu'au [ date ].",
       ]),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
     rewardUnlocked({
-      icon:        "🎁",
+      icon:        "🎀",
       headline:    "[ Décrivez votre offre ici ]",
       subline:     "Valable jusqu'au [ date ] · En boutique uniquement · Présentez cet email",
-      bgColor:     "#FEF3C7",
+      bgColor:     "#FDFAF4",
       accentColor: "#92400E",
-      buttonText:  "J'en profite avant [ date ]",
+      buttonText:  "J'en profite maintenant",
     }),
     section([
       spacer(8),
       paragraphColored(
-        "Offre réservée aux clients fidèles · Dans la limite des stocks disponibles · Non cumulable",
-        "#8E8E93",
+        "Réservée à nos clientes fidèles · Dans la limite des stocks disponibles",
+        "#AEAEB2",
         "center"
       ),
       spacer(24),
@@ -1058,15 +995,15 @@ const promoFlash: GlobalTemplate = {
 
 const offreCodePromo: GlobalTemplate = {
   id:        "global-offre-code-promo",
-  name:      "Code promo (style Fnac)",
+  name:      "Code promo",
   category:  "promo",
-  subject:   "Votre réduction exclusive vous attend",
-  preheader: "20 % sur votre prochaine visite · Code réservé à votre fidélité",
+  subject:   "{firstName}, voici votre petit cadeau fidélité",
+  preheader: "Une réduction rien que pour vous — méritée !",
   content_json: doc([
     editorialHero({
-      overline:  "OFFRE EXCLUSIVE · CLIENTS FIDÈLES",
+      overline:  "POUR VOUS, RIEN QUE POUR VOUS",
       headline:  "20 % sur votre\nprochaine visite.",
-      subline:   "Offre valable jusqu'au [ date ]",
+      subline:   "Valable jusqu'au [ date ]",
       bgColor:   "#1C1C1E",
       textColor: "#FFFFFF",
       align:     "center",
@@ -1076,19 +1013,15 @@ const offreCodePromo: GlobalTemplate = {
       paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(8),
       paragraphWithVar([
-        "En remerciement de votre fidélité chez ",
+        "Vous venez si souvent nous voir chez ",
         { var: "shopName" },
-        ", nous avons une réduction exclusive pour vous, valable sur votre prochain passage.",
+        " que j'avais envie de vous faire un petit geste. Voici votre code — il est pour vous, personne d'autre !",
       ]),
       spacer(8),
     ], { paddingTop: 24, paddingBottom: 8 }),
     section([
       spacer(16),
-      {
-        type: "paragraph",
-        attrs: { textAlign: "center" },
-        content: [{ type: "text", text: "VOTRE CODE", marks: [{ type: "textStyle", attrs: { color: "#8E8E93" } }] }],
-      },
+      paragraphColored("VOTRE CODE", "#8E8E93", "center"),
       spacer(8),
       {
         type: "heading",
@@ -1103,55 +1036,59 @@ const offreCodePromo: GlobalTemplate = {
     ], { bgColor: "#F5F0E8", paddingTop: 0, paddingBottom: 0 }),
     section([
       spacer(24),
-      button("J'en profite maintenant", "#"),
+      button("Je viens en profiter", "#"),
       spacer(16),
-      paragraphCenter("Présentez cet email en boutique · Non cumulable avec d'autres offres"),
+      paragraphCenter("Montrez cet email en boutique · Non cumulable"),
       spacer(8),
     ], { paddingTop: 0, paddingBottom: 16 }),
     section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
-const vipExclusif: GlobalTemplate = {
-  id:        "global-vip-exclusif",
-  name:      "VIP Exclusif (style Luxe)",
+const invitationPrivee: GlobalTemplate = {
+  id:        "global-invitation-privee",
+  name:      "Soirée / Vente privée",
   category:  "promo",
-  subject:   "Votre invitation privée",
-  preheader: "Un accès exclusif réservé à vous, avant tout le monde",
+  subject:   "{firstName}, je vous invite à notre soirée privée",
+  preheader: "Un moment entre nous, réservé à mes clientes les plus chères",
   content_json: doc([
     exclusiveInvite({
-      eventTitle:       "Vente privée VIP",
-      eventDescription: "Un accès exclusif réservé à nos clients les plus fidèles, avant l'ouverture au grand public.",
+      eventTitle:       "Soirée fidèles",
+      eventDescription: "Un moment chaleureux entre nous, autour d'un verre et de belles découvertes.",
       eventDate:        "[ Date ]",
       eventTime:        "[ Heure ]",
       location:         "{storeAddress}",
-      bgColor:          "#111111",
+      bgColor:          "#1C1C1E",
       accentColor:      "#C9A96E",
       textColor:        "#FFFFFF",
     }),
+    ownerNote({
+      message:    "J'organise une petite soirée pour vous remercier d'être là depuis si longtemps. Ce sera intime, chaleureux, avec un verre et quelques surprises. J'espère vraiment vous voir !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#C9A96E",
+      bgColor:    "#FDFAF4",
+    }),
     section([
       spacer(24),
-      paragraphColoredParts([{ var: "firstName" }, ","], "#FFFFFF"),
+      paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
       spacer(12),
-      paragraphColored(
-        "Vous faites partie de nos clients les plus précieux. C'est pourquoi nous vous adressons en avant-première cette invitation, avant tout le monde.",
-        "#D4D4D8"
-      ),
+      paragraph("Vous faites partie de celles que je suis vraiment heureuse d'accueillir en boutique. C'est pourquoi j'ai envie de passer une soirée avec vous — avant tout le monde, en petit comité."),
       spacer(16),
-      paragraphColored("Ce que nous vous réservons :", "#C9A96E"),
-      spacer(8),
-      paragraphColored("· Accès prioritaire à notre nouveauté", "#FFFFFF"),
-      paragraphColored("· Réduction exceptionnelle réservée VIP", "#FFFFFF"),
-      paragraphColored("· [ Complétez avec votre avantage ]", "#FFFFFF"),
+      paragraph("Au programme :"),
+      spacer(4),
+      paragraph("✦  Accès en avant-première à nos nouveautés"),
+      paragraph("✦  Un verre offert"),
+      paragraph("✦  [ Complétez avec votre surprise ]"),
       spacer(24),
-    ], { bgColor: "#1C1C1E", paddingLeft: 40, paddingRight: 40, paddingTop: 0, paddingBottom: 0 }),
+    ], { paddingTop: 0, paddingBottom: 0 }),
     section([
-      spacer(32),
-      buttonStyled("Accéder à mon invitation", "#", "#C9A96E", "#111111"),
+      spacer(16),
+      buttonStyled("Je confirme ma venue", "#", "#C9A96E", "#1C1C1E"),
       spacer(12),
-      paragraphCenter("Offre valable jusqu'au [ date ] · Réservée à ce destinataire"),
+      paragraphCenter("Places limitées · Répondez avant le [ date ]"),
       spacer(32),
-    ], { bgColor: "#FFFFFF", paddingTop: 0, paddingBottom: 0, paddingLeft: 40, paddingRight: 40 }),
+    ], { bgColor: "#FFFFFF", paddingTop: 0, paddingBottom: 0 }),
     section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
@@ -1162,26 +1099,23 @@ const bienvenueFidelite: GlobalTemplate = {
   id:        "global-bienvenue-fidelite",
   name:      "Bienvenue programme fidélité",
   category:  "fidelite",
-  subject:   "Bienvenue, votre programme fidélité est activé",
-  preheader: "Vos avantages débutent dès maintenant · Cumulez, gagnez, profitez",
+  subject:   "Bienvenue {firstName}, on est ravies de vous avoir avec nous !",
+  preheader: "Votre carte fidélité est activée — les avantages débutent maintenant",
   content_json: doc([
     editorialHero({
-      overline:  "PROGRAMME FIDÉLITÉ",
-      headline:  "Bienvenue.\nVous faites partie du club.",
-      subline:   "Chaque visite compte. Chaque point vous rapproche.",
+      overline:  "BIENVENUE CHEZ NOUS",
+      headline:  "On est vraiment\ncontentes de vous avoir.",
+      subline:   "Votre programme fidélité est actif dès aujourd'hui.",
       bgColor:   "#0A3D2B",
-      textColor: "#FFFFFF",
+      textColor: "#D1FAE5",
       align:     "left",
     }),
-    milestoneTrail({
-      steps: [
-        { label: "Inscription au programme", done: true },
-        { label: "1ère récompense débloquée", done: false },
-        { label: "Statut fidèle atteint", done: false },
-        { label: "Avantages VIP", done: false },
-      ],
+    ownerNote({
+      message:    "Bienvenue dans notre petite famille ! Chaque passage en boutique, vous cumulez des points et débloquez des surprises. J'espère vous revoir très vite.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
       accentColor: "#16A34A",
-      bgColor:     "#F0FDF4",
+      bgColor:    "#F0FDF4",
     }),
     section([
       spacer(8),
@@ -1190,35 +1124,33 @@ const bienvenueFidelite: GlobalTemplate = {
       paragraphWithVar([
         "Bienvenue dans le programme fidélité de ",
         { var: "shopName" },
-        " ! À chaque passage en boutique, vous cumulez des points et débloquez des récompenses exclusives, réservées à nos clients les plus fidèles.",
+        " ! Chaque visite compte — vos points s'accumulent et vous ouvrent droit à des récompenses exclusives.",
       ]),
       spacer(20),
-      boldLine("Comment ça marche :"),
+      paragraph("Comment ça marche, simplement :"),
       spacer(8),
-      paragraph("1 ·  Visitez la boutique, chaque visite est enregistrée automatiquement"),
+      paragraph("1 ·  Vous venez en boutique — votre passage est enregistré"),
       spacer(4),
-      paragraph("2 ·  Cumulez, vos points s'accumulent visite après visite"),
+      paragraph("2 ·  Vos points s'accumulent visite après visite"),
       spacer(4),
-      paragraph("3 ·  Gagnez, débloquez des récompenses exclusives à chaque palier"),
+      paragraph("3 ·  Vous débloquez des cadeaux et réductions exclusives"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
     section([
       spacer(16),
-      boldLine("Votre avantage de bienvenue", "center"),
-      spacer(8),
-      heading("[ Complétez avec votre offre de bienvenue ]", 2),
+      heading("[ Votre cadeau de bienvenue ]", 2),
       spacer(4),
       paragraphColored("À présenter lors de votre prochaine visite en boutique", "#6B7280", "center"),
       spacer(16),
     ], { bgColor: "#DCFCE7", paddingTop: 0, paddingBottom: 0 }),
     section([
       spacer(24),
-      buttonStyled("Découvrir mes avantages", "#", "#16A34A", "#FFFFFF"),
+      buttonStyled("Voir mes avantages", "#", "#16A34A", "#FFFFFF"),
       spacer(8),
-      paragraphColored("Votre programme est actif · Aucune carte physique nécessaire", "#8E8E93", "center"),
+      paragraphColored("Aucune carte physique nécessaire — votre téléphone suffit", "#8E8E93", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F0FDF4", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1226,19 +1158,26 @@ const anniversaireClient: GlobalTemplate = {
   id:        "global-anniversaire-client",
   name:      "Anniversaire client",
   category:  "fidelite",
-  subject:   "Joyeux anniversaire, votre cadeau vous attend en boutique",
-  preheader: "Un cadeau rien que pour vous · Valable ce mois-ci en boutique",
+  subject:   "Joyeux anniversaire {firstName} — un cadeau vous attend en boutique",
+  preheader: "On a pensé à vous ce jour particulier",
   content_json: doc([
     bigTypography({
-      text:      "Joyeux\nanniversaire.",
-      bgColor:   "#92400E",
+      text:      "Joyeux\nanniversaire\n{firstName}.",
+      bgColor:   "#7C2D12",
       textColor: "#FDE68A",
-      fontSize:  48,
+      fontSize:  44,
+    }),
+    ownerNote({
+      message:    "C'est votre jour ! Toute l'équipe vous souhaite une très belle journée. On vous a préparé un petit cadeau — venez le chercher quand vous voulez ce mois-ci.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#D97706",
+      bgColor:    "#FFFBEB",
     }),
     rewardUnlocked({
       icon:        "🎂",
       headline:    "{reward}",
-      subline:     "À réclamer ce mois-ci · Sur présentation de cet email en boutique",
+      subline:     "À réclamer ce mois-ci · Présentez cet email en boutique",
       bgColor:     "#FFFBEB",
       accentColor: "#D97706",
       buttonText:  "Je viens chercher mon cadeau",
@@ -1246,24 +1185,18 @@ const anniversaireClient: GlobalTemplate = {
     section([
       spacer(8),
       paragraphWithVar([
-        "Ce cadeau est notre façon de vous remercier pour votre fidélité chez ",
+        "Montrez simplement cet email en caisse chez ",
         { var: "shopName" },
-        ". Il vous suffit de présenter cet email en caisse lors de votre prochaine visite.",
+        " et votre cadeau vous attend. Bonne journée !",
       ]),
       spacer(8),
       paragraphColored(
-        "Conditions : valable jusqu'à la fin du mois · Non cumulable · Un seul usage par personne",
+        "Valable jusqu'à la fin du mois · Un seul usage",
         "#8E8E93"
       ),
       spacer(16),
     ], { paddingTop: 20, paddingBottom: 0 }),
-    ownerNote({
-      message:    "En ce jour particulier, toute l'équipe vous souhaite une très belle journée. Votre cadeau vous attend, venez en profiter !",
-      ownerName:  "[ Votre prénom ]",
-      ownerRole:  "Votre gérante",
-      accentColor: "#D97706",
-    }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFFBEB", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1271,39 +1204,74 @@ const merciVisite: GlobalTemplate = {
   id:        "global-merci-visite",
   name:      "Merci de votre visite",
   category:  "transactionnel",
-  subject:   "Merci pour votre passage, votre fidélité est enregistrée",
-  preheader: "Vos points sont à jour · Continuez, la prochaine récompense approche",
+  subject:   "Merci pour votre passage, {firstName} — à très bientôt !",
+  preheader: "On était ravies de vous voir aujourd'hui",
   content_json: doc([
-    bigTypography({
-      text:      "Merci\npour votre visite.",
-      bgColor:   "#064E3B",
-      textColor: "#6EE7B7",
-      fontSize:  44,
-    }),
-    loyaltyCard({
-      tierName:    "Membre fidèle",
-      tierColor:   "#064E3B",
-      accentColor: "#16A34A",
-      showProgress: true,
-      pointsNext:  50,
+    editorialHero({
+      overline:  "MERCI DE VOTRE VISITE",
+      headline:  "C'était\nsuper de vous voir.",
+      subline:   "Votre fidélité est enregistrée.",
+      bgColor:   "#052E16",
+      textColor: "#D1FAE5",
+      align:     "left",
     }),
     section([
+      spacer(20),
+      heading("Votre fidélité chez {shopName}", 3),
       spacer(8),
-      paragraphWithVar([
-        "Chaque passage chez ",
-        { var: "shopName" },
-        " rapproche d'une nouvelle récompense. On sera ravis de vous revoir très prochainement !",
-      ]),
+    ], { bgColor: "#F0FDF4", paddingTop: 0, paddingBottom: 0 }),
+    columns2(
+      [
+        section([
+          spacer(12),
+          {
+            type: "heading",
+            attrs: { textAlign: "center", level: 2 },
+            content: [{ type: "variable", attrs: { id: "visitCount", fallback: "?", required: false } }],
+          },
+          paragraphColored("visites", "#15803D", "center"),
+          spacer(12),
+        ], { bgColor: "#DCFCE7", paddingTop: 0, paddingBottom: 0 }),
+      ],
+      [
+        section([
+          spacer(12),
+          {
+            type: "heading",
+            attrs: { textAlign: "center", level: 2 },
+            content: [{ type: "variable", attrs: { id: "points", fallback: "?", required: false } }],
+          },
+          paragraphColored("points cumulés", "#15803D", "center"),
+          spacer(12),
+        ], { bgColor: "#BBF7D0", paddingTop: 0, paddingBottom: 0 }),
+      ],
+      8
+    ),
+    section([
       spacer(16),
-    ], { paddingTop: 20, paddingBottom: 0 }),
+      {
+        type: "paragraph",
+        attrs: { textAlign: "center" },
+        content: [
+          { type: "text", text: "Prochaine récompense : " },
+          { type: "variable", attrs: { id: "reward", fallback: "bientôt disponible", required: false } },
+        ],
+      },
+      spacer(16),
+    ], { bgColor: "#F0FDF4", paddingTop: 0, paddingBottom: 0 }),
+    ownerNote({
+      message:    "Merci de votre passage — c'est toujours un plaisir de vous voir. On espère vous retrouver très bientôt !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#16A34A",
+      bgColor:    "#F0FDF4",
+    }),
     section([
       spacer(8),
-      buttonStyled("Voir mes avantages fidélité", "#", "#16A34A", "#FFFFFF"),
-      spacer(8),
-      paragraphColored("Votre programme fidélité est à jour", "#8E8E93", "center"),
+      buttonStyled("Voir mes points fidélité", "#", "#16A34A", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F0FDF4", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1311,36 +1279,36 @@ const recompenseFidelite: GlobalTemplate = {
   id:        "global-recompense-fidelite",
   name:      "Récompense fidélité",
   category:  "fidelite",
-  subject:   "Votre récompense est disponible",
-  preheader: "Vous l'avez mérité, venez la récupérer en boutique",
+  subject:   "{firstName}, votre récompense est prête — elle vous attend !",
+  preheader: "Vous l'avez tellement mérité, venez la chercher",
   content_json: doc([
     rewardUnlocked({
-      icon:        "🏆",
+      icon:        "🎁",
       headline:    "{reward}",
-      subline:     "{visitCount} passages · {points} points cumulés · À présenter en caisse chez {shopName}",
+      subline:     "{visitCount} visites · {points} points · À présenter en caisse chez {shopName}",
       bgColor:     "#FFFBEB",
       accentColor: "#D97706",
       buttonText:  "Je viens la récupérer",
     }),
-    loyaltyCard({
-      tierName:    "Membre fidèle",
-      tierColor:   "#78350F",
-      accentColor: "#FCD34D",
-      showProgress: true,
-      pointsNext:  100,
+    ownerNote({
+      message:    "Vous avez été tellement fidèle — ce cadeau, vous le méritez vraiment. Venez le chercher quand vous pouvez, j'ai hâte de vous voir !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#D97706",
+      bgColor:    "#FFFBEB",
     }),
     section([
       spacer(24),
       paragraphWithVar([
-        "Venez récupérer votre récompense en boutique chez ",
+        "Montrez cet email en caisse chez ",
         { var: "shopName" },
-        " !",
+        " — votre récompense vous attend.",
       ]),
       spacer(8),
-      paragraphCenter("Présentez cet email en caisse · Valable 30 jours"),
+      paragraphCenter("Valable 30 jours · Présentez cet email en boutique"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFFBEB", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1348,40 +1316,41 @@ const reengagement: GlobalTemplate = {
   id:        "global-reengagement",
   name:      "Réengagement (\"Vous nous manquez\")",
   category:  "promo",
-  subject:   "On pense à vous",
-  preheader: "Votre surprise vous attend, une offre réservée à votre retour",
+  subject:   "{firstName}, on pense à vous",
+  preheader: "Cela fait un moment — on a une petite surprise pour votre retour",
   content_json: doc([
     bigTypography({
       text:      "Vous nous\nmanquez.",
       bgColor:   "#1C1C1E",
-      textColor: "#FFFFFF",
+      textColor: "#FDE68A",
       fontSize:  52,
     }),
     ownerNote({
-      message:    "Cela fait un moment qu'on ne vous a pas vu(e). Je pense à vous et j'ai quelque chose de spécial pour marquer votre retour.",
+      message:    "Cela fait un moment qu'on ne vous a pas vue et vous manquez vraiment à la boutique. J'ai préparé quelque chose pour marquer votre retour — venez, ça me ferait vraiment plaisir.",
       ownerName:  "[ Votre prénom ]",
       ownerRole:  "Votre gérante",
-      accentColor: "#FF9500",
+      accentColor: "#F97316",
+      bgColor:    "#FFF7ED",
     }),
     section([
       spacer(8),
       paragraphWithVar([
         "La boutique ",
         { var: "shopName" },
-        " a pensé à vous, et pour vous faire revenir, nous avons une petite surprise.",
+        " a pensé à vous — et pour célébrer votre retour, voici une petite surprise.",
       ]),
       spacer(8),
-      paragraph("[ Décrivez votre avantage de réengagement : remise, cadeau, offre de bienvenue retour… ]"),
+      paragraph("[ Décrivez votre avantage de retour : remise, cadeau, offre spéciale… ]"),
       spacer(8),
-      paragraphColored("Offre valable pour votre prochain passage uniquement.", "#8E8E93"),
+      paragraphColored("Valable pour votre prochain passage.", "#8E8E93"),
       spacer(16),
     ], { paddingTop: 24, paddingBottom: 0 }),
     section([
       spacer(16),
-      buttonStyled("Je reviens vous voir", "#", "#FF9500", "#FFFFFF"),
+      buttonStyled("Je reviens vous dire bonjour", "#", "#F97316", "#FFFFFF"),
       spacer(24),
     ], { bgColor: "#FFFFFF", paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFF7ED", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1391,37 +1360,37 @@ const offreExpireBientot: GlobalTemplate = {
   id:        "global-offre-expire",
   name:      "Offre expire bientôt",
   category:  "fidelite",
-  subject:   "Plus que {days} jours pour profiter de votre offre",
-  preheader: "Ne laissez pas votre avantage fidélité expirer inutilisé",
+  subject:   "{firstName}, votre cadeau expire dans {days} jours",
+  preheader: "Il serait dommage de le laisser passer",
   content_json: doc([
-    bigTypography({
-      text:      "VOTRE OFFRE\nEXPIRE BIENTÔT.",
-      bgColor:   "#7F1D1D",
-      textColor: "#FCA5A5",
-      fontSize:  40,
+    editorialHero({
+      overline:  "VOTRE CADEAU VOUS ATTEND",
+      headline:  "Plus que {days} jours\npour en profiter.",
+      bgColor:   "#450A0A",
+      textColor: "#FEE2E2",
+      align:     "center",
     }),
     rewardUnlocked({
       icon:        "⏳",
       headline:    "{reward}",
-      subline:     "Disponible uniquement pour vous · Présentez cet email en caisse",
-      bgColor:     "#FEE2E2",
+      subline:     "Réservé rien que pour vous · Présentez cet email en caisse",
+      bgColor:     "#FEF2F2",
       accentColor: "#DC2626",
-      buttonText:  "J'en profite avant qu'il soit trop tard",
+      buttonText:  "Je viens en profiter",
+    }),
+    ownerNote({
+      message:    "Je ne voudrais pas que vous passiez à côté de votre cadeau ! Il vous attend en boutique — passez quand vous pouvez avant qu'il expire.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#DC2626",
+      bgColor:    "#FEF9F9",
     }),
     section([
-      spacer(24),
-      paragraphWithVar([
-        "Passez vite chez ",
-        { var: "shopName" },
-        " avant que votre offre ne disparaisse définitivement.",
-      ]),
       spacer(8),
-      paragraph("Nos équipes seront ravies de vous retrouver et de vous faire profiter de cet avantage."),
-      spacer(8),
-      paragraphColored("Aucun code à saisir · Il suffit de vous présenter en boutique", "#AEAEB2", "center"),
+      paragraphColored("Aucun code à saisir · Présentez simplement cet email en boutique", "#AEAEB2", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FEF9F9", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1429,82 +1398,84 @@ const pointsBientotExpires: GlobalTemplate = {
   id:        "global-points-expire",
   name:      "Points bientôt expirés",
   category:  "fidelite",
-  subject:   "{firstName}, vos {points} points expirent dans {days} jours",
-  preheader: "Ne perdez pas vos points fidélité, une récompense vous attend",
+  subject:   "{firstName}, vos {points} points expirent bientôt",
+  preheader: "Ne laissez pas votre fidélité s'évaporer sans en profiter",
   content_json: doc([
-    bigTypography({
-      text:      "{points} pts\nà utiliser vite.",
+    editorialHero({
+      overline:  "VOS POINTS FIDÉLITÉ",
+      headline:  "{points} points\nà utiliser avant qu'ils disparaissent.",
       bgColor:   "#2E1065",
-      textColor: "#C4B5FD",
-      fontSize:  44,
+      textColor: "#EDE9FE",
+      align:     "left",
     }),
-    loyaltyCard({
-      tierName:    "Votre solde actuel",
-      tierColor:   "#4C1D95",
+    ownerNote({
+      message:    "Vos points ont été gagnés visite après visite — il serait dommage qu'ils s'envolent. Passez me voir, on voit ensemble ce qu'on peut en faire.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
       accentColor: "#7C3AED",
-      showProgress: true,
-      pointsNext:  100,
+      bgColor:    "#F5F3FF",
     }),
     section([
       spacer(24),
       paragraphWithVar([
-        "Vous avez travaillé dur pour accumuler ces points chez ",
+        "Vous avez cumulé ces points visite après visite chez ",
         { var: "shopName" },
-        ". Échangez-les contre une récompense avant qu'ils n'expirent.",
+        ". Passez en boutique avant qu'ils n'expirent — notre équipe vous dira ce que vous pouvez obtenir avec votre solde.",
       ]),
-      spacer(8),
-      paragraph("Présentez cet email à notre équipe en boutique, elle vous indiquera ce que vous pouvez obtenir avec votre solde."),
       spacer(20),
       buttonStyled("Je viens utiliser mes points", "#", "#7C3AED", "#FFFFFF"),
       spacer(8),
-      paragraphColored("Valable en boutique uniquement · Présentez cet email en caisse", "#AEAEB2", "center"),
+      paragraphColored("En boutique uniquement · Présentez cet email en caisse", "#AEAEB2", "center"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F5F3FF", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
 const palierPresqueAtteint: GlobalTemplate = {
   id:        "global-palier-presque",
-  name:      "Palier presque atteint",
+  name:      "Récompense presque atteinte",
   category:  "fidelite",
-  subject:   "{firstName}, il vous manque {remaining} points pour votre prochaine récompense",
-  preheader: "Vous y êtes presque, encore un petit effort",
+  subject:   "{firstName}, vous êtes si proche de votre prochaine récompense",
+  preheader: "Plus que quelques visites et c'est gagné !",
   content_json: doc([
     editorialHero({
-      overline:  "PROGRAMME FIDÉLITÉ",
-      headline:  "Vous êtes si proche\nde votre récompense.",
-      subline:   "Encore quelques visites et c'est dans votre poche.",
+      overline:  "ENCORE UN PETIT EFFORT",
+      headline:  "Votre récompense\nest toute proche.",
+      subline:   "Encore quelques visites et elle est à vous.",
       bgColor:   "#052E16",
-      textColor: "#FFFFFF",
+      textColor: "#D1FAE5",
       align:     "left",
     }),
     milestoneTrail({
       steps: [
         { label: "Programme rejoint", done: true },
-        { label: "Points en cours ({points} pts)", done: true },
-        { label: "Prochain palier : {reward}", done: false },
-        { label: "Récompense débloquée !", done: false },
+        { label: "{points} points cumulés", done: true },
+        { label: "Prochain cadeau : {reward}", done: false },
+        { label: "Et après ? Encore mieux !", done: false },
       ],
       accentColor: "#16A34A",
       bgColor:     "#F0FDF4",
     }),
+    ownerNote({
+      message:    "Vous y êtes presque ! Encore un ou deux passages et votre récompense est là. J'ai hâte de vous la remettre en main propre.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#16A34A",
+      bgColor:    "#F0FDF4",
+    }),
     section([
       spacer(24),
       paragraphWithVar([
-        "Il ne vous manque plus grand-chose pour débloquer votre récompense chez ",
+        "Chaque visite vous rapproche de votre prochaine récompense chez ",
         { var: "shopName" },
-        ".",
+        ". On vous attend !",
       ]),
-      spacer(8),
-      paragraph("Chaque visite vous rapproche du palier. Passez nous voir, votre récompense vous attend au bout !"),
       spacer(20),
-      buttonStyled("Je viens valider mon palier", "#", "#059669", "#FFFFFF"),
-      spacer(8),
-      paragraphColored("Les points sont crédités à chaque passage en boutique", "#AEAEB2", "center"),
+      buttonStyled("Je viens accumuler des points", "#", "#059669", "#FFFFFF"),
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
-    section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#F0FDF4", paddingTop: 16, paddingBottom: 24 }),
   ]),
 };
 
@@ -1514,7 +1485,7 @@ const minimaliste: GlobalTemplate = {
   id:        "global-minimaliste",
   name:      "Minimaliste (style Apple)",
   category:  "actualite",
-  subject:   "[ Votre sujet ]",
+  subject:   "[ Votre message ]",
   preheader: "[ Une phrase. Directe. Qui donne envie. ]",
   content_json: doc([
     imageOverlay({
@@ -1527,7 +1498,7 @@ const minimaliste: GlobalTemplate = {
       spacer(40),
       headingBreak("Un message fort.", "Une seule idée."),
       spacer(16),
-      paragraphCenter("La phrase qui donne envie, courte, directe, mémorable."),
+      paragraphCenter("La phrase qui donne envie. Courte, directe, mémorable."),
       spacer(32),
       button("Découvrir", "#"),
       spacer(40),
@@ -1572,7 +1543,15 @@ const editorial: GlobalTemplate = {
       spacer(20),
       paragraphCenter("Disponible maintenant en boutique."),
       spacer(32),
-      buttonOutline("Voir la collection", "#"),
+      {
+        type: "button",
+        attrs: {
+          text: "Voir la collection", url: "#",
+          alignment: "center", variant: "outline", borderRadius: "smooth",
+          buttonColor: "#1C1C1E", textColor: "#1C1C1E",
+          paddingTop: 12, paddingRight: 32, paddingBottom: 12, paddingLeft: 32,
+        },
+      },
       spacer(48),
     ], { bgColor: "#FFFFFF", paddingLeft: 40, paddingRight: 40, paddingTop: 0, paddingBottom: 0 }),
     section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
@@ -1583,8 +1562,8 @@ const lancementProduit: GlobalTemplate = {
   id:        "global-lancement-produit",
   name:      "Lancement produit (2 colonnes)",
   category:  "actualite",
-  subject:   "Découvrez notre nouveauté en exclusivité",
-  preheader: "En avant-première pour vous, disponible dès maintenant",
+  subject:   "En avant-première pour vous, {firstName}",
+  preheader: "Une nouveauté qu'on avait hâte de vous montrer",
   content_json: doc([
     imageOverlay({
       title:        "[ Nom du produit ]",
@@ -1592,39 +1571,34 @@ const lancementProduit: GlobalTemplate = {
       overlayColor: "rgba(88,101,242,0.5)",
       buttonText:   "Je veux le voir",
     }),
-    section([
-      spacer(8),
-      badge("NOUVEAUTÉ", "#5865F2"),
-      spacer(4),
-      headingBreak("En avant-première", "pour vous."),
-      spacer(8),
-      paragraphWithVar(
-        ["Disponible dès maintenant chez ", { var: "shopName" }, "."],
-        { textAlign: "center" }
-      ),
-      spacer(16),
-    ], { bgColor: "#F8F8FF", paddingTop: 32, paddingBottom: 24, paddingLeft: 32, paddingRight: 32 }),
+    ownerNote({
+      message:    "J'ai reçu cette nouveauté et j'avais vraiment envie de vous la montrer en avant-première. Je pense que ça va vous plaire autant qu'à moi !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#5865F2",
+      bgColor:    "#F8F8FF",
+    }),
     columns2(
       [
         section([
           headingLeft("Pourquoi vous allez l'adorer", 3),
           spacer(8),
-          paragraph("· [ Argument 1 : qualité, bénéfice, sensation ]"),
+          paragraph("✦  [ Argument 1 ]"),
           spacer(4),
-          paragraph("· [ Argument 2 : ce qui le rend unique ]"),
+          paragraph("✦  [ Argument 2 ]"),
           spacer(4),
-          paragraph("· [ Argument 3 : l'expérience qu'il procure ]"),
+          paragraph("✦  [ Argument 3 ]"),
         ], { paddingLeft: 16, paddingRight: 8 }),
       ],
       [
         section([
           headingLeft("Ce que vous obtenez", 3),
           spacer(8),
-          paragraph("· [ Résultat 1 ]"),
+          paragraph("✦  [ Résultat 1 ]"),
           spacer(4),
-          paragraph("· [ Résultat 2 ]"),
+          paragraph("✦  [ Résultat 2 ]"),
           spacer(4),
-          paragraph("· [ Prix · Disponibilité ]"),
+          paragraph("✦  [ Prix · Disponibilité ]"),
         ], { paddingLeft: 8, paddingRight: 16 }),
       ],
       24
@@ -1644,12 +1618,12 @@ const invitationEvenement: GlobalTemplate = {
   id:        "global-invitation-evenement",
   name:      "Invitation événement",
   category:  "actualite",
-  subject:   "Vous êtes invité(e), places limitées",
-  preheader: "[ Nom de l'événement ] · [ Date ] · Réservation obligatoire",
+  subject:   "{firstName}, vous êtes invitée — places limitées",
+  preheader: "[ Nom de l'événement ] · [ Date ] · On espère vous voir !",
   content_json: doc([
     exclusiveInvite({
       eventTitle:       "[ Nom de l'événement ]",
-      eventDescription: "[ Décrivez l'événement en quelques lignes : ambiance, programme, ce qui vous attend. ]",
+      eventDescription: "[ Décrivez l'événement en quelques mots chaleureux. ]",
       eventDate:        "[ Date ]",
       eventTime:        "[ Heure ]",
       location:         "{storeAddress}",
@@ -1657,20 +1631,18 @@ const invitationEvenement: GlobalTemplate = {
       accentColor:      "#5865F2",
       textColor:        "#1C1C1E",
     }),
-    section([
-      spacer(16),
-      paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
-      spacer(12),
-      paragraphWithVar([{ var: "shopName" }, " organise un événement et nous avons pensé à vous."]),
-      spacer(20),
-      paragraph("[ Décrivez l'événement en quelques lignes : ambiance, programme, ce qui vous attend. ]"),
-      spacer(16),
-    ], { paddingTop: 8, paddingBottom: 0 }),
+    ownerNote({
+      message:    "On organise un petit événement et j'espère vraiment vous y croiser ! Ce sera l'occasion de passer un bon moment ensemble, dans une ambiance détendue.",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#5865F2",
+      bgColor:    "#F8F8FF",
+    }),
     section([
       spacer(8),
       buttonStyled("Je confirme ma présence", "#", "#5865F2", "#FFFFFF"),
       spacer(16),
-      paragraphCenter("Places limitées · Réservation obligatoire"),
+      paragraphCenter("Places limitées · Répondez avant le [ date ]"),
       spacer(16),
     ], { bgColor: "#F8F8FF", paddingTop: 8, paddingBottom: 0 }),
     section([divider(), spacer(8), footer()], { bgColor: "#F9F9F9", paddingTop: 16, paddingBottom: 24 }),
@@ -1696,7 +1668,7 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
   // Promotion
   promoFlash,
   offreCodePromo,
-  vipExclusif,
+  invitationPrivee,
   // Cycle de vie fidélité
   bienvenueFidelite,
   anniversaireClient,
