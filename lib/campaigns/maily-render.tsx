@@ -294,34 +294,31 @@ class MailyExtended extends Maily {
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
 
+    // Fonctionne sur : iOS Mail, Apple Mail, Gmail app iOS/Android.
+    // Gmail web bureau : affiche le texte sur bgColor (fallback lisible).
     return (
-      <Section style={{ backgroundColor: bgColor || "#0A0A0A" }}>
-        {/* Photo pleine largeur — tag <img> universel (fonctionne dans Gmail, iOS, Outlook…) */}
-        {bgImage && (
-          <Row>
-            <Column style={{ padding: 0, lineHeight: "0px", fontSize: "0px" }}>
-              <img
-                src={bgImage}
-                alt=""
-                width="600"
-                style={{
-                  display: "block",
-                  width: "100%",
-                  maxWidth: "600px",
-                  height: "auto",
-                  border: 0,
-                  objectFit: "cover",
-                }}
-              />
-            </Column>
-          </Row>
-        )}
-
-        {/* Texte sur fond coloré */}
+      <Section
+        style={{
+          backgroundColor: bgColor || "#0A0A0A",
+          ...(bgImage && {
+            backgroundImage: `url(${bgImage})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+          }),
+        }}
+      >
         <Row>
-          <Column style={{ padding: "48px 48px 56px", textAlign }}>
+          <Column
+            style={{
+              padding: "72px 48px 80px",
+              textAlign,
+              // Voile sombre sur la photo pour lisibilité
+              ...(bgImage && { backgroundColor: "rgba(0,0,0,0.42)" }),
+            }}
+          >
             {overline && (
-              <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+              <Text style={{ color: textColor, opacity: bgImage ? 0.85 : 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
                 {this.v(overline)}
               </Text>
             )}
@@ -329,7 +326,7 @@ class MailyExtended extends Maily {
               {this.v(headline)}
             </Heading>
             {subline && (
-              <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>
+              <Text style={{ color: textColor, fontSize: 18, opacity: bgImage ? 0.9 : 0.7, margin: 0 }}>
                 {this.v(subline)}
               </Text>
             )}

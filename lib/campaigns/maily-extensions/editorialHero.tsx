@@ -49,40 +49,38 @@ function EditorialHeroView({ node, updateAttributes, selected, editor, getPos }:
           const file = e.dataTransfer.files[0];
           if (file) handleFile(file);
         }}
-        style={{ background: bgColor, outline: draggingOver ? `2px dashed ${bgColor === "#FFFFFF" ? "#5865F2" : "rgba(255,255,255,0.5)"}` : "none" }}
+        style={{
+          position: "relative",
+          outline: draggingOver ? "2px dashed rgba(255,255,255,0.5)" : "none",
+          // Photo en arrière-plan dans l'éditeur (même rendu visuel que l'email)
+          ...(bgImage
+            ? { backgroundImage: `url('${bgImage}')`, backgroundSize: "cover", backgroundPosition: "center" }
+            : { background: bgColor }),
+        }}
       >
-        {/* Photo pleine largeur (même rendu que l'email) */}
-        {bgImage ? (
-          <div style={{ position: "relative", lineHeight: 0 }}>
-            <img
-              src={bgImage}
-              alt=""
-              style={{ display: "block", width: "100%", height: "auto", objectFit: "cover" }}
-            />
-            {uploading && (
-              <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <p style={{ color: "#fff", fontSize: 13, margin: 0 }}>Envoi…</p>
-              </div>
-            )}
-          </div>
-        ) : (
-          /* Zone de dépôt si pas de photo */
-          <div style={{
-            minHeight: 80, display: "flex", alignItems: "center", justifyContent: "center",
-            borderBottom: `1px dashed ${textColor === "#FFFFFF" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.15)"}`,
-            cursor: "pointer",
-          }}
-            onClick={() => fileRef.current?.click()}
-          >
-            {uploading
-              ? <p style={{ color: textColor, opacity: 0.4, fontSize: 13, margin: 0 }}>Envoi…</p>
-              : <p style={{ color: textColor, opacity: 0.3, fontSize: 13, margin: 0 }}>📷 Cliquer ou glisser une photo ici (optionnel)</p>
-            }
+        {/* Voile sombre sur la photo */}
+        {bgImage && (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.42)", pointerEvents: "none" }} />
+        )}
+
+        {/* Indicateur de chargement */}
+        {uploading && (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
+            <p style={{ color: "#fff", fontSize: 13, margin: 0 }}>Envoi…</p>
           </div>
         )}
 
-        {/* Texte sur fond coloré */}
-        <div style={{ padding: "48px 48px 56px", textAlign }}>
+        {/* Zone cliquable pour ajouter une photo (si pas de photo) */}
+        {!bgImage && (
+          <div
+            style={{ position: "absolute", inset: 0, display: "flex", alignItems: "flex-start", justifyContent: "flex-end", padding: 12, pointerEvents: "none" }}
+          >
+            <span style={{ fontSize: 11, color: textColor, opacity: 0.25 }}>📷 glisser une photo</span>
+          </div>
+        )}
+
+        {/* Texte par-dessus la photo */}
+        <div style={{ position: "relative", zIndex: 1, padding: "72px 48px 80px", textAlign }}>
           {/* Overline */}
           {overline && (
             <div style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", marginBottom: 16 }}>
