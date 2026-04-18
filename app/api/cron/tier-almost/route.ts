@@ -95,7 +95,7 @@ export async function GET(request: import("next/server").NextRequest) {
         // Claim atomique : un seul process peut prendre le slot (cron OU trigger temps réel)
         const prevLevel = customer.tier_almost_notified_level;
         const claim = db.prepare(
-          "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND tier_almost_notified_level != ?"
+          "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND (tier_almost_notified_level IS NULL OR tier_almost_notified_level != ?)"
         ).run(nextTier.points_cost, customer.id, nextTier.points_cost);
         if (claim.changes === 0) continue; // Déjà notifié (ou pris par le trigger temps réel)
 

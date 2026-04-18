@@ -70,7 +70,7 @@ export async function checkTierAlmost(
   //    Garantit qu'un seul email est envoyé même si cron et trigger sont simultanés.
   const prevLevel = customer.tier_almost_notified_level;
   const claim = db.prepare(
-    "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND tier_almost_notified_level != ?"
+    "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND (tier_almost_notified_level IS NULL OR tier_almost_notified_level != ?)"
   ).run(nextTier.points_cost, customerId, nextTier.points_cost);
   if (claim.changes === 0) return;
 
