@@ -36,6 +36,7 @@ interface ShopInfo {
   pageBannerUrl: string | null;
   pageAccentColor: string | null;
   pageLogoUrl: string | null;
+  hasBirthday: boolean;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -272,7 +273,8 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
   const pageBg      = shop?.pageBgColor ?? "#F7F8F7";
   const hasNewTiers = (shop?.loyaltyRewards?.length ?? 0) > 0;
   const hasLegacy   = !hasNewTiers && !!shop;
-  const showBirthday = optin === "ok" && !!token && !bdSkipped;
+  // Montrer pour tout client connecté qui n'a pas encore saisi son anniversaire
+  const showBirthday = !!shop && !shop.hasBirthday && !!token && !bdSkipped;
 
   // Calcul du prochain palier (pour l'affichage du solde)
   const nextTier = shop?.loyaltyRewards?.find(r => balance < r.pointsCost) ?? null;
@@ -421,55 +423,121 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
 
         {/* ─── Anniversaire ─── */}
         {showBirthday && (
-          <div
-            className="rounded-2xl border border-dashed px-4 py-5"
-            style={{ borderColor: `${brandColor}40`, backgroundColor: `${brandColor}08` }}
-          >
-            {bdSaved ? (
-              <div className="flex items-center gap-2 text-sm font-medium" style={{ color: brandColor }}>
-                <Check className="h-4 w-4 shrink-0" />
-                Anniversaire enregistré — on pense à vous ce jour-là !
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center gap-2 mb-2">
-                  <Cake className="h-4 w-4 shrink-0" style={{ color: brandColor }} />
-                  <p className="text-sm font-semibold text-gray-800">Un cadeau pour votre anniversaire ?</p>
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
+              Cadeau d&apos;anniversaire
+            </p>
+            <div
+              className="relative overflow-hidden rounded-2xl p-4"
+              style={{
+                background: `linear-gradient(135deg, ${brandColor}12, ${brandColor}06)`,
+                border: `1.5px solid ${brandColor}30`,
+              }}
+            >
+              {/* Cercle décoratif */}
+              <div
+                className="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full"
+                style={{ background: `${brandColor}10` }}
+              />
+
+              {bdSaved ? (
+                <div className="relative flex items-center gap-3">
+                  <div
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+                    style={{ background: `${brandColor}20` }}
+                  >
+                    <Check className="h-6 w-6" style={{ color: brandColor }} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>
+                      Anniversaire enregistré !
+                    </p>
+                    <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>
+                      On pense à vous ce jour-là 🎂
+                    </p>
+                  </div>
                 </div>
-                <p className="mb-4 text-xs text-gray-500 leading-relaxed">
-                  Renseignez votre jour et mois de naissance pour recevoir une surprise.
-                  On ne collecte ni l'année ni aucune autre information.
-                </p>
-                <div className="grid grid-cols-2 gap-2 mb-3">
-                  <select value={birthDay} onChange={(e) => setBirthDay(e.target.value)}
-                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none">
-                    <option value="">Jour</option>
-                    {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-                      <option key={d} value={String(d)}>{d}</option>
-                    ))}
-                  </select>
-                  <select value={birthMonth} onChange={(e) => setBirthMonth(e.target.value)}
-                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none">
-                    <option value="">Mois</option>
-                    {MONTHS_FR.map((m, i) => (
-                      <option key={m} value={String(i + 1)}>{m}</option>
-                    ))}
-                  </select>
+              ) : (
+                <div className="relative">
+                  {/* Header */}
+                  <div className="flex items-center gap-3 mb-3">
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl"
+                      style={{ background: `${brandColor}18` }}
+                    >
+                      🎂
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>
+                        Votre cadeau d&apos;anniversaire
+                      </p>
+                      <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>
+                        Une surprise rien que pour vous
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs mb-4 leading-relaxed" style={{ color: "#8E8E93" }}>
+                    Ajoutez votre jour et mois de naissance pour recevoir un cadeau de la boutique.
+                    L&apos;année n&apos;est pas collectée.
+                  </p>
+
+                  {/* Sélecteurs */}
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <select
+                      value={birthDay}
+                      onChange={(e) => setBirthDay(e.target.value)}
+                      className="rounded-xl bg-white px-3 py-2.5 text-sm outline-none"
+                      style={{
+                        border: `1.5px solid ${brandColor}30`,
+                        color: birthDay ? "#1C1C1E" : "#AEAEB2",
+                      }}
+                    >
+                      <option value="">Jour</option>
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                        <option key={d} value={String(d)}>{d}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={birthMonth}
+                      onChange={(e) => setBirthMonth(e.target.value)}
+                      className="rounded-xl bg-white px-3 py-2.5 text-sm outline-none"
+                      style={{
+                        border: `1.5px solid ${brandColor}30`,
+                        color: birthMonth ? "#1C1C1E" : "#AEAEB2",
+                      }}
+                    >
+                      <option value="">Mois</option>
+                      {MONTHS_FR.map((m, i) => (
+                        <option key={m} value={String(i + 1)}>{m}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {bdError && (
+                    <p className="mb-2 text-xs" style={{ color: "#FF3B30" }}>{bdError}</p>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleSaveBirthday}
+                      disabled={!birthDay || !birthMonth || bdSaving}
+                      className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
+                      style={{ backgroundColor: brandColor }}
+                    >
+                      {bdSaving ? "Enregistrement…" : "Enregistrer"}
+                    </button>
+                    <button
+                      onClick={() => setBdSkipped(true)}
+                      className="rounded-xl px-4 py-2.5 text-sm font-medium transition-colors"
+                      style={{ color: "#AEAEB2" }}
+                    >
+                      Plus tard
+                    </button>
+                  </div>
                 </div>
-                {bdError && <p className="mb-2 text-xs text-red-500">{bdError}</p>}
-                <div className="flex gap-2">
-                  <button onClick={handleSaveBirthday} disabled={!birthDay || !birthMonth || bdSaving}
-                    className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
-                    style={{ backgroundColor: brandColor }}>
-                    {bdSaving ? "Enregistrement…" : "Enregistrer"}
-                  </button>
-                  <button onClick={() => setBdSkipped(true)}
-                    className="rounded-xl px-4 py-2.5 text-sm text-gray-400 hover:text-gray-600 transition-colors">
-                    Passer
-                  </button>
-                </div>
-              </>
-            )}
+              )}
+            </div>
           </div>
         )}
 

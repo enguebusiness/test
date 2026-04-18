@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   // Find customer by encrypted email to get points balance
   const rows = db.prepare(
-    "SELECT email, points_balance FROM customers WHERE shop_id = ?"
+    "SELECT email, points_balance, birth_month_day FROM customers WHERE shop_id = ?"
   ).all(shopId) as any[];
 
   const customer = rows
@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     .find(c => c.email === email) ?? null;
 
   const pointsBalance = customer?.points_balance ?? 0;
+  const hasBirthday   = !!(customer?.birth_month_day);
 
   const loyaltyRewards = (db.prepare(
     "SELECT id, name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
@@ -61,6 +62,7 @@ export async function GET(request: NextRequest) {
     rewardAmountEuros:      shop.reward_amount_euros ?? null,
     rewardMinPurchaseEuros: shop.reward_min_purchase_euros ?? null,
     pointsBalance,
+    hasBirthday,
     loyaltyRewards,
     pageBgColor:     (shopTheme.welcome_page_bg_color     as string | null) ?? null,
     pageBannerUrl:   (shopTheme.welcome_page_banner_url   as string | null) ?? null,
