@@ -69,28 +69,28 @@ function aggregateShop(shopId: string): ShopPilotage | null {
     const shopType = shopRow.shop_type ?? "retail";
 
     const { cnt: totalCustomers } = db
-      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND optin_email = 1")
+      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND opted_in = 1")
       .get(shopId) as { cnt: number };
 
     const { cnt: inactifs_60 } = db.prepare(
       `SELECT COUNT(DISTINCT c.id) as cnt FROM customers c
-       WHERE c.shop_id = ? AND c.email IS NOT NULL AND c.optin_email = 1 AND c.visit_count > 1
+       WHERE c.shop_id = ? AND c.email IS NOT NULL AND c.opted_in = 1 AND c.visit_count > 1
        AND (SELECT MAX(v.created_at) FROM visits v WHERE v.customer_id = c.id AND v.shop_id = ?) < datetime('now', '-60 days')`
     ).get(shopId, shopId) as { cnt: number };
 
     const { cnt: inactifs_30 } = db.prepare(
       `SELECT COUNT(DISTINCT c.id) as cnt FROM customers c
-       WHERE c.shop_id = ? AND c.email IS NOT NULL AND c.optin_email = 1 AND c.visit_count > 1
+       WHERE c.shop_id = ? AND c.email IS NOT NULL AND c.opted_in = 1 AND c.visit_count > 1
        AND (SELECT MAX(v.created_at) FROM visits v WHERE v.customer_id = c.id AND v.shop_id = ?)
            BETWEEN datetime('now', '-60 days') AND datetime('now', '-30 days')`
     ).get(shopId, shopId) as { cnt: number };
 
     const { cnt: nouveaux } = db
-      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND optin_email = 1 AND visit_count = 1")
+      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND opted_in = 1 AND visit_count = 1")
       .get(shopId) as { cnt: number };
 
     const { cnt: vip } = db
-      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND optin_email = 1 AND visit_count >= 5")
+      .prepare("SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND opted_in = 1 AND visit_count >= 5")
       .get(shopId) as { cnt: number };
 
     let proches_recompense = 0;
@@ -101,7 +101,7 @@ function aggregateShop(shopId: string): ShopPilotage | null {
         if (reward && reward.points_required > 0) {
           const threshold = Math.floor(reward.points_required * 0.75);
           const { cnt } = db.prepare(
-            "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND optin_email = 1 AND points_balance >= ? AND points_balance < ?"
+            "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ? AND email IS NOT NULL AND opted_in = 1 AND points_balance >= ? AND points_balance < ?"
           ).get(shopId, threshold, reward.points_required) as { cnt: number };
           proches_recompense = cnt;
         }
@@ -116,7 +116,7 @@ function aggregateShop(shopId: string): ShopPilotage | null {
            INNER JOIN customers c ON c.id = a.customer_id AND c.shop_id = ?
            WHERE a.shop_id = ? AND a.status = 'done'
              AND a.starts_at >= datetime('now', '-14 days')
-             AND c.email IS NOT NULL AND c.optin_email = 1`
+             AND c.email IS NOT NULL AND c.opted_in = 1`
         ).get(shopId, shopId) as { cnt: number };
         recent_appointments = cnt;
       } catch { recent_appointments = 0; }
