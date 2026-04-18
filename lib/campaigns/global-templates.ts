@@ -1579,27 +1579,28 @@ const lancementProduit: GlobalTemplate = {
       bgColor:    "#F8F8FF",
     }),
     columns2(
+      [section([headingLeft("Pourquoi vous allez l'adorer", 3)], { paddingLeft: 16, paddingRight: 8, paddingBottom: 4 })],
+      [section([headingLeft("Ce que vous obtenez", 3)],           { paddingLeft: 8,  paddingRight: 16, paddingBottom: 4 })],
+      24
+    ),
+    columns2(
       [
         section([
-          headingLeft("Pourquoi vous allez l'adorer", 3),
-          spacer(8),
           paragraph("✦  [ Argument 1 ]"),
           spacer(4),
           paragraph("✦  [ Argument 2 ]"),
           spacer(4),
           paragraph("✦  [ Argument 3 ]"),
-        ], { paddingLeft: 16, paddingRight: 8 }),
+        ], { paddingLeft: 16, paddingRight: 8, paddingTop: 4 }),
       ],
       [
         section([
-          headingLeft("Ce que vous obtenez", 3),
-          spacer(8),
           paragraph("✦  [ Résultat 1 ]"),
           spacer(4),
           paragraph("✦  [ Résultat 2 ]"),
           spacer(4),
           paragraph("✦  [ Prix · Disponibilité ]"),
-        ], { paddingLeft: 8, paddingRight: 16 }),
+        ], { paddingLeft: 8, paddingRight: 16, paddingTop: 4 }),
       ],
       24
     ),

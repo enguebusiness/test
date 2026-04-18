@@ -2,7 +2,45 @@
 import { Node } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
-import React from "react";
+import React, { useState, useRef, useCallback } from "react";
+
+// ─── Upload helper ────────────────────────────────────────────────────────────
+
+async function uploadImage(file: File): Promise<string | null> {
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const res = await fetch("/api/admin/upload-template-asset?type=banner", { method: "POST", body: fd });
+    const data = await res.json() as { url?: string };
+    return data.url ?? null;
+  } catch { return null; }
+}
+
+// Parse rgba opacity (0–100) from either "rgba(r,g,b,a)" or "#rrggbbaa"
+function parseOpacity(color: string): number {
+  const rgba = color.match(/rgba?\([^)]+,\s*([\d.]+)\)/);
+  if (rgba) return Math.round(parseFloat(rgba[1]) * 100);
+  if (color.length === 9 && color.startsWith("#")) {
+    return Math.round(parseInt(color.slice(7, 9), 16) / 255 * 100);
+  }
+  return 50;
+}
+
+// Extract hex color from rgba / #rrggbbaa
+function parseHexColor(color: string): string {
+  const rgba = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (rgba) return `#${parseInt(rgba[1]).toString(16).padStart(2,"0")}${parseInt(rgba[2]).toString(16).padStart(2,"0")}${parseInt(rgba[3]).toString(16).padStart(2,"0")}`;
+  if (color.startsWith("#")) return color.slice(0, 7);
+  return "#000000";
+}
+
+function buildOverlay(hexColor: string, opacity: number): string {
+  const hex = hexColor.replace("#", "");
+  const r = parseInt(hex.slice(0,2), 16) || 0;
+  const g = parseInt(hex.slice(2,4), 16) || 0;
+  const b = parseInt(hex.slice(4,6), 16) || 0;
+  return `rgba(${r},${g},${b},${(opacity / 100).toFixed(2)})`;
+}
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
@@ -12,79 +50,184 @@ function ImageOverlayView({ node, updateAttributes, selected }: NodeViewProps) {
     overlayColor: string; textColor: string; align: string; buttonText: string;
   };
 
+  const [uploading, setUploading] = useState(false);
+  const [draggingOver, setDraggingOver] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = useCallback(async (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    setUploading(true);
+    const url = await uploadImage(file);
+    if (url) updateAttributes({ imageSrc: url });
+    setUploading(false);
+  }, [updateAttributes]);
+
+  const onDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDraggingOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleFile(file);
+  }, [handleFile]);
+
+  const overlayOpacity = parseOpacity(overlayColor);
+  const overlayHex = parseHexColor(overlayColor);
   const justifyContent = align === "center" ? "center" : "flex-start";
 
   return (
     <NodeViewWrapper>
+      {/* Drop zone wrapper */}
       <div
-        style={{
-          position: "relative",
-          minHeight: 280,
-          backgroundImage: imageSrc ? `url(${imageSrc})` : undefined,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundColor: imageSrc ? undefined : "#374151",
-          borderRadius: 0,
-          overflow: "hidden",
-          display: "flex",
-          alignItems: "flex-end",
-        }}
+        style={{ position: "relative" }}
+        onDragOver={e => { e.preventDefault(); setDraggingOver(true); }}
+        onDragLeave={() => setDraggingOver(false)}
+        onDrop={onDrop}
       >
-        {/* Overlay */}
-        <div style={{ position: "absolute", inset: 0, background: overlayColor }} />
+        {/* Main block */}
+        <div
+          style={{
+            position: "relative",
+            minHeight: 280,
+            backgroundImage: imageSrc ? `url(${imageSrc})` : undefined,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundColor: imageSrc ? undefined : "#374151",
+            overflow: "hidden",
+            display: "flex",
+            alignItems: "flex-end",
+            cursor: uploading ? "wait" : undefined,
+            outline: draggingOver ? "3px dashed rgba(255,255,255,0.6)" : undefined,
+            outlineOffset: draggingOver ? "-6px" : undefined,
+          }}
+        >
+          {/* Overlay */}
+          <div style={{ position: "absolute", inset: 0, background: overlayColor }} />
 
-        {/* Content */}
-        <div style={{ position: "relative", padding: "48px 40px", display: "flex", flexDirection: "column", alignItems: justifyContent as any, width: "100%" }}>
-          {title && (
-            <input
-              value={title}
-              onChange={e => updateAttributes({ title: e.target.value })}
-              placeholder="Titre principal"
-              style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 36, fontWeight: 800, lineHeight: 1.1, width: "100%", textAlign: align as any, fontFamily: "inherit", marginBottom: 12 }}
-            />
-          )}
-          {subtitle !== undefined && (
-            <input
-              value={subtitle}
-              onChange={e => updateAttributes({ subtitle: e.target.value })}
-              placeholder="Sous-titre (optionnel)"
-              style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 18, opacity: 0.85, width: "100%", textAlign: align as any, fontFamily: "inherit", marginBottom: buttonText ? 24 : 0 }}
-            />
-          )}
-          {buttonText && (
-            <div style={{ display: "inline-block", background: "#ffffff", color: "#1C1C1E", borderRadius: 999, padding: "12px 32px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-              {buttonText}
+          {/* Drag over hint */}
+          {draggingOver && (
+            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
+              <p style={{ color: "#fff", fontSize: 18, fontWeight: 700, background: "rgba(0,0,0,0.5)", padding: "12px 24px", borderRadius: 12 }}>
+                Déposer l'image ici
+              </p>
             </div>
           )}
-          {!imageSrc && (
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginTop: 16, textAlign: "center", width: "100%" }}>
-              ↑ Uploadez une image via le bloc image standard, puis copiez son URL ici
-            </p>
+
+          {/* No image placeholder */}
+          {!imageSrc && !draggingOver && (
+            <div
+              style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", zIndex: 5 }}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? (
+                <div style={{ width: 24, height: 24, border: "3px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+              ) : (
+                <>
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
+                  </svg>
+                  <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 600 }}>Cliquer ou glisser une image</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Content */}
+          <div style={{ position: "relative", padding: "48px 40px", display: "flex", flexDirection: "column", alignItems: justifyContent as any, width: "100%", zIndex: 2 }}>
+            {title !== undefined && (
+              <input
+                value={title}
+                onChange={e => updateAttributes({ title: e.target.value })}
+                placeholder="Titre principal"
+                style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 36, fontWeight: 800, lineHeight: 1.1, width: "100%", textAlign: align as any, fontFamily: "inherit", marginBottom: 12 }}
+              />
+            )}
+            {subtitle !== undefined && (
+              <input
+                value={subtitle}
+                onChange={e => updateAttributes({ subtitle: e.target.value })}
+                placeholder="Sous-titre (optionnel)"
+                style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 18, opacity: 0.85, width: "100%", textAlign: align as any, fontFamily: "inherit", marginBottom: buttonText ? 24 : 0 }}
+              />
+            )}
+            {buttonText && (
+              <div style={{ display: "inline-block", background: "#ffffff", color: "#1C1C1E", borderRadius: 999, padding: "12px 32px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+                {buttonText}
+              </div>
+            )}
+          </div>
+
+          {/* Config toolbar (visible when selected) */}
+          {selected && (
+            <div
+              style={{ position: "absolute", top: 8, right: 8, left: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(15,15,20,0.85)", borderRadius: 10, padding: "8px 12px", backdropFilter: "blur(8px)", zIndex: 20 }}
+              contentEditable={false}
+              onMouseDown={e => e.stopPropagation()}
+            >
+              {/* Upload button */}
+              <button
+                onClick={() => fileRef.current?.click()}
+                style={{ display: "flex", alignItems: "center", gap: 5, background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+              >
+                {uploading ? "Chargement…" : "📁 Changer l'image"}
+              </button>
+
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+
+              {/* Overlay color */}
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Couleur fond</label>
+                <input
+                  type="color"
+                  value={overlayHex}
+                  onChange={e => updateAttributes({ overlayColor: buildOverlay(e.target.value, overlayOpacity) })}
+                  style={{ width: 22, height: 22, border: "none", borderRadius: 4, cursor: "pointer", padding: 0, background: "none" }}
+                />
+              </div>
+
+              {/* Opacity slider */}
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Opacité</label>
+                <input
+                  type="range" min={0} max={90} step={5}
+                  value={overlayOpacity}
+                  onChange={e => updateAttributes({ overlayColor: buildOverlay(overlayHex, Number(e.target.value)) })}
+                  style={{ width: 80, accentColor: "#5865F2" }}
+                />
+                <span style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", width: 30, tabularNums: true } as React.CSSProperties}>{overlayOpacity}%</span>
+              </div>
+
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+
+              {/* Text color */}
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Texte</label>
+                <input type="color" value={textColor} onChange={e => updateAttributes({ textColor: e.target.value })} style={{ width: 22, height: 22, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
+              </div>
+
+              {/* Alignment */}
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                {(["left", "center"] as const).map(a => (
+                  <button
+                    key={a}
+                    onClick={() => updateAttributes({ align: a })}
+                    style={{ background: align === a ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
+                  >
+                    {a === "left" ? "↤" : "↔"}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 
-        {selected && (
-          <div
-            style={{ position: "absolute", top: 8, right: 8, display: "flex", gap: 6, alignItems: "center", background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: "6px 10px", boxShadow: "0 2px 8px rgba(0,0,0,0.15)", flexWrap: "wrap", maxWidth: 320 }}
-            contentEditable={false}
-            onMouseDown={e => e.stopPropagation()}
-          >
-            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Image URL</label>
-            <input
-              value={imageSrc}
-              onChange={e => updateAttributes({ imageSrc: e.target.value })}
-              placeholder="https://..."
-              style={{ fontSize: 11, border: "1px solid #E5E5EA", borderRadius: 4, padding: "2px 6px", width: 160 }}
-            />
-            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Overlay</label>
-            <input type="color" value={overlayColor.replace(/[^#0-9a-fA-F]/g, "").slice(0,7) || "#000000"} onChange={e => updateAttributes({ overlayColor: e.target.value + "99" })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
-            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Aligner</label>
-            <select value={align} onChange={e => updateAttributes({ align: e.target.value })} style={{ fontSize: 11, border: "1px solid #E5E5EA", borderRadius: 4, padding: "2px 4px" }}>
-              <option value="left">Gauche</option>
-              <option value="center">Centre</option>
-            </select>
-          </div>
-        )}
+        {/* Hidden file input */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          style={{ display: "none" }}
+          onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }}
+        />
       </div>
     </NodeViewWrapper>
   );
