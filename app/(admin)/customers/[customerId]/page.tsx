@@ -9,6 +9,7 @@ import { VoucherRedeemButton } from "./VoucherRedeemButton";
 import { CustomerDeleteButton } from "./CustomerDeleteButton";
 import { GroomingCustomerActions } from "./GroomingCustomerActions";
 import { CustomerNameEdit } from "./CustomerNameEdit";
+import { CustomerEmailEdit } from "./CustomerEmailEdit";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { ArrowLeft, Mail, Calendar, TrendingDown, MapPin, Dices, MessageCircle, Gift, Clock, CalendarCheck, Share2, Hash, Star, Wallet } from "lucide-react";
 import Link from "next/link";
@@ -503,10 +504,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
-              <Mail className="h-3 w-3" aria-hidden="true" />
-              {customer.email}
-            </span>
+            <CustomerEmailEdit customerId={customer.id} email={customer.email} />
             <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
               <Calendar className="h-3 w-3" aria-hidden="true" />
               Inscrit(e) {relativeTime(customer.created_at)}
