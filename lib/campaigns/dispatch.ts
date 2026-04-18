@@ -515,7 +515,7 @@ export async function dispatchCampaign(
   };
 
   const offer = (campaign.offer ?? {}) as {
-    email?: { blocks?: Block[]; maily_json?: unknown; subject?: string };
+    email?: { blocks?: Block[]; maily_json?: unknown; subject?: string; preheader?: string };
     apple_push?: { title: string; body: string };
     web_push?: { title: string; body: string };
     // Ancien format (compat)
@@ -607,6 +607,7 @@ export async function dispatchCampaign(
   const resend = getResend();
   const from = buildFrom(shopName);
   const subject = (offer.email?.subject as string | undefined)?.trim() || (campaign.name as string);
+  const preheaderTemplate = (offer.email?.preheader as string | undefined)?.trim() ?? "";
 
   let sent = 0;
 
@@ -713,12 +714,23 @@ export async function dispatchCampaign(
             ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
             : buildEmailHtml(emailContent!, shopName, vars, appUrl);
           const withVars = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+          // Inject hidden preheader at the start of <body> to control the inbox snippet
+          const preheaderText = injectVars(preheaderTemplate, vars);
+          const padding = "&zwnj;&nbsp;".repeat(80); // blocks body text from leaking into the snippet
+          const preheaderTag = preheaderText
+            ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheaderText}${padding}</div>`
+            : "";
+          const withPreheader = preheaderTag
+            ? (withVars.includes("<body")
+                ? withVars.replace(/(<body[^>]*>)/i, `$1${preheaderTag}`)
+                : preheaderTag + withVars)
+            : withVars;
           // Inject 1×1 tracking pixel for open tracking
           const trackToken = Buffer.from(campaignId).toString("base64url");
           const pixelTag = `<img src="${appUrl}/api/track/open/${trackToken}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" />`;
-          html = withVars.includes("</body>")
-            ? withVars.replace(/<\/body>/i, `${pixelTag}</body>`)
-            : withVars + pixelTag;
+          html = withPreheader.includes("</body>")
+            ? withPreheader.replace(/<\/body>/i, `${pixelTag}</body>`)
+            : withPreheader + pixelTag;
         } catch (renderErr) {
           console.error("[dispatch] renderMailyTemplate error:", renderErr);
           return null;
@@ -916,7 +928,18 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
     const rawHtml = mailyJson
       ? await renderMailyTemplate(mailyJson as JSONContent, vars, appUrl)
       : buildEmailHtml(emailContent!, shopName, vars, appUrl);
-    html = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+    const withVars = rawHtml.replace(/\{unsubscribeUrl\}/g, vars.unsubscribeUrl);
+    const queuedPreheaderTemplate = (campaign.offer?.email?.preheader as string | undefined)?.trim() ?? "";
+    const queuedPreheaderText = injectVars(queuedPreheaderTemplate, vars);
+    const queuedPadding = "&zwnj;&nbsp;".repeat(80);
+    const queuedPreheaderTag = queuedPreheaderText
+      ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${queuedPreheaderText}${queuedPadding}</div>`
+      : "";
+    html = queuedPreheaderTag
+      ? (withVars.includes("<body")
+          ? withVars.replace(/(<body[^>]*>)/i, `$1${queuedPreheaderTag}`)
+          : queuedPreheaderTag + withVars)
+      : withVars;
   } catch (e) {
     console.error("[dispatchQueuedEmail] render error:", e);
     return false;
@@ -924,7 +947,7 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
 
   const resend = getResend();
   const from = buildFrom(shopName);
-  const subject = campaignRow.name as string;
+  const subject = (campaign.offer?.email?.subject as string | undefined)?.trim() || (campaignRow.name as string);
 
   try {
     const result = await resend.emails.send({ from, to: customer.email, subject, html });

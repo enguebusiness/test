@@ -35,6 +35,7 @@ function customerDisplayName(c: CustomerInfo): string {
 export interface QuickCampaignInitialData {
   campaignName?: string;
   emailSubject?: string;
+  emailPreheader?: string;
   mailyJson?: JSONContent;
   applePush?: { title: string; body: string } | null;
   webPush?: { title: string; body: string } | null;
@@ -562,6 +563,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   // Email
   const [emailSubject, setEmailSubject] = useState(initialData?.emailSubject ?? "");
+  const [emailPreheader, setEmailPreheader] = useState(initialData?.emailPreheader ?? "");
   const [emailEnabled, setEmailEnabled] = useState(!initialData?.mode || initialData.mode === "email");
   const [mailyJson, setMailyJson] = useState<JSONContent | null>(initialData?.mailyJson ?? null);
   const [editorKey, setEditorKey] = useState(0);
@@ -769,7 +771,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
     const emailOffer = emailEnabled && mailyJson ? { maily_json: mailyJson } : null;
 
     const offer = {
-      ...(emailOffer ? { email: { subject: emailSubject.trim() || undefined, ...emailOffer } } : {}),
+      ...(emailOffer ? { email: { subject: emailSubject.trim() || undefined, preheader: emailPreheader.trim() || undefined, ...emailOffer } } : {}),
     };
 
     const channels = [
@@ -965,9 +967,10 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
           <StepProgressBar current={1} />
         </div>
 
-        {/* Subject + actions bar */}
-        <div className="flex items-center gap-3 px-5 py-2.5 shrink-0"
+        {/* Subject + preheader + actions bar */}
+        <div className="flex flex-col gap-0 px-5 pt-2.5 pb-2 shrink-0"
           style={{ background: "#FFFFFF", borderBottom: "1px solid #E5E5EA" }}>
+          <div className="flex items-center gap-3 mb-1.5">
           <input
             type="text"
             value={emailSubject}
@@ -1003,6 +1006,17 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               </button>
             </>
           )}
+          </div>
+          {/* Preheader — aperçu affiché sous l'objet dans la boîte mail */}
+          <input
+            type="text"
+            value={emailPreheader}
+            onChange={e => setEmailPreheader(e.target.value)}
+            placeholder="Aperçu (optionnel) — texte affiché sous l'objet dans la boîte mail"
+            maxLength={140}
+            className="w-full rounded-lg px-3 py-1.5 text-xs outline-none"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.textSec }}
+          />
         </div>
 
         {/* Maily editor — full remaining height */}
