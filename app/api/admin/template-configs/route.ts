@@ -13,12 +13,13 @@ export async function GET() {
 
   const db   = getDb(shopId);
   const shop = db.prepare(
-    "SELECT name, email_header_bg_color, email_header_logo_url, theme FROM shops WHERE id = ? LIMIT 1"
+    "SELECT name, email_header_bg_color, email_header_logo_url, theme, visit_tags FROM shops WHERE id = ? LIMIT 1"
   ).get(shopId) as {
     name: string | null;
     email_header_bg_color: string | null;
     email_header_logo_url: string | null;
     theme: string | null;
+    visit_tags: string | null;
   } | undefined;
 
   let templateConfigs: Record<string, unknown> = {};
@@ -28,7 +29,14 @@ export async function GET() {
     try {
       const theme = JSON.parse(shop.theme);
       if (theme.template_configs) templateConfigs = theme.template_configs as Record<string, unknown>;
-      if (Array.isArray(theme.visit_tags)) visitTags = theme.visit_tags as string[];
+    } catch { /* ignore */ }
+  }
+
+  // visit_tags est stocké dans la colonne dédiée (shop-settings), pas dans theme
+  if (shop?.visit_tags) {
+    try {
+      const parsed = JSON.parse(shop.visit_tags);
+      if (Array.isArray(parsed)) visitTags = parsed as string[];
     } catch { /* ignore */ }
   }
 
