@@ -606,7 +606,7 @@ export async function dispatchCampaign(
 
   const resend = getResend();
   const from = buildFrom(shopName);
-  const subject = (offer.email?.subject as string | undefined)?.trim() || (campaign.name as string);
+  const subjectTemplate = (offer.email?.subject as string | undefined)?.trim() || (campaign.name as string);
   const preheaderTemplate = (offer.email?.preheader as string | undefined)?.trim() ?? "";
 
   let sent = 0;
@@ -738,7 +738,7 @@ export async function dispatchCampaign(
         return {
           from,
           to: c.email,
-          subject,
+          subject: injectVars(subjectTemplate, vars),
           html,
           openTracking: true,
           clickTracking: true,
@@ -949,7 +949,8 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
 
   const resend = getResend();
   const from = buildFrom(shopName);
-  const subject = (campaign.offer?.email?.subject as string | undefined)?.trim() || (campaignRow.name as string);
+  const subjectTemplate = (campaign.offer?.email?.subject as string | undefined)?.trim() || (campaignRow.name as string);
+  const subject = injectVars(subjectTemplate, vars);
 
   try {
     const result = await resend.emails.send({ from, to: customer.email, subject, html, openTracking: true, clickTracking: true } as any);
