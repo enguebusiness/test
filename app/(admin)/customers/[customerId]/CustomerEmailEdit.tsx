@@ -88,7 +88,7 @@ export function CustomerEmailEdit({ customerId, email }: Props) {
     >
       <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span className="group-hover:underline">{display || "—"}</span>
-      <Pencil className="h-2.5 w-2.5 opacity-0 group-hover:opacity-40 transition-opacity" />
+      <Pencil className="h-2.5 w-2.5 opacity-40" />
       {welcomeSent && (
         <span className="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "#E8FAF0", color: "#15803D" }}>
           ✓ Email de bienvenue envoyé
