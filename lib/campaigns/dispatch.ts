@@ -6,6 +6,7 @@ import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 import { signOptinToken, getAppUrl } from "@/lib/utils";
 import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
 import { renderMailyTemplate } from "@/lib/campaigns/maily-render";
+import { forceEmailLightMode } from "@/lib/campaigns/email-force-light";
 import type { JSONContent } from "@tiptap/core";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -236,17 +237,17 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
   const rows = blocks.map(b => blockToHtml(b, vars, appUrl)).join("");
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const safeShopName = esc(shopName);
-  return `<!DOCTYPE html>
+  return forceEmailLightMode(`<!DOCTYPE html>
 <html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<meta name="color-scheme" content="light" />
+<meta name="color-scheme" content="light only" />
 <meta name="supported-color-schemes" content="light" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge" />
 <title>${safeShopName}</title>
 <style>
-  :root { color-scheme: light; }
+  :root { color-scheme: light only; }
   body { margin: 0; padding: 0; background: #F2F2F7; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
   table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
   img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
@@ -291,7 +292,7 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
 </table>
 <!--[if mso | IE]></td></tr></table><![endif]-->
 </body>
-</html>`;
+</html>`);
 }
 
 // ─── Audience resolution ──────────────────────────────────────────────────────

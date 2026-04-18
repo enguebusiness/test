@@ -1,5 +1,6 @@
 import React from "react";
 import { Maily } from "@maily-to/render";
+import { forceEmailLightMode } from "@/lib/campaigns/email-force-light";
 import { Row, Column, Text, Heading, Button, Section, Link } from "@react-email/components";
 import type { JSONContent } from "@tiptap/core";
 import type { MailyVars } from "./maily-variables";
@@ -373,9 +374,9 @@ export async function renderMailyTemplate(
     birthdayReward:  vars.birthdayReward  ?? "",
   });
 
-  const html = await maily.render();
+  const raw = await maily.render();
 
-  return html
+  return forceEmailLightMode(raw)
     .replace(/\{unsubscribeUrl\}|%7BunsubscribeUrl%7D/g, vars.unsubscribeUrl ?? "")
     .replace(/\{optinToken\}|%7BoptinToken%7D/g,         vars.optinToken     ?? "");
 }
