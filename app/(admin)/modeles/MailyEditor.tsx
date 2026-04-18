@@ -171,6 +171,28 @@ function useMailyDomExtras(editorRef: RefObject<TiptapEditor | null>) {
       });
     };
 
+    /** Traduit les libellés anglais du menu contextuel du drag handle. */
+    const translateDragHandle = (root: HTMLElement) => {
+      const TRANSLATIONS: Record<string, string> = {
+        "Add new node": "Ajouter un bloc",
+        "Duplicate": "Dupliquer",
+        "Delete": "Supprimer",
+        "Ask AI": "Demander à l'IA",
+        "Turn into": "Transformer en",
+      };
+      const walk = (el: HTMLElement) => {
+        for (const node of el.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const t = node.textContent?.trim() ?? "";
+            if (TRANSLATIONS[t]) node.textContent = TRANSLATIONS[t];
+          } else if (node instanceof HTMLElement && node.tagName !== "INPUT" && node.tagName !== "TEXTAREA") {
+            walk(node);
+          }
+        }
+      };
+      walk(root);
+    };
+
     /**
      * Sur touch : pin les bubble menus (gras/italique/image…) en bas de l'écran.
      * Les Tippy des bubble menus sont attachés à #mly-editor (via appendTo).
@@ -193,6 +215,7 @@ function useMailyDomExtras(editorRef: RefObject<TiptapEditor | null>) {
           if (!(node instanceof HTMLElement)) continue;
           injectEyeDropper(node);
           translateSlashFooter(node);
+          translateDragHandle(node);
 
           // Bubble menu pin
           if (node.hasAttribute("data-tippy-root")) {

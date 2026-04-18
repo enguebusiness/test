@@ -6,7 +6,7 @@ import React, { useState } from "react";
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
-function BigTypographyView({ node, updateAttributes, selected }: NodeViewProps) {
+function BigTypographyView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { text, bgColor, textColor, fontSize } = node.attrs as {
     text: string; bgColor: string; textColor: string; fontSize: number;
   };
@@ -22,6 +22,7 @@ function BigTypographyView({ node, updateAttributes, selected }: NodeViewProps) 
           cursor: "text",
           position: "relative",
         }}
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
         onClick={() => setEditing(true)}
         onBlur={() => setEditing(false)}
       >
@@ -86,7 +87,6 @@ function BigTypographyView({ node, updateAttributes, selected }: NodeViewProps) 
 export const BigTypographyExtension = Node.create({
   name: "bigTypography",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

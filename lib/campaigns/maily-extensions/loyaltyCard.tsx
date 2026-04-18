@@ -13,7 +13,7 @@ const TIER_PRESETS: Record<string, { bg: string; accent: string; label: string }
   violet: { bg: "#4C1D95", accent: "#DDD6FE", label: "VIP" },
 };
 
-function LoyaltyCardView({ node, updateAttributes, selected }: NodeViewProps) {
+function LoyaltyCardView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { tierName, tierColor, accentColor, showProgress, pointsNext } = node.attrs as {
     tierName: string; tierColor: string; accentColor: string;
     showProgress: boolean; pointsNext: number;
@@ -21,7 +21,10 @@ function LoyaltyCardView({ node, updateAttributes, selected }: NodeViewProps) {
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: tierColor, borderRadius: 16, padding: "28px 28px", position: "relative", overflow: "hidden" }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: tierColor, borderRadius: 16, padding: "28px 28px", position: "relative", overflow: "hidden" }}
+      >
         {/* Déco cercle fond */}
         <div style={{ position: "absolute", top: -40, right: -40, width: 160, height: 160, borderRadius: "50%", background: "rgba(255,255,255,0.06)" }} />
         <div style={{ position: "absolute", bottom: -20, left: -20, width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.04)" }} />
@@ -87,7 +90,6 @@ function LoyaltyCardView({ node, updateAttributes, selected }: NodeViewProps) {
 export const LoyaltyCardExtension = Node.create({
   name: "loyaltyCard",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

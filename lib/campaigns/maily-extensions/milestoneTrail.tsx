@@ -8,7 +8,7 @@ import React from "react";
 
 interface Step { label: string; done: boolean }
 
-function MilestoneTrailView({ node, updateAttributes, selected }: NodeViewProps) {
+function MilestoneTrailView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { accentColor, bgColor } = node.attrs as { accentColor: string; bgColor: string };
   let steps: Step[] = [];
   try { steps = JSON.parse(node.attrs.steps as string); } catch { steps = []; }
@@ -36,7 +36,10 @@ function MilestoneTrailView({ node, updateAttributes, selected }: NodeViewProps)
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: bgColor, padding: "32px 28px", position: "relative" }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: bgColor, padding: "32px 28px", position: "relative" }}
+      >
         <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
           {steps.map((step, i) => {
             const isLast = i === steps.length - 1;
@@ -107,7 +110,6 @@ function MilestoneTrailView({ node, updateAttributes, selected }: NodeViewProps)
 export const MilestoneTrailExtension = Node.create({
   name: "milestoneTrail",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

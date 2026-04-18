@@ -6,7 +6,7 @@ import React from "react";
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
-function RewardUnlockedView({ node, updateAttributes, selected }: NodeViewProps) {
+function RewardUnlockedView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { icon, headline, subline, bgColor, accentColor, buttonText } = node.attrs as {
     icon: string; headline: string; subline: string;
     bgColor: string; accentColor: string; buttonText: string;
@@ -14,7 +14,10 @@ function RewardUnlockedView({ node, updateAttributes, selected }: NodeViewProps)
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: bgColor, padding: "40px 32px", textAlign: "center", position: "relative" }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: bgColor, padding: "40px 32px", textAlign: "center", position: "relative" }}
+      >
         {/* Badge animé */}
         <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 72, height: 72, borderRadius: "50%", background: accentColor, fontSize: 32, marginBottom: 20, boxShadow: `0 8px 24px ${accentColor}40` }}>
           <input
@@ -80,7 +83,6 @@ function RewardUnlockedView({ node, updateAttributes, selected }: NodeViewProps)
 export const RewardUnlockedExtension = Node.create({
   name: "rewardUnlocked",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

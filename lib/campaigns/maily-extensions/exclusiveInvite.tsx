@@ -6,7 +6,7 @@ import React from "react";
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
-function ExclusiveInviteView({ node, updateAttributes, selected }: NodeViewProps) {
+function ExclusiveInviteView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { eventDate, eventTime, eventTitle, eventDescription, location, bgColor, accentColor, textColor } = node.attrs as {
     eventDate: string; eventTime: string; eventTitle: string;
     eventDescription: string; location: string;
@@ -15,7 +15,10 @@ function ExclusiveInviteView({ node, updateAttributes, selected }: NodeViewProps
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: bgColor, padding: "0", position: "relative", overflow: "hidden" }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: bgColor, padding: "0", position: "relative", overflow: "hidden" }}
+      >
         {/* Bande accent haut */}
         <div style={{ background: accentColor, height: 6 }} />
 
@@ -95,7 +98,6 @@ function ExclusiveInviteView({ node, updateAttributes, selected }: NodeViewProps
 export const ExclusiveInviteExtension = Node.create({
   name: "exclusiveInvite",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

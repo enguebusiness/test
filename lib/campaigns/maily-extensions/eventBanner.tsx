@@ -17,7 +17,7 @@ function EditField({ label, value, onChange, style }: { label?: string; value: s
   );
 }
 
-function EventBannerView({ node, updateAttributes, selected }: NodeViewProps) {
+function EventBannerView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { line1, line2, line3, bgColor, textColor, accentColor } = node.attrs as {
     line1: string; line2: string; line3: string;
     bgColor: string; textColor: string; accentColor: string;
@@ -25,7 +25,10 @@ function EventBannerView({ node, updateAttributes, selected }: NodeViewProps) {
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: bgColor, padding: "48px 40px", textAlign: "center", position: "relative" }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: bgColor, padding: "48px 40px", textAlign: "center", position: "relative" }}
+      >
         <div style={{ color: accentColor, fontSize: 12, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", marginBottom: 12 }}>
           <EditField value={line1} onChange={v => updateAttributes({ line1: v })} style={{ fontSize: 12, fontWeight: 700, letterSpacing: "4px", color: accentColor }} />
         </div>
@@ -60,7 +63,6 @@ function EventBannerView({ node, updateAttributes, selected }: NodeViewProps) {
 export const EventBannerExtension = Node.create({
   name: "eventBanner",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

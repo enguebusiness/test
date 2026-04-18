@@ -6,7 +6,7 @@ import React from "react";
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
-function OwnerNoteView({ node, updateAttributes, selected }: NodeViewProps) {
+function OwnerNoteView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { message, ownerName, ownerRole, accentColor, bgColor } = node.attrs as {
     message: string; ownerName: string; ownerRole: string;
     accentColor: string; bgColor: string;
@@ -14,7 +14,10 @@ function OwnerNoteView({ node, updateAttributes, selected }: NodeViewProps) {
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: bgColor, borderLeft: `4px solid ${accentColor}`, padding: "28px 32px", position: "relative" }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: bgColor, borderLeft: `4px solid ${accentColor}`, padding: "28px 32px", position: "relative" }}
+      >
         {/* Guillemets */}
         <div style={{ color: accentColor, fontSize: 56, lineHeight: 0.6, fontFamily: "Georgia, serif", marginBottom: 16, display: "block", opacity: 0.6 }}>"</div>
 
@@ -74,7 +77,6 @@ function OwnerNoteView({ node, updateAttributes, selected }: NodeViewProps) {
 export const OwnerNoteExtension = Node.create({
   name: "ownerNote",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

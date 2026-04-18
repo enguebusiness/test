@@ -44,7 +44,7 @@ function buildOverlay(hexColor: string, opacity: number): string {
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
-function ImageOverlayView({ node, updateAttributes, selected }: NodeViewProps) {
+function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { imageSrc, title, subtitle, overlayColor, textColor, align, buttonText } = node.attrs as {
     imageSrc: string; title: string; subtitle: string;
     overlayColor: string; textColor: string; align: string; buttonText: string;
@@ -79,6 +79,7 @@ function ImageOverlayView({ node, updateAttributes, selected }: NodeViewProps) {
       {/* Drop zone wrapper */}
       <div
         style={{ position: "relative" }}
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
         onDragOver={e => { e.preventDefault(); setDraggingOver(true); }}
         onDragLeave={() => setDraggingOver(false)}
         onDrop={onDrop}
@@ -238,7 +239,6 @@ function ImageOverlayView({ node, updateAttributes, selected }: NodeViewProps) {
 export const ImageOverlayExtension = Node.create({
   name: "imageOverlay",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

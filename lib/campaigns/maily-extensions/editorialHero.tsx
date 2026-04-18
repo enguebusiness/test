@@ -6,7 +6,7 @@ import React from "react";
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
-function EditorialHeroView({ node, updateAttributes, selected }: NodeViewProps) {
+function EditorialHeroView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { overline, headline, subline, bgColor, textColor, align } = node.attrs as {
     overline: string; headline: string; subline: string;
     bgColor: string; textColor: string; align: string;
@@ -16,7 +16,10 @@ function EditorialHeroView({ node, updateAttributes, selected }: NodeViewProps) 
 
   return (
     <NodeViewWrapper>
-      <div style={{ background: bgColor, padding: "64px 48px", position: "relative", textAlign }}>
+      <div
+        onPointerDown={() => editor?.commands.setNodeSelection(getPos?.() ?? 0)}
+        style={{ background: bgColor, padding: "64px 48px", position: "relative", textAlign }}
+      >
         {/* Overline */}
         {overline && (
           <div style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", marginBottom: 16 }}>
@@ -78,7 +81,6 @@ function EditorialHeroView({ node, updateAttributes, selected }: NodeViewProps) 
 export const EditorialHeroExtension = Node.create({
   name: "editorialHero",
   group: "block",
-  atom: true,
   draggable: true,
 
   addAttributes() {

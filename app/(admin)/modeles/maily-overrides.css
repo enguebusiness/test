@@ -31,6 +31,13 @@
   content: "Erreur lors du chargement";
 }
 
+/* ── Placeholder principal : traduction ──────────────────────────────────── */
+
+/* "Write something or / to see commands" → français */
+#mly-editor .is-editor-empty:first-child::before {
+  content: "Écrivez quelque chose, ou tapez / pour ajouter un bloc" !important;
+}
+
 /* ── Traduction : autres textes visibles ──────────────────────────────────── */
 
 /* "Variable Image URL" — remplace le label de l'URL variable */
