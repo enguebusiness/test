@@ -118,6 +118,26 @@ export const SCHEDULE: CronJob[] = [
     dayOfWeek: null,
   },
 
+  // ── Quotidien 10h — anniversaires et relance retail ──────────────────────
+  {
+    name: "customer-birthday",
+    path: "customer-birthday",
+    minute: 32,
+    hour: 10,
+    dayOfMonth: null,
+    month: null,
+    dayOfWeek: null,
+  },
+  {
+    name: "reengagement",
+    path: "reengagement",
+    minute: 33,
+    hour: 10,
+    dayOfMonth: null,
+    month: null,
+    dayOfWeek: null,
+  },
+
   // ── Quotidien 10h — automations fidélité retail ───────────────────────────
   {
     name: "offer-expiring",

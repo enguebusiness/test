@@ -27,10 +27,12 @@ export async function GET(request: import("next/server").NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const resend = getResend();
-  const from   = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
-  const appUrl = getAppUrl();
+  const resend  = getResend();
+  const from    = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
+  const appUrl  = getAppUrl();
   let sent = 0;
+  const errors: string[] = [];
+  const skipped: string[] = [];
 
   const shopIds = allShopIds();
 
@@ -51,10 +53,10 @@ export async function GET(request: import("next/server").NextRequest) {
         tier_almost_message: string;
       } | undefined;
 
-      if (!config?.tier_almost_enabled) continue;
+      if (!config?.tier_almost_enabled) { skipped.push(`${shopId}: tier_almost_enabled=0`); continue; }
 
       const shop = db.prepare("SELECT name, loyalty_mode FROM shops WHERE id = ? LIMIT 1").get(shopId) as { name: string; loyalty_mode: string | null } | undefined;
-      if (shop?.loyalty_mode !== "points") continue;
+      if (shop?.loyalty_mode !== "points") { skipped.push(`${shopId}: loyalty_mode=${shop?.loyalty_mode}`); continue; }
 
       const shopName = shop.name ?? "";
       const threshold = config.tier_almost_threshold ?? 20;
@@ -123,15 +125,19 @@ export async function GET(request: import("next/server").NextRequest) {
             .run(nextTier.points_cost, customer.id);
           sent++;
         } catch (err) {
-          console.error(`[cron/tier-almost] shopId=${shopId} customerId=${customer.id}:`, err);
+          const msg = `customer ${customer.id}: ${err}`;
+          console.error(`[cron/tier-almost] shopId=${shopId}`, msg);
+          errors.push(msg);
         }
       }
     } catch (err) {
-      console.error(`[cron/tier-almost] shopId=${shopId}:`, err);
+      const msg = `shop ${shopId}: ${err}`;
+      console.error(`[cron/tier-almost]`, msg);
+      errors.push(msg);
     }
   }
 
-  return NextResponse.json({ sent });
+  return NextResponse.json({ sent, errors: errors.length ? errors : undefined, skipped: skipped.length ? skipped : undefined });
 }
 
 function buildFallbackHtml(p: { shopName: string; firstName: string; subject: string; message: string; points: number; remaining: number; nextTierName: string; nextTierCost: number; unsubUrl: string }) {
