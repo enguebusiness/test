@@ -15,6 +15,12 @@ import {
   button, linkCard, hardBreak, blockquote, footer, clearLine,
 } from "@maily-to/core/blocks";
 import { MAILY_VARIABLES } from "@/lib/campaigns/maily-variables";
+import {
+  CUSTOM_EXTENSIONS,
+  bigTypographyBlock, eventBannerBlock, imageOverlayBlock,
+  loyaltyCardBlock, ownerNoteBlock, rewardUnlockedBlock,
+  exclusiveInviteBlock, editorialHeroBlock, milestoneTrailBlock,
+} from "@/lib/campaigns/maily-extensions";
 import { Plus } from "lucide-react";
 
 declare global {
@@ -48,6 +54,20 @@ const FR_BLOCKS = [
       { ...blockquote,  title: "Citation",         description: "Ajouter une citation." },
       { ...footer,      title: "Pied de page",     description: "Ajouter un texte de pied de page." },
       { ...clearLine,   title: "Effacer la ligne", description: "Effacer la ligne courante." },
+    ],
+  },
+  {
+    title: "Blocs Premium",
+    commands: [
+      { ...editorialHeroBlock,  title: "Hero éditorial",         description: editorialHeroBlock.description  },
+      { ...bigTypographyBlock,  title: "Typographie éditoriale",  description: bigTypographyBlock.description  },
+      { ...eventBannerBlock,    title: "Bannière événement",      description: eventBannerBlock.description    },
+      { ...imageOverlayBlock,   title: "Image avec texte",        description: imageOverlayBlock.description   },
+      { ...loyaltyCardBlock,    title: "Carte de membre",         description: loyaltyCardBlock.description    },
+      { ...milestoneTrailBlock, title: "Parcours fidélité",       description: milestoneTrailBlock.description },
+      { ...rewardUnlockedBlock, title: "Récompense débloquée",    description: rewardUnlockedBlock.description },
+      { ...ownerNoteBlock,      title: "Mot de la gérante",       description: ownerNoteBlock.description      },
+      { ...exclusiveInviteBlock,title: "Invitation privée",       description: exclusiveInviteBlock.description},
     ],
   },
 ];
@@ -254,6 +274,7 @@ export function MailyEditor({ contentJson, onChange, editable = true }: Props) {
             onImageUpload: uploadImage,
             allowedMimeTypes: ["image/jpeg", "image/png", "image/gif", "image/webp"],
           }),
+          ...CUSTOM_EXTENSIONS,
         ]}
         onCreate={(editor: TiptapEditor) => {
           editorRef.current = editor;
