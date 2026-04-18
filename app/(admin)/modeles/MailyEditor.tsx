@@ -171,6 +171,55 @@ function useMailyDomExtras(editorRef: RefObject<TiptapEditor | null>) {
       });
     };
 
+    /**
+     * Réécrit le comportement du bouton "+" (Add new node) pour insérer
+     * AVANT le bloc hovered plutôt qu'après.
+     * Le drag handle se place en haut du bloc (left-start) → le nouveau nœud
+     * doit apparaître là où est le "+", pas en bas du bloc.
+     */
+    const hookAddNewNode = (root: HTMLElement) => {
+      // Les deux boutons du drag handle ont tous les deux mly:cursor-grab.
+      // Le premier est toujours "Add new node" (+), le second est le grip (::).
+      const btns = root.querySelectorAll<HTMLButtonElement>('button[class*="cursor-grab"]');
+      const plusBtn = btns[0];
+      if (!plusBtn || (plusBtn as any).__addNodeHooked) return;
+      (plusBtn as any).__addNodeHooked = true;
+
+      plusBtn.addEventListener('click', (e) => {
+        const ed = editorRef.current;
+        if (!ed) return;
+        e.stopImmediatePropagation();
+
+        // Y du bouton = haut du bloc hovered
+        const btnRect = plusBtn.getBoundingClientRect();
+        const edRect = ed.view.dom.getBoundingClientRect();
+
+        const hit = ed.view.posAtCoords({
+          left: edRect.left + 30,
+          top: btnRect.top + 4,
+        });
+        if (!hit) return;
+
+        const $pos = ed.state.doc.resolve(hit.pos);
+        // Position avant le bloc de profondeur 1 (top-level)
+        const blockPos = $pos.depth > 0 ? $pos.before(1) : hit.pos;
+
+        ed.chain()
+          .command(({ dispatch, tr, state }) => {
+            if (dispatch) {
+              tr.insert(
+                blockPos,
+                state.schema.nodes.paragraph.create(null, [state.schema.text('/')])
+              );
+              return dispatch(tr);
+            }
+            return true;
+          })
+          .focus(blockPos + 2)
+          .run();
+      }, true); // capture → avant le onClick React de Maily
+    };
+
     /** Traduit les libellés anglais du menu contextuel du drag handle. */
     const translateDragHandle = (root: HTMLElement) => {
       const TRANSLATIONS: Record<string, string> = {
@@ -216,6 +265,7 @@ function useMailyDomExtras(editorRef: RefObject<TiptapEditor | null>) {
           injectEyeDropper(node);
           translateSlashFooter(node);
           translateDragHandle(node);
+          hookAddNewNode(node);
 
           // Bubble menu pin
           if (node.hasAttribute("data-tippy-root")) {
