@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
 
     const compressed = await sharp(buffer)
       .resize(dim.width, dim.height, { fit: dim.fit, withoutEnlargement: true })
-      .webp({ quality: 82 })
+      .webp({ quality: 88 })
       .toBuffer();
 
     const key = `templates/${type}/${ts}.webp`;

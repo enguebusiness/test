@@ -78,7 +78,7 @@ export async function GET(
       const pipeline = sharp(buf)
         .extract({ left, top, width: zoomedW, height: zoomedH })
         .resize(outW, outH, { fit: "fill" });
-      const cropped = await (forcePng ? pipeline.png() : pipeline.webp({ quality: 85 })).toBuffer();
+      const cropped = await (forcePng ? pipeline.png() : pipeline.webp({ quality: 88 })).toBuffer();
 
       return new Response(cropped.buffer as ArrayBuffer, {
         headers: {

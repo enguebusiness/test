@@ -29,6 +29,7 @@ export async function renderTemplateBlockEmail(
     points?: string;
     visitCount?: string;
     reward?: string;
+    pointsNext?: string;
     unsubscribeUrl?: string;
     optinToken?: string;
     appUrl?: string;
@@ -55,6 +56,7 @@ export async function renderTemplateBlockEmail(
     points: vars.points ?? "0",
     visitCount: vars.visitCount ?? "0",
     reward: vars.reward ?? "",
+    pointsNext: vars.pointsNext ?? "",
     unsubscribeUrl: vars.unsubscribeUrl ?? "",
     optinToken: vars.optinToken ?? "",
     storeAddress: (theme.store_address as string) ?? "",
@@ -62,6 +64,21 @@ export async function renderTemplateBlockEmail(
     storeHours:   (theme.store_hours   as string) ?? "",
     storeMapUrl:  (theme.store_map_url as string) ?? "",
   };
+
+  // Calcule reward + pointsNext depuis la DB si non fournis par l'appelant et qu'on a un solde
+  if ((!fullVars.reward || !fullVars.pointsNext) && fullVars.points !== "0") {
+    try {
+      const balance = Number(fullVars.points);
+      const rewardRows = db.prepare(
+        "SELECT name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
+      ).all(shopId) as { name: string; points_cost: number }[];
+      const nextReward = rewardRows.find(r => r.points_cost > balance);
+      if (nextReward) {
+        if (!fullVars.reward) fullVars.reward = nextReward.name;
+        if (!fullVars.pointsNext) fullVars.pointsNext = String(nextReward.points_cost - balance);
+      }
+    } catch { /* ignore */ }
+  }
 
   // Mode Maily (nouveau)
   if (templateConfig.mailyJson) {
