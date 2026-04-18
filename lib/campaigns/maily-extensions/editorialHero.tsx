@@ -38,17 +38,6 @@ function EditorialHeroView({ node, updateAttributes, selected, editor, getPos }:
 
   const textAlign = align as React.CSSProperties["textAlign"];
 
-  const containerStyle: React.CSSProperties = {
-    position: "relative",
-    padding: "64px 48px",
-    textAlign,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-    ...(bgImage
-      ? { backgroundImage: `url('${bgImage}')` }
-      : { background: bgColor }),
-  };
-
   return (
     <NodeViewWrapper>
       <div
@@ -60,26 +49,48 @@ function EditorialHeroView({ node, updateAttributes, selected, editor, getPos }:
           const file = e.dataTransfer.files[0];
           if (file) handleFile(file);
         }}
-        style={{
-          ...containerStyle,
-          outline: draggingOver ? "2px dashed rgba(255,255,255,0.5)" : "none",
-        }}
+        style={{ background: bgColor, outline: draggingOver ? `2px dashed ${bgColor === "#FFFFFF" ? "#5865F2" : "rgba(255,255,255,0.5)"}` : "none" }}
       >
-        {/* Overlay sombre si photo de fond (améliore la lisibilité) */}
-        {bgImage && (
-          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.38)", pointerEvents: "none" }} />
+        {/* Photo pleine largeur (même rendu que l'email) */}
+        {bgImage ? (
+          <div style={{ position: "relative", lineHeight: 0 }}>
+            <img
+              src={bgImage}
+              alt=""
+              style={{ display: "block", width: "100%", height: "auto", objectFit: "cover" }}
+            />
+            {uploading && (
+              <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <p style={{ color: "#fff", fontSize: 13, margin: 0 }}>Envoi…</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Zone de dépôt si pas de photo */
+          <div style={{
+            minHeight: 80, display: "flex", alignItems: "center", justifyContent: "center",
+            borderBottom: `1px dashed ${textColor === "#FFFFFF" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.15)"}`,
+            cursor: "pointer",
+          }}
+            onClick={() => fileRef.current?.click()}
+          >
+            {uploading
+              ? <p style={{ color: textColor, opacity: 0.4, fontSize: 13, margin: 0 }}>Envoi…</p>
+              : <p style={{ color: textColor, opacity: 0.3, fontSize: 13, margin: 0 }}>📷 Cliquer ou glisser une photo ici (optionnel)</p>
+            }
+          </div>
         )}
 
-        {/* Contenu */}
-        <div style={{ position: "relative", zIndex: 1 }}>
+        {/* Texte sur fond coloré */}
+        <div style={{ padding: "48px 48px 56px", textAlign }}>
           {/* Overline */}
           {overline && (
-            <div style={{ color: textColor, opacity: 0.7, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", marginBottom: 16 }}>
+            <div style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", marginBottom: 16 }}>
               <input
                 value={overline}
                 onChange={e => updateAttributes({ overline: e.target.value })}
                 placeholder="ÉTIQUETTE (optionnel)"
-                style={{ background: "transparent", border: "none", outline: "none", fontSize: 11, fontWeight: 700, letterSpacing: "4px", color: textColor, opacity: 0.7, textAlign, fontFamily: "inherit", width: "100%" }}
+                style={{ background: "transparent", border: "none", outline: "none", fontSize: 11, fontWeight: 700, letterSpacing: "4px", color: textColor, opacity: 0.55, textAlign, fontFamily: "inherit", width: "100%" }}
               />
             </div>
           )}
@@ -107,27 +118,10 @@ function EditorialHeroView({ node, updateAttributes, selected, editor, getPos }:
           />
         </div>
 
-        {/* Indice de glisser-déposer quand pas de photo */}
-        {!bgImage && selected && (
-          <div
-            style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}
-          >
-            <p style={{ color: "rgba(255,255,255,0.2)", fontSize: 13, fontWeight: 500 }}>
-              Glisser une photo ici
-            </p>
-          </div>
-        )}
-
-        {uploading && (
-          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <p style={{ color: "#fff", fontSize: 13 }}>Envoi…</p>
-          </div>
-        )}
-
         {/* Barre d'outils */}
         {selected && (
           <div
-            style={{ position: "absolute", bottom: 8, right: 8, display: "flex", gap: 6, alignItems: "center", background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: "4px 8px", boxShadow: "0 2px 8px rgba(0,0,0,0.12)", flexWrap: "wrap", maxWidth: 380 }}
+            style={{ display: "flex", gap: 6, alignItems: "center", padding: "6px 12px 10px", flexWrap: "wrap" }}
             contentEditable={false}
             onMouseDown={e => e.stopPropagation()}
           >
@@ -156,12 +150,8 @@ function EditorialHeroView({ node, updateAttributes, selected, editor, getPos }:
 
             <div style={{ width: 1, height: 16, background: "#E5E5EA" }} />
 
-            {!bgImage && (
-              <>
-                <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Fond</label>
-                <input type="color" value={bgColor} onChange={e => updateAttributes({ bgColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
-              </>
-            )}
+            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Fond</label>
+            <input type="color" value={bgColor} onChange={e => updateAttributes({ bgColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
             <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Texte</label>
             <input type="color" value={textColor} onChange={e => updateAttributes({ textColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
             <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Aligner</label>
