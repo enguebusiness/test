@@ -1,13 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Suspense, lazy } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import { BroadcastEmail } from "../../automations/BroadcastEmail";
-
-// AutomationsPage is a self-fetching client component
-const AutomationsPage = lazy(() => import("../../automations/page"));
 
 function TabBar({ activeTab }: { activeTab: "auto" | "manual" }) {
   const router = useRouter();
@@ -47,11 +43,17 @@ export function MessagesClient({ shopId, activeTab }: { shopId: string; activeTa
       <TabBar activeTab={activeTab} />
 
       {activeTab === "auto" && (
-        <Suspense fallback={
-          <div className="py-12 text-center text-sm" style={{ color: "#8E8E93" }}>Chargement…</div>
-        }>
-          <AutomationsPage />
-        </Suspense>
+        <Link
+          href="/admin/campagnes"
+          className="flex items-center justify-between rounded-2xl px-5 py-4 transition-all active:scale-[0.98]"
+          style={{ background: "#F8F8FF", border: "1px solid #C7CCFF" }}
+        >
+          <div>
+            <p className="text-sm font-semibold" style={{ color: "#5865F2" }}>Scénarios automatiques</p>
+            <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Anniversaire, réengagement, paliers — tout gérer depuis Campagnes</p>
+          </div>
+          <Settings className="h-4 w-4 shrink-0" style={{ color: "#5865F2" }} />
+        </Link>
       )}
 
       {activeTab === "manual" && (
