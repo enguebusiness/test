@@ -67,14 +67,16 @@ export async function POST(request: NextRequest) {
 
   const db = foundDb;
 
-  const items = (data.products ?? []).map((p: { name: string; quantity: number; total_price: number }) => ({
+  const items = (data.products ?? []).map((p: { name: string; quantity: number; total_price?: number; price_per_unit?: number }) => ({
     name: p.name,
-    quantity: p.quantity,
+    quantity: Number(p.quantity ?? 1),
     price_cents: Math.round((p.total_price ?? 0) * 100),
+    unit_price_cents: p.price_per_unit != null ? Math.round(p.price_per_unit * 100) : undefined,
   }));
 
   const externalId  = data.transaction_code ?? data.id;
   const amountCents = Math.round((data.amount ?? 0) * 100);
+  const transactedAt = data.timestamp ?? data.created_at ?? new Date().toISOString();
 
   // Upsert idempotent sur (shop_id, external_id)
   const existing = db.prepare(
@@ -84,6 +86,16 @@ export async function POST(request: NextRequest) {
   if (existing) {
     return NextResponse.json({ received: true });
   }
+
+  // Normalise le raw au même format qu'Hiboutik pour que pos/assign puisse le lire
+  const normalizedRaw = {
+    ...data,
+    type: "sale",
+    amount_cents: amountCents,
+    currency: data.currency ?? "EUR",
+    items,
+    transacted_at: transactedAt,
+  };
 
   const txId = opaqueId();
   db.prepare(`
@@ -95,8 +107,8 @@ export async function POST(request: NextRequest) {
     shopId,
     posConnId,
     externalId,
-    amountCents,
-    JSON.stringify(data),
+    amountCents / 100,
+    JSON.stringify(normalizedRaw),
   );
 
   return NextResponse.json({ received: true });
