@@ -195,6 +195,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           const cust = db.prepare("SELECT points_balance FROM customers WHERE id = ? LIMIT 1").get(data.customer_id) as any;
           const newBalance = ((cust?.points_balance ?? 0) as number) + pointsEarned;
           db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(newBalance, data.customer_id, shopId);
+          import("@/lib/campaigns/tier-almost-trigger").then(({ checkTierAlmost }) =>
+            checkTierAlmost(db, shopId, data.customer_id, newBalance).catch(console.error)
+          ).catch(console.error);
         }
       }
     } catch (e) {

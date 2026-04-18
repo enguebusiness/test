@@ -10,6 +10,7 @@ import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { logAdminAction } from "@/lib/audit";
 import { issueVoucherForPromo } from "@/lib/promos";
 import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loyalty/evaluate-rules";
+import { checkTierAlmost } from "@/lib/campaigns/tier-almost-trigger";
 import { randomBytes, createHash } from "crypto";
 
 const PII = ["email", "first_name", "last_name", "phone"] as const;
@@ -84,6 +85,7 @@ export async function POST(request: NextRequest) {
       if (pointsToAdd > 0) {
         pointsBalance = pointsBalance + pointsToAdd;
         db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(pointsBalance, customerId, shopId);
+        checkTierAlmost(db, shopId, customerId, pointsBalance).catch(console.error);
       }
     }
 

@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
 import { randomBytes, createHash } from "crypto";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
+import { checkTierAlmost } from "@/lib/campaigns/tier-almost-trigger";
 
 /**
  * POST /api/admin/pos/assign
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
     const currentBalance = customer.points_balance ?? 0;
     newPointsBalance = currentBalance + pointsToAdd;
     db.prepare("UPDATE customers SET points_balance = ? WHERE id = ? AND shop_id = ?").run(newPointsBalance, customerId, shopId);
+    checkTierAlmost(db, shopId, customerId, newPointsBalance).catch(console.error);
   }
 
   // Marquer la transaction comme matchée

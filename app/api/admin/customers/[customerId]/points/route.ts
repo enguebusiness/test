@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth-guards";
 import { getDb } from "@/lib/db/client";
 import { logAdminAction } from "@/lib/audit";
 import { randomUUID } from "crypto";
+import { checkTierAlmost } from "@/lib/campaigns/tier-almost-trigger";
 
 interface Params {
   params: Promise<{ customerId: string }>;
@@ -65,6 +66,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       resourceId: customerId,
       metadata: { points, newBalance, label },
     });
+
+    if (points > 0) checkTierAlmost(db, shopId, customerId, newBalance).catch(console.error);
 
     return NextResponse.json({ ok: true, newBalance });
   } catch (err) {
