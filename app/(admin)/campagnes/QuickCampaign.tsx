@@ -1015,7 +1015,7 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
             placeholder="Aperçu (optionnel) — texte affiché sous l'objet dans la boîte mail"
             maxLength={140}
             className="w-full rounded-lg px-3 py-1.5 text-xs outline-none"
-            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.textSec }}
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.textTer }}
           />
         </div>
 
