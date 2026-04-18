@@ -29,12 +29,14 @@ export async function checkTierAlmost(
     tier_almost_message: string;
   } | undefined;
 
-  if (!config?.tier_almost_enabled) return;
+  const LOG = `[tier-almost] shop=${shopId} customer=${customerId} balance=${newBalance}`;
+
+  if (!config?.tier_almost_enabled) { console.log(`${LOG} → skip: tier_almost_enabled=0`); return; }
 
   // 2. Boutique en mode points ?
   const shop = db.prepare("SELECT name, loyalty_mode FROM shops WHERE id = ? LIMIT 1")
     .get(shopId) as { name: string; loyalty_mode: string | null } | undefined;
-  if (shop?.loyalty_mode !== "points") return;
+  if (shop?.loyalty_mode !== "points") { console.log(`${LOG} → skip: loyalty_mode=${shop?.loyalty_mode}`); return; }
 
   // 3. Prochain palier non encore atteint
   const tiers = db.prepare(`
@@ -43,12 +45,12 @@ export async function checkTierAlmost(
   `).all(shopId) as { id: string; name: string; points_cost: number }[];
 
   const nextTier = tiers.find(t => t.points_cost > newBalance);
-  if (!nextTier) return; // Tous les paliers atteints
+  if (!nextTier) { console.log(`${LOG} → skip: tous les paliers atteints (tiers=${JSON.stringify(tiers.map(t => t.points_cost))})`); return; }
 
   const threshold = config.tier_almost_threshold ?? 20;
   const remaining = nextTier.points_cost - newBalance;
 
-  if (remaining > threshold) return; // Pas encore dans la fenêtre
+  if (remaining > threshold) { console.log(`${LOG} → skip: remaining=${remaining} > threshold=${threshold}`); return; }
 
   // 4. Pas déjà notifié pour CE palier
   const customer = db.prepare(`
@@ -58,12 +60,12 @@ export async function checkTierAlmost(
     id: string; email: string | null; first_name: string | null; tier_almost_notified_level: number;
   } | undefined;
 
-  if (!customer) return;
+  if (!customer) { console.log(`${LOG} → skip: customer not found`); return; }
 
   // 5. Client opté et non désabonné
   const optin = db.prepare("SELECT opted_in, unsubscribed_at FROM customers WHERE id = ? LIMIT 1")
     .get(customerId) as { opted_in: number; unsubscribed_at: string | null } | undefined;
-  if (!optin?.opted_in || optin.unsubscribed_at) return;
+  if (!optin?.opted_in || optin.unsubscribed_at) { console.log(`${LOG} → skip: opted_in=${optin?.opted_in} unsubscribed_at=${optin?.unsubscribed_at}`); return; }
 
   // 6. Claim atomique : UPDATE WHERE notified_level != nextTier.points_cost
   //    Si changes = 0 → un autre process a déjà pris le slot → on sort sans envoyer.
@@ -72,12 +74,14 @@ export async function checkTierAlmost(
   const claim = db.prepare(
     "UPDATE customers SET tier_almost_notified_level = ? WHERE id = ? AND (tier_almost_notified_level IS NULL OR tier_almost_notified_level != ?)"
   ).run(nextTier.points_cost, customerId, nextTier.points_cost);
-  if (claim.changes === 0) return;
+  if (claim.changes === 0) { console.log(`${LOG} → skip: déjà notifié (notified_level=${prevLevel}, nextTier=${nextTier.points_cost})`); return; }
+
+  console.log(`${LOG} → envoi email nextTier=${nextTier.name}(${nextTier.points_cost}) remaining=${remaining}`);
 
   const key       = shopKey(shopId);
   const email     = customer.email     ? decrypt(customer.email, key)      : null;
   const firstName = customer.first_name ? decrypt(customer.first_name, key) ?? "" : "";
-  if (!email) return;
+  if (!email) { console.log(`${LOG} → skip: email vide après déchiffrement`); return; }
 
   const appUrl     = getAppUrl();
   const from       = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
