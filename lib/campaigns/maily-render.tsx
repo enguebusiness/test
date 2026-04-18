@@ -42,13 +42,26 @@ function fixUnsubscribeHref(node: JSONContent): JSONContent {
 
 class MailyExtended extends Maily {
 
+  /** Variables capturées pour interpolation dans les attrs des blocs custom. */
+  private _vars = new Map<string, string>();
+
+  setVariableValues(vals: Record<string, string>): void {
+    Object.entries(vals).forEach(([k, v]) => this._vars.set(k, v));
+    super.setVariableValues(vals);
+  }
+
+  /** Remplace {varName} par la valeur de la variable correspondante. */
+  private v(text: string): string {
+    return text.replace(/\{(\w+)\}/g, (_, key) => this._vars.get(key) ?? `{${key}}`);
+  }
+
   bigTypography(node: JSONContent): React.ReactElement {
     const { text = "", bgColor = "#1C1C1E", textColor = "#FFFFFF", fontSize = 48 } = (node.attrs ?? {}) as Record<string, string | number>;
     return (
       <Row style={{ backgroundColor: String(bgColor) }}>
         <Column style={{ padding: "56px 40px", textAlign: "center" }}>
           <Text style={{ color: String(textColor), fontSize: Number(fontSize), fontWeight: 800, lineHeight: "1.1", margin: 0 }}>
-            {String(text)}
+            {this.v(String(text))}
           </Text>
         </Column>
       </Row>
@@ -61,13 +74,13 @@ class MailyExtended extends Maily {
       <Row style={{ backgroundColor: bgColor }}>
         <Column style={{ padding: "48px 40px", textAlign: "center" }}>
           <Text style={{ color: accentColor, fontSize: 12, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 12px 0" }}>
-            {line1}
+            {this.v(line1)}
           </Text>
           <Text style={{ color: textColor, fontSize: 36, fontWeight: 800, letterSpacing: "-1px", lineHeight: "1", margin: "0 0 16px 0" }}>
-            {line2}
+            {this.v(line2)}
           </Text>
           <Text style={{ color: textColor, fontSize: 18, fontWeight: 500, letterSpacing: "2px", margin: 0, opacity: 0.75 }}>
-            {line3}
+            {this.v(line3)}
           </Text>
         </Column>
       </Row>
@@ -81,10 +94,14 @@ class MailyExtended extends Maily {
       align = "center", buttonText = "", buttonUrl = "#",
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
+    const vTitle      = this.v(title);
+    const vSubtitle   = this.v(subtitle);
+    const vButtonText = this.v(buttonText);
+    const vButtonUrl  = this.v(buttonUrl);
     return (
       <Section
         style={{
-          backgroundImage: imageSrc ? `url(${imageSrc})` : undefined,
+          backgroundImage: imageSrc ? `url(${this.v(imageSrc)})` : undefined,
           backgroundSize: "cover",
           backgroundPosition: "center",
           backgroundColor: "#1C1C1E",
@@ -92,22 +109,22 @@ class MailyExtended extends Maily {
       >
         <Row>
           <Column style={{ padding: "80px 40px", textAlign, backgroundColor: overlayColor }}>
-            {title && (
+            {vTitle && (
               <Heading as="h1" style={{ color: textColor, fontSize: 36, fontWeight: 800, lineHeight: "1.1", margin: "0 0 12px 0" }}>
-                {title}
+                {vTitle}
               </Heading>
             )}
-            {subtitle && (
-              <Text style={{ color: textColor, fontSize: 18, opacity: 0.85, margin: buttonText ? "0 0 28px 0" : "0" }}>
-                {subtitle}
+            {vSubtitle && (
+              <Text style={{ color: textColor, fontSize: 18, opacity: 0.85, margin: vButtonText ? "0 0 28px 0" : "0" }}>
+                {vSubtitle}
               </Text>
             )}
-            {buttonText && (
+            {vButtonText && (
               <Button
-                href={buttonUrl}
+                href={vButtonUrl}
                 style={{ backgroundColor: "#FFFFFF", color: "#1C1C1E", borderRadius: "9999px", padding: "12px 32px", fontSize: 14, fontWeight: 600, textDecoration: "none" }}
               >
-                {buttonText}
+                {vButtonText}
               </Button>
             )}
           </Column>
@@ -133,19 +150,19 @@ class MailyExtended extends Maily {
                   Programme Fidélité
                 </Text>
                 <Text style={{ color: String(accentColor), fontSize: 14, fontWeight: 700, margin: 0 }}>
-                  {String(tierName)}
+                  {this.v(String(tierName))}
                 </Text>
               </td>
               <td style={{ textAlign: "right", verticalAlign: "top" }}>
                 <span style={{ backgroundColor: String(accentColor), color: String(tierColor), borderRadius: "9999px", padding: "4px 12px", fontSize: 11, fontWeight: 700, letterSpacing: "1px" }}>
-                  {String(tierName).toUpperCase()}
+                  {this.v(String(tierName)).toUpperCase()}
                 </span>
               </td>
             </tr></tbody>
           </table>
           {/* Points */}
           <Text style={{ color: "#FFFFFF", fontSize: 42, fontWeight: 800, lineHeight: "1", margin: "0 0 4px 0" }}>
-            {"{{points}}"} <span style={{ fontSize: 18, fontWeight: 500, opacity: 0.7 }}>pts</span>
+            {this._vars.get("points") ?? "?"} <span style={{ fontSize: 18, fontWeight: 500, opacity: 0.7 }}>pts</span>
           </Text>
           <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, margin: "0 0 16px 0" }}>
             Votre solde fidélité
@@ -174,16 +191,16 @@ class MailyExtended extends Maily {
         <Column style={{ padding: "28px 32px" }}>
           <Text style={{ color: accentColor, fontSize: 48, lineHeight: "0.6", fontFamily: "Georgia, serif", margin: "0 0 16px 0", opacity: 0.6 }}>"</Text>
           <Text style={{ color: "#1C1C1E", fontSize: 16, lineHeight: "1.7", fontStyle: "italic", fontFamily: "Georgia, serif", margin: "0 0 20px 0" }}>
-            {message}
+            {this.v(message)}
           </Text>
           <table cellPadding={0} cellSpacing={0} role="presentation">
             <tbody><tr>
               <td style={{ width: 40, height: 40, borderRadius: "50%", backgroundColor: accentColor, textAlign: "center", verticalAlign: "middle", paddingRight: 12 }}>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: 16 }}>{ownerName ? ownerName[0].toUpperCase() : "?"}</span>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: 16 }}>{ownerName ? this.v(ownerName)[0].toUpperCase() : "?"}</span>
               </td>
               <td>
-                <Text style={{ fontWeight: 700, fontSize: 14, color: "#1C1C1E", margin: 0 }}>{ownerName}</Text>
-                <Text style={{ fontSize: 12, color: "#8E8E93", margin: 0 }}>{ownerRole}</Text>
+                <Text style={{ fontWeight: 700, fontSize: 14, color: "#1C1C1E", margin: 0 }}>{this.v(ownerName)}</Text>
+                <Text style={{ fontSize: 12, color: "#8E8E93", margin: 0 }}>{this.v(ownerRole)}</Text>
               </td>
             </tr></tbody>
           </table>
@@ -206,16 +223,16 @@ class MailyExtended extends Maily {
             Vous avez débloqué
           </Text>
           <Heading as="h2" style={{ color: "#1C1C1E", fontSize: 28, fontWeight: 800, lineHeight: "1.2", margin: "0 0 8px 0" }}>
-            {headline}
+            {this.v(headline)}
           </Heading>
           {subline && (
-            <Text style={{ color: "#8E8E93", fontSize: 14, margin: "0 0 28px 0" }}>{subline}</Text>
+            <Text style={{ color: "#8E8E93", fontSize: 14, margin: "0 0 28px 0" }}>{this.v(subline)}</Text>
           )}
           <Button
-            href={buttonUrl}
+            href={this.v(buttonUrl)}
             style={{ backgroundColor: accentColor, color: "#FFFFFF", borderRadius: "9999px", padding: "14px 40px", fontSize: 14, fontWeight: 600, textDecoration: "none" }}
           >
-            {buttonText}
+            {this.v(buttonText)}
           </Button>
         </Column>
       </Row>
@@ -239,14 +256,14 @@ class MailyExtended extends Maily {
               Invitation privée
             </Text>
             <Heading as="h2" style={{ color: textColor, fontSize: 30, fontWeight: 800, letterSpacing: "-0.5px", margin: "0 0 8px 0" }}>
-              {eventTitle}
+              {this.v(eventTitle)}
             </Heading>
             {eventDescription && (
-              <Text style={{ color: "#8E8E93", fontSize: 15, margin: "0 0 32px 0" }}>{eventDescription}</Text>
+              <Text style={{ color: "#8E8E93", fontSize: 15, margin: "0 0 32px 0" }}>{this.v(eventDescription)}</Text>
             )}
             <table width="100%" cellPadding={0} cellSpacing={0} role="presentation" style={{ marginBottom: 32 }}>
               <tbody><tr>
-                {[["📅", eventDate], ["🕕", eventTime], ["📍", location]].filter(([, v]) => v).map(([emoji, val], i) => (
+                {[["📅", this.v(eventDate)], ["🕕", this.v(eventTime)], ["📍", this.v(location)]].filter(([, v]) => v).map(([emoji, val], i) => (
                   <td key={i} style={{ textAlign: "center", padding: "0 12px" }}>
                     <Text style={{ fontSize: 20, margin: "0 0 4px 0" }}>{emoji}</Text>
                     <Text style={{ fontSize: 13, fontWeight: 700, color: textColor, margin: 0 }}>{val}</Text>
@@ -280,14 +297,14 @@ class MailyExtended extends Maily {
         <Column style={{ padding: "64px 48px", textAlign }}>
           {overline && (
             <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-              {overline}
+              {this.v(overline)}
             </Text>
           )}
           <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-            {headline}
+            {this.v(headline)}
           </Heading>
           {subline && (
-            <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{subline}</Text>
+            <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
           )}
         </Column>
       </Row>
@@ -318,7 +335,7 @@ class MailyExtended extends Maily {
                   </td>
                   <td style={{ paddingBottom: isLast ? 0 : 28, paddingTop: 4 }}>
                     <Text style={{ fontSize: 14, fontWeight: isCurrent ? 700 : 500, color: step.done ? "#48484A" : isCurrent ? "#1C1C1E" : "#AEAEB2", margin: 0 }}>
-                      {step.label}
+                      {this.v(step.label)}
                     </Text>
                   </td>
                 </tr></tbody>
