@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     db.transaction(() => {
       db.prepare(`
-        INSERT INTO points_transactions (id, shop_id, customer_id, type, points, label, created_at)
+        INSERT INTO points_transactions (id, shop_id, customer_id, type, delta, reason, created_at)
         VALUES (?, ?, ?, 'adjust', ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
       `).run(randomUUID(), shopId, customerId, points, label || (points > 0 ? "Cadeau points fidélité" : "Ajustement manuel"));
 
