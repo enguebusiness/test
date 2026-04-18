@@ -100,10 +100,15 @@ export async function GET(request: NextRequest) {
 
         if (blocksHtml) {
           const from = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
+          const rawSubject = config.pet_birthday_subject ?? `🎂 Joyeux anniversaire ${petName} !`;
+          const subject = rawSubject
+            .replace(/\{firstName\}/g, customerFirstName ?? "")
+            .replace(/\{petName\}/g,   petName)
+            .replace(/\{shopName\}/g,  shop.name);
           await new Resend(process.env.RESEND_API_KEY ?? "").emails.send({
             from: `"${shop.name.replace(/"/g, "'")}" <${from}>`,
             to: customerEmail,
-            subject: config.pet_birthday_subject ?? `🎂 Joyeux anniversaire ${petName} !`,
+            subject,
             html: blocksHtml,
           });
         } else {

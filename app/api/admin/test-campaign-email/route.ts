@@ -208,17 +208,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Email destinataire introuvable" }, { status: 400 });
   }
 
-  const subject = `[TEST] ${body.config.subject || body.config.name}`;
   const appUrl = getAppUrl();
+  const testVars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe?preview=1` };
+  const subject = `[TEST] ${injectVars(body.config.subject || body.config.name, testVars)}`;
 
   // Mode Maily : utiliser renderMailyTemplate
   let html: string;
   try {
     if (body.config.mailyJson) {
-      const vars = { firstName: "Marie", shopName, points: "120", visitCount: "1", reward: "Shampooing offert", unsubscribeUrl: `${appUrl}/unsubscribe?preview=1` };
-      html = await renderMailyTemplate(body.config.mailyJson as JSONContent, vars, appUrl);
+      html = await renderMailyTemplate(body.config.mailyJson as JSONContent, testVars, appUrl);
     } else {
       html = buildEmailHtml(body.config, shopName, tiers);
+      // subject already injected above via injectVars
     }
 
     await getResend().emails.send({
