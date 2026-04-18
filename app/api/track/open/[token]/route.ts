@@ -11,13 +11,14 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
-  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  // Campaign IDs are MD5 hex (32 chars) or UUID (36 chars with dashes)
+  const VALID_ID_RE = /^[0-9a-f-]{12,40}$/i;
 
   try {
     const { token } = await params;
     const campaignId = Buffer.from(token, "base64url").toString("utf8");
 
-    if (campaignId && UUID_RE.test(campaignId)) {
+    if (campaignId && VALID_ID_RE.test(campaignId)) {
       // Fire and forget — find the campaign across shops and increment open count
       setImmediate(() => {
         try {

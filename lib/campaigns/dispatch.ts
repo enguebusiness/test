@@ -740,7 +740,9 @@ export async function dispatchCampaign(
           to: c.email,
           subject,
           html,
-        };
+          openTracking: true,
+          clickTracking: true,
+        } as any;
       }));
 
       const validEmails = emails.filter((e): e is NonNullable<typeof e> => e !== null);
@@ -950,7 +952,7 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
   const subject = (campaign.offer?.email?.subject as string | undefined)?.trim() || (campaignRow.name as string);
 
   try {
-    const result = await resend.emails.send({ from, to: customer.email, subject, html });
+    const result = await resend.emails.send({ from, to: customer.email, subject, html, openTracking: true, clickTracking: true } as any);
     const resendId = (result as any)?.data?.id ?? (result as any)?.id ?? null;
     db.prepare(
       "INSERT INTO campaign_sends (campaign_id, shop_id, customer_id, resend_id) VALUES (?, ?, ?, ?)"
