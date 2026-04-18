@@ -415,7 +415,7 @@ export default function CampagnesPage() {
     });
 
     // Persist automation params to automation_configs
-    const u = updated as Record<string, unknown>;
+    const u = updated as unknown as Record<string, unknown>;
     const base = { ...automationConfigFull }; // preserve all existing automation fields
     let automationPatch: Record<string, unknown> | null = null;
 
