@@ -79,7 +79,12 @@ export async function POST(request: NextRequest) {
     segment_rules != null ? JSON.stringify(segment_rules) : null,
     JSON.stringify(offer ?? {}),
     JSON.stringify(channels ?? ["email"]),
-    JSON.stringify(timing ?? {}),
+    JSON.stringify({
+      ...(timing ?? {}),
+      // Persiste cap decision pour que le cron puisse l'utiliser lors de l'envoi planifié
+      capDecision: capDecision ?? "queue",
+      ...(expiresAt ? { capExpiresAt: expiresAt } : {}),
+    }),
   );
 
   const row = db.prepare("SELECT * FROM campaigns WHERE id = ?").get(id) as Record<string, unknown>;

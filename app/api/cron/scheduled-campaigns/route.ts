@@ -1,7 +1,7 @@
-import { getAppUrl } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
+import { dispatchCampaign } from "@/lib/campaigns/dispatch";
 
 /**
  * GET /api/cron/scheduled-campaigns
@@ -24,23 +24,26 @@ export async function GET(request: import("next/server").NextRequest) {
   }
 
   const now = new Date().toISOString();
-  const appUrl = getAppUrl();
   let processed = 0;
   let total = 0;
 
-  const shopIds = allShopIds();
-  for (const shopId of shopIds) {
+  for (const shopId of allShopIds()) {
     try {
       const db = getDb(shopId);
 
-      // Find campaigns with status='active', timing->immediate=false, whose scheduled date is past
       const campaigns = db.prepare(`
-        SELECT id, shop_id, timing FROM campaigns
+        SELECT id, timing FROM campaigns
         WHERE shop_id = ? AND status = 'active'
-      `).all(shopId) as { id: string; shop_id: string; timing: string }[];
+      `).all(shopId) as { id: string; timing: string }[];
 
       for (const campaign of campaigns) {
-        let timing: { immediate?: boolean; scheduledDate?: string; scheduledTime?: string } = {};
+        let timing: {
+          immediate?: boolean;
+          scheduledDate?: string;
+          scheduledTime?: string;
+          capDecision?: "queue" | "override" | "exclude";
+          capExpiresAt?: string;
+        } = {};
         try { timing = JSON.parse(campaign.timing ?? "{}"); } catch { continue; }
 
         if (timing.immediate !== false) continue;
@@ -54,17 +57,15 @@ export async function GET(request: import("next/server").NextRequest) {
 
         total++;
         try {
-          const res = await fetch(`${appUrl}/api/marketing/send`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-cron-secret": cronSecret,
-            },
-            body: JSON.stringify({ campaignId: campaign.id, shopId }),
+          // Utilise le même dispatchCampaign que l'envoi immédiat —
+          // frequency cap, template Maily, segment_type, capDecision tous respectés.
+          await dispatchCampaign(campaign.id, shopId, {
+            capDecision: timing.capDecision ?? "queue",
+            expiresAt:   timing.capExpiresAt,
           });
-          if (res.ok) processed++;
+          processed++;
         } catch (err) {
-          console.error(`[cron/scheduled-campaigns] Failed for campaign ${campaign.id}:`, err);
+          console.error(`[cron/scheduled-campaigns] campaign ${campaign.id}:`, err);
         }
       }
     } catch (err) {
