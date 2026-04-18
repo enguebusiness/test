@@ -294,62 +294,43 @@ class MailyExtended extends Maily {
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
 
-    // Email-safe background-image via inline style sur la <td>
-    const colStyle: React.CSSProperties = bgImage
-      ? {
-          padding: "64px 48px",
-          textAlign,
-          backgroundColor: bgColor || "#0A0A0A",
-          backgroundImage: `url('${bgImage}')`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }
-      : { padding: "64px 48px", textAlign };
-
     return (
-      <Row style={{ backgroundColor: bgColor }}>
-        <Column style={colStyle}>
-          {/* Overlay sombre sur la photo pour lisibilité du texte */}
-          {bgImage && (
-            <table width="100%" cellPadding={0} cellSpacing={0} role="presentation">
-              <tbody><tr>
-                <td style={{ backgroundColor: "rgba(0,0,0,0.38)", padding: "0" }}>
-                  <table width="100%" cellPadding={0} cellSpacing={0} role="presentation">
-                    <tbody><tr><td style={{ padding: "64px 48px", textAlign }}>
-                      {overline && (
-                        <Text style={{ color: textColor, opacity: 0.75, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-                          {this.v(overline)}
-                        </Text>
-                      )}
-                      <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-                        {this.v(headline)}
-                      </Heading>
-                      {subline && (
-                        <Text style={{ color: textColor, fontSize: 18, opacity: 0.8, margin: 0 }}>{this.v(subline)}</Text>
-                      )}
-                    </td></tr></tbody>
-                  </table>
-                </td>
-              </tr></tbody>
-            </table>
-          )}
-          {!bgImage && (
-            <>
-              {overline && (
-                <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-                  {this.v(overline)}
-                </Text>
-              )}
-              <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-                {this.v(headline)}
-              </Heading>
-              {subline && (
-                <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
-              )}
-            </>
-          )}
-        </Column>
-      </Row>
+      <Section
+        style={{
+          backgroundColor: bgColor || "#0A0A0A",
+          ...(bgImage && {
+            backgroundImage: `url(${bgImage})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center center",
+            backgroundRepeat: "no-repeat",
+          }),
+        }}
+      >
+        <Row>
+          {/* L'overlay sur la Column donne le voile sombre quand il y a une photo */}
+          <Column
+            style={{
+              padding: "64px 48px",
+              textAlign,
+              ...(bgImage && { backgroundColor: "rgba(0,0,0,0.42)" }),
+            }}
+          >
+            {overline && (
+              <Text style={{ color: textColor, opacity: bgImage ? 0.85 : 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                {this.v(overline)}
+              </Text>
+            )}
+            <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+              {this.v(headline)}
+            </Heading>
+            {subline && (
+              <Text style={{ color: textColor, fontSize: 18, opacity: bgImage ? 0.9 : 0.7, margin: 0 }}>
+                {this.v(subline)}
+              </Text>
+            )}
+          </Column>
+        </Row>
+      </Section>
     );
   }
 
