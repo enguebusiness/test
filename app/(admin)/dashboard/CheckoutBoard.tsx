@@ -67,6 +67,20 @@ interface CustomerResult {
   email: string;
   points_balance: number | null;
   visit_count: number | null;
+  birth_month_day?: string | null;
+}
+
+/** Retourne le nombre de jours entre aujourd'hui et l'anniversaire (MM-DD), en tenant compte du calendrier circulaire. Négatif = passé récemment. */
+function birthdayDaysOffset(birthMonthDay: string): number {
+  const today = new Date();
+  const [mm, dd] = birthMonthDay.split("-").map(Number);
+  const thisYear = new Date(today.getFullYear(), mm - 1, dd);
+  const diffMs = thisYear.getTime() - today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round(diffMs / 86400000);
+  // Si trop loin dans l'année courante, vérifier l'autre côté
+  if (diffDays > 180) return diffDays - 365;
+  if (diffDays < -180) return diffDays + 365;
+  return diffDays;
 }
 
 // ─── Sous-composant : carte transaction ──────────────────────────────────────
@@ -707,20 +721,40 @@ function SumUpMode({
         </p>
 
         {preSelected ? (
-          <div className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: T.accentLight }}>
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold shrink-0"
-              style={{ background: T.accent, color: "#fff" }}
-            >
-              {(preSelected.first_name?.[0] ?? preSelected.email[0]).toUpperCase()}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: T.accentLight }}>
+              <div
+                className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold shrink-0"
+                style={{ background: T.accent, color: "#fff" }}
+              >
+                {(preSelected.first_name?.[0] ?? preSelected.email[0]).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold truncate" style={{ color: T.accent }}>{fullName(preSelected)}</p>
+                <p className="text-xs" style={{ color: T.accent, opacity: 0.7 }}>En attente du paiement SumUp</p>
+              </div>
+              <button onClick={() => setPreSelected(null)}>
+                <X className="h-4 w-4" style={{ color: T.accent }} />
+              </button>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold truncate" style={{ color: T.accent }}>{fullName(preSelected)}</p>
-              <p className="text-xs" style={{ color: T.accent, opacity: 0.7 }}>En attente du paiement SumUp</p>
-            </div>
-            <button onClick={() => setPreSelected(null)}>
-              <X className="h-4 w-4" style={{ color: T.accent }} />
-            </button>
+            {(() => {
+              if (!preSelected.birth_month_day) return null;
+              const offset = birthdayDaysOffset(preSelected.birth_month_day);
+              if (offset < -14 || offset > 14) return null;
+              const [mm, dd] = preSelected.birth_month_day.split("-");
+              const dateStr = `${parseInt(dd)} / ${parseInt(mm)}`;
+              const label = offset === 0
+                ? "Aujourd'hui c'est son anniversaire !"
+                : offset > 0
+                  ? `Anniversaire dans ${offset} jour${offset > 1 ? "s" : ""} (${dateStr})`
+                  : `Anniversaire il y a ${Math.abs(offset)} jour${Math.abs(offset) > 1 ? "s" : ""} (${dateStr})`;
+              return (
+                <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}>
+                  <span style={{ fontSize: 16 }}>🎂</span>
+                  <p className="text-xs font-semibold" style={{ color: "#92610A" }}>{label}</p>
+                </div>
+              );
+            })()}
           </div>
         ) : (
           <>

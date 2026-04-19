@@ -510,6 +510,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               <Calendar className="h-3 w-3" aria-hidden="true" />
               Inscrit(e) {relativeTime(customer.created_at)}
             </span>
+            {customer.birth_month_day && (
+              <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
+                🎂 {customer.birth_month_day.split("-").reverse().join("/")}
+              </span>
+            )}
             {dominantCity && (
               <span className="flex items-center gap-1 text-xs" style={{ color: T.textTer }}>
                 <MapPin className="h-3 w-3" aria-hidden="true" />

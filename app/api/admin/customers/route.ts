@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   // Récupération par ID unique
   if (id) {
     const row = db.prepare(
-      "SELECT id, first_name, last_name, email, points_balance, visit_count FROM customers WHERE shop_id = ? AND id = ? LIMIT 1"
+      "SELECT id, first_name, last_name, email, points_balance, visit_count, birth_month_day FROM customers WHERE shop_id = ? AND id = ? LIMIT 1"
     ).get(shopId, id) as any;
     if (!row) return NextResponse.json({ customers: [] });
     const customer = decryptRow(row, key, PII);
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
   // PII chiffrée : on charge tout et on filtre en mémoire
   const allRows = db.prepare(
-    "SELECT id, first_name, last_name, email, points_balance, visit_count FROM customers WHERE shop_id = ?"
+    "SELECT id, first_name, last_name, email, points_balance, visit_count, birth_month_day FROM customers WHERE shop_id = ?"
   ).all(shopId) as any[];
 
   const customers = allRows.map(r => decryptRow(r, key, PII));

@@ -22,6 +22,10 @@
 
 # misc
 .DS_Store
+
+# SQLite (les vraies DBs sont dans DB_DIR, pas dans le repo)
+*.sqlite
+*.db
 *.pem
 
 # debug
