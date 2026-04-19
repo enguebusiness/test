@@ -438,8 +438,9 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   // visit_count vient du customer (denormalisé, déjà corrigé par processRefund)
   const currentVisitCount = customer.visit_count ?? 0;
   const now = new Date();
-  const activeBirthdayVouchers = birthdayVouchersRaw.filter(v => !v.used_at && new Date(v.expires_at) > now);
-  const usedBirthdayVouchers   = birthdayVouchersRaw.filter(v => v.used_at);
+  const activeBirthdayVouchers  = birthdayVouchersRaw.filter(v => !v.used_at && new Date(v.expires_at) > now);
+  const usedBirthdayVouchers    = birthdayVouchersRaw.filter(v => v.used_at);
+  const expiredBirthdayVouchers = birthdayVouchersRaw.filter(v => !v.used_at && new Date(v.expires_at) <= now);
   const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > now);
   const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const activeWheelPrizes = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
@@ -800,7 +801,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
       )}
 
       {/* Bons anniversaire */}
-      {(activeBirthdayVouchers.length > 0 || usedBirthdayVouchers.length > 0) && (
+      {birthdayVouchersRaw.length > 0 && (
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons anniversaire</p>
           <div className="space-y-2">
@@ -813,6 +814,17 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                   </p>
                 </div>
                 <span className="rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: "#FCE7F3", color: "#BE185D", border: "1px solid #FFBDD8" }}>Actif</span>
+              </div>
+            ))}
+            {expiredBirthdayVouchers.map((v) => (
+              <div key={v.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#F9FAFB", border: "1px solid #E5E7EB" }}>
+                <div>
+                  <p className="text-sm line-through" style={{ color: T.textTer }}>🎂 {v.label}</p>
+                  <p className="text-xs" style={{ color: T.textTer }}>
+                    Expiré le {new Date(v.expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
+                  </p>
+                </div>
+                <span className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>Non utilisé</span>
               </div>
             ))}
             {usedBirthdayVouchers.map((v) => (
