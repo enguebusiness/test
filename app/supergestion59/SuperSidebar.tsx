@@ -14,6 +14,7 @@ import {
   Users,
   Mail,
   BarChart2,
+  CalendarClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ const navItems = [
   { href: "/supergestion59/insights",       label: "Tendances",        icon: TrendingUp },
   { href: "/supergestion59/prospects",      label: "Prospects",        icon: Users },
   { href: "/supergestion59/communications", label: "Communications",   icon: Mail },
+  { href: "/supergestion59/planning",       label: "Planning",          icon: CalendarClock },
   { href: "/supergestion59/settings",       label: "Paramètres",       icon: Settings },
 ];
 

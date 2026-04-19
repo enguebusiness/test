@@ -189,6 +189,17 @@ export const SCHEDULE: CronJob[] = [
     dayOfWeek: null,
   },
 
+  // ── Quotidien 9h05 — alertes planning campagnes ──────────────────────────────
+  {
+    name: "campaign-alerts",
+    path: "campaign-alerts",
+    minute: 5,
+    hour: 9,
+    dayOfMonth: null,
+    month: null,
+    dayOfWeek: null,
+  },
+
   // ── Hebdomadaire ──────────────────────────────────────────────────────────
   {
     name: "pos-sync",

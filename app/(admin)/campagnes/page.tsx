@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { Settings, BarChart2, Copy, X, Send, Users, ChevronRight, Trash2, Inbox, Gift, Megaphone, Gem, Cake, UserPlus, Clock, AlertTriangle, Trophy, CreditCard, Search, type LucideIcon } from "lucide-react";
 import { QuickCampaign } from "./QuickCampaign";
+import { CampaignCalendar } from "./CampaignCalendar";
 import { TemplateEditor, type TemplateConfig, type LoyaltyTier } from "../modeles/TemplateEditor";
 import { TEMPLATE_DEFINITIONS } from "../modeles/template-definitions";
 
@@ -505,6 +506,9 @@ export default function CampagnesPage() {
       >
         <Send className="h-5 w-5" /> Nouveau message
       </button>
+
+      {/* Planning calendrier */}
+      <CampaignCalendar />
 
       {loading && (
         <div className="flex h-40 items-center justify-center">
