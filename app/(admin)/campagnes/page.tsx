@@ -235,6 +235,7 @@ export default function CampagnesPage() {
   const [loyaltyMode, setLoyaltyMode] = useState<"visits" | "points">("visits");
   const [autoConfigs, setAutoConfigs] = useState<Record<string, boolean>>({});
   const [automationConfigFull, setAutomationConfigFull] = useState<Record<string, unknown>>({});
+  const [campaignIntervalDays, setCampaignIntervalDays] = useState(21);
 
   const searchParams = useSearchParams();
 
@@ -292,6 +293,7 @@ export default function CampagnesPage() {
       .catch(() => setLoading(false));
   };
 
+
   useEffect(() => {
     fetchCampaigns();
 
@@ -309,6 +311,7 @@ export default function CampagnesPage() {
       // 1. Apply template_configs (design fields)
       if (tcData) {
         if (tcData.shopName) setShopName(tcData.shopName);
+        if (tcData.campaignIntervalDays) setCampaignIntervalDays(tcData.campaignIntervalDays);
         if (Array.isArray(tcData.visitTags) && tcData.visitTags.length > 0) setVisitTags(tcData.visitTags);
         const remote = tcData.templateConfigs as Record<string, Partial<TemplateConfig>>;
         const primary = tcData.primaryColor as string | null;
@@ -453,6 +456,12 @@ export default function CampagnesPage() {
   };
 
   const ponctuelle = campaigns.filter(c => c.type !== "automatique");
+
+  // Dernier envoi manuel (campagnes complétées ou envoyées)
+  const lastBroadcastAt = ponctuelle
+    .filter(c => c.status === "completed" || !!c.sent_at)
+    .sort((a, b) => new Date(b.sent_at ?? b.created_at).getTime() - new Date(a.sent_at ?? a.created_at).getTime())
+    [0]?.sent_at ?? null;
   const filteredPonctuelle = search.trim()
     ? ponctuelle.filter(c => {
         const q = search.toLowerCase();
@@ -675,6 +684,8 @@ export default function CampagnesPage() {
           onClose={() => { setShowQuick(false); setReuseData(null); }}
           onCreated={fetchCampaigns}
           initialData={reuseData ?? undefined}
+          lastBroadcastAt={lastBroadcastAt}
+          campaignIntervalDays={campaignIntervalDays}
         />
       )}
 

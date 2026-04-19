@@ -13,13 +13,14 @@ export async function GET() {
 
   const db   = getDb(shopId);
   const shop = db.prepare(
-    "SELECT name, email_header_bg_color, email_header_logo_url, theme, visit_tags FROM shops WHERE id = ? LIMIT 1"
+    "SELECT name, email_header_bg_color, email_header_logo_url, theme, visit_tags, campaign_interval_days FROM shops WHERE id = ? LIMIT 1"
   ).get(shopId) as {
     name: string | null;
     email_header_bg_color: string | null;
     email_header_logo_url: string | null;
     theme: string | null;
     visit_tags: string | null;
+    campaign_interval_days: number | null;
   } | undefined;
 
   let templateConfigs: Record<string, unknown> = {};
@@ -42,10 +43,11 @@ export async function GET() {
 
   return NextResponse.json({
     templateConfigs,
-    primaryColor: shop?.email_header_bg_color ?? null,
-    logoUrl:      shop?.email_header_logo_url ?? null,
-    shopName:     shop?.name ?? "",
+    primaryColor:          shop?.email_header_bg_color ?? null,
+    logoUrl:               shop?.email_header_logo_url ?? null,
+    shopName:              shop?.name ?? "",
     visitTags,
+    campaignIntervalDays:  shop?.campaign_interval_days ?? 21,
   });
 }
 

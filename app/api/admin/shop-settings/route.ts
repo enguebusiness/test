@@ -36,6 +36,7 @@ export async function PATCH(request: NextRequest) {
       channelFallbackHours,
       frequencyCap7d,
       frequencyCap30d,
+      campaignIntervalDays,
       stopOnPurchaseDays,
       storeAddress,
       storePhone,
@@ -71,6 +72,7 @@ export async function PATCH(request: NextRequest) {
       channelFallbackHours?: number;
       frequencyCap7d?: number;
       frequencyCap30d?: number;
+      campaignIntervalDays?: number;
       stopOnPurchaseDays?: number;
       storeAddress?: string | null;
       storePhone?: string | null;
@@ -186,9 +188,10 @@ export async function PATCH(request: NextRequest) {
     if (walletPrimaryColor   !== undefined) set("wallet_bg_color",  walletPrimaryColor?.trim()  || null);
     if (channelAutoEnabled   !== undefined) set("channel_auto_enabled",  channelAutoEnabled ? 1 : 0);
     if (channelFallbackHours !== undefined) set("channel_fallback_hours", channelFallbackHours);
-    if (frequencyCap7d       !== undefined) set("frequency_cap_7d",      frequencyCap7d);
-    if (frequencyCap30d      !== undefined) set("frequency_cap_30d",     frequencyCap30d);
-    if (stopOnPurchaseDays   !== undefined) set("stop_on_purchase_days", stopOnPurchaseDays);
+    if (frequencyCap7d          !== undefined) set("frequency_cap_7d",       frequencyCap7d);
+    if (frequencyCap30d         !== undefined) set("frequency_cap_30d",      frequencyCap30d);
+    if (campaignIntervalDays    !== undefined) set("campaign_interval_days",  campaignIntervalDays);
+    if (stopOnPurchaseDays      !== undefined) set("stop_on_purchase_days",   stopOnPurchaseDays);
 
     // ── Store info → theme JSON ──
     if (storeAddress !== undefined)  { theme.store_address = storeAddress?.trim()  || null; themeModified = true; }

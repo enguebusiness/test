@@ -55,6 +55,8 @@ interface Props {
   onClose: () => void;
   onCreated: () => void;
   initialData?: QuickCampaignInitialData;
+  lastBroadcastAt?: string | null;
+  campaignIntervalDays?: number;
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -557,7 +559,7 @@ function BtnNext({ onClick, label = "Continuer →" }: { onClick: () => void; la
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreated, initialData }: Props) {
+export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreated, initialData, lastBroadcastAt, campaignIntervalDays = 21 }: Props) {
   const [step, setStep] = useState(0); // 0=audience, 1=email, 2=apple, 3=web, 4=summary
   const [campaignName, setCampaignName] = useState(initialData?.campaignName ?? "");
 
@@ -869,12 +871,54 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   // ── Step 0 — Audience ─────────────────────────────────────────────────────
 
+  // ── Intervalle entre campagnes ───────────────────────────────────────────
+  const daysSinceLast = lastBroadcastAt
+    ? Math.floor((Date.now() - new Date(lastBroadcastAt).getTime()) / 86_400_000)
+    : null;
+  const daysUntilOk = daysSinceLast !== null ? Math.max(0, campaignIntervalDays - daysSinceLast) : 0;
+  const recommendedDate = lastBroadcastAt
+    ? new Date(new Date(lastBroadcastAt).getTime() + campaignIntervalDays * 86_400_000)
+    : null;
+  const recommendedDateStr = recommendedDate
+    ? recommendedDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
+    : null;
+  const recommendedInputDate = recommendedDate
+    ? recommendedDate.toISOString().slice(0, 10)
+    : null;
+
   if (step === 0) {
     return (
       <FullScreenShell onClose={onClose} campaignName={campaignName}>
         <CenteredBody>
           <h2 className="text-2xl font-bold mb-1" style={{ color: T.text }}>À qui envoyer ?</h2>
           <p className="text-sm mb-6" style={{ color: T.textTer }}>Définissez le nom et l&apos;audience de votre campagne.</p>
+
+          {/* Bannière intervalle */}
+          {daysUntilOk > 0 && (
+            <div className="mb-5 rounded-2xl p-4" style={{ background: "#FFFBEB", border: "1px solid #FCD34D" }}>
+              <p className="text-sm font-semibold mb-1" style={{ color: "#92610A" }}>
+                Dernier envoi il y a {daysSinceLast} jour{daysSinceLast !== 1 ? "s" : ""}
+              </p>
+              <p className="text-xs mb-3" style={{ color: "#B45309" }}>
+                Intervalle recommandé : {campaignIntervalDays} jours. Prochain envoi conseillé le <strong>{recommendedDateStr}</strong>.
+              </p>
+              <button
+                onClick={() => {
+                  setSendMode("scheduled");
+                  if (recommendedInputDate) setScheduledDate(recommendedInputDate);
+                  setScheduledTime("10:00");
+                }}
+                className="rounded-xl px-4 py-2 text-xs font-bold transition-all active:scale-95"
+                style={sendMode === "scheduled" && scheduledDate === recommendedInputDate
+                  ? { background: "#15803D", color: "#FFFFFF" }
+                  : { background: "#FEF3C7", color: "#92610A", border: "1px solid #FCD34D" }}
+              >
+                {sendMode === "scheduled" && scheduledDate === recommendedInputDate
+                  ? "✓ Programmé pour le " + recommendedDateStr
+                  : "Programmer pour le " + recommendedDateStr}
+              </button>
+            </div>
+          )}
 
           {/* Campaign name */}
           <div className="mb-6">

@@ -21,7 +21,7 @@ export default async function EnvoiPage() {
   const db = getDb(shopId);
 
   const shopRow = db.prepare(
-    "SELECT frequency_cap_30d FROM shops WHERE id = ?"
+    "SELECT campaign_interval_days FROM shops WHERE id = ?"
   ).get(shopId) as any;
 
   return (
@@ -31,13 +31,13 @@ export default async function EnvoiPage() {
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-xl font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>Fréquence des emails</h1>
-          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Anti-spam et cadence de communication</p>
+          <h1 className="text-xl font-bold" style={{ color: "#1C1C1E", letterSpacing: "-0.02em" }}>Cadence des envois</h1>
+          <p className="text-xs mt-0.5" style={{ color: "#8E8E93" }}>Intervalle minimum entre deux campagnes</p>
         </div>
       </div>
       <FrequencyCapSettings
         initial={{
-          frequencyCap30d: (shopRow?.frequency_cap_30d as number) ?? 3,
+          campaignIntervalDays: (shopRow?.campaign_interval_days as number) ?? 21,
         }}
       />
     </PageWrapper>
