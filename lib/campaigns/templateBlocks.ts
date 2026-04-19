@@ -33,6 +33,7 @@ export async function renderTemplateBlockEmail(
     unsubscribeUrl?: string;
     optinToken?: string;
     appUrl?: string;
+    birthdayReward?: string;
   }
 ): Promise<string | null> {
   const db = getDb(shopId);
@@ -59,10 +60,11 @@ export async function renderTemplateBlockEmail(
     pointsNext: vars.pointsNext ?? "",
     unsubscribeUrl: vars.unsubscribeUrl ?? "",
     optinToken: vars.optinToken ?? "",
-    storeAddress: (theme.store_address as string) ?? "",
-    storePhone:   (theme.store_phone   as string) ?? "",
-    storeHours:   (theme.store_hours   as string) ?? "",
-    storeMapUrl:  (theme.store_map_url as string) ?? "",
+    storeAddress:   (theme.store_address   as string) ?? "",
+    storePhone:     (theme.store_phone     as string) ?? "",
+    storeHours:     (theme.store_hours     as string) ?? "",
+    storeMapUrl:    (theme.store_map_url   as string) ?? "",
+    birthdayReward: vars.birthdayReward ?? (theme.birthday_reward as string) ?? "",
   };
 
   // Calcule reward + pointsNext depuis la DB si non fournis par l'appelant et qu'on a un solde

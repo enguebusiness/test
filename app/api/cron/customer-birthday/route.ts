@@ -9,8 +9,9 @@ import { getResend } from "@/lib/email/resend-internal";
 
 /**
  * GET /api/cron/customer-birthday
- * Envoie un email d'anniversaire aux clients dont le birthday_month_day = aujourd'hui.
- * Fonctionne pour toutes les boutiques (retail et grooming) ayant birthday_enabled = 1.
+ * Envoie un email d'anniversaire aux clients dont l'anniversaire tombe dans
+ * `triggerDaysBefore` jours (configuré dans template_configs.birthday).
+ * 0 = le jour même, 7 = une semaine avant, etc.
  * N'envoie qu'une fois par an (birthday_sent_year).
  * Utilise le format "MM-DD" stocké dans birth_month_day.
  */
@@ -34,8 +35,6 @@ export async function GET(request: NextRequest) {
   const from    = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
 
   const { year: thisYear, month: todayMonth, day: todayDay } = parisYMD();
-  // Format "MM-DD" comme stocké dans birth_month_day
-  const todayMMDD = `${String(todayMonth).padStart(2, "0")}-${String(todayDay).padStart(2, "0")}`;
 
   let sent = 0;
   const errors: string[] = [];
@@ -46,8 +45,8 @@ export async function GET(request: NextRequest) {
       const key = shopKey(shopId);
 
       const shop = db.prepare(
-        "SELECT name, active FROM shops WHERE id = ? LIMIT 1"
-      ).get(shopId) as { name: string; active: number } | undefined;
+        "SELECT name, active, theme FROM shops WHERE id = ? LIMIT 1"
+      ).get(shopId) as { name: string; active: number; theme: string | null } | undefined;
       if (!shop?.active) continue;
 
       const config = db.prepare(
@@ -55,7 +54,18 @@ export async function GET(request: NextRequest) {
       ).get(shopId) as { birthday_enabled: number; birthday_subject: string; birthday_message: string } | undefined;
       if (!config?.birthday_enabled) continue;
 
-      // Clients dont l'anniversaire est aujourd'hui et pas encore envoyé cette année
+      // Lire triggerDaysBefore et birthdayReward depuis le thème de la boutique
+      let shopTheme: Record<string, unknown> = {};
+      try { if (shop.theme) shopTheme = JSON.parse(shop.theme); } catch { /* ignore */ }
+      const templateConfigs = (shopTheme.template_configs as Record<string, Record<string, unknown>>) ?? {};
+      const triggerDaysBefore = Number(templateConfigs.birthday?.triggerDaysBefore ?? 0);
+      const birthdayReward = (shopTheme.birthday_reward as string) ?? "";
+
+      // Date cible : aujourd'hui + triggerDaysBefore jours → MM-DD correspondant
+      const targetDate = new Date(Date.UTC(thisYear, todayMonth - 1, todayDay + triggerDaysBefore));
+      const targetMMDD = `${String(targetDate.getUTCMonth() + 1).padStart(2, "0")}-${String(targetDate.getUTCDate()).padStart(2, "0")}`;
+
+      // Clients dont l'anniversaire correspond à la date cible, pas encore envoyé cette année
       const customers = db.prepare(`
         SELECT id, email, first_name, birthday_sent_year
         FROM customers
@@ -64,7 +74,7 @@ export async function GET(request: NextRequest) {
           AND opted_in = 1
           AND unsubscribed_at IS NULL
           AND (birthday_sent_year IS NULL OR birthday_sent_year != ?)
-      `).all(shopId, todayMMDD, thisYear) as {
+      `).all(shopId, targetMMDD, thisYear) as {
         id: string; email: string | null; first_name: string | null; birthday_sent_year: number | null;
       }[];
 
@@ -84,7 +94,7 @@ export async function GET(request: NextRequest) {
           const subject = injectVars(config.birthday_subject ?? "Joyeux anniversaire {firstName} ! 🎂");
 
           const blocksHtml = await renderTemplateBlockEmail(shopId, "birthday", {
-            firstName, shopName: shop.name, unsubscribeUrl,
+            firstName, shopName: shop.name, unsubscribeUrl, birthdayReward,
           });
 
           await resend.emails.send({
