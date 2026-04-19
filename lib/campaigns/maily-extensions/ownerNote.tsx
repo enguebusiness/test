@@ -36,8 +36,10 @@ function OwnerNoteView({ node, updateAttributes, selected, editor, getPos }: Nod
 
         {/* Signature */}
         <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 40, height: 40, borderRadius: "50%", background: accentColor, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, fontSize: 16, flexShrink: 0 }}>
-            {ownerName ? ownerName[0].toUpperCase() : "?"}
+          <div style={{ width: 40, height: 40, borderRadius: "50%", background: accentColor, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <span style={{ color: "#fff", fontWeight: 700, fontSize: 16, lineHeight: 1, userSelect: "none", pointerEvents: "none" }}>
+              {ownerName ? ownerName[0].toUpperCase() : "?"}
+            </span>
           </div>
           <div>
             <input
