@@ -557,6 +557,10 @@ function SumUpMode({
   const [confirmRedeemId, setConfirmRedeemId] = useState<string | null>(null);
   const [customerBalance, setCustomerBalance] = useState<number | null>(null);
 
+  // Bon anniversaire actif
+  const [birthVoucher, setBirthVoucher] = useState<{ id: string; label: string; expires_at: string } | null>(null);
+  const [usingBirthVoucher, setUsingBirthVoucher] = useState(false);
+
   // IDs déjà vus — pour détecter les nouvelles transactions
   const knownIdsRef = useRef<Set<string>>(new Set());
   const preSelectedRef = useRef<CustomerResult | null>(null);
@@ -586,10 +590,19 @@ function SumUpMode({
     }
   }, [pendingConfirm]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync balance quand le client change
+  // Sync balance + bon anniversaire quand le client change
   useEffect(() => {
-    if (!preSelected) { setCustomerBalance(null); setConfirmRedeemId(null); return; }
+    if (!preSelected) { setCustomerBalance(null); setConfirmRedeemId(null); setBirthVoucher(null); return; }
     setCustomerBalance(preSelected.points_balance ?? 0);
+    fetch(`/api/admin/birthday-vouchers?customerId=${preSelected.id}`)
+      .then(r => r.json())
+      .then(data => {
+        const active = (data.vouchers ?? []).find(
+          (v: { used_at: string | null; expires_at: string }) => !v.used_at && new Date(v.expires_at) > new Date()
+        ) ?? null;
+        setBirthVoucher(active);
+      })
+      .catch(() => setBirthVoucher(null));
   }, [preSelected]);
 
   async function handleConfirm() {
@@ -614,6 +627,21 @@ function SumUpMode({
       setConfirming(false);
       const r = await fetch("/api/admin/pos/pending");
       if (r.ok) { const j = await r.json(); setTransactions(j.transactions ?? []); }
+    }
+  }
+
+  async function handleUseBirthVoucher() {
+    if (!birthVoucher) return;
+    setUsingBirthVoucher(true);
+    try {
+      const res = await fetch(`/api/admin/birthday-vouchers/${birthVoucher.id}`, { method: "PATCH" });
+      if (res.ok) {
+        setBirthVoucher(null);
+        setSuccessToast("Bon anniversaire utilisé !");
+        setTimeout(() => setSuccessToast(null), 3000);
+      }
+    } finally {
+      setUsingBirthVoucher(false);
     }
   }
 
@@ -755,6 +783,24 @@ function SumUpMode({
                 </div>
               );
             })()}
+            {birthVoucher && (
+              <div className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5" style={{ background: "#FFF0F6", border: "1px solid #FFBDD8" }}>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold truncate" style={{ color: "#BE185D" }}>🎁 {birthVoucher.label}</p>
+                  <p className="text-[10px]" style={{ color: "#DB2777" }}>
+                    Expire le {new Date(birthVoucher.expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                  </p>
+                </div>
+                <button
+                  onClick={handleUseBirthVoucher}
+                  disabled={usingBirthVoucher}
+                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all"
+                  style={{ background: "#BE185D", color: "#fff", opacity: usingBirthVoucher ? 0.6 : 1 }}
+                >
+                  {usingBirthVoucher ? "…" : "Utiliser"}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <>

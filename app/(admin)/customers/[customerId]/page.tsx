@@ -418,6 +418,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     "SELECT COUNT(*) as cnt FROM push_subscriptions WHERE customer_id=? AND shop_id=?"
   ).get(customerId, shopId) as { cnt: number })?.cnt ?? 0;
 
+  // Bons anniversaire
+  const birthdayVouchersRaw = db.prepare(
+    "SELECT id, label, created_at, expires_at, used_at FROM birthday_vouchers WHERE shop_id=? AND customer_id=? ORDER BY created_at DESC"
+  ).all(shopId, customerId) as Array<{ id: string; label: string; created_at: string; expires_at: string; used_at: string | null }>;
+
   // POS refunds
   const refundsRaw = db.prepare(
     "SELECT id, amount_cents, currency, transacted_at, items, type FROM pos_transactions WHERE customer_id=? AND shop_id=? AND type IN ('refund_full','refund_partial') ORDER BY transacted_at DESC LIMIT 20"
@@ -432,7 +437,10 @@ export default async function CustomerDetailPage({ params }: PageProps) {
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   // visit_count vient du customer (denormalisé, déjà corrigé par processRefund)
   const currentVisitCount = customer.visit_count ?? 0;
-  const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date());
+  const now = new Date();
+  const activeBirthdayVouchers = birthdayVouchersRaw.filter(v => !v.used_at && new Date(v.expires_at) > now);
+  const usedBirthdayVouchers   = birthdayVouchersRaw.filter(v => v.used_at);
+  const activeVouchers = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > now);
   const redeemedVouchers = vouchers.filter((v) => v.redeemed_at).sort((a, b) => new Date(b.redeemed_at!).getTime() - new Date(a.redeemed_at!).getTime());
   const activeWheelPrizes = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
   const usedWheelPrizes = wheelSpins.filter((s) => s.redeemed_at);
@@ -787,6 +795,37 @@ export default async function CustomerDetailPage({ params }: PageProps) {
             <p className="mt-0.5 text-xs" style={{ color: "#B45309" }}>
               Les 2 derniers passages sont inférieurs à la moyenne historique. Un geste attentionné pourrait être bienvenu.
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Bons anniversaire */}
+      {(activeBirthdayVouchers.length > 0 || usedBirthdayVouchers.length > 0) && (
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest" style={{ color: T.textQ }}>Bons anniversaire</p>
+          <div className="space-y-2">
+            {activeBirthdayVouchers.map((v) => (
+              <div key={v.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#FFF0F6", border: "1px solid #FFBDD8" }}>
+                <div>
+                  <p className="text-sm font-semibold" style={{ color: "#BE185D" }}>🎂 {v.label}</p>
+                  <p className="text-xs mt-0.5" style={{ color: "#DB2777" }}>
+                    Valable jusqu'au {new Date(v.expires_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
+                  </p>
+                </div>
+                <span className="rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: "#FCE7F3", color: "#BE185D", border: "1px solid #FFBDD8" }}>Actif</span>
+              </div>
+            ))}
+            {usedBirthdayVouchers.map((v) => (
+              <div key={v.id} className="flex items-center justify-between rounded-2xl px-4 py-3" style={{ background: "#F9FAFB", border: "1px solid #E5E7EB" }}>
+                <div>
+                  <p className="text-sm line-through" style={{ color: T.textTer }}>🎂 {v.label}</p>
+                  <p className="text-xs" style={{ color: T.textTer }}>
+                    Utilisé le {new Date(v.used_at!).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
+                  </p>
+                </div>
+                <span className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ background: "#F2F2F7", color: T.textQ }}>Utilisé</span>
+              </div>
+            ))}
           </div>
         </div>
       )}

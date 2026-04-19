@@ -300,6 +300,11 @@ function getAdminStats(shopId: string) {
   const inactiveCount = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND last_visit_at IS NOT NULL AND last_visit_at < ?").get(shopId, thirtyDaysAgo) as any).n as number;
   const vouchersPrevMonth = (db.prepare("SELECT COUNT(*) as n FROM vouchers WHERE shop_id = ? AND issued_at >= ? AND issued_at <= ?").get(shopId, startOfLastMonth, endOfLastMonth) as any).n as number;
 
+  // Bons anniversaire
+  const bdvIssuedTotal   = (db.prepare("SELECT COUNT(*) as n FROM birthday_vouchers WHERE shop_id = ?").get(shopId) as any).n as number;
+  const bdvUsedTotal     = (db.prepare("SELECT COUNT(*) as n FROM birthday_vouchers WHERE shop_id = ? AND used_at IS NOT NULL").get(shopId) as any).n as number;
+  const bdvActiveNow     = (db.prepare("SELECT COUNT(*) as n FROM birthday_vouchers WHERE shop_id = ? AND used_at IS NULL AND expires_at > ?").get(shopId, new Date().toISOString()) as any).n as number;
+
   const recentVisitsRaw = db.prepare(`
     SELECT v.id, v.created_at, v.visit_count, v.tags,
            c.id as cid, c.first_name, c.email
@@ -498,6 +503,9 @@ function getAdminStats(shopId: string) {
     nearThresholdCustomers,
     defaultRule,
     recoveredCount,
+    bdvIssuedTotal,
+    bdvUsedTotal,
+    bdvActiveNow,
   };
 }
 
@@ -636,6 +644,39 @@ export async function AdminCockpit() {
           <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: T.textTer }} />
         </Link>
       </div>
+
+      {/* Bons anniversaire */}
+      {stats.bdvIssuedTotal > 0 && (
+        <div className="bento-card p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#FFF0F6" }}>
+              <Gift className="h-4 w-4" style={{ color: "#BE185D" }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Bons anniversaire</p>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl px-3 py-2.5 text-center" style={{ background: "#FFF0F6", border: "1px solid #FFBDD8" }}>
+              <p className="text-2xl font-black tabular-nums" style={{ color: "#BE185D" }}>{stats.bdvIssuedTotal}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide mt-0.5" style={{ color: "#DB2777" }}>émis</p>
+            </div>
+            <div className="rounded-xl px-3 py-2.5 text-center" style={{ background: "#F0FDF4", border: "1px solid #BBF7D0" }}>
+              <p className="text-2xl font-black tabular-nums" style={{ color: "#15803D" }}>{stats.bdvUsedTotal}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide mt-0.5" style={{ color: "#16A34A" }}>utilisés</p>
+            </div>
+            <div className="rounded-xl px-3 py-2.5 text-center" style={{ background: T.bg, border: `1px solid ${T.border}` }}>
+              <p className="text-2xl font-black tabular-nums" style={{ color: T.text }}>
+                {stats.bdvIssuedTotal > 0 ? Math.round((stats.bdvUsedTotal / stats.bdvIssuedTotal) * 100) : 0}%
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide mt-0.5" style={{ color: T.textTer }}>conversion</p>
+            </div>
+          </div>
+          {stats.bdvActiveNow > 0 && (
+            <p className="mt-3 text-xs" style={{ color: T.textTer }}>
+              {stats.bdvActiveNow} bon{stats.bdvActiveNow > 1 ? "s" : ""} actif{stats.bdvActiveNow > 1 ? "s" : ""} en ce moment
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Opportunités du jour */}
       {stats.nearThresholdCustomers.length > 0 && stats.defaultRule && (

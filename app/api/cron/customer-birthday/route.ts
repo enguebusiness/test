@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "crypto";
+import { timingSafeEqual, randomBytes, createHash } from "crypto";
 import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
 import { signOptinToken, getAppUrl } from "@/lib/utils";
@@ -84,6 +84,7 @@ export async function GET(request: NextRequest) {
         if (!email) continue;
 
         try {
+          const now          = new Date().toISOString();
           const optinToken   = await signOptinToken(shopId, email, process.env.OPTIN_SECRET ?? "");
           const unsubscribeUrl = `${appUrl}/unsubscribe?token=${optinToken}`;
 
@@ -106,6 +107,16 @@ export async function GET(request: NextRequest) {
 
           db.prepare("UPDATE customers SET birthday_sent_year = ? WHERE id = ?")
             .run(thisYear, customer.id);
+
+          // Créer le bon anniversaire (valable 30 jours)
+          if (birthdayReward) {
+            const voucherId = createHash("md5").update(randomBytes(16)).digest("hex");
+            const expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+            db.prepare(
+              "INSERT OR IGNORE INTO birthday_vouchers (id, shop_id, customer_id, label, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)"
+            ).run(voucherId, shopId, customer.id, birthdayReward, now, expiresAt);
+          }
+
           sent++;
         } catch (e) {
           errors.push(`customer ${customer.id}: ${e}`);
