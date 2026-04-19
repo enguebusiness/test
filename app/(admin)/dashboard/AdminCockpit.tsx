@@ -365,7 +365,7 @@ function getAdminStats(shopId: string) {
       tagCount[parent] = (tagCount[parent] ?? 0) + 1;
     }
   }
-  const topTags = Object.entries(tagCount).filter(([t]) => t !== "Autre").sort((a, b) => b[1] - a[1]).slice(0, 5) as [string, number][];
+  const topTags = Object.entries(tagCount).filter(([t]) => t !== "Autre").sort((a, b) => b[1] - a[1]).slice(0, 10) as [string, number][];
 
   // Cohorte rétention
   const lastMonthVisitors = new Set(

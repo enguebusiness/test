@@ -10,7 +10,7 @@ const T = {
   textQ: "#6E6E73", accent: "#5865F2", accentLight: "#EEF0FF",
   border: "#E5E5EA", bg: "#F2F2F7", surface: "#FFFFFF",
 };
-const PALETTE = ["#5865F2", "#34C759", "#FF9500", "#FF375F", "#AF52DE"];
+const PALETTE = ["#5865F2", "#34C759", "#FF9500", "#FF375F", "#AF52DE", "#00C7BE", "#FFD60A", "#30B0C7", "#FF6B6B", "#32ADE6"];
 
 interface Customer {
   id: string;

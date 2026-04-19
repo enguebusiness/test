@@ -297,7 +297,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
   // Customer
   const customerRaw = db.prepare(
-    "SELECT id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes FROM customers WHERE id=? AND shop_id=?"
+    "SELECT id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes, welcome_email_sent_at FROM customers WHERE id=? AND shop_id=?"
   ).get(customerId, shopId) as any;
   if (!customerRaw) notFound();
   const customer = decryptRow(customerRaw, key, ["first_name", "last_name", "email", "phone"]) as {
@@ -306,6 +306,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     created_at: string; last_visit_at: string | null; unsubscribed_at: string | null;
     birth_month_day: string | null; apple_push_token: string | null;
     google_wallet_object_id: string | null; notes: string | null;
+    welcome_email_sent_at: string | null;
   };
 
   // Shop
@@ -529,6 +530,17 @@ export default async function CustomerDetailPage({ params }: PageProps) {
               <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
                 Confirmation en attente
               </span>
+            )}
+            {!isGrooming && (
+              customer.welcome_email_sent_at ? (
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#F0FDF4", color: "#15803D", border: "1px solid #BBF7D0" }}>
+                  ✉ Bienvenue envoyé le {new Date(customer.welcome_email_sent_at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
+                </span>
+              ) : (
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFF9E6", color: "#92610A", border: "1px solid #FDE68A" }}>
+                  ⚠ Email de bienvenue non envoyé
+                </span>
+              )
             )}
             {UI_FEATURES.wallet && customer.apple_push_token && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>

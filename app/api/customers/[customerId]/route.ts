@@ -73,6 +73,7 @@ export async function PATCH(
             firstName,
             shopName:    (shop.name as string) ?? "",
             shopId,
+            customerId,
             optinToken,
             appUrl:      getAppUrl(),
             visitThreshold:         (shop.visit_reward_threshold  as number) ?? 10,

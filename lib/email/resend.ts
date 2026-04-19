@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { getDb } from "@/lib/db/client";
 import { render } from "@react-email/render";
 import { renderTemplateBlockEmail, getTemplateSubject } from "@/lib/campaigns/templateBlocks";
 import { WelcomeEmail } from "@/emails/WelcomeEmail";
@@ -38,6 +39,7 @@ interface WelcomeEmailParams {
   optinToken: string;
   appUrl: string;
   shopId?: string;
+  customerId?: string;
   visitThreshold?: number;
   discountPct?: number;
   headerBgColor?: string | null;
@@ -93,12 +95,23 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams) {
     );
   }
 
-  return getResend().emails.send({
+  const result = await getResend().emails.send({
     from: buildFrom(params.shopName),
     to: params.to,
     subject,
     html,
   });
+
+  // Trace l'envoi si customerId + shopId fournis
+  if (params.shopId && params.customerId && !result.error) {
+    try {
+      getDb(params.shopId)
+        .prepare("UPDATE customers SET welcome_email_sent_at = ? WHERE id = ? AND shop_id = ?")
+        .run(new Date().toISOString(), params.customerId, params.shopId);
+    } catch { /* non-bloquant */ }
+  }
+
+  return result;
 }
 
 interface VoucherEmailParams {
