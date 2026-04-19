@@ -153,7 +153,13 @@ async function syncFromSumUp(
   key: Buffer
 ) {
   try {
-    const cfg = getConfig(connRow);
+    // Relire le config depuis la DB pour ne pas écraser un token_expires_at
+    // qui vient d'être mis à jour par un refresh proactif dans le même appel.
+    const freshRow = db.prepare("SELECT config FROM pos_connections WHERE id = ? LIMIT 1")
+      .get(liveConn.id) as { config: string | null } | undefined;
+    const cfg = freshRow?.config
+      ? (() => { try { return JSON.parse(freshRow.config); } catch { return {}; } })()
+      : getConfig(connRow);
     const lastSyncedAt = cfg.last_synced_at as string | null;
     const now = new Date().toISOString();
     db.prepare("UPDATE pos_connections SET config = ? WHERE id = ?")
