@@ -1158,7 +1158,7 @@ const anniversaireClient: GlobalTemplate = {
   id:        "global-anniversaire-client",
   name:      "Anniversaire client",
   category:  "fidelite",
-  subject:   "Joyeux anniversaire {firstName} — un cadeau vous attend en boutique",
+  subject:   "{firstName}, votre cadeau d'anniversaire vous attend 🎂",
   preheader: "On a pensé à vous ce jour particulier",
   content_json: doc([
     bigTypography({
@@ -1168,16 +1168,16 @@ const anniversaireClient: GlobalTemplate = {
       fontSize:  44,
     }),
     ownerNote({
-      message:    "C'est votre jour ! Toute l'équipe vous souhaite une très belle journée. On vous a préparé un petit cadeau — venez le chercher quand vous voulez ce mois-ci.",
+      message:    "C'est votre jour ! Toute l'équipe vous souhaite un très bel anniversaire. On vous a préparé quelque chose — passez nous voir cette semaine, on sera ravies de fêter ça avec vous !",
       ownerName:  "[ Votre prénom ]",
       ownerRole:  "Votre gérante",
       accentColor: "#D97706",
       bgColor:    "#FFFBEB",
     }),
     rewardUnlocked({
-      icon:        "🎂",
-      headline:    "{reward}",
-      subline:     "À réclamer ce mois-ci · Présentez cet email en boutique",
+      icon:        "🎁",
+      headline:    "{birthdayReward}",
+      subline:     "Valable 30 jours · Présentez cet email en boutique",
       bgColor:     "#FFFBEB",
       accentColor: "#D97706",
       buttonText:  "Je viens chercher mon cadeau",
@@ -1187,13 +1187,8 @@ const anniversaireClient: GlobalTemplate = {
       paragraphWithVar([
         "Montrez simplement cet email en caisse chez ",
         { var: "shopName" },
-        " et votre cadeau vous attend. Bonne journée !",
+        " — votre cadeau est enregistré et vous attend. À très vite !",
       ]),
-      spacer(8),
-      paragraphColored(
-        "Valable jusqu'à la fin du mois · Un seul usage",
-        "#8E8E93"
-      ),
       spacer(16),
     ], { paddingTop: 20, paddingBottom: 0 }),
     section([divider(), spacer(8), footer()], { bgColor: "#FFFBEB", paddingTop: 16, paddingBottom: 24 }),
