@@ -7,9 +7,9 @@ import React from "react";
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
 function RewardUnlockedView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
-  const { icon, headline, subline, bgColor, accentColor, buttonText } = node.attrs as {
+  const { icon, headline, subline, bgColor, accentColor, buttonText, buttonUrl } = node.attrs as {
     icon: string; headline: string; subline: string;
-    bgColor: string; accentColor: string; buttonText: string;
+    bgColor: string; accentColor: string; buttonText: string; buttonUrl: string;
   };
 
   return (
@@ -63,14 +63,26 @@ function RewardUnlockedView({ node, updateAttributes, selected, editor, getPos }
 
         {selected && (
           <div
-            style={{ position: "absolute", top: 8, right: 8, display: "flex", gap: 6, alignItems: "center", background: "rgba(255,255,255,0.95)", borderRadius: 8, padding: "4px 8px", boxShadow: "0 2px 8px rgba(0,0,0,0.1)" }}
+            style={{ position: "absolute", top: 8, right: 8, display: "flex", flexDirection: "column", gap: 6, background: "rgba(255,255,255,0.97)", borderRadius: 10, padding: "8px 10px", boxShadow: "0 2px 12px rgba(0,0,0,0.12)", minWidth: 240 }}
             contentEditable={false}
             onMouseDown={e => e.stopPropagation()}
           >
-            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Fond</label>
-            <input type="color" value={bgColor} onChange={e => updateAttributes({ bgColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
-            <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Accent</label>
-            <input type="color" value={accentColor} onChange={e => updateAttributes({ accentColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Fond</label>
+              <input type="color" value={bgColor} onChange={e => updateAttributes({ bgColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
+              <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500 }}>Accent</label>
+              <input type="color" value={accentColor} onChange={e => updateAttributes({ accentColor: e.target.value })} style={{ width: 24, height: 24, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <label style={{ fontSize: 11, color: "#48484A", fontWeight: 500, whiteSpace: "nowrap" }}>Lien bouton</label>
+              <input
+                type="url"
+                value={buttonUrl}
+                onChange={e => updateAttributes({ buttonUrl: e.target.value })}
+                placeholder="https://…"
+                style={{ flex: 1, fontSize: 11, border: "1px solid #E5E5EA", borderRadius: 6, padding: "3px 6px", outline: "none", fontFamily: "inherit", color: "#1C1C1E" }}
+              />
+            </div>
           </div>
         )}
       </div>
