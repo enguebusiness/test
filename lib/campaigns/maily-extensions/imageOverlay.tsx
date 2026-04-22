@@ -44,10 +44,16 @@ function buildOverlay(hexColor: string, opacity: number): string {
 
 // ─── Editor NodeView ──────────────────────────────────────────────────────────
 
+const RATIO_STYLE: Record<string, React.CSSProperties> = {
+  landscape: { aspectRatio: "16/9" },
+  square:    { aspectRatio: "1/1" },
+  portrait:  { aspectRatio: "3/4" },
+};
+
 function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
-  const { imageSrc, title, subtitle, overlayColor, textColor, align, buttonText } = node.attrs as {
+  const { imageSrc, title, subtitle, overlayColor, textColor, align, buttonText, ratio = "landscape" } = node.attrs as {
     imageSrc: string; title: string; subtitle: string;
-    overlayColor: string; textColor: string; align: string; buttonText: string;
+    overlayColor: string; textColor: string; align: string; buttonText: string; ratio: string;
   };
 
   const [uploading, setUploading] = useState(false);
@@ -88,7 +94,7 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
         <div
           style={{
             position: "relative",
-            minHeight: 280,
+            ...RATIO_STYLE[ratio] ?? RATIO_STYLE.landscape,
             backgroundImage: imageSrc ? `url(${imageSrc})` : undefined,
             backgroundSize: "cover",
             backgroundPosition: "center",
@@ -174,6 +180,22 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
 
               <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
 
+              {/* Ratio */}
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                {(["landscape", "square", "portrait"] as const).map(r => (
+                  <button
+                    key={r}
+                    onClick={() => updateAttributes({ ratio: r })}
+                    title={{ landscape: "Paysage 16:9", square: "Carré 1:1", portrait: "Portrait 3:4" }[r]}
+                    style={{ background: ratio === r ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
+                  >
+                    {{ landscape: "⬛ Paysage", square: "🟦 Carré", portrait: "📱 Portrait" }[r]}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+
               {/* Overlay color */}
               <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Couleur fond</label>
@@ -251,6 +273,7 @@ export const ImageOverlayExtension = Node.create({
       align:        { default: "center" },
       buttonText:   { default: "Venir en boutique" },
       buttonUrl:    { default: "#" },
+      ratio:        { default: "landscape" },
     };
   },
 

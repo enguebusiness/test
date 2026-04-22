@@ -100,13 +100,15 @@ class MailyExtended extends Maily {
     const {
       imageSrc = "", title = "", subtitle = "",
       overlayColor = "rgba(0,0,0,0.5)", textColor = "#FFFFFF",
-      align = "center", buttonText = "", buttonUrl = "#",
+      align = "center", buttonText = "", buttonUrl = "#", ratio = "landscape",
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
     const vTitle      = this.v(title);
     const vSubtitle   = this.v(subtitle);
     const vButtonText = this.v(buttonText);
     const vButtonUrl  = this.v(buttonUrl);
+    // Padding vertical approximates the desired ratio at ~600px email width
+    const vPadding = ratio === "portrait" ? "270px" : ratio === "square" ? "200px" : "60px";
     return (
       <Section
         style={{
@@ -117,7 +119,7 @@ class MailyExtended extends Maily {
         }}
       >
         <Row>
-          <Column style={{ padding: "80px 40px", textAlign, backgroundColor: overlayColor }}>
+          <Column style={{ padding: `${vPadding} 40px`, textAlign, backgroundColor: overlayColor }}>
             {vTitle && (
               <Heading as="h1" style={{ color: textColor, fontSize: 36, fontWeight: 800, lineHeight: "1.1", margin: "0 0 12px 0" }}>
                 {vTitle}
