@@ -1645,6 +1645,79 @@ const invitationEvenement: GlobalTemplate = {
   ]),
 };
 
+const evenementAvecPhoto: GlobalTemplate = {
+  id:        "global-evenement-avec-photo",
+  name:      "Événement avec photo",
+  category:  "actualite",
+  subject:   "{firstName}, on vous invite — [ nom de l'événement ] 🎉",
+  preheader: "[ Date ] · [ Horaires ] · On vous attend en boutique !",
+  content_json: doc([
+    imageOverlay({
+      imageSrc:     "",
+      title:        "[ Nom de l'événement ]",
+      subtitle:     "[ Jour · Date ] · De [ heure ] à [ heure ]",
+      overlayColor: "rgba(0,0,0,0.35)",
+      textColor:    "#FFFFFF",
+      align:        "center",
+      buttonText:   "",
+      buttonUrl:    "#",
+    }),
+    section([
+      spacer(4),
+      {
+        type: "paragraph",
+        attrs: { textAlign: "center" },
+        content: [
+          { type: "text", text: "[ Jour · Date ]", marks: [{ type: "bold" }, { type: "textStyle", attrs: { color: "#1C1C1E" } }] },
+          { type: "text", text: "  ·  ", marks: [{ type: "textStyle", attrs: { color: "#8E8E93" } }] },
+          { type: "text", text: "[ Heure début ] à [ Heure fin ]", marks: [{ type: "textStyle", attrs: { color: "#8E8E93" } }] },
+        ],
+      },
+      spacer(4),
+    ], { bgColor: "#FAFAFA", paddingTop: 12, paddingBottom: 12, align: "center" }),
+    ownerNote({
+      message:    "On prépare quelque chose de spécial et j'avais vraiment envie que vous en fassiez partie. Ce sera une belle journée — avec des surprises, de la bonne humeur et plein de choses à découvrir. J'espère vraiment vous voir !",
+      ownerName:  "[ Votre prénom ]",
+      ownerRole:  "Votre gérante",
+      accentColor: "#E879A0",
+      bgColor:    "#FFF0F6",
+    }),
+    section([
+      spacer(8),
+      paragraphWithVar([{ var: "firstName" }, " bonjour,"]),
+      spacer(8),
+      paragraphWithVar([
+        "On vous invite à un événement spécial chez ",
+        { var: "shopName" },
+        " — et on est vraiment heureuses que vous puissiez en faire partie.",
+      ]),
+      spacer(16),
+      paragraph("Au programme :"),
+      spacer(6),
+      paragraph("✦  [ Surprise / animation 1 ]"),
+      spacer(3),
+      paragraph("✦  [ Surprise / animation 2 ]"),
+      spacer(3),
+      paragraph("✦  [ Ce que vous préparez d'autre ]"),
+      spacer(16),
+      paragraphWithVar([
+        "Rendez-vous chez ",
+        { var: "shopName" },
+        " — on vous attend tout au long de la journée !",
+      ]),
+      spacer(16),
+    ], { paddingTop: 24, paddingBottom: 0 }),
+    section([
+      spacer(8),
+      buttonStyled("J'y serai !", "#", "#E879A0", "#FFFFFF"),
+      spacer(8),
+      paragraphColored("[ Jour · Date ] · De [ heure ] à [ heure ] · {storeAddress}", "#AEAEB2", "center"),
+      spacer(24),
+    ], { paddingTop: 0, paddingBottom: 0 }),
+    section([divider(), spacer(8), footer()], { bgColor: "#FFF5F9", paddingTop: 16, paddingBottom: 24 }),
+  ]),
+};
+
 // ─── Export ───────────────────────────────────────────────────────────────────
 
 export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
@@ -1680,4 +1753,5 @@ export const GLOBAL_TEMPLATES: GlobalTemplate[] = [
   editorial,
   lancementProduit,
   invitationEvenement,
+  evenementAvecPhoto,
 ];
