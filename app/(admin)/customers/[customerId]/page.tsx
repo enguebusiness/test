@@ -19,6 +19,7 @@ import { PetsSection } from "./PetsSection";
 import { CustomerNotesClient } from "./CustomerNotesClient";
 import { LoyaltyPointsCard } from "./LoyaltyPointsCard";
 import { UI_FEATURES } from "@/lib/ui-flags";
+import { EmailBounceFlag } from "./EmailBounceFlag";
 
 interface PageProps {
   params: Promise<{ customerId: string }>;
@@ -724,6 +725,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                 <span className="text-xs font-mono font-bold" style={{ color: "#9333EA" }}>{referralCode}</span>
               </div>
             )}
+            <EmailBounceFlag customerId={customerId} hasBounce={!!customer.email_bounce_at} />
           </div>
         )}
       </div>
