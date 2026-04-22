@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock, Mail } from "lucide-react";
+import { TriggerCronClient } from "./TriggerCronClient";
 
 export const metadata = { title: "Monitoring — SG59" };
 
@@ -108,6 +109,8 @@ export default async function MonitoringPage() {
         <h1 className="text-2xl font-semibold text-white">Monitoring technique</h1>
         <p className="mt-0.5 text-sm text-gray-500">Version app : {data.appVersion}</p>
       </div>
+
+      <TriggerCronClient />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Certificat Apple */}
