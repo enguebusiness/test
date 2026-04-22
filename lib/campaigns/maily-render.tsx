@@ -100,7 +100,7 @@ class MailyExtended extends Maily {
     const {
       imageSrc = "", title = "", subtitle = "",
       overlayColor = "rgba(0,0,0,0.5)", textColor = "#FFFFFF",
-      align = "center", buttonText = "", buttonUrl = "#", ratio = "landscape",
+      align = "center", buttonText = "", buttonUrl = "#", ratio = "landscape", bgFit = "cover",
     } = (node.attrs ?? {}) as Record<string, string>;
     const textAlign = align as React.CSSProperties["textAlign"];
     const vTitle      = this.v(title);
@@ -113,8 +113,9 @@ class MailyExtended extends Maily {
       <Section
         style={{
           backgroundImage: imageSrc ? `url(${this.v(imageSrc)})` : undefined,
-          backgroundSize: "cover",
+          backgroundSize: bgFit === "contain" ? "contain" : "cover",
           backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
           backgroundColor: "#1C1C1E",
         }}
       >

@@ -51,9 +51,9 @@ const RATIO_STYLE: Record<string, React.CSSProperties> = {
 };
 
 function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
-  const { imageSrc, title, subtitle, overlayColor, textColor, align, buttonText, ratio = "landscape" } = node.attrs as {
+  const { imageSrc, title, subtitle, overlayColor, textColor, align, buttonText, ratio = "landscape", bgFit = "cover" } = node.attrs as {
     imageSrc: string; title: string; subtitle: string;
-    overlayColor: string; textColor: string; align: string; buttonText: string; ratio: string;
+    overlayColor: string; textColor: string; align: string; buttonText: string; ratio: string; bgFit: string;
   };
 
   const [uploading, setUploading] = useState(false);
@@ -96,8 +96,9 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
             position: "relative",
             ...RATIO_STYLE[ratio] ?? RATIO_STYLE.landscape,
             backgroundImage: imageSrc ? `url(${imageSrc})` : undefined,
-            backgroundSize: "cover",
+            backgroundSize: bgFit === "contain" ? "contain" : "cover",
             backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
             backgroundColor: imageSrc ? undefined : "#374151",
             overflow: "hidden",
             display: "flex",
@@ -194,6 +195,20 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
                 ))}
               </div>
 
+              {/* Fit */}
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                {(["cover", "contain"] as const).map(f => (
+                  <button
+                    key={f}
+                    onClick={() => updateAttributes({ bgFit: f })}
+                    title={f === "cover" ? "Remplir (recadre)" : "Ajuster (image entière)"}
+                    style={{ background: bgFit === f ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
+                  >
+                    {f === "cover" ? "Remplir" : "Ajuster"}
+                  </button>
+                ))}
+              </div>
+
               <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
 
               {/* Overlay color */}
@@ -274,6 +289,7 @@ export const ImageOverlayExtension = Node.create({
       buttonText:   { default: "Venir en boutique" },
       buttonUrl:    { default: "#" },
       ratio:        { default: "landscape" },
+      bgFit:        { default: "cover" },
     };
   },
 
