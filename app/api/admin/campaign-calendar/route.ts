@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
     planned_date: string;
     title: string;
     notes?: string | null;
+    campaign_id?: string | null;
   };
 
   if (!body.planned_date || !body.title?.trim()) {
@@ -45,8 +46,8 @@ export async function POST(request: NextRequest) {
   const id = require("crypto").randomBytes(4).toString("hex");
 
   db.prepare(
-    "INSERT INTO campaign_calendar (id, shop_id, planned_date, title, notes) VALUES (?, ?, ?, ?, ?)"
-  ).run(id, shopId, body.planned_date, body.title.trim(), body.notes ?? null);
+    "INSERT INTO campaign_calendar (id, shop_id, planned_date, title, notes, campaign_id) VALUES (?, ?, ?, ?, ?, ?)"
+  ).run(id, shopId, body.planned_date, body.title.trim(), body.notes ?? null, body.campaign_id ?? null);
 
   const row = db.prepare("SELECT * FROM campaign_calendar WHERE id = ?").get(id);
   return NextResponse.json(row, { status: 201 });

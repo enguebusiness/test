@@ -287,6 +287,8 @@ function imageOverlay(opts: {
   align?: "left" | "center";
   buttonText?: string;
   buttonUrl?: string;
+  ratio?: "landscape" | "square" | "portrait";
+  bgFit?: "cover" | "contain";
 }): JSONContent {
   return {
     type: "imageOverlay",
@@ -299,6 +301,8 @@ function imageOverlay(opts: {
       align:        opts.align        ?? "center",
       buttonText:   opts.buttonText   ?? "",
       buttonUrl:    opts.buttonUrl    ?? "#",
+      ratio:        opts.ratio        ?? "landscape",
+      bgFit:        opts.bgFit        ?? "cover",
     },
   };
 }
@@ -1661,6 +1665,8 @@ const evenementAvecPhoto: GlobalTemplate = {
       align:        "center",
       buttonText:   "",
       buttonUrl:    "#",
+      ratio:        "square",
+      bgFit:        "cover",
     }),
     section([
       spacer(4),
@@ -1711,7 +1717,14 @@ const evenementAvecPhoto: GlobalTemplate = {
       spacer(8),
       buttonStyled("J'y serai !", "{welcomeUrl}", "#E879A0", "#FFFFFF"),
       spacer(8),
-      paragraphColored("[ Jour · Date ] · De [ heure ] à [ heure ] · {storeAddress}", "#AEAEB2", "center"),
+      {
+        type: "paragraph",
+        attrs: { textAlign: "center" },
+        content: [
+          { type: "text", text: "[ Jour · Date ] · De [ heure ] à [ heure ] · ", marks: [{ type: "textStyle", attrs: { color: "#AEAEB2" } }] },
+          { type: "variable", attrs: { id: "storeAddress", fallback: "[ Adresse boutique ]", required: false } },
+        ],
+      },
       spacer(24),
     ], { paddingTop: 0, paddingBottom: 0 }),
     section([divider(), spacer(8), footer()], { bgColor: "#FFF5F9", paddingTop: 16, paddingBottom: 24 }),

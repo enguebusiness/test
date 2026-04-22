@@ -626,6 +626,9 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   // Objective (used for timing suggestions)
   const [objective] = useState<string>('promouvoir');
 
+  // Event date (optional — links campaign to a calendar entry for RSVP)
+  const [eventDate, setEventDate] = useState("");
+
   // ── Helpers ──────────────────────────────────────────────────────────────
 
   const effectiveOperator = (ops: ("and" | "or")[]): "and" | "or" => {
@@ -810,6 +813,21 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         setSaving(false);
         return;
       }
+      // If an event date was set, link campaign to calendar
+      if (eventDate && data?.id) {
+        try {
+          await fetch("/api/admin/campaign-calendar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              planned_date: eventDate,
+              title: campaignName.trim() || "Événement",
+              campaign_id: data.id,
+            }),
+          });
+        } catch { /* non-blocking */ }
+      }
+
       // Show success overlay then close
       const total = channelPreview?.total ?? estimate ?? 0;
       setSentTotal(total);
@@ -1401,6 +1419,20 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
               Modifier
             </button>
           </div>
+        </div>
+
+        {/* Event date (optional) */}
+        <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
+          <p className="text-xs font-semibold mb-1" style={{ color: T.textTer }}>Date de l&apos;événement <span style={{ color: "#AEAEB2", fontWeight: 400 }}>(optionnel)</span></p>
+          <p className="text-xs mb-3" style={{ color: "#AEAEB2" }}>Renseignez la date si votre email contient un bouton RSVP — cela permettra d&apos;afficher le widget sur la page fidélité des clientes.</p>
+          <input
+            type="date"
+            value={eventDate}
+            onChange={e => setEventDate(e.target.value)}
+            min={new Date().toISOString().split("T")[0]}
+            className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+          />
         </div>
 
         {/* Channel preview */}
