@@ -297,7 +297,7 @@ export default async function CustomerDetailPage({ params }: PageProps) {
 
   // Customer
   const customerRaw = db.prepare(
-    "SELECT id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes, welcome_email_sent_at FROM customers WHERE id=? AND shop_id=?"
+    "SELECT id, first_name, last_name, email, phone, visit_count, points_balance, opted_in, created_at, last_visit_at, unsubscribed_at, birth_month_day, apple_push_token, google_wallet_object_id, notes, welcome_email_sent_at, email_bounce_at, email_bounce_reason FROM customers WHERE id=? AND shop_id=?"
   ).get(customerId, shopId) as any;
   if (!customerRaw) notFound();
   const customer = decryptRow(customerRaw, key, ["first_name", "last_name", "email", "phone"]) as {
@@ -307,6 +307,8 @@ export default async function CustomerDetailPage({ params }: PageProps) {
     birth_month_day: string | null; apple_push_token: string | null;
     google_wallet_object_id: string | null; notes: string | null;
     welcome_email_sent_at: string | null;
+    email_bounce_at: string | null;
+    email_bounce_reason: string | null;
   };
 
   // Shop
@@ -555,6 +557,11 @@ export default async function CustomerDetailPage({ params }: PageProps) {
                   ⚠ Email de bienvenue non envoyé
                 </span>
               )
+            )}
+            {customer.email_bounce_at && (
+              <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: "#FFE5E5", color: "#DC2626", border: "1px solid #FECACA" }}>
+                ⚠ Email non délivré — {customer.email_bounce_reason ?? "bounce"}
+              </span>
             )}
             {UI_FEATURES.wallet && customer.apple_push_token && (
               <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "#1C1C1E", color: "#fff" }}>

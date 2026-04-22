@@ -103,6 +103,11 @@ export async function GET(request: NextRequest) {
             to: email,
             subject,
             html: blocksHtml ?? buildFallbackHtml({ firstName, shopName: shop.name, subject, message: injectVars(config.birthday_message ?? ""), unsubUrl: unsubscribeUrl }),
+            tags: [
+              { name: "shop_id",     value: shopId },
+              { name: "customer_id", value: customer.id },
+              { name: "type",        value: "birthday" },
+            ],
           });
 
           db.prepare("UPDATE customers SET birthday_sent_year = ? WHERE id = ?")
