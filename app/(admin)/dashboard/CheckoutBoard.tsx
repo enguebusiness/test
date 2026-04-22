@@ -68,6 +68,8 @@ interface CustomerResult {
   points_balance: number | null;
   visit_count: number | null;
   birth_month_day?: string | null;
+  email_bounce_at?: string | null;
+  email_bounce_reason?: string | null;
 }
 
 /** Retourne le nombre de jours entre aujourd'hui et l'anniversaire (MM-DD), en tenant compte du calendrier circulaire. Négatif = passé récemment. */
@@ -561,6 +563,11 @@ function SumUpMode({
   const [birthVoucher, setBirthVoucher] = useState<{ id: string; label: string; expires_at: string } | null>(null);
   const [usingBirthVoucher, setUsingBirthVoucher] = useState(false);
 
+  // Correction email bounce
+  const [showEmailFix, setShowEmailFix] = useState(false);
+  const [emailFixValue, setEmailFixValue] = useState("");
+  const [emailFixSaving, setEmailFixSaving] = useState(false);
+
   // IDs déjà vus — pour détecter les nouvelles transactions
   const knownIdsRef = useRef<Set<string>>(new Set());
   const preSelectedRef = useRef<CustomerResult | null>(null);
@@ -592,7 +599,7 @@ function SumUpMode({
 
   // Sync balance + bon anniversaire quand le client change
   useEffect(() => {
-    if (!preSelected) { setCustomerBalance(null); setConfirmRedeemId(null); setBirthVoucher(null); return; }
+    if (!preSelected) { setCustomerBalance(null); setConfirmRedeemId(null); setBirthVoucher(null); setShowEmailFix(false); return; }
     setCustomerBalance(preSelected.points_balance ?? 0);
     fetch(`/api/admin/birthday-vouchers?customerId=${preSelected.id}`)
       .then(r => r.json())
@@ -627,6 +634,27 @@ function SumUpMode({
       setConfirming(false);
       const r = await fetch("/api/admin/pos/pending");
       if (r.ok) { const j = await r.json(); setTransactions(j.transactions ?? []); }
+    }
+  }
+
+  async function handleEmailFix() {
+    if (!preSelected || !emailFixValue.trim()) return;
+    setEmailFixSaving(true);
+    try {
+      const res = await fetch(`/api/customers/${preSelected.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailFixValue.trim().toLowerCase() }),
+      });
+      if (res.ok) {
+        setPreSelected({ ...preSelected, email: emailFixValue.trim().toLowerCase(), email_bounce_at: null });
+        setShowEmailFix(false);
+        setEmailFixValue("");
+        setSuccessToast("Email mis à jour ✓");
+        setTimeout(() => setSuccessToast(null), 3000);
+      }
+    } finally {
+      setEmailFixSaving(false);
     }
   }
 
@@ -783,6 +811,47 @@ function SumUpMode({
                 </div>
               );
             })()}
+            {preSelected.email_bounce_at && (
+              <div className="rounded-xl px-3 py-2.5 space-y-2" style={{ background: "#FFE5E5", border: "1px solid #FECACA" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold" style={{ color: "#DC2626" }}>
+                    ⚠ Email non délivré — {preSelected.email_bounce_reason ?? "boîte pleine"}
+                  </p>
+                  {!showEmailFix && (
+                    <button
+                      onClick={() => { setShowEmailFix(true); setEmailFixValue(preSelected.email); }}
+                      className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                      style={{ background: "#DC2626", color: "#fff" }}
+                    >
+                      Corriger
+                    </button>
+                  )}
+                </div>
+                {showEmailFix && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      autoFocus
+                      type="email"
+                      value={emailFixValue}
+                      onChange={e => setEmailFixValue(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter") handleEmailFix(); if (e.key === "Escape") setShowEmailFix(false); }}
+                      placeholder="nouvel@email.com"
+                      className="flex-1 rounded-lg px-2.5 py-1.5 text-xs outline-none"
+                      style={{ background: "#fff", border: "1px solid #FECACA", color: "#1C1C1E", minWidth: 0 }}
+                    />
+                    <button
+                      onClick={handleEmailFix}
+                      disabled={emailFixSaving}
+                      className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold"
+                      style={{ background: "#DC2626", color: "#fff", opacity: emailFixSaving ? 0.6 : 1 }}
+                    >
+                      {emailFixSaving ? "…" : "Enregistrer"}
+                    </button>
+                    <button onClick={() => setShowEmailFix(false)} className="text-xs" style={{ color: "#DC2626" }}>✕</button>
+                  </div>
+                )}
+              </div>
+            )}
             {birthVoucher && (
               <div className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5" style={{ background: "#FFF0F6", border: "1px solid #FFBDD8" }}>
                 <div className="min-w-0">
