@@ -107,15 +107,50 @@ class MailyExtended extends Maily {
     const vSubtitle   = this.v(subtitle);
     const vButtonText = this.v(buttonText);
     const vButtonUrl  = this.v(buttonUrl);
-    // Padding vertical approximates the desired ratio at ~600px email width
     const vPadding = ratio === "portrait" ? "270px" : ratio === "square" ? "200px" : "60px";
+    const vImageSrc = imageSrc ? this.v(imageSrc) : "";
+
+    if (bgFit === "contain" && vImageSrc) {
+      // Mode "Ajuster" : image pleine largeur, texte en dessous
+      return (
+        <Section style={{ backgroundColor: "#1C1C1E" }}>
+          <Row>
+            <Column style={{ padding: 0 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={vImageSrc} alt="" width="600" style={{ display: "block", width: "100%", maxWidth: 600, height: "auto" }} />
+            </Column>
+          </Row>
+          {(vTitle || vSubtitle) && (
+            <Row>
+              <Column style={{ padding: "32px 40px", textAlign, backgroundColor: overlayColor }}>
+                {vTitle && (
+                  <Heading as="h1" style={{ color: textColor, fontSize: 32, fontWeight: 800, lineHeight: "1.1", margin: "0 0 12px 0" }}>
+                    {vTitle}
+                  </Heading>
+                )}
+                {vSubtitle && (
+                  <Text style={{ color: textColor, fontSize: 16, opacity: 0.85, margin: vButtonText ? "0 0 24px 0" : "0" }}>
+                    {vSubtitle}
+                  </Text>
+                )}
+                {vButtonText && (
+                  <Button href={vButtonUrl} style={{ backgroundColor: "#FFFFFF", color: "#1C1C1E", borderRadius: "9999px", padding: "12px 32px", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
+                    {vButtonText}
+                  </Button>
+                )}
+              </Column>
+            </Row>
+          )}
+        </Section>
+      );
+    }
+
     return (
       <Section
         style={{
-          backgroundImage: imageSrc ? `url(${this.v(imageSrc)})` : undefined,
-          backgroundSize: bgFit === "contain" ? "contain" : "cover",
+          backgroundImage: vImageSrc ? `url(${vImageSrc})` : undefined,
+          backgroundSize: "cover",
           backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
           backgroundColor: "#1C1C1E",
         }}
       >

@@ -95,11 +95,11 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
           style={{
             position: "relative",
             ...RATIO_STYLE[ratio] ?? RATIO_STYLE.landscape,
-            backgroundImage: imageSrc ? `url(${imageSrc})` : undefined,
-            backgroundSize: bgFit === "contain" ? "contain" : "cover",
+            backgroundColor: "#1C1C1E",
+            // cover mode : background-image ; contain mode : <img> réel ci-dessous
+            backgroundImage: (imageSrc && bgFit === "cover") ? `url(${imageSrc})` : undefined,
+            backgroundSize: "cover",
             backgroundPosition: "center",
-            backgroundRepeat: "no-repeat",
-            backgroundColor: imageSrc ? undefined : "#374151",
             overflow: "hidden",
             display: "flex",
             alignItems: "flex-end",
@@ -108,6 +108,15 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
             outlineOffset: draggingOver ? "-6px" : undefined,
           }}
         >
+          {/* Image réelle en mode "Ajuster" */}
+          {imageSrc && bgFit === "contain" && (
+            <img
+              src={imageSrc}
+              alt=""
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", pointerEvents: "none" }}
+            />
+          )}
+
           {/* Overlay */}
           <div style={{ position: "absolute", inset: 0, background: overlayColor }} />
 
