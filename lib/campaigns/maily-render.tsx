@@ -424,6 +424,7 @@ export async function renderMailyTemplate(
     storeHours:     vars.storeHours     ?? "",
     unsubscribeUrl:  vars.unsubscribeUrl  ?? "",
     optinToken:      vars.optinToken      ?? "",
+    welcomeUrl:      vars.welcomeUrl      ?? "",
     birthdayReward:  vars.birthdayReward  ?? "",
     pointsNext:      vars.pointsNext      ?? "",
   });
@@ -432,5 +433,6 @@ export async function renderMailyTemplate(
 
   return forceEmailLightMode(raw)
     .replace(/\{unsubscribeUrl\}|%7BunsubscribeUrl%7D/g, vars.unsubscribeUrl ?? "")
-    .replace(/\{optinToken\}|%7BoptinToken%7D/g,         vars.optinToken     ?? "");
+    .replace(/\{optinToken\}|%7BoptinToken%7D/g,         vars.optinToken     ?? "")
+    .replace(/\{welcomeUrl\}|%7BwelcomeUrl%7D/g,         vars.welcomeUrl     ?? "");
 }

@@ -300,6 +300,23 @@ function getAdminStats(shopId: string) {
   const inactiveCount = (db.prepare("SELECT COUNT(*) as n FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND last_visit_at IS NOT NULL AND last_visit_at < ?").get(shopId, thirtyDaysAgo) as any).n as number;
   const vouchersPrevMonth = (db.prepare("SELECT COUNT(*) as n FROM vouchers WHERE shop_id = ? AND issued_at >= ? AND issued_at <= ?").get(shopId, startOfLastMonth, endOfLastMonth) as any).n as number;
 
+  // Événements RSVP à venir
+  let upcomingEvents: Array<{ cal_id: string; title: string; planned_date: string; campaign_id: string; sent_count: number; yes_count: number; no_count: number }> = [];
+  try {
+    upcomingEvents = db.prepare(`
+      SELECT cc.id as cal_id, cc.title, cc.planned_date, c.id as campaign_id,
+        COUNT(DISTINCT cs.id) as sent_count,
+        COUNT(DISTINCT CASE WHEN er.response = 'yes' THEN er.customer_id END) as yes_count,
+        COUNT(DISTINCT CASE WHEN er.response = 'no' THEN er.customer_id END) as no_count
+      FROM campaign_calendar cc
+      JOIN campaigns c ON c.id = cc.campaign_id AND c.shop_id = cc.shop_id
+      LEFT JOIN campaign_sends cs ON cs.campaign_id = c.id AND cs.shop_id = cc.shop_id
+      LEFT JOIN event_rsvp er ON er.campaign_id = c.id AND er.shop_id = cc.shop_id
+      WHERE cc.shop_id = ? AND cc.planned_date >= date('now') AND cc.campaign_id IS NOT NULL
+      GROUP BY cc.id ORDER BY cc.planned_date ASC LIMIT 3
+    `).all(shopId) as any[];
+  } catch { /* migration pas encore appliquée */ }
+
   // Bons anniversaire
   const bdvIssuedTotal   = (db.prepare("SELECT COUNT(*) as n FROM birthday_vouchers WHERE shop_id = ?").get(shopId) as any).n as number;
   const bdvUsedTotal     = (db.prepare("SELECT COUNT(*) as n FROM birthday_vouchers WHERE shop_id = ? AND used_at IS NOT NULL").get(shopId) as any).n as number;
@@ -503,6 +520,7 @@ function getAdminStats(shopId: string) {
     nearThresholdCustomers,
     defaultRule,
     recoveredCount,
+    upcomingEvents,
     bdvIssuedTotal,
     bdvUsedTotal,
     bdvActiveNow,
@@ -675,6 +693,52 @@ export async function AdminCockpit() {
               {stats.bdvActiveNow} bon{stats.bdvActiveNow > 1 ? "s" : ""} actif{stats.bdvActiveNow > 1 ? "s" : ""} en ce moment
             </p>
           )}
+        </div>
+      )}
+
+      {/* Événements à venir — RSVP */}
+      {stats.upcomingEvents.length > 0 && (
+        <div className="bento-card p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#FFF0F6" }}>
+              <Megaphone className="h-4 w-4" style={{ color: "#BE185D" }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: T.text }}>Événements à venir</p>
+          </div>
+          <div className="space-y-3">
+            {stats.upcomingEvents.map(ev => {
+              const dateLabel = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" })
+                .format(new Date(ev.planned_date + "T12:00:00"));
+              const noAnswer = Math.max(0, ev.sent_count - ev.yes_count - ev.no_count);
+              return (
+                <div key={ev.cal_id} className="rounded-2xl p-4" style={{ background: "#FFF5F9", border: "1px solid #FFBDD8" }}>
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                      <p className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>{ev.title}</p>
+                      <p className="text-xs capitalize mt-0.5" style={{ color: "#DB2777" }}>{dateLabel}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "#FCE7F3", color: "#BE185D", border: "1px solid #FFBDD8" }}>
+                      {ev.sent_count} invité{ev.sent_count > 1 ? "s" : ""}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl px-2 py-2 text-center" style={{ background: "#D1FAE5", border: "1px solid #BBF7D0" }}>
+                      <p className="text-lg font-black" style={{ color: "#15803D" }}>👍 {ev.yes_count}</p>
+                      <p className="text-[10px] font-semibold mt-0.5" style={{ color: "#16A34A" }}>présents</p>
+                    </div>
+                    <div className="rounded-xl px-2 py-2 text-center" style={{ background: "#FEE2E2", border: "1px solid #FECACA" }}>
+                      <p className="text-lg font-black" style={{ color: "#DC2626" }}>👎 {ev.no_count}</p>
+                      <p className="text-[10px] font-semibold mt-0.5" style={{ color: "#EF4444" }}>absents</p>
+                    </div>
+                    <div className="rounded-xl px-2 py-2 text-center" style={{ background: T.bg, border: `1px solid ${T.border}` }}>
+                      <p className="text-lg font-black" style={{ color: T.textTer }}>? {noAnswer}</p>
+                      <p className="text-[10px] font-semibold mt-0.5" style={{ color: T.textTer }}>sans réponse</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

@@ -20,6 +20,13 @@ const TIER_COLORS = ["#6366F1","#F59E0B","#22C55E","#EC4899","#0EA5E9","#14B8A6"
 
 interface LoyaltyReward { id: string; name: string; pointsCost: number; }
 
+interface ActiveEvent {
+  campaignId: string;
+  name: string;
+  eventDate: string; // YYYY-MM-DD
+  myRsvp: "yes" | "no" | null;
+}
+
 interface ShopInfo {
   shopName: string;
   brandColor: string;
@@ -37,6 +44,7 @@ interface ShopInfo {
   pageAccentColor: string | null;
   pageLogoUrl: string | null;
   hasBirthday: boolean;
+  activeEvents?: ActiveEvent[];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -208,6 +216,9 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
   const [bdSkipped,  setBdSkipped]  = useState(false);
   const [bdError,    setBdError]    = useState<string | null>(null);
 
+  const [rsvpState, setRsvpState] = useState<Record<string, "yes" | "no">>({});
+  const [rsvpSaving, setRsvpSaving] = useState<string | null>(null);
+
   const loadShop = useCallback(() => {
     if (!token) return;
     fetch(`/api/customers/shop-info?token=${token}`)
@@ -252,6 +263,20 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
     setBdSaving(false);
     if (res.ok) setBdSaved(true);
     else { const d = await res.json().catch(() => ({})); setBdError(d.error ?? "Erreur"); }
+  };
+
+  const handleRsvp = async (campaignId: string, response: "yes" | "no") => {
+    if (!token || rsvpSaving) return;
+    setRsvpSaving(campaignId);
+    try {
+      const res = await fetch("/api/customers/rsvp", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, campaignId, response }),
+      });
+      if (res.ok) setRsvpState(prev => ({ ...prev, [campaignId]: response }));
+    } finally {
+      setRsvpSaving(null);
+    }
   };
 
   if (error) {
@@ -418,6 +443,68 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
               Votre récompense
             </p>
             <LegacyTierCard shop={shop!} balance={balance} accentColor={brandColor} />
+          </div>
+        )}
+
+        {/* ─── Événements RSVP ─── */}
+        {(shop?.activeEvents?.length ?? 0) > 0 && (
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
+              Événements
+            </p>
+            {shop!.activeEvents!.map(ev => {
+              const currentRsvp = rsvpState[ev.campaignId] ?? ev.myRsvp;
+              const saving = rsvpSaving === ev.campaignId;
+              const dateLabel = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" })
+                .format(new Date(ev.eventDate + "T12:00:00"));
+              return (
+                <div
+                  key={ev.campaignId}
+                  className="relative overflow-hidden rounded-2xl p-4"
+                  style={{ background: "#FFF0F6", border: "1.5px solid #FFBDD8" }}
+                >
+                  <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>{ev.name}</p>
+                  <p className="text-xs mt-0.5 capitalize mb-4" style={{ color: "#DB2777" }}>{dateLabel}</p>
+                  {currentRsvp ? (
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="rounded-full px-3 py-1.5 text-sm font-semibold"
+                        style={{ background: currentRsvp === "yes" ? "#D1FAE5" : "#FEE2E2", color: currentRsvp === "yes" ? "#15803D" : "#DC2626" }}
+                      >
+                        {currentRsvp === "yes" ? "👍 Je viens !" : "👎 Je ne pourrai pas"}
+                      </span>
+                      <button
+                        onClick={() => handleRsvp(ev.campaignId, currentRsvp === "yes" ? "no" : "yes")}
+                        disabled={saving}
+                        className="text-xs underline"
+                        style={{ color: "#AEAEB2" }}
+                      >
+                        Changer
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleRsvp(ev.campaignId, "yes")}
+                        disabled={saving}
+                        className="flex-1 rounded-xl py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
+                        style={{ background: "#BE185D", color: "#fff" }}
+                      >
+                        {saving ? "…" : "👍 J'y serai !"}
+                      </button>
+                      <button
+                        onClick={() => handleRsvp(ev.campaignId, "no")}
+                        disabled={saving}
+                        className="flex-1 rounded-xl py-2.5 text-sm font-semibold transition-opacity disabled:opacity-40"
+                        style={{ background: "#F9FAFB", color: "#6B7280", border: "1.5px solid #E5E7EB" }}
+                      >
+                        {saving ? "…" : "👎 Je ne peux pas"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 

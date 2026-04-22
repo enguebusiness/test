@@ -10,6 +10,7 @@ export const MAILY_VARIABLES = [
   { name: "storeHours",      label: "Horaires" },
   { name: "unsubscribeUrl",   label: "Lien désabonnement" },
   { name: "optinToken",       label: "Token client (lien page fidélité)" },
+  { name: "welcomeUrl",       label: "Lien page fidélité (URL complète)" },
   { name: "birthdayReward",   label: "Cadeau anniversaire" },
   { name: "pointsNext",       label: "Points manquants (prochaine récompense)" },
 ];
@@ -25,6 +26,7 @@ export type MailyVars = {
   storeHours?: string;
   unsubscribeUrl?: string;
   optinToken?: string;
+  welcomeUrl?: string;
   birthdayReward?: string;
   pointsNext?: string;
 };

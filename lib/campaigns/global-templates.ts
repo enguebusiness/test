@@ -1709,7 +1709,7 @@ const evenementAvecPhoto: GlobalTemplate = {
     ], { paddingTop: 24, paddingBottom: 0 }),
     section([
       spacer(8),
-      buttonStyled("J'y serai !", "#", "#E879A0", "#FFFFFF"),
+      buttonStyled("J'y serai !", "{welcomeUrl}", "#E879A0", "#FFFFFF"),
       spacer(8),
       paragraphColored("[ Jour · Date ] · De [ heure ] à [ heure ] · {storeAddress}", "#AEAEB2", "center"),
       spacer(24),

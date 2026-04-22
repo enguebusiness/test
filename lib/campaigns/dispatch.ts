@@ -709,6 +709,7 @@ export async function dispatchCampaign(
           pointsNext:   nextReward ? String(nextReward.points_cost - balance) : "",
           optinToken:   optinTokenMap.get(c.id) ?? "",
           unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinTokenMap.get(c.id) ?? ""}`,
+          welcomeUrl:     `${appUrl}/welcome?token=${optinTokenMap.get(c.id) ?? ""}`,
           storeAddress, storePhone, storeHours, storeMapUrl,
           birthdayReward,
         };
@@ -931,6 +932,7 @@ export async function dispatchQueuedEmail(campaignId: string, customerId: string
     pointsNext,
     optinToken,
     unsubscribeUrl: `${appUrl}/unsubscribe?token=${optinToken}`,
+    welcomeUrl:     `${appUrl}/welcome?token=${optinToken}`,
     storeAddress, storePhone, storeHours, storeMapUrl, birthdayReward,
   };
 

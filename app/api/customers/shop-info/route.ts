@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
   // Find customer by encrypted email to get points balance
   const rows = db.prepare(
-    "SELECT email, points_balance, birth_month_day FROM customers WHERE shop_id = ?"
+    "SELECT id, email, points_balance, birth_month_day FROM customers WHERE shop_id = ?"
   ).all(shopId) as any[];
 
   const customer = rows
@@ -42,6 +42,28 @@ export async function GET(request: NextRequest) {
 
   const pointsBalance = customer?.points_balance ?? 0;
   const hasBirthday   = !!(customer?.birth_month_day);
+
+  // Événements à venir pour ce client (RSVP)
+  let activeEvents: Array<{ campaignId: string; name: string; eventDate: string; myRsvp: string | null }> = [];
+  if (customer?.id) {
+    try {
+      const evRows = db.prepare(`
+        SELECT c.id as campaign_id, c.name, cc.planned_date as event_date, er.response as my_rsvp
+        FROM campaign_sends cs
+        JOIN campaigns c ON c.id = cs.campaign_id
+        JOIN campaign_calendar cc ON cc.campaign_id = c.id
+        LEFT JOIN event_rsvp er ON er.campaign_id = c.id AND er.customer_id = cs.customer_id AND er.shop_id = cs.shop_id
+        WHERE cs.customer_id = ? AND cs.shop_id = ? AND cc.planned_date >= date('now')
+        ORDER BY cc.planned_date ASC
+      `).all(customer.id, shopId) as any[];
+      activeEvents = evRows.map(r => ({
+        campaignId: r.campaign_id as string,
+        name:       r.name as string,
+        eventDate:  r.event_date as string,
+        myRsvp:     (r.my_rsvp as string | null) ?? null,
+      }));
+    } catch { /* table event_rsvp pas encore migrée */ }
+  }
 
   const loyaltyRewards = (db.prepare(
     "SELECT id, name, points_cost FROM loyalty_rewards WHERE shop_id = ? AND active = 1 ORDER BY points_cost ASC"
@@ -68,5 +90,6 @@ export async function GET(request: NextRequest) {
     pageBannerUrl:   (shopTheme.welcome_page_banner_url   as string | null) ?? null,
     pageAccentColor: (shopTheme.welcome_page_accent_color as string | null) ?? null,
     pageLogoUrl:     (shopTheme.welcome_page_logo_url     as string | null) ?? null,
+    activeEvents,
   });
 }
