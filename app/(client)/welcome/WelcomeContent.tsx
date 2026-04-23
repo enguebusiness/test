@@ -463,10 +463,9 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
                   className="relative overflow-hidden rounded-2xl p-4"
                   style={{ background: "#FFF0F6", border: "1.5px solid #FFBDD8" }}
                 >
-                  <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>{ev.name}</p>
-                  <p className="text-xs mt-0.5 capitalize mb-4" style={{ color: "#DB2777" }}>{dateLabel}</p>
+                  {/* RSVP en haut */}
                   {currentRsvp ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 mb-3">
                       <span
                         className="rounded-full px-3 py-1.5 text-sm font-semibold"
                         style={{ background: currentRsvp === "yes" ? "#D1FAE5" : "#FEE2E2", color: currentRsvp === "yes" ? "#15803D" : "#DC2626" }}
@@ -483,7 +482,7 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
                       </button>
                     </div>
                   ) : (
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 mb-3">
                       <button
                         onClick={() => handleRsvp(ev.campaignId, "yes")}
                         disabled={saving}
@@ -502,6 +501,8 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
                       </button>
                     </div>
                   )}
+                  <p className="text-sm font-bold" style={{ color: "#1C1C1E" }}>{ev.name}</p>
+                  <p className="text-xs mt-0.5 capitalize" style={{ color: "#DB2777" }}>{dateLabel}</p>
                 </div>
               );
             })}

@@ -64,6 +64,12 @@ class MailyExtended extends Maily {
     return text.replace(/\{(\w+)\}/g, (_, key) => this._vars.get(key) ?? `{${key}}`);
   }
 
+  /** Force height:auto pour éviter la déformation du ratio des images. */
+  image(node: JSONContent, ...args: unknown[]): React.ReactElement {
+    const fixed = { ...node, attrs: { ...node.attrs, height: "auto" } };
+    return (super as unknown as Record<string, (...a: unknown[]) => React.ReactElement>).image(fixed, ...args);
+  }
+
   bigTypography(node: JSONContent): React.ReactElement {
     const { text = "", bgColor = "#1C1C1E", textColor = "#FFFFFF", fontSize = 48 } = (node.attrs ?? {}) as Record<string, string | number>;
     return (
@@ -233,18 +239,24 @@ class MailyExtended extends Maily {
       message = "", ownerName = "", ownerRole = "",
       accentColor = "#5865F2", bgColor = "#F9F9FB",
     } = (node.attrs ?? {}) as Record<string, string>;
+    const lines = this.v(message).split("\n");
     return (
       <Row style={{ backgroundColor: bgColor, borderLeft: `4px solid ${accentColor}` }}>
         <Column style={{ padding: "28px 32px" }}>
           <Text style={{ color: accentColor, fontSize: 48, lineHeight: "0.6", fontFamily: "Georgia, serif", margin: "0 0 16px 0", opacity: 0.6 }}>"</Text>
           <Text style={{ color: "#1C1C1E", fontSize: 16, lineHeight: "1.7", fontStyle: "italic", fontFamily: "Georgia, serif", margin: "0 0 20px 0" }}>
-            {this.v(message)}
+            {lines.map((line, i) => (
+              <React.Fragment key={i}>{line}{i < lines.length - 1 && <br />}</React.Fragment>
+            ))}
           </Text>
           <table cellPadding={0} cellSpacing={0} role="presentation">
             <tbody><tr>
-              <td style={{ width: 40, height: 40, borderRadius: "50%", backgroundColor: accentColor, textAlign: "center", verticalAlign: "middle", paddingRight: 12 }}>
-                <span style={{ color: "#fff", fontWeight: 700, fontSize: 16 }}>{ownerName ? this.v(ownerName)[0].toUpperCase() : "?"}</span>
+              <td style={{ width: 40, height: 40, minWidth: 40, borderRadius: "50%", backgroundColor: accentColor, textAlign: "center", verticalAlign: "middle", padding: 0 }}>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: 16, lineHeight: "40px", display: "block" } as React.CSSProperties}>
+                  {ownerName ? this.v(ownerName)[0].toUpperCase() : "?"}
+                </span>
               </td>
+              <td style={{ width: 12 }} />
               <td>
                 <Text style={{ fontWeight: 700, fontSize: 14, color: "#1C1C1E", margin: 0 }}>{this.v(ownerName)}</Text>
                 <Text style={{ fontSize: 12, color: "#8E8E93", margin: 0 }}>{this.v(ownerRole)}</Text>
