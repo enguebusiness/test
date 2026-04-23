@@ -42,13 +42,15 @@ function buildOverlay(hexColor: string, opacity: number): string {
   return `rgba(${r},${g},${b},${(opacity / 100).toFixed(2)})`;
 }
 
-// ─── Editor NodeView ──────────────────────────────────────────────────────────
+// ─── Ratio → paddingBottom (padding-bottom trick, plus fiable que aspectRatio) ─
 
-const RATIO_STYLE: Record<string, React.CSSProperties> = {
-  landscape: { aspectRatio: "16/9" },
-  square:    { aspectRatio: "1/1" },
-  portrait:  { aspectRatio: "3/4" },
+const RATIO_PADDING: Record<string, string> = {
+  landscape: "56.25%",   // 16:9
+  square:    "100%",     // 1:1
+  portrait:  "133.33%",  // 3:4
 };
+
+// ─── Editor NodeView ──────────────────────────────────────────────────────────
 
 function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const { imageSrc, title, subtitle, overlayColor, textColor, align, buttonText, ratio = "landscape", bgFit = "cover" } = node.attrs as {
@@ -78,7 +80,7 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
 
   const overlayOpacity = parseOpacity(overlayColor);
   const overlayHex = parseHexColor(overlayColor);
-  const justifyContent = align === "center" ? "center" : "flex-start";
+  const textAlign = align as React.CSSProperties["textAlign"];
 
   return (
     <NodeViewWrapper>
@@ -90,181 +92,190 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
         onDragLeave={() => setDraggingOver(false)}
         onDrop={onDrop}
       >
-        {/* Main block */}
-        <div
-          style={{
-            position: "relative",
-            ...RATIO_STYLE[ratio] ?? RATIO_STYLE.landscape,
-            backgroundColor: "#1C1C1E",
-            // cover mode : background-image ; contain mode : <img> réel ci-dessous
-            backgroundImage: (imageSrc && bgFit === "cover") ? `url(${imageSrc})` : undefined,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            overflow: "hidden",
-            display: "flex",
-            alignItems: "flex-end",
-            cursor: uploading ? "wait" : undefined,
-            outline: draggingOver ? "3px dashed rgba(255,255,255,0.6)" : undefined,
-            outlineOffset: draggingOver ? "-6px" : undefined,
-          }}
-        >
-          {/* Image réelle en mode "Ajuster" */}
-          {imageSrc && bgFit === "contain" && (
-            <img
-              src={imageSrc}
-              alt=""
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", pointerEvents: "none" }}
-            />
-          )}
+        {/* Ratio sizer — padding-bottom trick pour un ratio fiable dans tous contextes */}
+        <div style={{
+          position: "relative",
+          paddingBottom: RATIO_PADDING[ratio] ?? RATIO_PADDING.landscape,
+          backgroundColor: "#1C1C1E",
+          overflow: "hidden",
+          outline: draggingOver ? "3px dashed rgba(255,255,255,0.6)" : undefined,
+          outlineOffset: draggingOver ? "-6px" : undefined,
+        }}>
 
-          {/* Overlay */}
-          <div style={{ position: "absolute", inset: 0, background: overlayColor }} />
+          {/* Couche absolue qui occupe tout le ratio-sizer */}
+          <div style={{ position: "absolute", inset: 0 }}>
 
-          {/* Drag over hint */}
-          {draggingOver && (
-            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
-              <p style={{ color: "#fff", fontSize: 18, fontWeight: 700, background: "rgba(0,0,0,0.5)", padding: "12px 24px", borderRadius: 12 }}>
-                Déposer l'image ici
-              </p>
-            </div>
-          )}
+            {/* Image de fond — <img> réel avec objectFit comme le bloc /image natif */}
+            {imageSrc && (
+              <img
+                src={imageSrc}
+                alt=""
+                style={{
+                  position: "absolute", inset: 0,
+                  width: "100%", height: "100%",
+                  objectFit: bgFit === "contain" ? "contain" : "cover",
+                  objectPosition: "center",
+                  pointerEvents: "none",
+                }}
+              />
+            )}
 
-          {/* No image placeholder */}
-          {!imageSrc && !draggingOver && (
-            <div
-              style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", zIndex: 5 }}
-              onClick={() => fileRef.current?.click()}
-            >
-              {uploading ? (
-                <div style={{ width: 24, height: 24, border: "3px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-              ) : (
-                <>
-                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
-                  </svg>
-                  <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 600 }}>Cliquer ou glisser une image</p>
-                </>
+            {/* Overlay semi-transparent */}
+            <div style={{ position: "absolute", inset: 0, background: overlayColor }} />
+
+            {/* Drag over hint */}
+            {draggingOver && (
+              <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
+                <p style={{ color: "#fff", fontSize: 18, fontWeight: 700, background: "rgba(0,0,0,0.5)", padding: "12px 24px", borderRadius: 12, margin: 0 }}>
+                  Déposer l'image ici
+                </p>
+              </div>
+            )}
+
+            {/* Placeholder quand aucune image */}
+            {!imageSrc && !draggingOver && (
+              <div
+                style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", zIndex: 5 }}
+                onClick={() => fileRef.current?.click()}
+              >
+                {uploading ? (
+                  <div style={{ width: 24, height: 24, border: "3px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+                ) : (
+                  <>
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
+                    </svg>
+                    <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 600, margin: 0 }}>Cliquer ou glisser une image</p>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Texte superposé — ancré en bas comme héro éditorial */}
+            <div style={{
+              position: "absolute", bottom: 0, left: 0, right: 0,
+              padding: "48px 40px",
+              display: "flex", flexDirection: "column",
+              alignItems: align === "center" ? "center" : "flex-start",
+              zIndex: 2,
+            }}>
+              {title !== undefined && (
+                <input
+                  value={title}
+                  onChange={e => updateAttributes({ title: e.target.value })}
+                  placeholder="Titre principal"
+                  style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 36, fontWeight: 800, lineHeight: 1.1, width: "100%", textAlign, fontFamily: "inherit", marginBottom: 12 }}
+                />
+              )}
+              {subtitle !== undefined && (
+                <input
+                  value={subtitle}
+                  onChange={e => updateAttributes({ subtitle: e.target.value })}
+                  placeholder="Sous-titre (optionnel)"
+                  style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 18, opacity: 0.85, width: "100%", textAlign, fontFamily: "inherit", marginBottom: buttonText ? 24 : 0 }}
+                />
+              )}
+              {buttonText && (
+                <div style={{ display: "inline-block", background: "#ffffff", color: "#1C1C1E", borderRadius: 999, padding: "12px 32px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+                  {buttonText}
+                </div>
               )}
             </div>
-          )}
 
-          {/* Content */}
-          <div style={{ position: "relative", padding: "48px 40px", display: "flex", flexDirection: "column", alignItems: justifyContent as any, width: "100%", zIndex: 2 }}>
-            {title !== undefined && (
-              <input
-                value={title}
-                onChange={e => updateAttributes({ title: e.target.value })}
-                placeholder="Titre principal"
-                style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 36, fontWeight: 800, lineHeight: 1.1, width: "100%", textAlign: align as any, fontFamily: "inherit", marginBottom: 12 }}
-              />
-            )}
-            {subtitle !== undefined && (
-              <input
-                value={subtitle}
-                onChange={e => updateAttributes({ subtitle: e.target.value })}
-                placeholder="Sous-titre (optionnel)"
-                style={{ background: "transparent", border: "none", outline: "none", color: textColor, fontSize: 18, opacity: 0.85, width: "100%", textAlign: align as any, fontFamily: "inherit", marginBottom: buttonText ? 24 : 0 }}
-              />
-            )}
-            {buttonText && (
-              <div style={{ display: "inline-block", background: "#ffffff", color: "#1C1C1E", borderRadius: 999, padding: "12px 32px", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                {buttonText}
-              </div>
-            )}
-          </div>
-
-          {/* Config toolbar (visible when selected) */}
-          {selected && (
-            <div
-              style={{ position: "absolute", top: 8, right: 8, left: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(15,15,20,0.85)", borderRadius: 10, padding: "8px 12px", backdropFilter: "blur(8px)", zIndex: 20 }}
-              contentEditable={false}
-              onMouseDown={e => e.stopPropagation()}
-            >
-              {/* Upload button */}
-              <button
-                onClick={() => fileRef.current?.click()}
-                style={{ display: "flex", alignItems: "center", gap: 5, background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+            {/* Barre de config (visible quand sélectionné) */}
+            {selected && (
+              <div
+                style={{ position: "absolute", top: 8, right: 8, left: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(15,15,20,0.85)", borderRadius: 10, padding: "8px 12px", backdropFilter: "blur(8px)", zIndex: 20 }}
+                contentEditable={false}
+                onMouseDown={e => e.stopPropagation()}
               >
-                {uploading ? "Chargement…" : "📁 Changer l'image"}
-              </button>
+                {/* Upload */}
+                <button
+                  onClick={() => fileRef.current?.click()}
+                  style={{ display: "flex", alignItems: "center", gap: 5, background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                >
+                  {uploading ? "Chargement…" : "📁 Changer l'image"}
+                </button>
 
-              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+                <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
 
-              {/* Ratio */}
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                {(["landscape", "square", "portrait"] as const).map(r => (
-                  <button
-                    key={r}
-                    onClick={() => updateAttributes({ ratio: r })}
-                    title={{ landscape: "Paysage 16:9", square: "Carré 1:1", portrait: "Portrait 3:4" }[r]}
-                    style={{ background: ratio === r ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
-                  >
-                    {{ landscape: "⬛ Paysage", square: "🟦 Carré", portrait: "📱 Portrait" }[r]}
-                  </button>
-                ))}
+                {/* Ratio */}
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  {(["landscape", "square", "portrait"] as const).map(r => (
+                    <button
+                      key={r}
+                      onClick={() => updateAttributes({ ratio: r })}
+                      title={{ landscape: "Paysage 16:9", square: "Carré 1:1", portrait: "Portrait 3:4" }[r]}
+                      style={{ background: ratio === r ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
+                    >
+                      {{ landscape: "⬛ Paysage", square: "🟦 Carré", portrait: "📱 Portrait" }[r]}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Fit */}
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  {(["cover", "contain"] as const).map(f => (
+                    <button
+                      key={f}
+                      onClick={() => updateAttributes({ bgFit: f })}
+                      title={f === "cover" ? "Remplir (recadre)" : "Ajuster (image entière)"}
+                      style={{ background: bgFit === f ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
+                    >
+                      {f === "cover" ? "Remplir" : "Ajuster"}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+
+                {/* Couleur overlay */}
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Couleur fond</label>
+                  <input
+                    type="color"
+                    value={overlayHex}
+                    onChange={e => updateAttributes({ overlayColor: buildOverlay(e.target.value, overlayOpacity) })}
+                    style={{ width: 22, height: 22, border: "none", borderRadius: 4, cursor: "pointer", padding: 0, background: "none" }}
+                  />
+                </div>
+
+                {/* Opacité */}
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Opacité</label>
+                  <input
+                    type="range" min={0} max={90} step={5}
+                    value={overlayOpacity}
+                    onChange={e => updateAttributes({ overlayColor: buildOverlay(overlayHex, Number(e.target.value)) })}
+                    style={{ width: 80, accentColor: "#5865F2" }}
+                  />
+                  <span style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", width: 30 } as React.CSSProperties}>{overlayOpacity}%</span>
+                </div>
+
+                <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
+
+                {/* Couleur texte */}
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Texte</label>
+                  <input type="color" value={textColor} onChange={e => updateAttributes({ textColor: e.target.value })} style={{ width: 22, height: 22, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
+                </div>
+
+                {/* Alignement */}
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  {(["left", "center"] as const).map(a => (
+                    <button
+                      key={a}
+                      onClick={() => updateAttributes({ align: a })}
+                      style={{ background: align === a ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
+                    >
+                      {a === "left" ? "↤" : "↔"}
+                    </button>
+                  ))}
+                </div>
               </div>
+            )}
 
-              {/* Fit */}
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                {(["cover", "contain"] as const).map(f => (
-                  <button
-                    key={f}
-                    onClick={() => updateAttributes({ bgFit: f })}
-                    title={f === "cover" ? "Remplir (recadre)" : "Ajuster (image entière)"}
-                    style={{ background: bgFit === f ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
-                  >
-                    {f === "cover" ? "Remplir" : "Ajuster"}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
-
-              {/* Overlay color */}
-              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Couleur fond</label>
-                <input
-                  type="color"
-                  value={overlayHex}
-                  onChange={e => updateAttributes({ overlayColor: buildOverlay(e.target.value, overlayOpacity) })}
-                  style={{ width: 22, height: 22, border: "none", borderRadius: 4, cursor: "pointer", padding: 0, background: "none" }}
-                />
-              </div>
-
-              {/* Opacity slider */}
-              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Opacité</label>
-                <input
-                  type="range" min={0} max={90} step={5}
-                  value={overlayOpacity}
-                  onChange={e => updateAttributes({ overlayColor: buildOverlay(overlayHex, Number(e.target.value)) })}
-                  style={{ width: 80, accentColor: "#5865F2" }}
-                />
-                <span style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", width: 30, tabularNums: true } as React.CSSProperties}>{overlayOpacity}%</span>
-              </div>
-
-              <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.15)" }} />
-
-              {/* Text color */}
-              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <label style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>Texte</label>
-                <input type="color" value={textColor} onChange={e => updateAttributes({ textColor: e.target.value })} style={{ width: 22, height: 22, border: "none", borderRadius: 4, cursor: "pointer", padding: 0 }} />
-              </div>
-
-              {/* Alignment */}
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                {(["left", "center"] as const).map(a => (
-                  <button
-                    key={a}
-                    onClick={() => updateAttributes({ align: a })}
-                    style={{ background: align === a ? "rgba(255,255,255,0.25)" : "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", borderRadius: 5, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}
-                  >
-                    {a === "left" ? "↤" : "↔"}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Hidden file input */}
