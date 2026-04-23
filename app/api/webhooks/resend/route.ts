@@ -15,12 +15,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 /**
  * POST /api/webhooks/resend
- *
- * Reçoit les événements Resend (email.opened, email.clicked).
- * Authentification via header x-resend-signature (ou fallback query param
- * pour la rétrocompatibilité — à supprimer une fois le dashboard Resend mis à jour).
- *
- * Met à jour les stats de campagne en temps réel.
+ * Authentification via header x-resend-signature uniquement.
  */
 export async function POST(req: NextRequest) {
   const webhookSecret = process.env.RESEND_WEBHOOK_SECRET;
@@ -28,10 +23,7 @@ export async function POST(req: NextRequest) {
     console.error("[webhook/resend] RESEND_WEBHOOK_SECRET non configuré — webhook rejeté");
     return NextResponse.json({ error: "Webhook non configuré" }, { status: 503 });
   }
-  // Préférer le header HTTP (secret non exposé dans les logs d'accès)
-  const incoming = req.headers.get("x-resend-signature")
-    ?? req.nextUrl.searchParams.get("secret")
-    ?? "";
+  const incoming = req.headers.get("x-resend-signature") ?? "";
   if (!timingSafeEqual(incoming, webhookSecret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

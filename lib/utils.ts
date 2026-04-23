@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { randomBytes } from "crypto";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -83,7 +84,9 @@ export function isNextVisitReward(visitCount: number, threshold = 10): boolean {
  * Génère un code de bon de réduction lisible (8 caractères).
  */
 export function generateVoucherCode(): string {
-  return Math.random().toString(36).substring(2, 10).toUpperCase();
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(8);
+  return Array.from(bytes, b => chars[b % chars.length]).join("");
 }
 
 /**

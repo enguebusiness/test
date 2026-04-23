@@ -148,8 +148,8 @@ export async function GET(request: NextRequest) {
 
         if (!refCode) {
           const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-          let code = "";
-          for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+          const codeBytes = randomBytes(8);
+          const code = Array.from(codeBytes, b => chars[b % chars.length]).join("");
           const id = createHash("md5").update(randomBytes(16)).digest("hex");
           db.prepare(
             "INSERT INTO referral_codes (id, shop_id, customer_id, code) VALUES (?, ?, ?, ?)"

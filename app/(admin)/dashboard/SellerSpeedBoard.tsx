@@ -528,7 +528,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
   // ── Undo, recent clients, spend toggle ───────────────────────────────────
   const [undoVisitId, setUndoVisitId]     = useState<string | null>(null);
   const [undoSecsLeft, setUndoSecsLeft]   = useState(0);
-  const [recentCustomers, setRecentCustomers] = useState<{ id: string; name: string; visitCount: number }[]>([]);
+  const [recentCustomers, setRecentCustomers] = useState<{ id: string; name?: string; visitCount: number }[]>([]);
   const [spendRangeVisible, setSpendRangeVisible] = useState(false);
 
   // ── Grooming mode ─────────────────────────────────────────────────────────
@@ -701,15 +701,16 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
         setSuccessPetName(petName);
       }
 
-      // Sauvegarder dans les clientes récentes
+      // Sauvegarder dans les clientes récentes (sans nom — RGPD)
       try {
         const recentKey = `recurrence_recent_${shopId}`;
-        const existing: { id: string; name: string; visitCount: number }[] = JSON.parse(sessionStorage.getItem(recentKey) ?? "[]");
+        const existing: { id: string; visitCount: number }[] = JSON.parse(sessionStorage.getItem(recentKey) ?? "[]");
         const customerName = formatCustomerName(selectedSummary.customer);
         const filtered = existing.filter(c => c.id !== selectedSummary.customer.id);
-        const next = [{ id: selectedSummary.customer.id, name: customerName, visitCount: newCount }, ...filtered].slice(0, 4);
-        sessionStorage.setItem(recentKey, JSON.stringify(next));
-        setRecentCustomers(next);
+        const storageNext = [{ id: selectedSummary.customer.id, visitCount: newCount }, ...filtered].slice(0, 4);
+        const stateNext = [{ id: selectedSummary.customer.id, name: customerName, visitCount: newCount }, ...filtered].slice(0, 4);
+        sessionStorage.setItem(recentKey, JSON.stringify(storageNext));
+        setRecentCustomers(stateNext);
       } catch { /* */ }
 
       // Undo
@@ -889,7 +890,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
     } catch { /* */ }
     try {
       const recentKey = `recurrence_recent_${shopId}`;
-      const stored: { id: string; name: string; visitCount: number }[] = JSON.parse(sessionStorage.getItem(recentKey) ?? "[]");
+      const stored: { id: string; visitCount: number }[] = JSON.parse(sessionStorage.getItem(recentKey) ?? "[]");
       setRecentCustomers(Array.isArray(stored) ? stored.slice(0, 4) : []);
     } catch { /* */ }
   }, [shopId]);
@@ -1201,11 +1202,11 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                         style={{ background: "#FFFFFF", border: "1px solid #EBEBED" }}
                       >
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: "#EEF0FF", color: "#5865F2" }}>
-                          {rc.name[0].toUpperCase()}
+                          {(rc.name?.[0] ?? "?").toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{rc.name}</p>
+                            <p className="truncate text-sm font-semibold" style={{ color: "#1C1C1E" }}>{rc.name ?? "Client récent"}</p>
                             {rc.visitCount >= 8 && (
                               <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold" style={{ background: "#FFF3E0", color: "#FF9500" }}>PRESTIGE</span>
                             )}
@@ -1540,9 +1541,7 @@ export function SellerSpeedBoard({ shopId, visitTags = [], rewardThreshold = 10,
                     if (typeof sessionStorage !== "undefined") {
                       sessionStorage.setItem("agenda_prefill", JSON.stringify({
                         customerId: selectedSummary.customer.id,
-                        customerName: formatCustomerName(selectedSummary.customer),
                         petId: selectedPetId ?? null,
-                        petName: selectedPetId ? pets.find(p => p.id === selectedPetId)?.name ?? null : null,
                       }));
                     }
                     router.push("/admin/agenda");

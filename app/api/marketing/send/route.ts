@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-guards";
 import { getDb, allShopIds } from "@/lib/db/client";
 import { shopKey, decrypt } from "@/lib/db/crypto";
-import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { getResend } from "@/lib/email/resend-internal";
 import { sendSms } from "@/lib/sms/send";
 
@@ -175,40 +174,6 @@ export async function POST(request: NextRequest) {
       );
 
       sentCount = smsResults.filter((r) => r.status === "fulfilled" && r.value !== null).length;
-    }
-
-    // ─── Canal PUSH ──────────────────────────────────────────────────────────────
-    if (channel === "push" || channel === "both") {
-      const staleEndpoints: string[] = [];
-
-      const subRows = db.prepare(
-        `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE shop_id = ? AND customer_id IN (${customerIds.map(() => "?").join(",")})`
-      ).all(shopId, ...customerIds) as any[];
-
-      const pushResults = await Promise.allSettled(
-        subRows.map(async (sub) => {
-          const pushSub: WebPushSubscription = {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          };
-          const ok = await sendPushNotification(pushSub, {
-            title,
-            body: message,
-            icon: "/icons/icon-192x192.png",
-            url: "/welcome",
-          });
-          if (!ok) staleEndpoints.push(sub.endpoint);
-        })
-      );
-
-      if (staleEndpoints.length > 0) {
-        const placeholders = staleEndpoints.map(() => "?").join(",");
-        db.prepare(`DELETE FROM push_subscriptions WHERE endpoint IN (${placeholders})`).run(...staleEndpoints);
-      }
-
-      if (channel === "push") {
-        sentCount = pushResults.filter((r) => r.status === "fulfilled").length;
-      }
     }
 
     // ─── Marquer la campagne comme envoyée ────────────────────────────────────────

@@ -4,10 +4,11 @@ import { getDb, allShopIds } from "@/lib/db/client";
 
 /**
  * GET /api/cron/purge-logs
- * Purge des logs applicatifs anciens (RGPD — durée de conservation).
- *   - audit_logs    : suppression des entrées > 12 mois
- *   - sms_logs      : suppression des entrées > 90 jours
- *   - campaign_sends: suppression des entrées > 24 mois
+ * Purge des logs applicatifs anciens (RGPD — durées de conservation).
+ *   - audit_logs        : > 12 mois
+ *   - sms_logs          : > 90 jours
+ *   - campaign_sends    : > 24 mois
+ *   - deletion_requests : résolues (approved/rejected) > 3 ans
  * À appeler une fois par semaine (lundi 02:00 via schedule.ts).
  */
 export async function GET(request: NextRequest) {
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   }
 
   const shopIds = allShopIds();
-  let purged = { audit_logs: 0, sms_logs: 0, campaign_sends: 0 };
+  let purged = { audit_logs: 0, sms_logs: 0, campaign_sends: 0, deletion_requests: 0 };
 
   for (const shopId of shopIds) {
     const db = getDb(shopId);
@@ -43,6 +44,15 @@ export async function GET(request: NextRequest) {
         "DELETE FROM campaign_sends WHERE sent_at < datetime('now', '-24 months')"
       ).run();
       purged.campaign_sends += r3.changes;
+    } catch { /* table absente */ }
+
+    try {
+      const r4 = db.prepare(
+        `DELETE FROM deletion_requests
+         WHERE status IN ('approved', 'rejected')
+         AND updated_at < datetime('now', '-3 years')`
+      ).run();
+      purged.deletion_requests += r4.changes;
     } catch { /* table absente */ }
   }
 

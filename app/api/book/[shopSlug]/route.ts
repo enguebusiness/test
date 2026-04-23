@@ -3,6 +3,7 @@ import { getShopBySlug } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
 import { shopKey, encrypt, decrypt } from "@/lib/db/crypto";
 import { sendAppointmentConfirmEmail, sendNewBookingEmail } from "@/lib/email/resend";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const SERVICES: Record<string, string> = {
   toilettage_complet: "Toilettage complet", bain_coupe: "Bain + Coupe",
@@ -44,6 +45,12 @@ export async function POST(
 
   if (!email || !startsAt) {
     return NextResponse.json({ error: "email et startsAt requis" }, { status: 400 });
+  }
+
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const { allowed } = checkRateLimit(`book:${shop.id}:${ip}`, 10, 60_000);
+  if (!allowed) {
+    return NextResponse.json({ error: "Trop de tentatives. Réessayez dans une minute." }, { status: 429 });
   }
 
   const shopId = shop.id;

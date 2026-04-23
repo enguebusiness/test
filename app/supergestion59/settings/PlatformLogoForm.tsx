@@ -9,6 +9,7 @@ interface Props {
 
 export function PlatformLogoForm({ initial }: Props) {
   const [logoUrl, setLogoUrl] = useState(initial ?? "");
+  const [logoTs, setLogoTs]   = useState(Date.now());
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -25,6 +26,7 @@ export function PlatformLogoForm({ initial }: Props) {
       const d = await res.json();
       if (!res.ok) { setError(d.error ?? "Erreur upload"); return; }
       setLogoUrl(d.url);
+      setLogoTs(Date.now());
       setSaved(false);
     } finally {
       setUploading(false);
@@ -59,7 +61,7 @@ export function PlatformLogoForm({ initial }: Props) {
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={logoUrl}
+              src={`${logoUrl}?v=${logoTs}`}
               alt="Logo Récurrence"
               className="rounded border border-gray-700"
               style={{ maxHeight: 48, maxWidth: 180, objectFit: "contain", background: "#1a1a2e" }}
@@ -114,7 +116,7 @@ export function PlatformLogoForm({ initial }: Props) {
           <div className="inline-block rounded border border-gray-700 bg-white px-6 py-4 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={logoUrl}
+              src={`${logoUrl}?v=${logoTs}`}
               alt="Récurrence"
               width={48}
               height={48}

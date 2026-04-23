@@ -22,16 +22,21 @@ export function ReferralProfileForm({ initial }: Props) {
   const [uploading, setUploading]   = useState(false);
   const [saving, setSaving]         = useState(false);
   const [saved, setSaved]           = useState(false);
+  const [error, setError]           = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handlePhotoUpload = async (file: File) => {
     setUploading(true);
+    setError(null);
     const fd = new FormData();
     fd.append("file", file);
     try {
       const res = await fetch("/api/supergestion59/platform/upload-referral-photo", { method: "POST", body: fd });
-      const data = await res.json() as { url?: string };
+      const data = await res.json() as { url?: string; error?: string };
+      if (!res.ok) { setError(data.error ?? "Erreur upload"); return; }
       if (data.url) { setPhotoUrl(data.url); setPhotoTs(Date.now()); }
+    } catch {
+      setError("Erreur réseau lors de l'upload");
     } finally {
       setUploading(false);
     }
@@ -39,20 +44,27 @@ export function ReferralProfileForm({ initial }: Props) {
 
   const handleSave = async () => {
     setSaving(true);
-    await fetch("/api/supergestion59/platform", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        referral_photo_url: photoUrl || null,
-        referral_name:      name || null,
-        referral_pitch:     pitch || null,
-        referral_whatsapp:  whatsapp || null,
-        referral_phone:     phone || null,
-      }),
-    });
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setError(null);
+    try {
+      const res = await fetch("/api/supergestion59/platform", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          referral_photo_url: photoUrl || null,
+          referral_name:      name || null,
+          referral_pitch:     pitch || null,
+          referral_whatsapp:  whatsapp || null,
+          referral_phone:     phone || null,
+        }),
+      });
+      if (!res.ok) { const d = await res.json(); setError(d.error ?? "Erreur enregistrement"); return; }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setError("Erreur réseau");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -110,6 +122,8 @@ export function ReferralProfileForm({ initial }: Props) {
         <p className="text-xs text-gray-500 mb-1">Lien de partage d'une boutique</p>
         <p className="text-xs font-mono text-indigo-400">/rejoindre?ref=slug-boutique</p>
       </div>
+
+      {error && <p className="text-xs text-red-400">{error}</p>}
 
       <button
         onClick={handleSave}

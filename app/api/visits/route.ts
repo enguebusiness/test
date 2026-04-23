@@ -6,7 +6,6 @@ import { checkAntiFraud } from "@/lib/anti-fraud";
 import { sendVoucherEmail } from "@/lib/email/resend";
 import { signOptinToken , getAppUrl} from "@/lib/utils";
 import { updateGoogleWalletPoints } from "@/lib/wallet/google";
-import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { logAdminAction } from "@/lib/audit";
 import { issueVoucherForPromo } from "@/lib/promos";
 import { pickBestRule, computeEstimatedSpend, type RewardRule } from "@/lib/loyalty/evaluate-rules";
@@ -188,42 +187,6 @@ export async function POST(request: NextRequest) {
         await updateGoogleWalletPoints(customerId, shopId, visitCount, pointsBalance, loyaltyMode, shop.visit_reward_threshold, discountPct, voucherLabel, bgColor, shopRewardText, logoUrl, stripUrl, programName);
       })().catch(console.error);
     }
-
-    // ─── Push notifications ───────────────────────────────────────────────────
-    (async () => {
-      const subs = db.prepare(
-        "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE customer_id = ? AND shop_id = ?"
-      ).all(customerId, shopId) as { endpoint: string; p256dh: string; auth: string }[];
-      if (subs.length === 0) return;
-
-      const threshold2 = shop.visit_reward_threshold ?? 10;
-      const remaining2 = threshold2 - (visitCount % threshold2);
-      const title = isReward ? "🎁 Remise disponible !" : "✅ Passage enregistré";
-      const body2 = isReward
-        ? "Félicitations ! Présentez votre pass pour obtenir votre récompense."
-        : `Plus que ${remaining2} visite${remaining2 > 1 ? "s" : ""} avant votre prochaine récompense.`;
-
-      const stale: string[] = [];
-      await Promise.allSettled(
-        subs.map(async (sub) => {
-          const pushSub: WebPushSubscription = {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          };
-          const ok = await sendPushNotification(pushSub, {
-            title,
-            body: body2,
-            icon: "/icons/icon-192x192.png",
-            url: "/welcome",
-          });
-          if (!ok) stale.push(sub.endpoint);
-        })
-      );
-      if (stale.length > 0) {
-        const placeholders = stale.map(() => "?").join(", ");
-        db.prepare(`DELETE FROM push_subscriptions WHERE endpoint IN (${placeholders})`).run(...stale);
-      }
-    })().catch(console.error);
 
     // ─── Récompenses personnalisées déclenchées à cette visite ───────────────
     const triggeredPromos = db.prepare(`

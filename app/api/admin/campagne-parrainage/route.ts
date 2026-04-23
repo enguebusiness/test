@@ -10,12 +10,11 @@ function opaqueId() {
   return createHash("md5").update(randomBytes(16)).digest("hex");
 }
 
-/** Génère un code unique alphanumérique de 8 caractères */
+/** Génère un code unique alphanumérique de 8 caractères (CSPRNG) */
 function genCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
+  const bytes = randomBytes(8);
+  return Array.from(bytes, b => chars[b % chars.length]).join("");
 }
 
 /** GET — stats + liste des codes existants */

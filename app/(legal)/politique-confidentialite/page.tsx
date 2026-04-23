@@ -11,7 +11,7 @@ export default function PolitiqueConfidentialite() {
         Politique de confidentialité
       </h1>
       <p className="text-sm mb-8" style={{ color: "#8E8E93" }}>
-        Dernière mise à jour : 11 avril 2026
+        Dernière mise à jour : 23 avril 2026
       </p>
 
       {/* 1. Responsable de traitement */}
@@ -21,14 +21,24 @@ export default function PolitiqueConfidentialite() {
         </h2>
         <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
           Le responsable de traitement des données personnelles collectées via la plateforme{" "}
-          <strong>Récurrence</strong> est la société <strong>Hooklab</strong>, accessible à l'adresse{" "}
-          <a href="https://hooklab.eu" style={{ color: "#5865F2" }}>hooklab.eu</a>.
-          L'application est exploitée à l'adresse{" "}
-          <a href="https://recurrence.hooklab.eu" style={{ color: "#5865F2" }}>recurrence.hooklab.eu</a>.
+          <strong>Récurrence</strong> est :<br />
+          <strong>Hooklab — OZANO Enguerrand</strong>, entrepreneur individuel<br />
+          SIRET : 994 538 932 00017<br />
+          35 Rue Moïse Lambert — 59148 Flines-lez-Raches<br />
+          <a href="https://hooklab.eu" style={{ color: "#5865F2" }}>hooklab.eu</a>{" "}—{" "}
+          <a href="https://recurrence.hooklab.eu" style={{ color: "#5865F2" }}>recurrence.hooklab.eu</a>
         </p>
         <p className="text-sm leading-relaxed mt-3" style={{ color: "#48484A" }}>
           Pour toute question relative à la protection de vos données personnelles :{" "}
-          <a href="mailto:contact@hooklab.eu" style={{ color: "#5865F2" }}>contact@hooklab.eu</a>.
+          <a href="mailto:contact@hooklab.eu" style={{ color: "#5865F2" }}>contact@hooklab.eu</a>
+        </p>
+        <p className="text-sm leading-relaxed mt-3" style={{ color: "#48484A" }}>
+          <strong>Note sur la responsabilité conjointe :</strong> pour les campagnes de communication
+          marketing (emails, SMS, notifications), Hooklab et le commerçant auprès duquel vous êtes
+          inscrit agissent en qualité de{" "}
+          <strong>responsables conjoints du traitement</strong> au sens de l'article 26 du RGPD.
+          Le détail de cet accord est disponible dans notre{" "}
+          <a href="/dpa" style={{ color: "#5865F2" }}>accord de traitement des données (DPA)</a>.
         </p>
       </section>
 
@@ -119,8 +129,9 @@ export default function PolitiqueConfidentialite() {
         </h2>
         <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
           L'ensemble des données personnelles est hébergé sur un serveur privé virtuel (VPS){" "}
-          <strong>OVHcloud</strong> situé en France (Union européenne). Aucune donnée n'est hébergée
-          hors de l'UE.
+          <strong>OVH sp. z o.o.</strong> situé en <strong>Pologne (Union européenne)</strong>.
+          La Pologne est un État membre de l'UE — le RGPD s'y applique directement et aucun transfert
+          hors UE n'est effectué pour l'hébergement.
         </p>
         <p className="text-sm leading-relaxed mt-3" style={{ color: "#48484A" }}>
           Les mesures de sécurité mises en place comprennent notamment :
@@ -211,25 +222,53 @@ export default function PolitiqueConfidentialite() {
         </p>
         <div className="mt-4 space-y-4">
           <div>
-            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>OVHcloud (hébergeur)</h3>
+            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>OVH sp. z o.o. — hébergement</h3>
             <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
-              Hébergement du serveur applicatif et des bases de données. Serveurs situés en France
-              (Union européenne). Les données ne quittent jamais l'UE.
+              Hébergement du serveur applicatif, des bases de données et du stockage de fichiers.
+              Serveurs situés en <strong>Pologne (UE)</strong>. Toutes les données sont chiffrées au
+              repos (AES-256-GCM) avant stockage.
             </p>
           </div>
           <div>
-            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Resend</h3>
+            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Resend Inc. — envoi d'emails</h3>
             <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
-              Service d'envoi d'emails transactionnels (confirmation d'inscription, campagnes de
-              fidélisation). Seuls le prénom, le nom et l'email sont transmis pour l'envoi.
+              Service d'envoi d'emails transactionnels et marketing (confirmation d'inscription,
+              campagnes de fidélisation). Seuls le prénom et l'email sont transmis pour l'envoi.
+              Resend est localisé aux États-Unis — le transfert est encadré par des{" "}
+              <strong>clauses contractuelles types (SCC)</strong> conformément à l'article 46 du RGPD.
             </p>
           </div>
           <div>
-            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>SumUp (optionnel)</h3>
+            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Brevo SAS — envoi de SMS</h3>
             <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
-              Intégration caisse enregistreuse pour la synchronisation automatique des passages en
-              boutique. SumUp agit en tant que responsable de traitement indépendant pour les données
-              de paiement. Uniquement activé si la boutique utilise cette intégration.
+              Service d'envoi de SMS transactionnels et marketing, uniquement si vous avez donné votre
+              consentement explicite aux communications par SMS. Seul votre numéro de téléphone est
+              transmis. Brevo est localisé en <strong>France (UE)</strong>.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Stripe Inc. — paiement</h3>
+            <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
+              Traitement des paiements d'abonnement du commerçant. Stripe ne traite pas les données
+              des clients finaux du programme de fidélité. Stripe est localisé aux États-Unis —
+              transfert encadré par SCC.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Intégrations caisse optionnelles (SumUp, Square, Zettle, Hiboutik)</h3>
+            <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
+              Si la boutique auprès de laquelle vous êtes inscrit utilise une intégration avec un
+              système de caisse, des données de transaction peuvent être synchronisées. Ces intégrations
+              sont activées à la discrétion du commerçant et soumises à leurs propres politiques de
+              confidentialité.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: "#1C1C1E" }}>Apple Wallet / Google Wallet (optionnel)</h3>
+            <p className="text-sm leading-relaxed" style={{ color: "#48484A" }}>
+              Si vous ajoutez votre carte de fidélité à votre portefeuille numérique, les données
+              affichées sur la carte (prénom, solde de points) sont transmises à Apple ou Google selon
+              le service choisi. Ces plateformes appliquent leurs propres politiques de confidentialité.
             </p>
           </div>
         </div>
@@ -244,13 +283,22 @@ export default function PolitiqueConfidentialite() {
           L'application Récurrence utilise uniquement des <strong>cookies techniques strictement
           nécessaires</strong> au bon fonctionnement du service :
         </p>
-        <ul className="list-disc list-inside text-sm leading-relaxed mt-3 space-y-1" style={{ color: "#48484A" }}>
-          <li><code className="text-xs bg-gray-100 px-1 rounded">admin_session</code> — session d'authentification du commerçant (HttpOnly, Secure)</li>
-          <li><code className="text-xs bg-gray-100 px-1 rounded">rcc_token</code> — token de fidélité client pour la page de suivi des points (HttpOnly, Secure)</li>
+        <ul className="list-disc list-inside text-sm leading-relaxed mt-3 space-y-2" style={{ color: "#48484A" }}>
+          <li>
+            <code className="text-xs bg-gray-100 px-1 rounded">admin_session</code> — cookie de
+            session d'authentification du commerçant (<strong>HttpOnly, Secure</strong>), durée 7
+            jours. Non accessible au JavaScript.
+          </li>
+          <li>
+            <code className="text-xs bg-gray-100 px-1 rounded">rcc_token</code> — token de fidélité
+            client stocké dans le <strong>localStorage</strong> de votre navigateur (et non dans un
+            cookie) pour la page de suivi de vos points. Il persiste jusqu'à la déconnexion ou la
+            suppression de vos données.
+          </li>
         </ul>
         <p className="text-sm leading-relaxed mt-3" style={{ color: "#48484A" }}>
           Aucun cookie de tracking, de publicité ou d'analyse tiers n'est utilisé. Aucun bandeau
-          de consentement cookies n'est requis pour ces cookies purement techniques.
+          de consentement cookies n'est requis pour ces éléments purement techniques.
         </p>
       </section>
 

@@ -175,8 +175,8 @@ export async function POST(request: NextRequest) {
             : null);
 
         const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        let code = "";
-        for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        const codeBytes = randomBytes(8);
+        const code = Array.from(codeBytes, b => chars[b % chars.length]).join("");
         const voucherId = opaqueId();
         const expiresAt = new Date(Date.now() + 90 * 86_400_000).toISOString();
 

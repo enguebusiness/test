@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   const buffer = Buffer.from(await file.arrayBuffer());
 
   const webp = await sharp(buffer)
-    .resize(400, 400, { fit: "cover", position: "face" })
+    .resize(400, 400, { fit: "cover", position: "attention" })
     .webp({ quality: 85 })
     .toBuffer();
 

@@ -1,7 +1,6 @@
 import { Resend } from "resend";
 import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
-import { sendPushNotification, type WebPushSubscription } from "@/lib/push";
 import { sendAppleWalletPush } from "@/lib/wallet/apple-push";
 import { signOptinToken, getAppUrl } from "@/lib/utils";
 import type { CustomCondition, CustomSegmentDef } from "@/app/(admin)/segments/segment-definitions";
@@ -518,7 +517,6 @@ export async function dispatchCampaign(
   const offer = (campaign.offer ?? {}) as {
     email?: { blocks?: Block[]; maily_json?: unknown; subject?: string; preheader?: string };
     apple_push?: { title: string; body: string };
-    web_push?: { title: string; body: string };
     // Ancien format (compat)
     mode?: string;
     blocks?: Block[];
@@ -535,9 +533,8 @@ export async function dispatchCampaign(
     return null;
   })();
   const applePushContent: { title: string; body: string } | null = offer.apple_push ?? null;
-  const webPushContent: { title: string; body: string } | null = offer.web_push ?? null;
 
-  if (!emailContent && !mailyJson && !applePushContent && !webPushContent) return { sent: 0, queued: 0, skipped: 0 };
+  if (!emailContent && !mailyJson && !applePushContent) return { sent: 0, queued: 0, skipped: 0 };
 
   // Fetch shop info
   const shop = db.prepare("SELECT * FROM shops WHERE id = ? LIMIT 1").get(shopId) as any;
@@ -586,25 +583,6 @@ export async function dispatchCampaign(
   // ── Frequency cap accumulators (email only) ───────────────────────────────
   let queuedCount = 0;
   let skippedCount = 0;
-
-  // Web push: load subscriptions for audience customers
-  type PushSub = { customer_id: string; endpoint: string; p256dh: string; auth: string };
-  const webPushSubMap = new Map<string, PushSub[]>();
-  if (webPushContent) {
-    for (let i = 0; i < customers.length; i += 500) {
-      const chunk = customers.slice(i, i + 500).map(c => c.id);
-      const placeholders = chunk.map(() => "?").join(", ");
-      const rows = db.prepare(
-        `SELECT customer_id, endpoint, p256dh, auth
-         FROM push_subscriptions
-         WHERE customer_id IN (${placeholders}) AND shop_id = ?`
-      ).all(...chunk, shopId) as PushSub[];
-      for (const sub of rows) {
-        if (!webPushSubMap.has(sub.customer_id)) webPushSubMap.set(sub.customer_id, []);
-        webPushSubMap.get(sub.customer_id)!.push(sub);
-      }
-    }
-  }
 
   const resend = getResend();
   const from = buildFrom(shopName);
@@ -783,71 +761,6 @@ export async function dispatchCampaign(
       if (ok) { appleCount++; sent++; }
     }
     console.log(`[dispatchCampaign] Apple push envoyé: ${appleCount}/${appleCustomers.length}`);
-  }
-
-  // ── Web push ──────────────────────────────────────────────────────────────
-  if (webPushContent && webPushSubMap.size > 0) {
-    const expiredEndpoints: string[] = [];
-
-    for (const c of customers) {
-      const subs = webPushSubMap.get(c.id);
-      if (!subs?.length) continue;
-      if (applePushContent && !!c.apple_push_token) continue;
-
-      const personalVars = {
-        firstName: c.first_name ?? "",
-        shopName,
-        points: loyaltyMode === "visits" ? String(c.visit_count ?? 0) : String(c.points_balance ?? 0),
-        visitCount: String(c.visit_count ?? 0),
-        reward: "",
-        unsubscribeUrl: "",
-      };
-      const personalTitle = injectVars(webPushContent.title, personalVars);
-      const personalBody  = injectVars(webPushContent.body,  personalVars);
-
-      // Icône : logo boutique en PNG (WebP refusé par certains Android), fallback icône Récurrence
-      const rawLogoUrl = shop?.email_header_logo_url ?? shop?.wallet_logo_url ?? null;
-      const shopIconUrl = rawLogoUrl
-        ? (() => {
-            const abs = rawLogoUrl.startsWith("http") ? rawLogoUrl : `${appUrl}${rawLogoUrl.startsWith("/") ? "" : "/"}${rawLogoUrl}`;
-            // Forcer PNG via sharp si c'est une URL /api/image (proxy Minio)
-            return abs.includes("/api/image/") ? `${abs}${abs.includes("?") ? "&" : "?"}format=png` : abs;
-          })()
-        : `${appUrl}/icons/icon-192x192.png`;
-
-      // URL de clic : page carte fidélité du client
-      const customerToken = optinTokenMap.get(c.id) ?? "";
-      const clickUrl = customerToken
-        ? `${appUrl}/welcome?token=${customerToken}`
-        : `${appUrl}/welcome`;
-
-      for (const sub of subs) {
-        const subscription: WebPushSubscription = {
-          endpoint: sub.endpoint,
-          keys: { p256dh: sub.p256dh, auth: sub.auth },
-        };
-        try {
-          const ok = await sendPushNotification(subscription, {
-            title: personalTitle,
-            body:  personalBody,
-            icon:  shopIconUrl,
-            url:   clickUrl,
-          });
-          if (ok) { sent++; }
-          else { expiredEndpoints.push(sub.endpoint); }
-        } catch (e) {
-          console.error("[dispatchCampaign] web push error", e);
-        }
-      }
-    }
-
-    // Nettoyer les subscriptions expirées (410/404 de web-push)
-    if (expiredEndpoints.length > 0) {
-      const placeholders = expiredEndpoints.map(() => "?").join(", ");
-      db.prepare(
-        `DELETE FROM push_subscriptions WHERE shop_id = ? AND endpoint IN (${placeholders})`
-      ).run(shopId, ...expiredEndpoints);
-    }
   }
 
   // Mark campaign as sent and persist sent count in stats

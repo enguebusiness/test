@@ -288,9 +288,7 @@ export function PetsSection({ customerId }: { customerId: string }) {
                       if (typeof sessionStorage !== "undefined") {
                         sessionStorage.setItem("agenda_prefill", JSON.stringify({
                           customerId,
-                          customerName: "",
                           petId: pet.id,
-                          petName: pet.name,
                         }));
                       }
                       window.location.href = "/admin/agenda";

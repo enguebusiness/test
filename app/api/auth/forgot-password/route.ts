@@ -5,6 +5,7 @@ import { shopKey, decrypt } from "@/lib/db/crypto";
 import { createPasswordResetToken } from "@/lib/db/auth";
 import { getAppUrl } from "@/lib/utils";
 import { getResend } from "@/lib/email/resend-internal";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 /**
  * POST /api/auth/forgot-password
@@ -24,6 +25,10 @@ export async function POST(request: NextRequest) {
     if (elapsed < 200) await new Promise(r => setTimeout(r, 200 - elapsed));
   };
 
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const { allowed } = checkRateLimit(`forgot:${ip}`, 5, 5 * 60_000);
+  if (!allowed) { await enforce200ms(); return ok; }
+
   let email = "";
   try {
     const body = await request.json();
@@ -37,7 +42,6 @@ export async function POST(request: NextRequest) {
 
   try {
     const shopIds = allShopIds();
-    console.log(`[forgot-password] ${shopIds.length} shops à scanner`);
 
     let foundShopId:   string | null = null;
     let foundUserId:   string | null = null;
@@ -46,22 +50,19 @@ export async function POST(request: NextRequest) {
     for (const shopId of shopIds) {
       try {
         const shop = getShop(shopId);
-        if (!shop) { console.log(`[forgot-password] shop ${shopId} absent de la registry`); continue; }
-        if (!shop.active) { console.log(`[forgot-password] shop ${shopId} inactif`); continue; }
+        if (!shop || !shop.active) continue;
 
         const db    = getDb(shopId);
         const key   = shopKey(shopId);
         const users = db.prepare("SELECT id, email FROM admin_users WHERE shop_id = ?")
           .all(shopId) as { id: string; email: string }[];
 
-        console.log(`[forgot-password] shop ${shopId} (${shop.name}) : ${users.length} admin(s)`);
-
         const user = users.find(u => {
           try {
             const decrypted = decrypt(u.email, key);
             return decrypted === email;
           } catch (e) {
-            console.error(`[forgot-password]  decrypt échoué pour user ${u.id}:`, e);
+            console.error(`[forgot-password] decrypt error:`, e);
             return false;
           }
         });
@@ -70,7 +71,6 @@ export async function POST(request: NextRequest) {
           foundShopId   = shopId;
           foundUserId   = user.id;
           foundShopName = shop.name ?? "Récurrence";
-          console.log(`[forgot-password] utilisateur trouvé dans shop ${shopId}`);
           break;
         }
       } catch (err) {
@@ -79,7 +79,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (!foundShopId || !foundUserId) {
-      console.log(`[forgot-password] aucun utilisateur trouvé`);
       await enforce200ms();
       return ok;
     }
@@ -88,7 +87,6 @@ export async function POST(request: NextRequest) {
     const rawToken = await createPasswordResetToken(db, foundShopId, foundUserId);
     const appUrl   = getAppUrl();
     const resetUrl = `${appUrl}/reset-password?token=${rawToken}&shop=${foundShopId}`;
-    console.log(`[forgot-password] token créé, envoi en cours`);
 
     const resend   = getResend();
     const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.eu";
@@ -122,8 +120,6 @@ export async function POST(request: NextRequest) {
 
     if (sendResult.error) {
       console.error(`[forgot-password] Resend error:`, sendResult.error);
-    } else {
-      console.log(`[forgot-password] email envoyé, id=${sendResult.data?.id}`);
     }
   } catch (err) {
     console.error("[forgot-password] erreur globale:", err);

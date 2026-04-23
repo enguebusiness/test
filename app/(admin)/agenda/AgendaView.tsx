@@ -181,14 +181,14 @@ export function AgendaView({ shopName, shopSlug }: { shopName: string; shopSlug?
     const raw = sessionStorage.getItem("agenda_prefill");
     if (!raw) return;
     try {
-      const data = JSON.parse(raw) as { customerId: string; customerName: string; petId: string | null; petName: string | null };
+      const data = JSON.parse(raw) as { customerId: string; customerName?: string; petId?: string | null; petName?: string | null };
       sessionStorage.removeItem("agenda_prefill");
       setModal({
         mode: "new",
         prefillDate: new Date(),
-        prefillCustomer: { id: data.customerId, name: data.customerName },
-        prefillPetId: data.petId,
-        prefillPetName: data.petName,
+        prefillCustomer: { id: data.customerId, name: data.customerName ?? "" },
+        prefillPetId: data.petId ?? null,
+        prefillPetName: data.petName ?? null,
       });
     } catch { /* ignore */ }
   }, []);

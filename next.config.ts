@@ -15,10 +15,7 @@ const nextConfig: NextConfig = {
   },
 
   images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "**.supabase.co" },
-      { protocol: "https", hostname: "**.supabase.in" },
-    ],
+    remotePatterns: [],
   },
 
   // Alias /admin/:path+ → /:path+ car le route group (admin) ne préfixe pas l'URL
@@ -37,6 +34,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-XSS-Protection", value: "1; mode=block" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           {
             key: "Permissions-Policy",
             value: "camera=(self), microphone=()",
@@ -45,11 +43,11 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline'",  // unsafe-inline nécessaire pour Next.js inline scripts
+              "script-src 'self' 'unsafe-inline'",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in",
+              "img-src 'self' data: blob:",
               "font-src 'self' data:",
-              "connect-src 'self' https://*.supabase.co https://*.supabase.in wss://*.supabase.co https://api.sumup.com https://api.resend.com",
+              "connect-src 'self' https://api.sumup.com https://api.resend.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

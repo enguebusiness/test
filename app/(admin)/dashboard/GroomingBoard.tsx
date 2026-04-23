@@ -925,9 +925,7 @@ function DetailPanel({
                 onClick={() => {
                   sessionStorage.setItem("agenda_prefill", JSON.stringify({
                     customerId: appt.customer?.id,
-                    customerName: appt.customer ? formatCustomerName(appt.customer) : "",
                     petId: appt.pet?.id ?? null,
-                    petName: appt.pet?.name ?? null,
                   }));
                   router.push("/admin/agenda");
                 }}
@@ -995,9 +993,7 @@ function CustomerPanel({
   const goNewAppt = (pet?: Pet) => {
     sessionStorage.setItem("agenda_prefill", JSON.stringify({
       customerId: customer.id,
-      customerName: fullName,
       petId: pet?.id ?? null,
-      petName: pet?.name ?? null,
     }));
     router.push("/admin/agenda");
   };

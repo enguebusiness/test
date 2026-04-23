@@ -29,14 +29,13 @@
     "@tiptap/react": "^2.27.2",
     "@types/better-sqlite3": "^7.6.13",
     "@types/qrcode": "^1.5.6",
-    "@types/web-push": "^3.6.4",
     "better-sqlite3": "^12.8.0",
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
     "google-auth-library": "^10.6.2",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^0.577.0",
-    "next": "16.2.0-canary.9",
+    "next": "16.2.0",
     "passkit-generator": "^3.5.7",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
@@ -45,8 +44,7 @@
     "sharp": "^0.34.5",
     "stripe": "^21.0.1",
     "tailwind-merge": "^3.5.0",
-    "tesseract.js": "^7.0.0",
-    "web-push": "^3.6.7"
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

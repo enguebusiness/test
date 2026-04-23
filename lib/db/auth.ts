@@ -92,11 +92,9 @@ function fromBase32(input: string): Buffer {
   return Buffer.from(out);
 }
 
-/** Génère un secret TOTP : randomBytes → base64 → MD5 → base32 */
+/** Génère un secret TOTP : 20 octets aléatoires → base32 (RFC 4648) */
 function generateTotpSecret(): string {
-  const b64    = randomBytes(20).toString("base64");
-  const md5hex = createHash("md5").update(b64).digest("hex");       // 32 chars hex
-  return toBase32(Buffer.from(md5hex, "utf8"));                      // → base32 pour les apps
+  return toBase32(randomBytes(20));
 }
 
 function totpCode(secret: string, windowOffset = 0): string {
@@ -152,9 +150,8 @@ async function verifySession(token: string): Promise<{ shopId: string; userId: s
       "SELECT revoked_at FROM sessions WHERE jti = ? AND shop_id = ? LIMIT 1"
     ).get(jti, shopId) as { revoked_at: string | null } | undefined;
 
-    // Pas de ligne = token émis avant la mise en place de la table (migration 008)
-    // → on accepte pour ne pas déconnecter tous les utilisateurs existants
-    if (session === undefined) return { shopId, userId };
+    // Pas de ligne = token émis avant migration 008 → révocation impossible, rejeter
+    if (session === undefined) return null;
     if (session.revoked_at !== null) return null; // révoqué
 
     return { shopId, userId };

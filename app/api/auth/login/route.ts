@@ -3,6 +3,7 @@ import { allShopIds } from "@/lib/db/client";
 import { getShop } from "@/lib/db/superadmin";
 import { getDb } from "@/lib/db/client";
 import { loginStep1 } from "@/lib/db/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const COOKIE_OPTS = {
   httpOnly: true,
@@ -24,6 +25,13 @@ export async function POST(request: NextRequest) {
 
   // Délai minimum constant (anti-timing, anti-énumération)
   const minDelay = new Promise(r => setTimeout(r, 200));
+
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const { allowed } = checkRateLimit(`login:${ip}`, 10, 60_000);
+  if (!allowed) {
+    await minDelay;
+    return NextResponse.json({ error: "Trop de tentatives. Réessayez dans une minute." }, { status: 429 });
+  }
 
   if (!email || !password) {
     await minDelay;
