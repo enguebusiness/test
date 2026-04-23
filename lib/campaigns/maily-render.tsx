@@ -15,7 +15,10 @@ function toAbs(url: string, base: string): string {
 
 function makeUrlsAbsolute(node: JSONContent, base: string): JSONContent {
   const out: JSONContent = { ...node };
-  if ((out.type === "image" || out.type === "logo") && out.attrs?.src) {
+  if (out.type === "image") {
+    // Force height:auto pour préserver le ratio naturel de l'image
+    out.attrs = { ...out.attrs, height: "auto", src: out.attrs?.src ? toAbs(out.attrs.src as string, base) : out.attrs?.src };
+  } else if (out.type === "logo" && out.attrs?.src) {
     out.attrs = { ...out.attrs, src: toAbs(out.attrs.src as string, base) };
   }
   if (out.type === "editorialHero" && out.attrs?.bgImage) {
@@ -62,12 +65,6 @@ class MailyExtended extends Maily {
   /** Remplace {varName} par la valeur de la variable correspondante. */
   private v(text: string): string {
     return text.replace(/\{(\w+)\}/g, (_, key) => this._vars.get(key) ?? `{${key}}`);
-  }
-
-  /** Force height:auto pour éviter la déformation du ratio des images. */
-  image(node: JSONContent, ...args: unknown[]): React.ReactElement {
-    const fixed = { ...node, attrs: { ...node.attrs, height: "auto" } };
-    return (super as unknown as Record<string, (...a: unknown[]) => React.ReactElement>).image(fixed, ...args);
   }
 
   bigTypography(node: JSONContent): React.ReactElement {
