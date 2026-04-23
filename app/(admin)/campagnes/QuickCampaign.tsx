@@ -628,6 +628,8 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
   // Event date (optional — links campaign to a calendar entry for RSVP)
   const [eventDate, setEventDate] = useState("");
+  const [calendarEntryId, setCalendarEntryId] = useState<string | null>(null);
+  const [calendarEntries, setCalendarEntries] = useState<Array<{ id: string; title: string; planned_date: string }>>([]);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -742,7 +744,17 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
   };
 
   useEffect(() => {
-    if (step === 4) { fetchChannelPreview(); }
+    if (step === 4) {
+      fetchChannelPreview();
+      // Charger les entrées du planning sans campagne liée
+      fetch("/api/admin/campaign-calendar")
+        .then(r => r.ok ? r.json() : [])
+        .then((rows: Array<{ id: string; title: string; planned_date: string; campaign_id: string | null }>) => {
+          const today = new Date().toISOString().slice(0, 10);
+          setCalendarEntries(rows.filter(r => !r.campaign_id && r.planned_date >= today));
+        })
+        .catch(() => {});
+    }
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openSaveModal = () => {
@@ -813,18 +825,28 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
         setSaving(false);
         return;
       }
-      // If an event date was set, link campaign to calendar
-      if (eventDate && data?.id) {
+      // Lier la campagne à un événement du planning
+      if (data?.id) {
         try {
-          await fetch("/api/admin/campaign-calendar", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              planned_date: eventDate,
-              title: campaignName.trim() || "Événement",
-              campaign_id: data.id,
-            }),
-          });
+          if (calendarEntryId) {
+            // Entrée existante → PATCH pour lier
+            await fetch(`/api/admin/campaign-calendar/${calendarEntryId}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ campaign_id: data.id }),
+            });
+          } else if (eventDate) {
+            // Nouvelle date → créer une entrée
+            await fetch("/api/admin/campaign-calendar", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                planned_date: eventDate,
+                title: campaignName.trim() || "Événement",
+                campaign_id: data.id,
+              }),
+            });
+          }
         } catch { /* non-blocking */ }
       }
 
@@ -1423,16 +1445,53 @@ export function QuickCampaign({ visitTags, customSegments = [], onClose, onCreat
 
         {/* Event date (optional) */}
         <div className="rounded-2xl p-5 mb-4" style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}>
-          <p className="text-xs font-semibold mb-1" style={{ color: T.textTer }}>Date de l&apos;événement <span style={{ color: "#AEAEB2", fontWeight: 400 }}>(optionnel)</span></p>
-          <p className="text-xs mb-3" style={{ color: "#AEAEB2" }}>Renseignez la date si votre email contient un bouton RSVP — cela permettra d&apos;afficher le widget sur la page fidélité des clientes.</p>
-          <input
-            type="date"
-            value={eventDate}
-            onChange={e => setEventDate(e.target.value)}
-            min={new Date().toISOString().split("T")[0]}
-            className="w-full rounded-xl px-3 py-2 text-sm outline-none"
-            style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
-          />
+          <p className="text-xs font-semibold mb-1" style={{ color: T.textTer }}>
+            Lier à un événement <span style={{ color: "#AEAEB2", fontWeight: 400 }}>(optionnel)</span>
+          </p>
+          <p className="text-xs mb-3" style={{ color: "#AEAEB2" }}>
+            Si votre email contient un bouton RSVP, liez-le à un événement du planning pour afficher le widget sur la page fidélité.
+          </p>
+
+          {/* Entrées du planning sans campagne */}
+          {calendarEntries.length > 0 && (
+            <div className="space-y-1.5 mb-3">
+              {calendarEntries.map(e => {
+                const label = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" })
+                  .format(new Date(e.planned_date + "T12:00:00"));
+                const selected = calendarEntryId === e.id;
+                return (
+                  <button
+                    key={e.id}
+                    onClick={() => { setCalendarEntryId(selected ? null : e.id); setEventDate(""); }}
+                    className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
+                    style={selected
+                      ? { background: "#EEF0FF", border: "1.5px solid #5865F2" }
+                      : { background: "#F8F9FA", border: "1px solid #E5E5EA" }
+                    }
+                  >
+                    <span className="text-base">📅</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate" style={{ color: "#1C1C1E" }}>{e.title}</p>
+                    </div>
+                    <span className="shrink-0 text-xs font-medium" style={{ color: selected ? "#5865F2" : "#AEAEB2" }}>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Autre date manuelle */}
+          {!calendarEntryId && (
+            <input
+              type="date"
+              value={eventDate}
+              onChange={e => setEventDate(e.target.value)}
+              min={new Date().toISOString().split("T")[0]}
+              className="w-full rounded-xl px-3 py-2 text-sm outline-none"
+              style={{ background: "#F8F9FA", border: "1px solid #E5E5EA", color: T.text }}
+              placeholder={calendarEntries.length > 0 ? "Autre date…" : "Date de l'événement"}
+            />
+          )}
         </div>
 
         {/* Channel preview */}
