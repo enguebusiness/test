@@ -195,36 +195,40 @@ function ImageOverlayView({ node, updateAttributes, selected, editor, getPos }: 
         onDrop={onDrop}
       >
 
-        {/* ── MODE AJUSTER : image à hauteur naturelle + texte en dessous ── */}
+        {/* ── MODE AJUSTER : image entière dans un cadre fixe (500px) + texte en dessous ── */}
         {bgFit === "contain" ? (
           <div style={{ backgroundColor: "#1C1C1E", outline: draggingOver ? "3px dashed rgba(255,255,255,0.6)" : undefined, outlineOffset: draggingOver ? "-6px" : undefined }}>
-            {/* Image pleine largeur, hauteur naturelle */}
-            {imageSrc ? (
-              <img src={imageSrc} alt="" style={{ display: "block", width: "100%", height: "auto", pointerEvents: "none" }} />
-            ) : (
-              <div style={{ minHeight: 200, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer" }}
-                onClick={() => fileRef.current?.click()}>
-                {uploading
-                  ? <div style={{ width: 24, height: 24, border: "3px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-                  : <>
-                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
-                      </svg>
-                      <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 600, margin: 0 }}>Cliquer ou glisser une image</p>
-                    </>
-                }
-              </div>
-            )}
+            {/* Cadre 500px — objectFit contain garantit que toute l'image est visible sans coupure */}
+            <div style={{ position: "relative", height: 500, backgroundColor: "#1C1C1E" }}>
+              {imageSrc ? (
+                <img src={imageSrc} alt=""
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", pointerEvents: "none" }}
+                />
+              ) : (
+                <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer" }}
+                  onClick={() => fileRef.current?.click()}>
+                  {uploading
+                    ? <div style={{ width: 24, height: 24, border: "3px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+                    : <>
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 600, margin: 0 }}>Cliquer ou glisser une image</p>
+                      </>
+                  }
+                </div>
+              )}
+              {/* Drag hint */}
+              {draggingOver && (
+                <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
+                  <p style={{ color: "#fff", fontSize: 18, fontWeight: 700, background: "rgba(0,0,0,0.5)", padding: "12px 24px", borderRadius: 12, margin: 0 }}>Déposer l'image ici</p>
+                </div>
+              )}
+            </div>
             {/* Texte dans une section colorée en dessous */}
             {(title !== undefined || subtitle !== undefined || buttonText) && (
               <div style={{ padding: "32px 40px", backgroundColor: overlayColor, display: "flex", flexDirection: "column", alignItems: align === "center" ? "center" : "flex-start" }}>
                 {textInputs}
-              </div>
-            )}
-            {/* Drag hint */}
-            {draggingOver && (
-              <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
-                <p style={{ color: "#fff", fontSize: 18, fontWeight: 700, background: "rgba(0,0,0,0.5)", padding: "12px 24px", borderRadius: 12, margin: 0 }}>Déposer l'image ici</p>
               </div>
             )}
             {toolbar}
