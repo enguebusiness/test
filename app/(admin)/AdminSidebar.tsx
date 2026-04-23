@@ -16,6 +16,7 @@ import {
   PanelLeftOpen,
   BarChart3,
   Send,
+  Gift,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -252,6 +253,37 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
             {retailNav.map((item) => (
               <NavLink key={item.href} {...item} />
             ))}
+
+            {/* Parrainage — mis en valeur */}
+            {collapsed ? (
+              <Link
+                href="/admin/parrainage"
+                title="Recommander = 1 mois offert"
+                className={cn(
+                  "flex items-center justify-center rounded-xl p-3 transition-all min-h-[44px]",
+                  isActive("/admin/parrainage") ? "text-[#BE185D]" : "text-[#BE185D] opacity-70 hover:opacity-100 hover:bg-[#FFF0F6]"
+                )}
+                style={isActive("/admin/parrainage") ? { background: "#FFF0F6" } : undefined}
+              >
+                <Gift className="h-5 w-5 shrink-0" />
+              </Link>
+            ) : (
+              <Link
+                href="/admin/parrainage"
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-medium transition-all min-h-[44px]",
+                  isActive("/admin/parrainage") ? "text-[#BE185D]" : "text-[#BE185D] opacity-70 hover:opacity-100 hover:bg-[#FFF0F6]"
+                )}
+                style={isActive("/admin/parrainage") ? { background: "#FFF0F6" } : undefined}
+              >
+                <Gift className="h-5 w-5 shrink-0" />
+                <span className="flex-1">Recommander</span>
+                <span className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ background: "#FFF0F6", color: "#BE185D", border: "1px solid #FFBDD8" }}>
+                  1 mois offert
+                </span>
+              </Link>
+            )}
+
             {pendingDeletions > 0 && (
               <BadgeLink
                 href="/admin/deletion-requests"
