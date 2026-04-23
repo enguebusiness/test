@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db/client";
 import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { formatCustomerName, customerInitial } from "@/lib/utils";
 import { Users, Repeat2, Tag, Smartphone, ArrowRight, TrendingUp, Zap, Megaphone, RefreshCw, Inbox, Gift, Star } from "lucide-react";
+import { RsvpDetailModal } from "./RsvpDetailModal";
 import Link from "next/link";
 import { PageWrapper } from "@/components/ui/PageWrapper";
 import { KpiCardAnimated } from "./KpiCardAnimated";
@@ -721,20 +722,13 @@ export async function AdminCockpit() {
                       {ev.sent_count} invité{ev.sent_count > 1 ? "s" : ""}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-xl px-2 py-2 text-center" style={{ background: "#D1FAE5", border: "1px solid #BBF7D0" }}>
-                      <p className="text-lg font-black" style={{ color: "#15803D" }}>👍 {ev.yes_count}</p>
-                      <p className="text-[10px] font-semibold mt-0.5" style={{ color: "#16A34A" }}>présents</p>
-                    </div>
-                    <div className="rounded-xl px-2 py-2 text-center" style={{ background: "#FEE2E2", border: "1px solid #FECACA" }}>
-                      <p className="text-lg font-black" style={{ color: "#DC2626" }}>👎 {ev.no_count}</p>
-                      <p className="text-[10px] font-semibold mt-0.5" style={{ color: "#EF4444" }}>absents</p>
-                    </div>
-                    <div className="rounded-xl px-2 py-2 text-center" style={{ background: T.bg, border: `1px solid ${T.border}` }}>
-                      <p className="text-lg font-black" style={{ color: T.textTer }}>? {noAnswer}</p>
-                      <p className="text-[10px] font-semibold mt-0.5" style={{ color: T.textTer }}>sans réponse</p>
-                    </div>
-                  </div>
+                  <RsvpDetailModal
+                    campaignId={ev.campaign_id}
+                    yesCount={ev.yes_count}
+                    noCount={ev.no_count}
+                    noAnswerCount={noAnswer}
+                    T={T}
+                  />
                 </div>
               );
             })}
