@@ -14,6 +14,7 @@ interface Props {
 
 export function ReferralProfileForm({ initial }: Props) {
   const [photoUrl, setPhotoUrl]     = useState(initial.photo_url ?? "");
+  const [photoTs, setPhotoTs]       = useState(Date.now());
   const [name, setName]             = useState(initial.name ?? "");
   const [pitch, setPitch]           = useState(initial.pitch ?? "");
   const [whatsapp, setWhatsapp]     = useState(initial.whatsapp ?? "");
@@ -30,7 +31,7 @@ export function ReferralProfileForm({ initial }: Props) {
     try {
       const res = await fetch("/api/supergestion59/platform/upload-referral-photo", { method: "POST", body: fd });
       const data = await res.json() as { url?: string };
-      if (data.url) setPhotoUrl(data.url);
+      if (data.url) { setPhotoUrl(data.url); setPhotoTs(Date.now()); }
     } finally {
       setUploading(false);
     }
@@ -66,7 +67,7 @@ export function ReferralProfileForm({ initial }: Props) {
           {uploading ? (
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent border-white" />
           ) : photoUrl ? (
-            <img src={photoUrl} alt="Photo" className="h-full w-full object-cover" />
+            <img src={`${photoUrl}?v=${photoTs}`} alt="Photo" className="h-full w-full object-cover" />
           ) : (
             <span className="text-2xl text-gray-400">📷</span>
           )}

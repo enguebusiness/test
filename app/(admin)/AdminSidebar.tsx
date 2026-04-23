@@ -277,10 +277,7 @@ export function AdminSidebar({ shopName, shopType = "retail", pendingDeletions =
                 style={isActive("/admin/parrainage") ? { background: "#FFF0F6" } : undefined}
               >
                 <Gift className="h-5 w-5 shrink-0" />
-                <span className="flex-1">Recommander</span>
-                <span className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ background: "#FFF0F6", color: "#BE185D", border: "1px solid #FFBDD8" }}>
-                  1 mois offert
-                </span>
+                Recommander
               </Link>
             )}
 
