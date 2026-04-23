@@ -424,28 +424,6 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
           </div>
         )}
 
-        {/* ─── Paliers (nouveau système) ─── */}
-        {hasNewTiers && (
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
-              Vos récompenses
-            </p>
-            {shop!.loyaltyRewards.map((r, i) => (
-              <TierCard key={r.id} reward={r} balance={balance} index={i} accentColor={brandColor} />
-            ))}
-          </div>
-        )}
-
-        {/* ─── Palier unique (ancien système) ─── */}
-        {hasLegacy && (
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
-              Votre récompense
-            </p>
-            <LegacyTierCard shop={shop!} balance={balance} accentColor={brandColor} />
-          </div>
-        )}
-
         {/* ─── Événements RSVP ─── */}
         {(shop?.activeEvents?.length ?? 0) > 0 && (
           <div className="space-y-2.5">
@@ -506,6 +484,28 @@ export function WelcomeContent({ cookieToken = "" }: { cookieToken?: string }) {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* ─── Paliers (nouveau système) ─── */}
+        {hasNewTiers && (
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
+              Vos récompenses
+            </p>
+            {shop!.loyaltyRewards.map((r, i) => (
+              <TierCard key={r.id} reward={r} balance={balance} index={i} accentColor={brandColor} />
+            ))}
+          </div>
+        )}
+
+        {/* ─── Palier unique (ancien système) ─── */}
+        {hasLegacy && (
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider px-1" style={{ color: "#AEAEB2" }}>
+              Votre récompense
+            </p>
+            <LegacyTierCard shop={shop!} balance={balance} accentColor={brandColor} />
           </div>
         )}
 
