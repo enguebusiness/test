@@ -186,7 +186,12 @@ function blockToHtml(block: Block, vars: Record<string, string>, appUrl: string)
       const eyebrowHtml = b.eyebrow ? `<p style="margin:0 0 10px;font-family:Arial,sans-serif;font-size:11px;font-weight:600;color:${b.textColor ?? "#1c1c1e"};letter-spacing:0.14em;text-transform:uppercase;">${injectVars(b.eyebrow, vars)}</p>` : "";
       const titleHtml = `<p style="margin:0 0 20px;font-family:Arial,sans-serif;font-size:36px;font-weight:900;color:${b.textColor ?? "#1c1c1e"};line-height:1.1;">${injectVars(b.title ?? "", vars)}</p>`;
       const ctaHtml = b.ctaLabel ? `<a href="${b.ctaUrl ?? "#"}" style="display:inline-block;padding:12px 28px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.06em;text-decoration:none;${b.ctaStyle === "outline" ? `border:2px solid ${b.ctaColor ?? "#1c1c1e"};color:${b.ctaColor ?? "#1c1c1e"};background:rgba(255,255,255,0.25);border-radius:4px;` : `background:${b.ctaColor ?? "#1c1c1e"};color:#fff;border-radius:4px;`}">${b.ctaLabel}</a>` : "";
-      const innerStyle = `padding:60px 40px;text-align:center;${src ? `background-image:url(${src});background-size:cover;background-position:center;` : "background:#E8D5D5;"}min-height:${b.minHeight ?? 280}px;`;
+      const innerStyle = `padding:60px 40px;text-align:center;background:#E8D5D5;${src ? `background-image:url(${src});background-size:cover;background-position:center;` : ""}min-height:${b.minHeight ?? 280}px;`;
+      const innerContent = `<div style="${innerStyle}"><div style="background:${overlay};margin:-60px -40px;padding:60px 40px;">${eyebrowHtml}${titleHtml}${ctaHtml}</div></div>`;
+      if (src) {
+        // VML fallback for Outlook desktop (ne supporte pas CSS background-image)
+        return `<tr><td bgcolor="#E8D5D5" style="background-color:#E8D5D5;padding:0;"><!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" style="width:600px;" strokecolor="none" fillcolor="#E8D5D5"><v:fill type="frame" src="${src}" color="#E8D5D5"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true;"><![endif]-->${innerContent}<!--[if gte mso 9]></v:textbox></v:rect><![endif]--></td></tr>`;
+      }
       return `<tr><td style="${innerStyle}"><div style="background:${overlay};margin:-60px -40px;padding:60px 40px;">${eyebrowHtml}${titleHtml}${ctaHtml}</div></td></tr>`;
     }
     case "product_grid": {
@@ -237,13 +242,14 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const safeShopName = esc(shopName);
   return forceEmailLightMode(`<!DOCTYPE html>
-<html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <meta name="color-scheme" content="light only" />
 <meta name="supported-color-schemes" content="light" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
 <title>${safeShopName}</title>
 <style>
   :root { color-scheme: light only; }
@@ -270,11 +276,11 @@ export function buildEmailHtml(blocks: Block[], shopName: string, vars: Record<s
 </head>
 <body>
 <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"><tr><td><![endif]-->
-<table role="presentation" class="email-wrapper" cellpadding="0" cellspacing="0" width="100%">
+<table role="presentation" class="email-wrapper" cellpadding="0" cellspacing="0" width="100%" bgcolor="#F2F2F7" style="background-color:#F2F2F7;">
   <tr>
-    <td align="center" style="padding:0;">
+    <td align="center" style="padding:0;background-color:#F2F2F7;" bgcolor="#F2F2F7">
       <!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600"><tr><td><![endif]-->
-      <table role="presentation" class="email-container" cellpadding="0" cellspacing="0" width="600">
+      <table role="presentation" class="email-container" cellpadding="0" cellspacing="0" width="600" bgcolor="#ffffff" style="background-color:#ffffff;">
         <!-- top padding -->
         <tr><td style="height:24px;line-height:24px;font-size:1px;">&nbsp;</td></tr>
         <!-- blocks -->

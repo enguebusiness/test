@@ -114,7 +114,7 @@ class MailyExtended extends Maily {
     const vImageSrc = imageSrc ? this.v(imageSrc) : "";
 
     if (bgFit === "contain" && vImageSrc) {
-      // Mode "Ajuster" : image pleine largeur, texte en dessous
+      // Mode "Ajuster" : image pleine largeur, texte en dessous — pas de background-image CSS, pas de VML nécessaire
       return (
         <Section style={{ backgroundColor: "#1C1C1E" }}>
           <Row>
@@ -148,15 +148,24 @@ class MailyExtended extends Maily {
       );
     }
 
+    // Cover mode : background-image CSS pour Gmail/Yahoo/SFR/Orange + VML pour Outlook/Hotmail
+    if (vImageSrc) {
+      const titleHtml   = vTitle    ? `<h1 style="color:${textColor};font-size:36px;font-weight:800;line-height:1.1;margin:0 0 12px 0;font-family:Arial,sans-serif;">${vTitle}</h1>` : "";
+      const subtitleHtml = vSubtitle ? `<p style="color:${textColor};font-size:18px;margin:${vButtonText ? "0 0 28px 0" : "0"};font-family:Arial,sans-serif;">${vSubtitle}</p>` : "";
+      const buttonHtml  = vButtonText ? `<table cellpadding="0" cellspacing="0" role="presentation" style="margin:0 auto;"><tr><td style="background-color:#FFFFFF;padding:14px 40px;"><a href="${vButtonUrl}" style="color:#1C1C1E;font-family:Arial,sans-serif;font-size:14px;font-weight:600;text-decoration:none;">${vButtonText}</a></td></tr></table>` : "";
+      const innerHtml = `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" style="width:600px;" strokecolor="none" fillcolor="#1C1C1E"><v:fill type="frame" src="${vImageSrc}" color="#1C1C1E"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true;"><![endif]--><div style="background-image:url(${vImageSrc});background-size:cover;background-position:center;background-color:#1C1C1E;"><div style="background:${overlayColor};padding:${vPadding} 40px;text-align:${align};">${titleHtml}${subtitleHtml}${buttonHtml}</div></div><!--[if gte mso 9]></v:textbox></v:rect><![endif]-->`;
+      return (
+        <table cellPadding={0} cellSpacing={0} role="presentation" width="100%">
+          <tbody><tr>
+            <td bgcolor="#1C1C1E" style={{ backgroundColor: "#1C1C1E", padding: 0 }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
+          </tr></tbody>
+        </table>
+      );
+    }
+
+    // Pas d'image — rendu React normal, pas de background-image
     return (
-      <Section
-        style={{
-          backgroundImage: vImageSrc ? `url(${vImageSrc})` : undefined,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundColor: "#1C1C1E",
-        }}
-      >
+      <Section style={{ backgroundColor: "#1C1C1E" }}>
         <Row>
           <Column style={{ padding: `${vPadding} 40px`, textAlign, backgroundColor: overlayColor }}>
             {vTitle && (
@@ -170,10 +179,7 @@ class MailyExtended extends Maily {
               </Text>
             )}
             {vButtonText && (
-              <Button
-                href={vButtonUrl}
-                style={{ backgroundColor: "#FFFFFF", color: "#1C1C1E", borderRadius: "9999px", padding: "12px 32px", fontSize: 14, fontWeight: 600, textDecoration: "none" }}
-              >
+              <Button href={vButtonUrl} style={{ backgroundColor: "#FFFFFF", color: "#1C1C1E", borderRadius: "9999px", padding: "12px 32px", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
                 {vButtonText}
               </Button>
             )}
@@ -350,36 +356,38 @@ class MailyExtended extends Maily {
     const textAlign = align as React.CSSProperties["textAlign"];
     const bg = bgColor || "#0A0A0A";
 
-    const textContent = (
-      <>
-        {overline && (
-          <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
-            {this.v(overline)}
-          </Text>
-        )}
-        <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
-          {this.v(headline)}
-        </Heading>
-        {subline && (
-          <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
-        )}
-      </>
-    );
+    // Avec image : background-image CSS pour Gmail/Yahoo/SFR/Orange + VML pour Outlook/Hotmail
+    if (bgImage) {
+      const vImg = this.v(bgImage);
+      const overlineHtml = overline ? `<p style="color:${textColor};font-size:11px;font-weight:700;letter-spacing:4px;text-transform:uppercase;margin:0 0 16px 0;font-family:Arial,sans-serif;">${this.v(overline)}</p>` : "";
+      const headlineHtml = `<h1 style="color:${textColor};font-size:44px;font-weight:800;line-height:1.1;margin:${subline ? "0 0 20px 0" : "0"};font-family:Arial,sans-serif;">${this.v(headline)}</h1>`;
+      const sublineHtml  = subline ? `<p style="color:${textColor};font-size:18px;margin:0;font-family:Arial,sans-serif;">${this.v(subline)}</p>` : "";
+      const innerHtml = `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" style="width:600px;" strokecolor="none" fillcolor="${bg}"><v:fill type="frame" src="${vImg}" color="${bg}"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true;"><![endif]--><div style="background:url('${vImg}') center/cover no-repeat ${bg};padding:0;"><div style="background:rgba(0,0,0,0.42);padding:72px 48px 80px;text-align:${align};">${overlineHtml}${headlineHtml}${sublineHtml}</div></div><!--[if gte mso 9]></v:textbox></v:rect><![endif]-->`;
+      return (
+        <table cellPadding={0} cellSpacing={0} role="presentation" width="100%">
+          <tbody><tr>
+            <td bgcolor={bg} style={{ backgroundColor: bg, padding: 0 }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
+          </tr></tbody>
+        </table>
+      );
+    }
 
-    // background: url() center/cover inline sur <td> = fonctionne dans Gmail web + iOS + Android.
-    // Un <div> rgba imbriqué crée le voile sombre sans position/z-index (non supportés dans Gmail).
+    // Sans image — rendu React normal, aucun background-image
     return (
       <Section>
         <Row>
-          <Column style={bgImage
-            ? { background: `url('${bgImage}') center/cover no-repeat ${bg}`, padding: 0 }
-            : { backgroundColor: bg, padding: "72px 48px 80px", textAlign }
-          }>
-            {bgImage ? (
-              <div style={{ background: "rgba(0,0,0,0.42)", padding: "72px 48px 80px", textAlign }}>
-                {textContent}
-              </div>
-            ) : textContent}
+          <Column style={{ backgroundColor: bg, padding: "72px 48px 80px", textAlign }}>
+            {overline && (
+              <Text style={{ color: textColor, opacity: 0.55, fontSize: 11, fontWeight: 700, letterSpacing: "4px", textTransform: "uppercase", margin: "0 0 16px 0" }}>
+                {this.v(overline)}
+              </Text>
+            )}
+            <Heading as="h1" style={{ color: textColor, fontSize: 44, fontWeight: 800, lineHeight: "1.1", margin: subline ? "0 0 20px 0" : "0" }}>
+              {this.v(headline)}
+            </Heading>
+            {subline && (
+              <Text style={{ color: textColor, fontSize: 18, opacity: 0.7, margin: 0 }}>{this.v(subline)}</Text>
+            )}
           </Column>
         </Row>
       </Section>
@@ -397,20 +405,39 @@ class MailyExtended extends Maily {
     try { steps = JSON.parse(String(node.attrs?.steps ?? "[]")); } catch { steps = []; }
 
     return (
-      <Row style={{ backgroundColor: bgColor as string }}>
-        <Column style={{ padding: "32px 28px" }}>
+      <Row>
+        {/* bgcolor attribut HTML = immunisé aux overrides dark mode iOS Mail et au moteur Word d'Outlook */}
+        <Column bgcolor={bgColor as string} style={{ backgroundColor: bgColor as string, padding: "32px 28px" }}>
           {steps.map((step, i) => {
             const isLast = i === steps.length - 1;
             const isCurrent = !step.done && (i === 0 || steps[i - 1].done);
+            const circleBg    = step.done ? accentColor as string : isCurrent ? "#FFFFFF" : "#F2F2F7";
+            const circleBorder = isCurrent ? `3px solid ${accentColor}` : step.done ? "none" : "2px solid #E5E5EA";
+            const circleColor  = step.done ? "#ffffff" : isCurrent ? accentColor as string : "#AEAEB2";
+            const lineColor    = step.done ? accentColor as string : "#E5E5EA";
             return (
               <table key={i} width="100%" cellPadding={0} cellSpacing={0} role="presentation">
                 <tbody><tr>
-                  <td style={{ width: 28, verticalAlign: "top", paddingRight: 16 }}>
-                    <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: step.done ? accentColor as string : isCurrent ? "#FFFFFF" : "#F2F2F7", border: isCurrent ? `3px solid ${accentColor}` : step.done ? "none" : "2px solid #E5E5EA", textAlign: "center", lineHeight: "28px", fontSize: 12, color: step.done ? "#fff" : isCurrent ? accentColor as string : "#AEAEB2", fontWeight: 700 }}>
-                      {step.done ? "✓" : i + 1}
-                    </div>
+                  <td width="28" style={{ width: 28, verticalAlign: "top", paddingRight: 16 }}>
+                    {/* Cercle : <td> avec bgcolor pour Outlook + dark mode iOS Mail */}
+                    <table cellPadding={0} cellSpacing={0} role="presentation">
+                      <tbody><tr>
+                        <td
+                          width="28" height="28"
+                          bgcolor={circleBg}
+                          style={{ width: 28, height: 28, backgroundColor: circleBg, borderRadius: "50%", border: circleBorder, textAlign: "center", verticalAlign: "middle", fontSize: 12, fontWeight: 700, color: circleColor, fontFamily: "Arial,sans-serif", lineHeight: "28px" }}
+                        >
+                          {step.done ? "✓" : i + 1}
+                        </td>
+                      </tr></tbody>
+                    </table>
+                    {/* Trait de connexion : <td> avec bgcolor */}
                     {!isLast && (
-                      <div style={{ width: 2, height: 28, backgroundColor: step.done ? accentColor as string : "#E5E5EA", margin: "2px auto 0" }} />
+                      <table cellPadding={0} cellSpacing={0} role="presentation" style={{ margin: "2px auto 0" }}>
+                        <tbody><tr>
+                          <td width="2" height="28" bgcolor={lineColor} style={{ width: 2, height: 28, backgroundColor: lineColor, fontSize: 0, lineHeight: "0" }}>&nbsp;</td>
+                        </tr></tbody>
+                      </table>
                     )}
                   </td>
                   <td style={{ paddingBottom: isLast ? 0 : 28, paddingTop: 4 }}>
@@ -427,13 +454,7 @@ class MailyExtended extends Maily {
           {showCallout && (
             <table width="100%" cellPadding={0} cellSpacing={0} role="presentation" style={{ marginTop: 20 }}>
               <tbody><tr>
-                <td style={{
-                  backgroundColor: `${accentColor}15`,
-                  border: `1px solid ${accentColor}40`,
-                  borderRadius: 10,
-                  padding: "10px 16px",
-                  textAlign: "center",
-                }}>
+                <td bgcolor={bgColor as string} style={{ backgroundColor: bgColor as string, border: `2px solid ${accentColor}`, borderRadius: 10, padding: "10px 16px", textAlign: "center" }}>
                   <Text style={{ fontSize: 13, fontWeight: 600, color: accentColor as string, margin: 0 }}>
                     ✦ Plus que <strong>{this.v("{pointsNext}")}</strong> point(s) pour votre prochaine récompense
                   </Text>
