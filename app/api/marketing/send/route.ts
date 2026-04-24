@@ -116,12 +116,11 @@ export async function POST(request: NextRequest) {
     // ─── Canal EMAIL ─────────────────────────────────────────────────────────────
     if (channel === "email" || channel === "both") {
       const customerRows = db.prepare(
-        `SELECT email, first_name FROM customers WHERE shop_id = ? AND id IN (${customerIds.map(() => "?").join(",")})`
+        `SELECT id, email, first_name FROM customers WHERE shop_id = ? AND id IN (${customerIds.map(() => "?").join(",")})`
       ).all(shopId, ...customerIds) as any[];
 
       const resend   = getResend();
       const from     = process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr";
-      const openToken = Buffer.from(campaignId).toString("base64url");
       const appUrl    = getAppUrl();
 
       const emailResults = await Promise.allSettled(
@@ -131,6 +130,7 @@ export async function POST(request: NextRequest) {
           if (!email) return null;
           const unsubToken = await signOptinToken(shopId, email, process.env.OPTIN_SECRET ?? "");
           const unsubUrl = `${appUrl}/unsubscribe?token=${unsubToken}`;
+          const openToken = Buffer.from(`${campaignId}:${raw.id}`).toString("base64url");
           return resend.emails.send({
             from,
             to: email,

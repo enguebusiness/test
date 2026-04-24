@@ -714,8 +714,8 @@ export async function dispatchCampaign(
                 ? withVars.replace(/(<body[^>]*>)/i, `$1${preheaderTag}`)
                 : preheaderTag + withVars)
             : withVars;
-          // Inject 1×1 tracking pixel for open tracking
-          const trackToken = Buffer.from(campaignId).toString("base64url");
+          // Pixel unique par client : campaignId:customerId → ouvertures uniques seulement
+          const trackToken = Buffer.from(`${campaignId}:${c.id}`).toString("base64url");
           const pixelTag = `<img src="${appUrl}/api/track/open/${trackToken}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" />`;
           html = withPreheader.includes("</body>")
             ? withPreheader.replace(/<\/body>/i, `${pixelTag}</body>`)
