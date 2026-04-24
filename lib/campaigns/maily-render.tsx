@@ -157,7 +157,7 @@ class MailyExtended extends Maily {
       return (
         <table cellPadding={0} cellSpacing={0} role="presentation" width="100%">
           <tbody><tr>
-            <td bgcolor="#1C1C1E" style={{ backgroundColor: "#1C1C1E", padding: 0 }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
+            <td {...{ bgcolor: "#1C1C1E" } as any} style={{ backgroundColor: "#1C1C1E", padding: 0 }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
           </tr></tbody>
         </table>
       );
@@ -366,7 +366,7 @@ class MailyExtended extends Maily {
       return (
         <table cellPadding={0} cellSpacing={0} role="presentation" width="100%">
           <tbody><tr>
-            <td bgcolor={bg} style={{ backgroundColor: bg, padding: 0 }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
+            <td {...{ bgcolor: bg } as any} style={{ backgroundColor: bg, padding: 0 }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
           </tr></tbody>
         </table>
       );
@@ -424,7 +424,7 @@ class MailyExtended extends Maily {
                       <tbody><tr>
                         <td
                           width="28" height="28"
-                          bgcolor={circleBg}
+                          {...{ bgcolor: circleBg } as any}
                           style={{ width: 28, height: 28, backgroundColor: circleBg, borderRadius: "50%", border: circleBorder, textAlign: "center", verticalAlign: "middle", fontSize: 12, fontWeight: 700, color: circleColor, fontFamily: "Arial,sans-serif", lineHeight: "28px" }}
                         >
                           {step.done ? "✓" : i + 1}
@@ -435,7 +435,7 @@ class MailyExtended extends Maily {
                     {!isLast && (
                       <table cellPadding={0} cellSpacing={0} role="presentation" style={{ margin: "2px auto 0" }}>
                         <tbody><tr>
-                          <td width="2" height="28" bgcolor={lineColor} style={{ width: 2, height: 28, backgroundColor: lineColor, fontSize: 0, lineHeight: "0" }}>&nbsp;</td>
+                          <td width="2" height="28" {...{ bgcolor: lineColor } as any} style={{ width: 2, height: 28, backgroundColor: lineColor, fontSize: 0, lineHeight: "0" }}>&nbsp;</td>
                         </tr></tbody>
                       </table>
                     )}
@@ -454,7 +454,7 @@ class MailyExtended extends Maily {
           {showCallout && (
             <table width="100%" cellPadding={0} cellSpacing={0} role="presentation" style={{ marginTop: 20 }}>
               <tbody><tr>
-                <td bgcolor={bgColor as string} style={{ backgroundColor: bgColor as string, border: `2px solid ${accentColor}`, borderRadius: 10, padding: "10px 16px", textAlign: "center" }}>
+                <td {...{ bgcolor: bgColor } as any} style={{ backgroundColor: bgColor as string, border: `2px solid ${accentColor}`, borderRadius: 10, padding: "10px 16px", textAlign: "center" }}>
                   <Text style={{ fontSize: 13, fontWeight: 600, color: accentColor as string, margin: 0 }}>
                     ✦ Plus que <strong>{this.v("{pointsNext}")}</strong> point(s) pour votre prochaine récompense
                   </Text>
