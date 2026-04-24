@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { Trash2, X, Mail } from "lucide-react";
+import { ShieldCheck, Trash2, X, Mail } from "lucide-react";
 
 interface DeletionReviewButtonsProps {
   requestId: string;
   customerEmail?: string;
+  deletionType?: string;
 }
 
-export function DeletionReviewButtons({ requestId, customerEmail }: DeletionReviewButtonsProps) {
+export function DeletionReviewButtons({ requestId, customerEmail, deletionType = "pseudonymise" }: DeletionReviewButtonsProps) {
   const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -36,52 +38,54 @@ export function DeletionReviewButtons({ requestId, customerEmail }: DeletionRevi
     }
   };
 
-  const btnBase = {
-    border: "0.5px solid rgba(229,229,229,0.13)",
-    background: "rgba(255,255,255,0.04)",
-  };
-
   return (
     <div className="flex shrink-0 flex-col items-end gap-2">
       <div className="flex gap-2">
-        {/* Contacter */}
         {customerEmail && (
           <a
             href={`mailto:${customerEmail}`}
-            className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs text-white/40 hover:text-white/70 transition-colors"
-            style={btnBase}
+            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all hover:opacity-70"
+            style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
             title="Contacter le client"
           >
             <Mail className="h-3.5 w-3.5" />
             Contacter
           </a>
         )}
-        {/* Refuser */}
         <button
           onClick={() => handle("reject")}
           disabled={!!loading}
-          className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs text-white/40 hover:text-white/70 disabled:opacity-40 transition-colors"
-          style={btnBase}
+          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-40 hover:opacity-70"
+          style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
         >
           <X className="h-3.5 w-3.5" />
           {loading === "reject" ? "…" : "Refuser"}
         </button>
-        {/* Confirmer suppression */}
         <button
           onClick={() => handle("approve")}
           disabled={!!loading}
-          className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium disabled:opacity-40 transition-colors"
-          style={{
-            background: "rgba(239,68,68,0.12)",
-            border: "0.5px solid rgba(239,68,68,0.25)",
-            color: "rgba(252,165,165,0.85)",
-          }}
+          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-40 transition-all hover:opacity-70"
+          style={deletionType === "full_delete"
+            ? { background: "#FEE2E2", border: "1px solid #FECACA", color: "#B91C1C" }
+            : { background: "#FFF3CD", border: "1px solid #FDE68A", color: "#92400E" }}
         >
-          <Trash2 className="h-3.5 w-3.5" />
-          {loading === "approve" ? "…" : "Confirmer suppression"}
+          {deletionType === "full_delete"
+            ? <><Trash2 className="h-3.5 w-3.5" />{loading === "approve" ? "…" : "Supprimer"}</>
+            : <><ShieldCheck className="h-3.5 w-3.5" />{loading === "approve" ? "…" : "Pseudonymiser"}</>
+          }
         </button>
       </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      <AnimatePresence>
+        {error && (
+          <motion.p
+            key="err"
+            className="text-xs"
+            style={{ color: "#DC2626" }}
+            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+          >{error}</motion.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

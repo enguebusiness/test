@@ -18,10 +18,13 @@ export function VisitCountBadge({
 
   if (isReward) {
     return (
-      <div className="flex items-center gap-2 rounded border border-amber-200 bg-amber-50 px-4 py-3">
-        <Sparkles className="h-5 w-5 text-amber-500" />
-        <span className="text-sm font-semibold text-amber-900">
-          Remise -20% disponible
+      <div
+        className="flex items-center gap-2 rounded-2xl px-4 py-3"
+        style={{ background: "#FFF9E6", border: "1px solid #FDE68A" }}
+      >
+        <Sparkles className="h-5 w-5" style={{ color: "#FF9500" }} />
+        <span className="text-sm font-semibold" style={{ color: "#92610A" }}>
+          Remise disponible
         </span>
       </div>
     );
@@ -33,27 +36,28 @@ export function VisitCountBadge({
       <div className="flex items-end justify-between">
         <div>
           <span
-            className={cn(
-              "font-bold text-[var(--color-primary)]",
-              size === "lg" ? "text-5xl" : "text-3xl"
-            )}
+            className={cn("font-bold", size === "lg" ? "text-5xl" : "text-3xl")}
+            style={{ color: "#1C1C1E" }}
           >
             {count}
           </span>
-          <span className="ml-1 text-sm text-gray-400">
+          <span className="ml-1 text-sm" style={{ color: "#AEAEB2" }}>
             / {Math.ceil(count / threshold) * threshold || threshold}
           </span>
         </div>
-        <span className="text-xs text-gray-400">
-          {remaining} visite{remaining > 1 ? "s" : ""} avant -20%
+        <span className="text-xs" style={{ color: "#AEAEB2" }}>
+          {remaining} visite{remaining > 1 ? "s" : ""} avant récompense
         </span>
       </div>
 
       {/* Barre de progression */}
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+      <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "#F2F2F7" }}>
         <div
-          className="h-full rounded-full bg-[var(--color-secondary)] transition-all duration-500"
-          style={{ width: `${(progress / threshold) * 100}%` }}
+          className="h-full rounded-full transition-all duration-500"
+          style={{
+            width: `${(progress / threshold) * 100}%`,
+            background: "linear-gradient(90deg, #5865F2 0%, #818CF8 100%)",
+          }}
         />
       </div>
 
@@ -62,12 +66,8 @@ export function VisitCountBadge({
         {Array.from({ length: threshold }).map((_, i) => (
           <div
             key={i}
-            className={cn(
-              "h-1.5 flex-1 rounded-full transition-colors",
-              i < progress
-                ? "bg-[var(--color-secondary)]"
-                : "bg-gray-100"
-            )}
+            className="h-1 flex-1 rounded-full transition-colors"
+            style={{ background: i < progress ? "#5865F2" : "#E5E5EA" }}
           />
         ))}
       </div>

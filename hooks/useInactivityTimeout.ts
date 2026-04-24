@@ -2,13 +2,19 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes
 const STORAGE_KEY = "seller_last_activity";
 
+async function doLogout(router: ReturnType<typeof useRouter>) {
+  await fetch("/api/auth/logout", { method: "POST" });
+  sessionStorage.removeItem("seller_name");
+  sessionStorage.removeItem(STORAGE_KEY);
+  router.push("/login?timeout=1");
+}
+
 /**
- * Déconnecte automatiquement les comptes "seller" après 1h d'inactivité.
+ * Déconnecte automatiquement les comptes "seller" après 30 minutes d'inactivité.
  * L'activité est mise à jour à chaque interaction (clic, frappe, scroll).
  */
 export function useInactivityTimeout(role: string | undefined) {
@@ -20,12 +26,8 @@ export function useInactivityTimeout(role: string | undefined) {
     sessionStorage.setItem(STORAGE_KEY, Date.now().toString());
 
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(async () => {
-      const supabase = getSupabaseBrowserClient();
-      await supabase.auth.signOut();
-      sessionStorage.removeItem("seller_name");
-      sessionStorage.removeItem(STORAGE_KEY);
-      router.push("/login?timeout=1");
+    timerRef.current = setTimeout(() => {
+      doLogout(router);
     }, INACTIVITY_LIMIT_MS);
   }, [role, router]);
 
@@ -37,19 +39,14 @@ export function useInactivityTimeout(role: string | undefined) {
     if (lastActivity) {
       const elapsed = Date.now() - parseInt(lastActivity, 10);
       if (elapsed > INACTIVITY_LIMIT_MS) {
-        const supabase = getSupabaseBrowserClient();
-        supabase.auth.signOut().then(() => {
-          sessionStorage.removeItem("seller_name");
-          sessionStorage.removeItem(STORAGE_KEY);
-          router.push("/login?timeout=1");
-        });
+        doLogout(router);
         return;
       }
     }
 
     const events = ["mousedown", "keydown", "touchstart", "scroll", "click"];
     events.forEach((e) => window.addEventListener(e, resetTimer, { passive: true }));
-    resetTimer(); // Démarrer le timer
+    resetTimer();
 
     return () => {
       events.forEach((e) => window.removeEventListener(e, resetTimer));

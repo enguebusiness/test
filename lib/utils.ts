@@ -1,8 +1,26 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { randomBytes } from "crypto";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+/**
+ * Retourne l'URL de base de l'application (sans slash final).
+ * Priorité : APP_URL (serveur, runtime) → NEXT_PUBLIC_APP_URL (build-time) → localhost en dev
+ * APP_URL est lu à runtime et ne jamais inliné par Next.js — à préférer pour le code serveur.
+ */
+export function getAppUrl(): string {
+  const runtime = process.env.APP_URL;
+  if (runtime) return runtime.replace(/\/$/, "");
+  const buildTime = process.env.NEXT_PUBLIC_APP_URL;
+  if (buildTime) return buildTime.replace(/\/$/, "");
+  if (process.env.NODE_ENV !== "production") {
+    return "http://localhost:3000";
+  }
+  console.warn("[getAppUrl] APP_URL n'est pas défini en production — les liens email seront cassés.");
+  return "";
 }
 
 /**
@@ -66,7 +84,9 @@ export function isNextVisitReward(visitCount: number, threshold = 10): boolean {
  * Génère un code de bon de réduction lisible (8 caractères).
  */
 export function generateVoucherCode(): string {
-  return Math.random().toString(36).substring(2, 10).toUpperCase();
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(8);
+  return Array.from(bytes, b => chars[b % chars.length]).join("");
 }
 
 /**
@@ -77,6 +97,7 @@ export async function signOptinToken(
   email: string,
   secret: string
 ): Promise<string> {
+  if (!secret) throw new Error("OPTIN_SECRET non configuré");
   const payload = `${shopId}:${email}:${Date.now()}`;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -94,12 +115,18 @@ export async function signOptinToken(
 }
 
 /**
- * Vérifie et extrait un token opt-in (validité 72h).
+ * Vérifie et extrait un token opt-in.
+ * @param maxAgeMs Durée de validité en ms. Par défaut : Infinity (pas d'expiry).
+ *   - Confirmation opt-in : 72h
+ *   - Désinscription : 30 jours
+ *   - Page welcome / push / birthday : Infinity (token permanent pour la PWA)
  */
 export async function verifyOptinToken(
   token: string,
-  secret: string
+  secret: string,
+  maxAgeMs = Infinity
 ): Promise<{ shopId: string; email: string; timestamp: number } | null> {
+  if (!secret) throw new Error("OPTIN_SECRET non configuré");
   try {
     const decoded = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
     const parts = decoded.split(":");
@@ -109,7 +136,7 @@ export async function verifyOptinToken(
     const timestamp = parseInt(timestampStr, 10);
     const age = Date.now() - timestamp;
 
-    if (age > 72 * 60 * 60 * 1000) return null; // Expiré après 72h
+    if (age > maxAgeMs) return null;
 
     const payload = `${shopId}:${email}:${timestampStr}`;
     const encoder = new TextEncoder();

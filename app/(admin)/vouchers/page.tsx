@@ -1,113 +1,76 @@
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { Badge } from "@/components/ui/badge";
-import { formatDateShort } from "@/lib/utils";
-import Link from "next/link";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { verifySession } from "@/lib/db/auth";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+import { VouchersClient } from "./VouchersClient";
+import type { Metadata } from "next";
+import { PageWrapper } from "@/components/ui/PageWrapper";
 
-export const metadata = { title: "Bons de réduction" };
+export const metadata: Metadata = { title: "Bons de réduction" };
 
 export default async function VouchersPage() {
-  const shopId = await getShopId();
-  if (!shopId) return null;
+  const jar = await cookies();
+  const token = jar.get("admin_session")?.value;
+  if (!token) redirect("/login");
+  const session = await verifySession(token);
+  if (!session) redirect("/login");
+  const { shopId } = session;
 
-  const supabase = await getSupabaseServerClient();
-  const { data: vouchers } = await supabase
-    .from("vouchers")
-    .select("*, customer:customers(first_name, email, id)")
-    .eq("shop_id", shopId)
-    .order("issued_at", { ascending: false })
-    .limit(100);
+  const db = getDb(shopId);
+  const key = shopKey(shopId);
 
-  const active = vouchers?.filter((v) => !v.redeemed_at && new Date(v.expires_at) > new Date()) ?? [];
-  const used = vouchers?.filter((v) => v.redeemed_at) ?? [];
-  const expired = vouchers?.filter((v) => !v.redeemed_at && new Date(v.expires_at) <= new Date()) ?? [];
+  // Vouchers with customer PII
+  const voucherRaws = db.prepare(
+    `SELECT v.*, c.first_name AS cust_first_name, c.email AS cust_email, c.id AS cust_id
+     FROM vouchers v
+     LEFT JOIN customers c ON c.id = v.customer_id
+     WHERE v.shop_id=? ORDER BY v.issued_at DESC LIMIT 100`
+  ).all(shopId) as any[];
+  const vouchers = voucherRaws.map(r => {
+    const dec = decryptRow(r, key, ["cust_first_name", "cust_email"]);
+    return {
+      ...r,
+      customer: r.cust_id ? { first_name: dec.cust_first_name, email: dec.cust_email, id: r.cust_id } : null,
+    };
+  });
+
+  // Wheel spins with customer PII
+  const wheelSpinRaws = db.prepare(
+    `SELECT ws.*, c.first_name AS cust_first_name, c.email AS cust_email, c.id AS cust_id
+     FROM wheel_spins ws
+     LEFT JOIN customers c ON c.id = ws.customer_id
+     WHERE ws.shop_id=? AND ws.spun_at IS NOT NULL ORDER BY ws.spun_at DESC LIMIT 100`
+  ).all(shopId) as any[];
+  const wheelSpins = wheelSpinRaws.map(r => {
+    const dec = decryptRow(r, key, ["cust_first_name", "cust_email"]);
+    return {
+      ...r,
+      customer: r.cust_id ? { first_name: dec.cust_first_name, email: dec.cust_email, id: r.cust_id } : null,
+    };
+  });
+
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const active = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) > now);
+  const used = vouchers.filter((v) => v.redeemed_at);
+  const expired = vouchers.filter((v) => !v.redeemed_at && new Date(v.expires_at) <= now);
+  const wheelsActive = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) > sevenDaysAgo);
+  const wheelsUsed = wheelSpins.filter((s) => s.redeemed_at);
+  const wheelsExpired = wheelSpins.filter((s) => !s.redeemed_at && new Date(s.spun_at!) <= sevenDaysAgo);
 
   return (
-    <div className="space-y-8">
+    <PageWrapper className="space-y-8">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Bons de réduction</h1>
-        <p className="mt-0.5 text-sm text-gray-500">
-          {active.length} actif{active.length > 1 ? "s" : ""} · {used.length} utilisé{used.length > 1 ? "s" : ""}
+        <h1 className="text-2xl font-bold" style={{ color: "#1C1C1E" }}>Remises</h1>
+        <p className="mt-0.5 text-sm" style={{ color: "#8E8E93" }}>
+          {active.length} bon{active.length !== 1 ? "s" : ""} actif{active.length !== 1 ? "s" : ""} · {wheelsActive.length} lot{wheelsActive.length !== 1 ? "s" : ""} roue actif{wheelsActive.length !== 1 ? "s" : ""}
         </p>
       </div>
-
-      {/* Bons actifs */}
-      {active.length > 0 && (
-        <Section title="Actifs" count={active.length}>
-          {active.map((v) => (
-            <VoucherRow key={v.id} voucher={v} status="active" />
-          ))}
-        </Section>
-      )}
-
-      {/* Bons utilisés */}
-      {used.length > 0 && (
-        <Section title="Utilisés" count={used.length}>
-          {used.map((v) => (
-            <VoucherRow key={v.id} voucher={v} status="used" />
-          ))}
-        </Section>
-      )}
-
-      {/* Bons expirés */}
-      {expired.length > 0 && (
-        <Section title="Expirés" count={expired.length}>
-          {expired.map((v) => (
-            <VoucherRow key={v.id} voucher={v} status="expired" />
-          ))}
-        </Section>
-      )}
-
-      {(!vouchers || vouchers.length === 0) && (
-        <div className="rounded border border-gray-100 bg-white px-4 py-8 text-center text-sm text-gray-400">
-          Aucun bon généré pour l'instant
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">
-        {title} ({count})
-      </p>
-      <div className="divide-y divide-gray-50 rounded border border-gray-100 bg-white">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function VoucherRow({ voucher, status }: { voucher: any; status: "active" | "used" | "expired" }) {
-  return (
-    <Link
-      href={`/admin/customers/${(voucher.customer as any)?.id}`}
-      className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500">
-          {((voucher.customer as any)?.first_name?.[0] ?? (voucher.customer as any)?.email?.[0] ?? "?").toUpperCase()}
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-gray-900">
-            {(voucher.customer as any)?.first_name ?? (voucher.customer as any)?.email ?? "—"}
-          </p>
-          <p className="font-mono text-xs text-gray-400">{voucher.code}</p>
-        </div>
-      </div>
-      <div className="ml-4 shrink-0 text-right">
-        <p className="font-semibold text-sm" style={{ color: "var(--color-primary)" }}>
-          -{voucher.discount_pct}%
-        </p>
-        <p className="text-xs text-gray-400">
-          {status === "used"
-            ? `Utilisé le ${formatDateShort(voucher.redeemed_at)}`
-            : status === "expired"
-            ? "Expiré"
-            : `Exp. ${formatDateShort(voucher.expires_at)}`}
-        </p>
-      </div>
-    </Link>
+      <VouchersClient
+        active={active} used={used} expired={expired}
+        wheelsActive={wheelsActive} wheelsUsed={wheelsUsed} wheelsExpired={wheelsExpired}
+      />
+    </PageWrapper>
   );
 }

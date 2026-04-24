@@ -1,27 +1,26 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getAdminSession } from "@/lib/session";
+import { getDb } from "@/lib/db/client";
 import { SellerPickerClient } from "./SellerPickerClient";
 import theme from "@/theme.config";
 
 export const metadata = { title: `Qui êtes-vous ? — ${theme.shopName}` };
 
 export default async function SellerSelectPage() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const session = await getAdminSession();
+  if (!session) redirect("/login");
 
-  if (!user) redirect("/login");
+  const { shopId } = session;
 
-  const shopId = await getShopId();
-  if (!shopId) redirect("/login?error=no-shop");
-
-  const admin = getSupabaseAdminClient();
-  const { data: sellers } = await admin
-    .from("sellers")
-    .select("id, name, location")
-    .eq("shop_id", shopId)
-    .eq("active", true)
-    .order("name");
+  let sellers: { id: string; name: string; location: string | null }[] = [];
+  try {
+    const db = getDb(shopId);
+    sellers = db.prepare(
+      "SELECT id, name, location FROM sellers WHERE shop_id = ? AND active = 1 ORDER BY name"
+    ).all(shopId) as typeof sellers;
+  } catch {
+    redirect("/login?error=no-shop");
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
@@ -35,7 +34,7 @@ export default async function SellerSelectPage() {
           </h1>
         </div>
 
-        <SellerPickerClient sellers={sellers ?? []} />
+        <SellerPickerClient sellers={sellers} />
       </div>
     </div>
   );

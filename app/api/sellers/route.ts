@@ -1,31 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
   const { name, location } = await request.json();
   if (!name?.trim()) return NextResponse.json({ error: "Prénom requis" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("sellers")
-    .insert({ shop_id: shopId, name: name.trim(), location: location?.trim() || null })
-    .select("*")
-    .single();
+  const db = getDb(shopId);
 
-  if (error?.code === "23505") {
-    return NextResponse.json({ error: "Cette vendeuse existe déjà" }, { status: 409 });
+  try {
+    const id = opaqueId();
+    db.prepare(
+      "INSERT INTO sellers (id, shop_id, name, location) VALUES (?, ?, ?, ?)"
+    ).run(id, shopId, name.trim(), location?.trim() || null);
+
+    const seller = db.prepare("SELECT * FROM sellers WHERE id = ?").get(id) as any;
+    return NextResponse.json({ seller });
+  } catch (error: any) {
+    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE" || error?.message?.includes("UNIQUE")) {
+      return NextResponse.json({ error: "Cette vendeuse existe déjà" }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
-  if (error) return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-
-  return NextResponse.json({ seller: data });
 }

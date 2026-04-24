@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
@@ -10,40 +9,43 @@ import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 type Step = "credentials" | "totp";
 
 export function LoginForm() {
-  const [step, setStep] = useState<Step>("credentials");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [totpCode, setTotpCode] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [step,         setStep]        = useState<Step>("credentials");
+  const [email,        setEmail]       = useState("");
+  const [password,     setPassword]    = useState("");
+  const [totpCode,     setTotpCode]    = useState("");
+  const [tempToken,    setTempToken]   = useState("");
+  const [shopId,       setShopId]      = useState("");
+  const [showPassword, setShowPassword]= useState(false);
+  const [loading,      setLoading]     = useState(false);
+  const [error,        setError]       = useState<string | null>(null);
   const router = useRouter();
 
-  // ─── Étape 1 : email + mot de passe ────────────────────────────────────────
+  // ─── Étape 1 : slug + email + mot de passe ──────────────────────────────────
   const handleCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const supabase = getSupabaseBrowserClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const res = await fetch("/api/auth/login", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ email: email.trim(), password }),
+    });
 
-    if (error) {
-      setError("Email ou mot de passe incorrect.");
-      setLoading(false);
+    setLoading(false);
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setError(d.error ?? "Identifiants incorrects");
       return;
     }
 
-    // Vérifier si l'utilisateur a un facteur MFA enrôlé
-    const { data: factors } = await supabase.auth.mfa.listFactors();
-    const hasTOTP = factors?.totp && factors.totp.length > 0;
-
-    if (hasTOTP) {
+    const data = await res.json();
+    if (data.requires_totp) {
+      setTempToken(data.tempToken);
+      setShopId(data.shopId);
       setStep("totp");
-      setLoading(false);
     } else {
-      // Pas encore de 2FA configuré : rediriger vers la configuration
-      router.push("/setup-2fa");
+      router.push("/admin/dashboard");
     }
   };
 
@@ -53,58 +55,20 @@ export function LoginForm() {
     setLoading(true);
     setError(null);
 
-    const supabase = getSupabaseBrowserClient();
-
-    // Récupère le facteur TOTP enrôlé
-    const { data: factors } = await supabase.auth.mfa.listFactors();
-    const totpFactor = factors?.totp?.[0];
-
-    if (!totpFactor) {
-      setError("Facteur 2FA introuvable.");
-      setLoading(false);
-      return;
-    }
-
-    // Challenge + vérification
-    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({
-      factorId: totpFactor.id,
+    const res = await fetch("/api/auth/totp", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ shopId, tempToken, code: totpCode }),
     });
 
-    if (challengeError) {
-      setError("Erreur lors du défi 2FA.");
-      setLoading(false);
+    setLoading(false);
+    if (!res.ok) {
+      setError("Code incorrect ou expiré");
+      setTotpCode("");
       return;
     }
 
-    const { data, error: verifyError } = await supabase.auth.mfa.verify({
-      factorId: totpFactor.id,
-      challengeId: challenge.id,
-      code: totpCode.replace(/\s/g, ""),
-    });
-
-    if (verifyError) {
-      setError("Code incorrect ou expiré.");
-      setLoading(false);
-      return;
-    }
-
-    // Récupérer le rôle et les boutiques depuis les app_metadata
-    const { data: { user } } = await supabase.auth.getUser();
-    const role = user?.app_metadata?.role as string | undefined;
-
-    if (role === "seller") {
-      router.push("/seller-select");
-    } else if (role === "supergestion59") {
-      router.push("/supergestion59/dashboard");
-    } else {
-      // Admin multi-boutiques → sélecteur de boutique
-      const shopIds: string[] = user?.app_metadata?.shop_ids ?? [];
-      if (shopIds.length > 1) {
-        router.push("/shop-select");
-      } else {
-        router.push("/admin/dashboard");
-      }
-    }
+    router.push("/admin/dashboard");
   };
 
   return (
@@ -112,18 +76,19 @@ export function LoginForm() {
       {step === "credentials" ? (
         <form onSubmit={handleCredentials} className="space-y-4">
           <Input
+            light
             label="Email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="contact@boutique.fr"
             required
-            autoComplete="email"
             autoFocus
+            autoComplete="email"
           />
-
           <div className="relative">
             <Input
+              light
               label="Mot de passe"
               type={showPassword ? "text" : "password"}
               value={password}
@@ -134,7 +99,7 @@ export function LoginForm() {
             />
             <button
               type="button"
-              onClick={() => setShowPassword((v) => !v)}
+              onClick={() => setShowPassword(v => !v)}
               className="absolute right-3 top-8 text-gray-400 hover:text-gray-600"
               tabIndex={-1}
             >
@@ -147,6 +112,12 @@ export function LoginForm() {
           <Button type="submit" loading={loading} size="lg" className="w-full">
             Continuer
           </Button>
+
+          <div className="text-center">
+            <a href="/forgot-password" className="text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2">
+              Mot de passe oublié ?
+            </a>
+          </div>
         </form>
       ) : (
         <form onSubmit={handleTOTP} className="space-y-4">
@@ -159,6 +130,7 @@ export function LoginForm() {
           </div>
 
           <Input
+            light
             label="Code 2FA"
             type="text"
             inputMode="numeric"
@@ -173,7 +145,8 @@ export function LoginForm() {
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
-          <Button type="submit" loading={loading} size="lg" className="w-full">
+          <Button type="submit" loading={loading} size="lg" className="w-full"
+            disabled={totpCode.replace(/\s/g, "").length !== 6}>
             Vérifier
           </Button>
 

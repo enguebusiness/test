@@ -49,12 +49,8 @@ export function DeletionCertButton({ requestId, customerEmail, processedAt }: Pr
   return (
     <button
       onClick={generate}
-      className="flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] transition-colors hover:text-white/55"
-      style={{
-        background: "rgba(255,255,255,0.03)",
-        border: "0.5px solid rgba(229,229,229,0.1)",
-        color: "rgba(229,229,229,0.35)",
-      }}
+      className="flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium transition-colors hover:opacity-70"
+      style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: "#8E8E93" }}
       title="Générer le certificat d'effacement"
     >
       <FileCheck className="h-3 w-3" />

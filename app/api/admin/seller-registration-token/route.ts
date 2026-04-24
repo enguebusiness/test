@@ -1,6 +1,12 @@
+import { getAppUrl } from "@/lib/utils";
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 /**
  * POST /api/admin/seller-registration-token
@@ -8,37 +14,33 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  * Valable 7 jours — après quoi un nouveau lien peut être régénéré.
  */
 export async function POST() {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès réservé à la gérante" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-
-  const admin = getSupabaseAdminClient();
+  const db = getDb(shopId);
 
   // Invalider les anciens tokens seller non utilisés pour cette boutique
-  await admin
-    .from("registration_tokens")
-    .update({ used_at: new Date().toISOString() })
-    .eq("shop_id", shopId)
-    .eq("role", "seller")
-    .is("used_at", null);
+  db.prepare(
+    "UPDATE registration_tokens SET used_at = ? WHERE shop_id = ? AND role = 'seller' AND used_at IS NULL"
+  ).run(new Date().toISOString(), shopId);
 
   // Créer un nouveau token
-  const { data: tokenData, error } = await admin
-    .from("registration_tokens")
-    .insert({ shop_id: shopId, role: "seller" })
-    .select("token")
-    .single();
+  const id = opaqueId();
+  const token = randomBytes(32).toString("hex");
+  const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  try {
+    db.prepare(
+      "INSERT INTO registration_tokens (id, shop_id, token, role, created_at, expires_at) VALUES (?, ?, ?, 'seller', ?, ?)"
+    ).run(id, shopId, token, now, expiresAt);
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 500 });
+  }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const appUrl = getAppUrl();
   return NextResponse.json({
-    registrationUrl: `${appUrl}/register?token=${tokenData.token}`,
+    registrationUrl: `${appUrl}/register?token=${token}`,
   });
 }

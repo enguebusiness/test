@@ -28,6 +28,11 @@ export interface Database {
           admin_user_id: string | null;
           notes: string | null;
           created_at: string;
+          shop_type: string;
+          endowed_progress_bonus: number;
+          referral_enabled: boolean;
+          referral_referrer_reward: string | null;
+          referral_referee_reward: string | null;
         };
         Insert: {
           id?: string;
@@ -46,6 +51,11 @@ export interface Database {
           admin_user_id?: string | null;
           notes?: string | null;
           created_at?: string;
+          shop_type?: string;
+          endowed_progress_bonus?: number;
+          referral_enabled?: boolean;
+          referral_referrer_reward?: string | null;
+          referral_referee_reward?: string | null;
         };
         Update: {
           id?: string;
@@ -64,6 +74,7 @@ export interface Database {
           admin_user_id?: string | null;
           notes?: string | null;
           created_at?: string;
+          shop_type?: string;
         };
         Relationships: [];
       };
@@ -83,6 +94,12 @@ export interface Database {
           google_wallet_object_id: string | null;
           /** Dénormalisé par trigger handle_visit_insert */
           visit_count: number;
+          wake_up_sent_at: string | null;
+          /** Mis à jour par trigger on_visit_update_last_visit */
+          last_visit_at: string | null;
+          reengagement_sent_at: string | null;
+          birthday_sent_year: number | null;
+          birth_month_day: string | null;
           created_at: string;
         };
         Insert: {
@@ -99,6 +116,11 @@ export interface Database {
           apple_push_token?: string | null;
           google_wallet_object_id?: string | null;
           visit_count?: number;
+          wake_up_sent_at?: string | null;
+          last_visit_at?: string | null;
+          reengagement_sent_at?: string | null;
+          birthday_sent_year?: number | null;
+          birth_month_day?: string | null;
           created_at?: string;
         };
         Update: {
@@ -115,6 +137,11 @@ export interface Database {
           apple_push_token?: string | null;
           google_wallet_object_id?: string | null;
           visit_count?: number;
+          wake_up_sent_at?: string | null;
+          last_visit_at?: string | null;
+          reengagement_sent_at?: string | null;
+          birthday_sent_year?: number | null;
+          birth_month_day?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -136,6 +163,12 @@ export interface Database {
           visit_count: number;
           added_by: string | null;
           store_location: string | null;
+          /** Fourchette de dépense optionnelle (migration 014) */
+          spend_range: string | null;
+          pet_id: string | null;
+          observed_needs: string[] | null;
+          grooming_notes: string | null;
+          coat_condition: string | null;
           created_at: string;
         };
         Insert: {
@@ -146,6 +179,11 @@ export interface Database {
           visit_count?: number;
           added_by?: string | null;
           store_location?: string | null;
+          spend_range?: string | null;
+          pet_id?: string | null;
+          observed_needs?: string[] | null;
+          grooming_notes?: string | null;
+          coat_condition?: string | null;
           created_at?: string;
         };
         Update: {
@@ -156,6 +194,11 @@ export interface Database {
           visit_count?: number;
           added_by?: string | null;
           store_location?: string | null;
+          spend_range?: string | null;
+          pet_id?: string | null;
+          observed_needs?: string[] | null;
+          grooming_notes?: string | null;
+          coat_condition?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -180,34 +223,43 @@ export interface Database {
           id: string;
           shop_id: string;
           customer_id: string;
-          visit_id: string;
+          visit_id: string | null;
           code: string;
           discount_pct: number;
           issued_at: string;
           redeemed_at: string | null;
           expires_at: string;
+          reward_label: string | null;
+          reward_rule_id: string | null;
+          source: string;
         };
         Insert: {
           id?: string;
           shop_id: string;
           customer_id: string;
-          visit_id: string;
+          visit_id?: string | null;
           code?: string;
           discount_pct?: number;
           issued_at?: string;
           redeemed_at?: string | null;
           expires_at?: string;
+          reward_label?: string | null;
+          reward_rule_id?: string | null;
+          source?: string;
         };
         Update: {
           id?: string;
           shop_id?: string;
           customer_id?: string;
-          visit_id?: string;
+          visit_id?: string | null;
           code?: string;
           discount_pct?: number;
           issued_at?: string;
           redeemed_at?: string | null;
           expires_at?: string;
+          reward_label?: string | null;
+          reward_rule_id?: string | null;
+          source?: string;
         };
         Relationships: [
           {
@@ -222,6 +274,106 @@ export interface Database {
             columns: ["customer_id"];
             isOneToOne: false;
             referencedRelation: "customers";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      reward_rules: {
+        Row: {
+          id: string;
+          shop_id: string;
+          name: string;
+          is_default: boolean;
+          priority: number;
+          segment_type: string;
+          segment_threshold: number | null;
+          visit_threshold: number;
+          reward_type: string;
+          reward_pct: number | null;
+          reward_amount_euros: number | null;
+          reward_min_purchase_euros: number | null;
+          reward_label: string | null;
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          name: string;
+          is_default?: boolean;
+          priority?: number;
+          segment_type?: string;
+          segment_threshold?: number | null;
+          visit_threshold?: number;
+          reward_type?: string;
+          reward_pct?: number | null;
+          reward_amount_euros?: number | null;
+          reward_min_purchase_euros?: number | null;
+          reward_label?: string | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          name?: string;
+          is_default?: boolean;
+          priority?: number;
+          segment_type?: string;
+          segment_threshold?: number | null;
+          visit_threshold?: number;
+          reward_type?: string;
+          reward_pct?: number | null;
+          reward_amount_euros?: number | null;
+          reward_min_purchase_euros?: number | null;
+          reward_label?: string | null;
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reward_rules_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      reward_rules_history: {
+        Row: {
+          id: string;
+          rule_id: string | null;
+          shop_id: string;
+          changed_at: string;
+          action: string;
+          snapshot: Json;
+        };
+        Insert: {
+          id?: string;
+          rule_id?: string | null;
+          shop_id: string;
+          changed_at?: string;
+          action: string;
+          snapshot: Json;
+        };
+        Update: {
+          id?: string;
+          rule_id?: string | null;
+          shop_id?: string;
+          changed_at?: string;
+          action?: string;
+          snapshot?: Json;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reward_rules_history_rule_id_fkey";
+            columns: ["rule_id"];
+            isOneToOne: false;
+            referencedRelation: "reward_rules";
             referencedColumns: ["id"];
           }
         ];
@@ -367,6 +519,8 @@ export interface Database {
           title: string;
           message: string;
           target_tags: string[] | null;
+          target_customer_ids: string[] | null;
+          target_city: string | null;
           channel: string;
           sent_count: number;
           status: string;
@@ -379,6 +533,8 @@ export interface Database {
           title: string;
           message: string;
           target_tags?: string[] | null;
+          target_customer_ids?: string[] | null;
+          target_city?: string | null;
           channel?: string;
           sent_count?: number;
           status?: string;
@@ -389,6 +545,8 @@ export interface Database {
           title?: string;
           message?: string;
           target_tags?: string[] | null;
+          target_customer_ids?: string[] | null;
+          target_city?: string | null;
           channel?: string;
           sent_count?: number;
           status?: string;
@@ -480,6 +638,409 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      custom_promo_requests: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string;
+          requested_by: string;
+          note: string | null;
+          status: string;
+          reward_type: string | null;
+          discount_pct: number | null;
+          reward_label: string | null;
+          trigger_type: string;
+          trigger_at_visit: number | null;
+          created_at: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id: string;
+          requested_by: string;
+          note?: string | null;
+          status?: string;
+          reward_type?: string | null;
+          discount_pct?: number | null;
+          reward_label?: string | null;
+          trigger_type?: string;
+          trigger_at_visit?: number | null;
+          created_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Update: {
+          status?: string;
+          reward_type?: string | null;
+          discount_pct?: number | null;
+          reward_label?: string | null;
+          trigger_type?: string;
+          trigger_at_visit?: number | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "custom_promo_requests_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "custom_promo_requests_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      wheel_campaigns: {
+        Row: {
+          id: string;
+          shop_id: string;
+          title: string;
+          prizes: Json;
+          status: "draft" | "sent" | "closed";
+          sent_count: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          title?: string;
+          prizes?: Json;
+          status?: "draft" | "sent" | "closed";
+          sent_count?: number;
+          created_at?: string;
+        };
+        Update: {
+          title?: string;
+          prizes?: Json;
+          status?: "draft" | "sent" | "closed";
+          sent_count?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wheel_campaigns_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      wheel_spins: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          customer_id: string;
+          shop_id: string;
+          token: string;
+          prize_index: number | null;
+          prize_label: string | null;
+          prize_description: string | null;
+          spun_at: string | null;
+          redeemed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          customer_id: string;
+          shop_id: string;
+          token?: string;
+          prize_index?: number | null;
+          prize_label?: string | null;
+          prize_description?: string | null;
+          spun_at?: string | null;
+          redeemed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          prize_index?: number | null;
+          prize_label?: string | null;
+          prize_description?: string | null;
+          spun_at?: string | null;
+          redeemed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      automation_configs: {
+        Row: {
+          shop_id: string;
+          reengagement_enabled: boolean;
+          reengagement_days: number;
+          reengagement_channel: string;
+          reengagement_subject: string;
+          reengagement_message: string;
+          birthday_enabled: boolean;
+          birthday_channel: string;
+          birthday_subject: string;
+          birthday_message: string;
+          updated_at: string;
+        };
+        Insert: {
+          shop_id: string;
+          reengagement_enabled?: boolean;
+          reengagement_days?: number;
+          reengagement_channel?: string;
+          reengagement_subject?: string;
+          reengagement_message?: string;
+          birthday_enabled?: boolean;
+          birthday_channel?: string;
+          birthday_subject?: string;
+          birthday_message?: string;
+          updated_at?: string;
+        };
+        Update: {
+          reengagement_enabled?: boolean;
+          reengagement_days?: number;
+          reengagement_channel?: string;
+          reengagement_subject?: string;
+          reengagement_message?: string;
+          birthday_enabled?: boolean;
+          birthday_channel?: string;
+          birthday_subject?: string;
+          birthday_message?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "automation_configs_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: true;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      scan_sessions: {
+        Row: {
+          id: string;
+          shop_id: string;
+          session_token: string;
+          customer_id: string | null;
+          created_at: string;
+          expires_at: string;
+          claimed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          session_token: string;
+          customer_id?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          claimed_at?: string | null;
+        };
+        Update: {
+          customer_id?: string | null;
+          claimed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "scan_sessions_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scan_sessions_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      pets: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string;
+          name: string;
+          breed: string | null;
+          coat_type: string | null;
+          notes: string | null;
+          birth_date: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id: string;
+          name: string;
+          breed?: string | null;
+          coat_type?: string | null;
+          notes?: string | null;
+          birth_date?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          customer_id?: string;
+          name?: string;
+          breed?: string | null;
+          coat_type?: string | null;
+          notes?: string | null;
+          birth_date?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      appointments: {
+        Row: {
+          id: string;
+          shop_id: string;
+          customer_id: string | null;
+          pet_id: string | null;
+          seller_id: string | null;
+          starts_at: string;
+          ends_at: string;
+          service: string | null;
+          status: string;
+          notes: string | null;
+          visit_id: string | null;
+          added_by: string | null;
+          session_photo_url: string | null;
+          recommended_product_ids: string[];
+          completed_at: string | null;
+          post_session_email_sent_at: string | null;
+          consumable_email_sent_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          customer_id?: string | null;
+          pet_id?: string | null;
+          seller_id?: string | null;
+          starts_at: string;
+          ends_at: string;
+          service?: string | null;
+          status?: string;
+          notes?: string | null;
+          visit_id?: string | null;
+          added_by?: string | null;
+          session_photo_url?: string | null;
+          recommended_product_ids?: string[];
+          completed_at?: string | null;
+          post_session_email_sent_at?: string | null;
+          consumable_email_sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          customer_id?: string | null;
+          pet_id?: string | null;
+          seller_id?: string | null;
+          starts_at?: string;
+          ends_at?: string;
+          service?: string | null;
+          status?: string;
+          notes?: string | null;
+          visit_id?: string | null;
+          added_by?: string | null;
+          session_photo_url?: string | null;
+          recommended_product_ids?: string[];
+          completed_at?: string | null;
+          post_session_email_sent_at?: string | null;
+          consumable_email_sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_products: {
+        Row: {
+          id: string;
+          shop_id: string;
+          name: string;
+          description: string | null;
+          price_cents: number | null;
+          trigger_needs: string[] | null;
+          photo_url: string | null;
+          coat_types: string[];
+          related_product_ids: string[];
+          active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          name: string;
+          description?: string | null;
+          price_cents?: number | null;
+          trigger_needs?: string[] | null;
+          photo_url?: string | null;
+          coat_types?: string[];
+          related_product_ids?: string[];
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          shop_id?: string;
+          name?: string;
+          description?: string | null;
+          price_cents?: number | null;
+          trigger_needs?: string[] | null;
+          photo_url?: string | null;
+          coat_types?: string[];
+          related_product_ids?: string[];
+          active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      referrals: {
+        Row: {
+          id: string;
+          shop_id: string;
+          referrer_id: string;
+          referee_email: string;
+          referee_id: string | null;
+          code: string;
+          status: string;
+          referrer_reward_issued_at: string | null;
+          referee_reward_issued_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          shop_id: string;
+          referrer_id: string;
+          referee_email: string;
+          referee_id?: string | null;
+          code?: string;
+          status?: string;
+          referrer_reward_issued_at?: string | null;
+          referee_reward_issued_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          referee_id?: string | null;
+          status?: string;
+          referrer_reward_issued_at?: string | null;
+          referee_reward_issued_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -515,6 +1076,11 @@ export type PushSubscription = Database["public"]["Tables"]["push_subscriptions"
 export type DeletionRequest = Database["public"]["Tables"]["deletion_requests"]["Row"];
 export type FeatureFlag = Database["public"]["Tables"]["feature_flags"]["Row"];
 export type AuditLog = Database["public"]["Tables"]["audit_logs"]["Row"];
+export type WheelCampaign = Database["public"]["Tables"]["wheel_campaigns"]["Row"];
+export type WheelSpin = Database["public"]["Tables"]["wheel_spins"]["Row"];
+export type AutomationConfig = Database["public"]["Tables"]["automation_configs"]["Row"];
+export type RewardRuleRow = Database["public"]["Tables"]["reward_rules"]["Row"];
+export type RewardRuleHistoryRow = Database["public"]["Tables"]["reward_rules_history"]["Row"];
 
 // ─── Types de rôles ───────────────────────────────────────────────────────────
 export type UserRole = "seller" | "admin";

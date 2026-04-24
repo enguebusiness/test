@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, encrypt } from "@/lib/db/crypto";
 import { logAdminAction, hasMassDeleteAlert } from "@/lib/audit";
 import { rateLimitDeletionApprove } from "@/lib/rate-limit";
 import { getResend } from "@/lib/email/resend-internal";
@@ -19,25 +20,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "Action invalide (approve | reject)" }, { status: 400 });
     }
 
-    const supabase = await getSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-    }
-
-    const role = user.app_metadata?.role ?? "seller";
-    if (role !== "admin") {
-      return NextResponse.json({ error: "Accès réservé aux admins" }, { status: 403 });
-    }
-
-    const shopId = await getShopId();
-    if (!shopId) {
-      return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-    }
+    const { error: authError, ctx } = await requireAdmin();
+    if (authError) return authError;
+    const { shopId, userId } = ctx!;
 
     // ─── Rate limit : max 5 suppressions approuvées par boutique par 10 min ──
     if (action === "approve") {
-      const rl = await rateLimitDeletionApprove(shopId);
+      const rl = rateLimitDeletionApprove(shopId);
       if (!rl.allowed) {
         return NextResponse.json(
           { error: "Trop de suppressions en peu de temps. Attendez quelques minutes." },
@@ -46,18 +35,18 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       }
     }
 
-    const admin = getSupabaseAdminClient();
+    const db = getDb(shopId);
+    const key = shopKey(shopId);
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined;
 
     // Récupérer la demande
-    const { data: req, error: reqError } = await admin
-      .from("deletion_requests")
-      .select("id, customer_id, customer_email, customer_name, shop_id, status, requested_by_name")
-      .eq("id", requestId)
-      .eq("shop_id", shopId)
-      .single();
+    const req = db.prepare(`
+      SELECT id, customer_id, customer_email, customer_name, shop_id, status, requested_by_name, deletion_type
+      FROM deletion_requests
+      WHERE id = ? AND shop_id = ?
+    `).get(requestId, shopId) as any;
 
-    if (reqError || !req) {
+    if (!req) {
       return NextResponse.json({ error: "Demande introuvable" }, { status: 404 });
     }
 
@@ -67,87 +56,104 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
     if (action === "approve") {
       if (req.customer_id) {
-        const { error: deleteError } = await admin
-          .from("customers")
-          .delete()
-          .eq("id", req.customer_id)
-          .eq("shop_id", shopId);
-
-        if (deleteError) throw deleteError;
+        const now = new Date().toISOString();
+        if (req.deletion_type === "full_delete") {
+          // Suppression complète — efface toutes les données y compris l'historique
+          db.prepare("DELETE FROM customers WHERE id = ? AND shop_id = ?")
+            .run(req.customer_id, shopId);
+        } else {
+          // Pseudonymisation — efface l'identité mais conserve l'historique
+          const pseudoEmail = `deleted_${req.customer_id}@noreply.invalid`;
+          db.prepare(`
+            UPDATE customers SET
+              first_name              = NULL,
+              last_name               = NULL,
+              phone                   = NULL,
+              phone_normalized        = NULL,
+              email                   = ?,
+              opted_in                = 0,
+              marketing_accepted      = 0,
+              unsubscribed_at         = ?,
+              deleted_at              = ?,
+              apple_push_token        = NULL,
+              google_wallet_object_id = NULL
+            WHERE id = ? AND shop_id = ?
+          `).run(encrypt(pseudoEmail, key), now, now, req.customer_id, shopId);
+        }
       }
 
-      // Audit log (le trigger PostgreSQL insère aussi un log, mais on ajoute le contexte applicatif)
+      // Audit log
       logAdminAction({
         shopId,
-        userId:       user.id,
+        userId,
         userRole:     "admin",
         action:       "deletion_request.approve",
         resourceType: "deletion_request",
         resourceId:   req.id,
         metadata: {
-          customer_email: req.customer_email,
-          customer_name:  req.customer_name,
-          requested_by:   req.requested_by_name,
+          customer_ref:  req.customer_id,
+          requested_by:  req.requested_by_name,
         },
         ip,
       });
 
-      // ─── Alerte suppression en masse ──────────────────────────────────────
-      // Si le trigger PostgreSQL a détecté >3 suppressions en 5 min, on alerte par email
-      hasMassDeleteAlert(shopId).then(async (alert) => {
-        if (!alert) return;
-        const { data: shop } = await admin
-          .from("shops")
-          .select("name, admin_email")
-          .eq("id", shopId)
-          .single();
-        if (!shop) return;
-        const resend = getResend();
-        resend.emails.send({
-          from:    process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr",
-          to:      shop.admin_email,
-          subject: `⚠️ [${shop.name}] Alerte : suppressions multiples détectées`,
-          html: `
-            <p>Bonjour,</p>
-            <p>Votre boutique <strong>${shop.name}</strong> a enregistré plusieurs suppressions
-            de clients en très peu de temps.</p>
-            <p>Si vous n'êtes pas à l'origine de ces actions, connectez-vous immédiatement
-            à votre tableau de bord et consultez le journal d'audit.</p>
-            <p style="margin-top:24px;color:#888;font-size:12px;">
-              Récurrence par Hooklab — Sécurité RGPD
-            </p>
-          `,
-        }).catch(console.error);
-      }).catch(console.error);
+      // Alerte pseudonymisations en masse (asynchrone, non bloquant)
+      Promise.resolve().then(async () => {
+        try {
+          const alert = hasMassDeleteAlert(shopId);
+          if (!alert) return;
+          const shop = db.prepare("SELECT name, admin_email FROM shops WHERE id = ?").get(shopId) as any;
+          if (!shop) return;
+          const resend = getResend();
+          resend.emails.send({
+            from:    process.env.RESEND_FROM_EMAIL ?? "noreply@hooklab.fr",
+            to:      shop.admin_email,
+            subject: `⚠️ [${shop.name}] Alerte : pseudonymisations multiples détectées`,
+            html: `
+              <p>Bonjour,</p>
+              <p>Votre boutique <strong>${shop.name}</strong> a enregistré plusieurs pseudonymisations
+              de comptes clients en très peu de temps.</p>
+              <p>Si vous n'êtes pas à l'origine de ces actions, connectez-vous immédiatement
+              à votre tableau de bord et consultez le journal d'audit.</p>
+              <p style="margin-top:24px;color:#888;font-size:12px;">
+                Récurrence par Hooklab — Sécurité RGPD
+              </p>
+            `,
+          }).catch(console.error);
+        } catch (e) {
+          console.error("[mass-delete-alert]", e);
+        }
+      });
 
     } else {
       logAdminAction({
         shopId,
-        userId:       user.id,
+        userId,
         userRole:     "admin",
         action:       "deletion_request.reject",
         resourceType: "deletion_request",
         resourceId:   req.id,
         metadata: {
-          customer_email: req.customer_email,
-          customer_name:  req.customer_name,
+          customer_ref: req.customer_id,
         },
         ip,
       });
     }
 
     // Mettre à jour le statut de la demande
-    const { error: updateError } = await admin
-      .from("deletion_requests")
-      .update({
-        status:      action === "approve" ? "approved" : "rejected",
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: user.id,
-      })
-      .eq("id", requestId)
-      .eq("shop_id", shopId);
-
-    if (updateError) throw updateError;
+    db.prepare(`
+      UPDATE deletion_requests SET
+        status      = ?,
+        reviewed_at = ?,
+        reviewed_by = ?
+      WHERE id = ? AND shop_id = ?
+    `).run(
+      action === "approve" ? "approved" : "rejected",
+      new Date().toISOString(),
+      userId,
+      requestId,
+      shopId,
+    );
 
     return NextResponse.json({ success: true });
   } catch (error) {

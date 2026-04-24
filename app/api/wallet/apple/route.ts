@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { verifyOptinToken } from "@/lib/utils";
 import { generateApplePass } from "@/lib/wallet/apple";
 
@@ -16,57 +17,67 @@ export async function GET(request: NextRequest) {
 
   const payload = await verifyOptinToken(
     token,
-    process.env.OPTIN_SECRET ?? "fallback-secret"
+    process.env.OPTIN_SECRET ?? ""
   );
 
   if (!payload) {
     return NextResponse.json({ error: "Token invalide ou expiré" }, { status: 401 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const { shopId, email } = payload;
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
 
-  // Récupération client + shop
-  const [customerRes, shopRes] = await Promise.all([
-    admin.from("customers").select("*").eq("shop_id", payload.shopId).eq("email", payload.email).single(),
-    admin.from("shops").select("*").eq("id", payload.shopId).single(),
-  ]);
-
-  if (!customerRes.data || !shopRes.data) {
+  // Récupération shop
+  const shopRow = db
+    .prepare("SELECT * FROM shops WHERE id = ? LIMIT 1")
+    .get(shopId) as any;
+  if (!shopRow) {
     return NextResponse.json({ error: "Données introuvables" }, { status: 404 });
   }
 
-  const customer = customerRes.data;
-  const shop = shopRes.data;
+  // Récupération de tous les clients pour trouver par email (PII chiffrée)
+  const allCustomers = db
+    .prepare("SELECT * FROM customers WHERE shop_id = ?")
+    .all(shopId) as any[];
+  const customers = allCustomers.map((r) =>
+    decryptRow(r, key, ["first_name", "last_name", "email", "phone"])
+  );
+  const customer = customers.find((c) => c.email === email) ?? null;
+
+  if (!customer) {
+    return NextResponse.json({ error: "Données introuvables" }, { status: 404 });
+  }
 
   // Comptage des visites
-  const { count: visitCount } = await admin
-    .from("visits")
-    .select("id", { count: "exact", head: true })
-    .eq("customer_id", customer.id)
-    .eq("shop_id", shop.id);
+  const visitCount = (
+    db
+      .prepare("SELECT COUNT(*) as cnt FROM visits WHERE customer_id = ? AND shop_id = ?")
+      .get(customer.id, shopId) as any
+  ).cnt as number;
 
   // Vérifie s'il y a un bon actif
-  const { data: activeVoucher } = await admin
-    .from("vouchers")
-    .select("id")
-    .eq("customer_id", customer.id)
-    .is("redeemed_at", null)
-    .gte("expires_at", new Date().toISOString())
-    .limit(1)
-    .maybeSingle();
+  const activeVoucher = db
+    .prepare(
+      "SELECT id FROM vouchers WHERE customer_id = ? AND redeemed_at IS NULL AND expires_at >= ? LIMIT 1"
+    )
+    .get(customer.id, new Date().toISOString()) as any;
+
+  const pointsBalance = customer.points_balance ?? 0;
 
   const passBuffer = await generateApplePass(
     customer,
-    shop,
+    shopRow,
     visitCount ?? 0,
-    !!activeVoucher
+    !!activeVoucher,
+    pointsBalance
   );
 
   return new NextResponse(passBuffer as BodyInit, {
     status: 200,
     headers: {
       "Content-Type": "application/vnd.apple.pkpass",
-      "Content-Disposition": `attachment; filename="${shop.slug}-fidelite.pkpass"`,
+      "Content-Disposition": `attachment; filename="${shopRow.slug}-fidelite.pkpass"`,
       "Cache-Control": "no-store",
     },
   });

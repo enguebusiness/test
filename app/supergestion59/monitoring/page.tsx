@@ -1,67 +1,106 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { listShops } from "@/lib/db/superadmin";
+import { getDb } from "@/lib/db/client";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
+import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock, Mail } from "lucide-react";
+import { TriggerCronClient } from "./TriggerCronClient";
 
 export const metadata = { title: "Monitoring — SG59" };
 
-async function getMonitoringData() {
-  const admin = getSupabaseAdminClient();
+function getMonitoringData() {
+  const shops = listShops();
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-  const [configRes, emailsRes, massAlertsRes, shopsRes] = await Promise.all([
-    // Config système
-    admin.from("system_config").select("*"),
-    // Emails envoyés ce mois (approx via audit_logs)
-    admin.from("audit_logs").select("shop_id, action, metadata").gte("created_at", startOfMonth)
-      .in("action", ["customer.register", "visit.create"]),
-    // Alertes en masse récentes
-    admin.from("audit_logs").select("*").eq("action", "alert.mass_delete")
-      .gte("created_at", new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString())
-      .order("created_at", { ascending: false }).limit(10),
-    // Boutiques pour grouper les emails
-    admin.from("shops").select("id, name"),
-  ]);
+  // System config: try to read from first available shop DB or use env
+  let certExpiry: Date | null = null;
+  let appVersion = process.env.APP_VERSION ?? "—";
+  let resendLimit = 3000;
 
-  const config: Record<string, string> = {};
-  for (const row of configRes.data ?? []) {
-    config[row.key] = row.value;
+  // Aggregate per-shop metrics
+  const emailsByShop: { name: string; count: number }[] = [];
+  const massAlerts: { shopId: string; shopName: string; created_at: string; metadata: Record<string, unknown> | null }[] = [];
+  let totalEmailsMonth = 0;
+
+  for (const shop of shops) {
+    try {
+      const db = getDb(shop.id);
+
+      // System config (apple cert, resend limit)
+      try {
+        const configRows = db.prepare("SELECT key, value FROM system_config").all() as { key: string; value: string }[];
+        for (const row of configRows) {
+          if (row.key === "apple_cert_expires_at" && !certExpiry) {
+            certExpiry = new Date(row.value);
+          }
+          if (row.key === "resend_monthly_limit") {
+            resendLimit = parseInt(row.value) || resendLimit;
+          }
+          if (row.key === "app_version") {
+            appVersion = row.value;
+          }
+        }
+      } catch { /* table might not exist */ }
+
+      // Emails this month via audit_logs
+      const emailLogs = db.prepare(
+        "SELECT action, metadata FROM audit_logs WHERE created_at >= ? AND action IN ('customer.register', 'visit.create')"
+      ).all(startOfMonth) as { action: string; metadata: string | null }[];
+
+      let shopEmailCount = 0;
+      for (const log of emailLogs) {
+        const meta = log.metadata ? (() => { try { return JSON.parse(log.metadata!); } catch { return null; } })() : null;
+        const isEmail =
+          log.action === "customer.register" ||
+          (log.action === "visit.create" && meta?.is_reward === true);
+        if (isEmail) shopEmailCount++;
+      }
+
+      if (shopEmailCount > 0) {
+        emailsByShop.push({ name: shop.name, count: shopEmailCount });
+        totalEmailsMonth += shopEmailCount;
+      }
+
+      // Mass delete alerts
+      const alertRows = db.prepare(
+        "SELECT created_at, metadata FROM audit_logs WHERE action = 'alert.mass_delete' AND created_at >= ? ORDER BY created_at DESC LIMIT 10"
+      ).all(thirtyDaysAgo) as { created_at: string; metadata: string | null }[];
+
+      for (const row of alertRows) {
+        const metadata = row.metadata ? (() => { try { return JSON.parse(row.metadata!); } catch { return null; } })() : null;
+        massAlerts.push({ shopId: shop.id, shopName: shop.name, created_at: row.created_at, metadata });
+      }
+    } catch {
+      // Shop DB might not exist yet
+    }
   }
 
-  // Jours restants avant expiration du certificat Apple
-  const certExpiry = config.apple_cert_expires_at ? new Date(config.apple_cert_expires_at) : null;
-  const certDaysLeft = certExpiry ? Math.ceil((certExpiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
+  // Sort emails by count desc
+  emailsByShop.sort((a, b) => b.count - a.count);
+  // Sort alerts by date desc, keep most recent 10
+  massAlerts.sort((a, b) => b.created_at.localeCompare(a.created_at));
 
-  // Emails par boutique ce mois (welcome + voucher)
-  const shopMap: Record<string, string> = {};
-  for (const s of shopsRes.data ?? []) shopMap[s.id] = s.name;
-
-  const emailsByShop: Record<string, number> = {};
-  for (const log of emailsRes.data ?? []) {
-    // welcome email = customer.register
-    // voucher email = visit.create with is_reward = true
-    const isEmail = log.action === "customer.register" ||
-      (log.action === "visit.create" && (log.metadata as Record<string, unknown>)?.is_reward === true);
-    if (isEmail) emailsByShop[log.shop_id] = (emailsByShop[log.shop_id] ?? 0) + 1;
-  }
-
-  const totalEmailsMonth = Object.values(emailsByShop).reduce((a, b) => a + b, 0);
-  const resendLimit = parseInt(config.resend_monthly_limit ?? "3000");
+  const certDaysLeft = certExpiry
+    ? Math.ceil((certExpiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    : null;
 
   return {
     certExpiry,
     certDaysLeft,
-    appVersion: config.app_version ?? "—",
+    appVersion,
     totalEmailsMonth,
     resendLimit,
-    emailsByShop: Object.entries(emailsByShop)
-      .sort(([, a], [, b]) => b - a)
-      .map(([shopId, count]) => ({ name: shopMap[shopId] ?? shopId.slice(0, 8), count })),
-    massAlerts: massAlertsRes.data ?? [],
+    emailsByShop,
+    massAlerts: massAlerts.slice(0, 10),
   };
 }
 
 export default async function MonitoringPage() {
-  const data = await getMonitoringData();
+  const { response } = await requireSuperRole();
+  if (response) redirect("/supergestion59/login");
+
+  const data = getMonitoringData();
   const emailPct = Math.round((data.totalEmailsMonth / data.resendLimit) * 100);
 
   return (
@@ -70,6 +109,8 @@ export default async function MonitoringPage() {
         <h1 className="text-2xl font-semibold text-white">Monitoring technique</h1>
         <p className="mt-0.5 text-sm text-gray-500">Version app : {data.appVersion}</p>
       </div>
+
+      <TriggerCronClient />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Certificat Apple */}
@@ -159,17 +200,18 @@ export default async function MonitoringPage() {
           </div>
         ) : (
           <div className="divide-y divide-gray-800 rounded-xl border border-red-900 bg-red-950">
-            {data.massAlerts.map((alert) => (
-              <div key={alert.id} className="flex items-start gap-3 px-4 py-3">
+            {data.massAlerts.map((alert, i) => (
+              <div key={i} className="flex items-start gap-3 px-4 py-3">
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
                 <div>
                   <p className="text-sm text-red-300">
-                    Boutique <span className="font-mono text-xs">{alert.shop_id.slice(0, 8)}</span>
+                    Boutique <span className="font-mono text-xs">{alert.shopName}</span>
                   </p>
                   <p className="text-xs text-red-500">
                     {new Date(alert.created_at).toLocaleString("fr-FR")}
-                    {" · "}
-                    {((alert.metadata as Record<string, unknown>)?.count as number)} suppressions / 5 min
+                    {alert.metadata?.count !== undefined && (
+                      <> · {alert.metadata.count as number} suppressions / 5 min</>
+                    )}
                   </p>
                 </div>
               </div>

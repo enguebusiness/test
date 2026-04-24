@@ -1,45 +1,28 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+/**
+ * Contrôle anti-fraude : détecte les passages trop rapprochés.
+ * Synchrone grâce à better-sqlite3.
+ */
 
-interface AntiFraudResult {
-  allowed: boolean;
-  nextAllowedAt?: Date;
+import { getDb } from "@/lib/db/client";
+
+const SOFT_WARN_MINUTES = 30;
+
+export interface AntiFraudResult {
+  allowed:              true;
+  requiresConfirmation: boolean;
+  lastVisitAt?:         string;
 }
 
-/**
- * Vérifie l'anti-fraude : une seule visite autorisée par client par intervalle de cooldown.
- * Double protection : vérification applicative + index unique PostgreSQL.
- */
-export async function checkAntiFraud(
-  customerId: string,
-  shopId: string,
-  cooldownHours = 3
-): Promise<AntiFraudResult> {
-  const supabase = getSupabaseAdminClient();
+export function checkAntiFraud(customerId: string, shopId: string): AntiFraudResult {
+  const db     = getDb(shopId);
+  const cutoff = new Date(Date.now() - SOFT_WARN_MINUTES * 60_000).toISOString();
 
-  const cutoff = new Date(Date.now() - cooldownHours * 60 * 60 * 1000).toISOString();
+  const row = db.prepare(`
+    SELECT created_at FROM visits
+    WHERE customer_id = ? AND shop_id = ? AND created_at >= ?
+    ORDER BY created_at DESC LIMIT 1
+  `).get(customerId, shopId, cutoff) as { created_at: string } | undefined;
 
-  const { data, error } = await supabase
-    .from("visits")
-    .select("created_at")
-    .eq("customer_id", customerId)
-    .eq("shop_id", shopId)
-    .gte("created_at", cutoff)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) {
-    console.error("[anti-fraud] Erreur requête:", error);
-    // En cas d'erreur DB, on bloque par sécurité
-    return { allowed: false };
-  }
-
-  if (!data) {
-    return { allowed: true };
-  }
-
-  const lastVisit = new Date(data.created_at);
-  const nextAllowedAt = new Date(lastVisit.getTime() + cooldownHours * 60 * 60 * 1000);
-
-  return { allowed: false, nextAllowedAt };
+  if (!row) return { allowed: true, requiresConfirmation: false };
+  return { allowed: true, requiresConfirmation: true, lastVisitAt: row.created_at };
 }

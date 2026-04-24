@@ -38,53 +38,103 @@ body {
 /* ─── Scrollbar discrète ─────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(229,229,229,0.12); border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(229,229,229,0.25); }
+::-webkit-scrollbar-thumb { background: #D1D1D6; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #8E8E93; }
 
 /* ─── Focus visible accessible ───────────────────────────────────────────── */
 :focus-visible {
-  outline: 1px solid rgba(229,229,229,0.4);
+  outline: 2px solid #5865F2;
   outline-offset: 2px;
 }
 
 /* ─── PWA : supprimer le highlight mobile ───────────────────────────────── */
 button, a { -webkit-tap-highlight-color: transparent; }
 
-/* ─── Vue vendeuse : mode sombre automatique ─────────────────────────────── */
+/* ─── Vue vendeuse : Bento Indigo ────────────────────────────────────────── */
 .seller-view {
-  background: #0a0a12;
-  color: #f1f1f3;
+  background-color: #F8F9FA;
+  background-image:
+    linear-gradient(rgba(28,28,30,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28,28,30,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  color: #1C1C1E;
+  color-scheme: light;
   min-height: 100dvh;
 }
 .seller-view input,
-.seller-view textarea { color-scheme: dark; }
+.seller-view textarea { color-scheme: light; }
 
-/* ─── Vue admin : Midnight & Platinum ────────────────────────────────────── */
+/* Seller card — coins 32px, bordure laser, zéro ombre */
+.seller-card {
+  background: #FFFFFF;
+  border: 1px solid #EBEBED;
+  border-radius: 32px;
+}
+
+/* ─── Vue admin : Néo-Brutalisme Minimaliste ─────────────────────────────── */
 .admin-view {
-  background: #050505;
-  color: #ffffff;
+  background: #F2F2F7;
+  color: #1C1C1E;
   font-family: var(--font-inter, system-ui, sans-serif);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .admin-view h1,
-.admin-view h2,
-.admin-view .serif {
-  font-family: var(--font-playfair, Georgia, "Times New Roman", serif);
-  letter-spacing: -0.01em;
+.admin-view h2 {
+  letter-spacing: -0.02em;
 }
 
-/* Glass card */
-.glass-card {
-  background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%);
-  border: 0.5px solid rgba(229,229,229,0.13);
-  backdrop-filter: blur(12px);
+/* Bento card */
+.bento-card {
+  background: #FFFFFF;
+  border: 1px solid #E5E5EA;
+  border-radius: 24px;
 }
 
-/* Platinum border utility */
-.border-platinum { border-color: rgba(229,229,229,0.13); }
-.border-platinum-strong { border-color: rgba(229,229,229,0.25); }
+/* Focus visible pour thème clair */
+.admin-view :focus-visible {
+  outline: 2px solid #5865F2;
+  outline-offset: 2px;
+}
 
-/* Admin scrollbar */
-.admin-view ::-webkit-scrollbar-thumb { background: rgba(229,229,229,0.08); }
-.admin-view ::-webkit-scrollbar-thumb:hover { background: rgba(229,229,229,0.18); }
+/* Admin scrollbar light */
+.admin-view ::-webkit-scrollbar-thumb { background: #D1D1D6; border-radius: 4px; }
+.admin-view ::-webkit-scrollbar-thumb:hover { background: #8E8E93; }
+
+/* ─── Tablette paysage : touch-friendly ─────────────────────────────────────
+   Ces règles s'appliquent sur écrans tactiles (pointer: coarse = doigt)
+   et garantissent :
+   - font-size ≥ 16px sur tous les champs → empêche le zoom iOS sur focus
+   - min-height 48px sur champs de saisie
+   - min-height 44px sur boutons principaux (hors icônes compactes)
+   - scroll-padding-top pour que le champ focusé reste visible au-dessus du clavier
+───────────────────────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+  /* Inputs : taille et scroll */
+  .admin-view input,
+  .admin-view textarea,
+  .admin-view select {
+    font-size: 16px;
+    min-height: 48px;
+    scroll-margin-top: 16px;
+  }
+
+  /* Boutons principaux : tap area confortable */
+  .admin-view button:not([data-compact]),
+  .admin-view [role="button"]:not([data-compact]) {
+    min-height: 44px;
+  }
+
+  /* Assure que le contenu défile jusqu'au champ focusé */
+  .admin-view {
+    scroll-padding-top: 16px;
+  }
+}
+
+/* Font-size 16px sur inputs même hors pointer:coarse
+   (ipad avec clavier physique, mode desktop) */
+.admin-view input,
+.admin-view textarea,
+.admin-view select {
+  font-size: 16px;
+}

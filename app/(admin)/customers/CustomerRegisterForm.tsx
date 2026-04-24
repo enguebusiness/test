@@ -2,9 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+
+const T = {
+  text: "#1C1C1E", textTer: "#8E8E93", textQ: "#AEAEB2",
+  accent: "#5865F2", accentLight: "#EEF0FF",
+};
 
 interface CustomerRegisterFormProps {
   shopId: string;
@@ -48,26 +53,40 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
     router.refresh();
   };
 
-  if (!open) {
-    return (
-      <Button
+  return (
+    <>
+      <button
         onClick={() => setOpen(true)}
-        size="sm"
-        variant="secondary"
-        className="flex items-center gap-1.5"
+        className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
+        style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
       >
         <UserPlus className="h-3.5 w-3.5" />
         Nouveau client
-      </Button>
-    );
-  }
+      </button>
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="w-full max-w-sm rounded-lg border border-gray-100 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-gray-900">Nouveau client</h2>
-          <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600">
+      <AnimatePresence>
+      {open && (
+      <motion.div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+      <motion.div
+        className="w-full max-w-sm rounded-2xl"
+        style={{ background: "#FFFFFF", border: "1px solid #E5E5EA" }}
+        initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
+      >
+        <div
+          className="flex items-center justify-between px-5 py-4"
+          style={{ borderBottom: "1px solid #F2F2F7" }}
+        >
+          <h2 className="text-sm font-semibold" style={{ color: T.text }}>Nouveau client</h2>
+          <button
+            onClick={() => setOpen(false)}
+            className="rounded-lg p-1 transition-colors hover:bg-[#F2F2F7]"
+            style={{ color: T.textQ }}
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -78,14 +97,14 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
               label="Prénom"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              placeholder="Enguerrand"
+              placeholder="Marie"
               autoFocus
             />
             <Input
-              label="Nom de famille"
+              label="Nom"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              placeholder="OZANO"
+              placeholder="DUPONT"
             />
           </div>
           <Input
@@ -102,29 +121,47 @@ export function CustomerRegisterForm({ shopId }: CustomerRegisterFormProps) {
               type="checkbox"
               checked={marketing}
               onChange={(e) => setMarketing(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              className="mt-0.5 h-4 w-4 rounded"
+              style={{ accentColor: T.accent }}
             />
-            <span className="text-xs text-gray-600">
-              Le client accepte de recevoir les offres et actualités par email
+            <span className="text-xs" style={{ color: T.textTer }}>
+              Le client accepte de recevoir des offres personnalisées par email et que ses habitudes d'achat soient utilisées pour adapter le programme de fidélité (RGPD)
             </span>
           </label>
 
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className="text-xs" style={{ color: "#DC2626" }}>{error}</p>}
 
-          <p className="text-xs text-gray-400">
+          <p className="text-xs" style={{ color: T.textQ }}>
             Un email de confirmation avec le lien de carte de fidélité sera envoyé automatiquement.
           </p>
 
           <div className="flex gap-2 pt-1">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)} className="flex-1">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex-1 rounded-xl py-2 text-sm transition-colors hover:bg-[#F2F2F7]"
+              style={{ background: "#FAFAFA", border: "1px solid #E5E5EA", color: T.textTer }}
+            >
               Annuler
-            </Button>
-            <Button type="submit" loading={loading} size="sm" className="flex-1">
-              Inscrire
-            </Button>
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 rounded-xl py-2 text-sm font-semibold transition-all disabled:opacity-50"
+              style={{ background: T.accentLight, border: "1px solid #C7CCFF", color: T.accent }}
+            >
+              {loading ? (
+                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                "Inscrire"
+              )}
+            </button>
           </div>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+      </AnimatePresence>
+    </>
   );
 }

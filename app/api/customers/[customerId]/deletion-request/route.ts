@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAuth } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
 import { getResend } from "@/lib/email/resend-internal";
 import { formatCustomerName } from "@/lib/utils";
+import { randomBytes, createHash } from "crypto";
+
+const PII = ["email", "first_name", "last_name", "phone"] as const;
+
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 interface Params {
   params: Promise<{ customerId: string }>;
@@ -14,76 +22,58 @@ export async function POST(request: NextRequest, { params }: Params) {
     const body = await request.json();
     const { reason } = body;
 
-    const supabase = await getSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
-    }
+    const { error: authError, ctx } = await requireAuth();
+    if (authError) return authError;
+    const { shopId, userId } = ctx!;
 
-    const shopId = await getShopId();
-    if (!shopId) {
-      return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-    }
-
-    const admin = getSupabaseAdminClient();
+    const db  = getDb(shopId);
+    const key = shopKey(shopId);
 
     // Vérifier que le client appartient bien à cette boutique
-    const { data: customer, error: customerError } = await admin
-      .from("customers")
-      .select("id, email, first_name, last_name")
-      .eq("id", customerId)
-      .eq("shop_id", shopId)
-      .single();
+    const rawCustomer = db.prepare(
+      "SELECT id, email, first_name, last_name FROM customers WHERE id = ? AND shop_id = ?"
+    ).get(customerId, shopId) as any;
 
-    if (customerError || !customer) {
+    if (!rawCustomer) {
       return NextResponse.json({ error: "Client introuvable" }, { status: 404 });
     }
 
+    const customer = decryptRow(rawCustomer, key, PII as unknown as (keyof typeof rawCustomer)[]);
+
     // Vérifier qu'il n'existe pas déjà une demande en attente pour ce client
-    const { data: existing } = await admin
-      .from("deletion_requests")
-      .select("id")
-      .eq("customer_id", customerId)
-      .eq("shop_id", shopId)
-      .eq("status", "pending")
-      .maybeSingle();
+    const existing = db.prepare(
+      "SELECT id FROM deletion_requests WHERE customer_id = ? AND shop_id = ? AND status = 'pending'"
+    ).get(customerId, shopId) as any;
 
     if (existing) {
       return NextResponse.json({ error: "Une demande est déjà en attente pour ce client." }, { status: 409 });
     }
 
     // Récupérer le nom du vendeur depuis les sellers
-    const { data: seller } = await admin
-      .from("sellers")
-      .select("name")
-      .eq("id", user.id)
-      .eq("shop_id", shopId)
-      .maybeSingle();
+    const seller = db.prepare(
+      "SELECT name FROM sellers WHERE id = ? AND shop_id = ?"
+    ).get(userId, shopId) as any;
 
-    const requestedByName = seller?.name ?? user.email ?? "Vendeur inconnu";
-    const customerName = formatCustomerName(customer);
+    const requestedByName = seller?.name ?? "Vendeur inconnu";
+    const customerName    = formatCustomerName(customer);
 
     // Insérer la demande
-    const { error: insertError } = await admin
-      .from("deletion_requests")
-      .insert({
-        shop_id: shopId,
-        customer_id: customerId,
-        customer_email: customer.email,
-        customer_name: customerName,
-        requested_by: user.id,
-        requested_by_name: requestedByName,
-        reason: reason ?? null,
-      });
-
-    if (insertError) throw insertError;
+    db.prepare(`
+      INSERT INTO deletion_requests (id, shop_id, customer_id, customer_email, customer_name, requested_by, requested_by_name, reason, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    `).run(
+      opaqueId(),
+      shopId,
+      customerId,
+      customer.email,
+      customerName,
+      userId,
+      requestedByName,
+      reason ?? null,
+    );
 
     // Récupérer l'email admin pour la notification
-    const { data: shop } = await admin
-      .from("shops")
-      .select("name, admin_email")
-      .eq("id", shopId)
-      .single();
+    const shop = db.prepare("SELECT name, admin_email FROM shops WHERE id = ?").get(shopId) as any;
 
     // Notification email à l'admin (non-bloquant)
     if (shop?.admin_email) {

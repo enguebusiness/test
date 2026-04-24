@@ -10,16 +10,25 @@ import {
   TrendingUp,
   LogOut,
   ShieldCheck,
+  Settings,
+  Users,
+  Mail,
+  BarChart2,
+  CalendarClock,
 } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/supergestion59/dashboard", label: "Vue globale",     icon: LayoutDashboard },
-  { href: "/supergestion59/shops",     label: "Boutiques",        icon: Store },
-  { href: "/supergestion59/monitoring",label: "Monitoring",       icon: Monitor },
-  { href: "/supergestion59/flags",     label: "Feature flags",    icon: ToggleLeft },
-  { href: "/supergestion59/insights",  label: "Tendances",        icon: TrendingUp },
+  { href: "/supergestion59/dashboard",      label: "Vue globale",     icon: LayoutDashboard },
+  { href: "/supergestion59/pilotage",       label: "Pilotage",         icon: BarChart2 },
+  { href: "/supergestion59/shops",          label: "Boutiques",        icon: Store },
+  { href: "/supergestion59/monitoring",     label: "Monitoring",       icon: Monitor },
+  { href: "/supergestion59/flags",          label: "Feature flags",    icon: ToggleLeft },
+  { href: "/supergestion59/insights",       label: "Tendances",        icon: TrendingUp },
+  { href: "/supergestion59/prospects",      label: "Prospects",        icon: Users },
+  { href: "/supergestion59/communications", label: "Communications",   icon: Mail },
+  { href: "/supergestion59/planning",       label: "Planning",          icon: CalendarClock },
+  { href: "/supergestion59/settings",       label: "Paramètres",       icon: Settings },
 ];
 
 export function SuperSidebar() {
@@ -27,8 +36,7 @@ export function SuperSidebar() {
   const router = useRouter();
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
   };
 

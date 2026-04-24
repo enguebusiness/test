@@ -1,46 +1,123 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { shopKey, decryptRow } from "@/lib/db/crypto";
+
+const PII = ["email", "first_name", "last_name"] as const;
 
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès réservé" }, { status: 403 });
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
+
+  const {
+    targetTags,
+    targetCity,
+    segmentType,
+    includeCustomers,
+  } = await request.json() as {
+    targetTags?: string[];
+    targetCity?: string;
+    segmentType?: "sleeping" | "almost_reward" | null;
+    includeCustomers?: boolean;
+  };
+
+  const db  = getDb(shopId);
+  const key = shopKey(shopId);
+
+  // ─── Résoudre les IDs par ville si nécessaire ────────────────────────────────
+  let cityIds: Set<string> | null = null;
+  if (targetCity) {
+    const cityVisits = db.prepare(
+      "SELECT customer_id FROM visits WHERE shop_id = ? AND store_location = ? LIMIT 20000"
+    ).all(shopId, targetCity) as any[];
+    cityIds = new Set(cityVisits.map((v) => v.customer_id));
+    if (cityIds.size === 0) return NextResponse.json({ count: 0, customers: [] });
   }
 
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
+  let uniqueIds: string[] = [];
 
-  const { targetTags } = await request.json() as { targetTags: string[] };
-  const admin = getSupabaseAdminClient();
+  // ─── Segment dormants (aucune visite depuis +60 jours) ──────────────────────
+  if (segmentType === "sleeping") {
+    const sixtyDaysAgo = new Date();
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
 
-  if (!targetTags || targetTags.length === 0) {
-    const { count } = await admin
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("shop_id", shopId)
-      .eq("opted_in", true)
-      .is("unsubscribed_at", null);
-    return NextResponse.json({ count: count ?? 0 });
+    const allCustomers = db.prepare(
+      "SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL LIMIT 10000"
+    ).all(shopId) as any[];
+
+    const recentVisitRows = db.prepare(
+      "SELECT customer_id FROM visits WHERE shop_id = ? AND created_at >= ? LIMIT 20000"
+    ).all(shopId, sixtyDaysAgo.toISOString()) as any[];
+
+    const recentIds = new Set(recentVisitRows.map((v) => v.customer_id));
+    uniqueIds = allCustomers.filter((c) => !recentIds.has(c.id)).map((c) => c.id);
   }
 
-  // Clients ayant au moins une visite avec l'un des tags
-  const { data: visits } = await admin
-    .from("visits")
-    .select("customer_id")
-    .eq("shop_id", shopId)
-    .overlaps("tags", targetTags);
+  // ─── Segment presque récompensés (visit_count % 10 === 9) ───────────────────
+  else if (segmentType === "almost_reward") {
+    const allCustomers = db.prepare(
+      "SELECT id, visit_count FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL LIMIT 10000"
+    ).all(shopId) as any[];
 
-  const uniqueIds = [...new Set(visits?.map((v) => v.customer_id) ?? [])];
-  if (uniqueIds.length === 0) return NextResponse.json({ count: 0 });
+    uniqueIds = allCustomers
+      .filter((c) => (c.visit_count % 10) === 9)
+      .map((c) => c.id);
+  }
 
-  const { count } = await admin
-    .from("customers")
-    .select("id", { count: "exact", head: true })
-    .in("id", uniqueIds)
-    .eq("opted_in", true)
-    .is("unsubscribed_at", null);
+  // ─── Filtre par tags ─────────────────────────────────────────────────────────
+  else if (targetTags && targetTags.length > 0) {
+    // tags stockés en JSON — filtrer en mémoire
+    const visitRows = db.prepare(
+      "SELECT customer_id, tags FROM visits WHERE shop_id = ? AND tags IS NOT NULL LIMIT 30000"
+    ).all(shopId) as any[];
 
-  return NextResponse.json({ count: count ?? 0 });
+    const matchingCustomerIds = new Set<string>();
+    for (const v of visitRows) {
+      try {
+        const tags: string[] = JSON.parse(v.tags || "[]");
+        if (targetTags.some(t => tags.includes(t))) {
+          matchingCustomerIds.add(v.customer_id);
+        }
+      } catch { /* skip */ }
+    }
+
+    if (matchingCustomerIds.size > 0) {
+      const ids = [...matchingCustomerIds];
+      const optedInRows = db.prepare(
+        `SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`
+      ).all(shopId, ...ids) as any[];
+      uniqueIds = optedInRows.map((c) => c.id);
+    }
+  }
+
+  // ─── Tous les clients optés ──────────────────────────────────────────────────
+  else {
+    const allCustomers = db.prepare(
+      "SELECT id FROM customers WHERE shop_id = ? AND opted_in = 1 AND unsubscribed_at IS NULL LIMIT 10000"
+    ).all(shopId) as any[];
+    uniqueIds = allCustomers.map((c) => c.id);
+  }
+
+  // ─── Filtre ville ────────────────────────────────────────────────────────────
+  if (cityIds) {
+    uniqueIds = uniqueIds.filter((id) => cityIds!.has(id));
+  }
+
+  if (!includeCustomers) {
+    return NextResponse.json({ count: uniqueIds.length });
+  }
+
+  if (uniqueIds.length === 0) {
+    return NextResponse.json({ count: 0, customers: [] });
+  }
+
+  const preview = uniqueIds.slice(0, 200);
+  const rows = db.prepare(
+    `SELECT id, first_name, last_name, email FROM customers WHERE shop_id = ? AND id IN (${preview.map(() => "?").join(",")})`
+  ).all(shopId, ...preview) as any[];
+
+  const customers = rows.map((r) => decryptRow(r, key, PII));
+
+  return NextResponse.json({ count: uniqueIds.length, customers });
 }

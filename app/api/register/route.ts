@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDb, allShopIds } from "@/lib/db/client";
+import { getShop } from "@/lib/db/superadmin";
+import { createAdminUser } from "@/lib/db/auth";
 
 /**
  * GET /api/register?token=xxx
@@ -10,25 +12,41 @@ export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
   if (!token) return NextResponse.json({ error: "Token manquant" }, { status: 400 });
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("registration_tokens")
-    .select("role, email, expires_at, used_at, shop_id, shops(name)")
-    .eq("token", token)
-    .single();
+  // Registration tokens are stored in the shop DB identified by the token itself.
+  // We must search across all shops, but tokens encode shopId — try to find it.
+  // The token is just stored in each shop's DB, so we must try all shops.
+  for (const shopId of allShopIds()) {
+    try {
+      const db = getDb(shopId);
+      const data = db.prepare(`
+        SELECT id, role, email, expires_at, used_at, shop_id
+        FROM registration_tokens
+        WHERE token = ?
+      `).get(token) as {
+        id: string; role: string; email: string | null;
+        expires_at: string; used_at: string | null; shop_id: string;
+      } | undefined;
 
-  if (error || !data) return NextResponse.json({ error: "Lien invalide ou expiré" }, { status: 404 });
-  if (data.used_at) return NextResponse.json({ error: "Ce lien a déjà été utilisé" }, { status: 410 });
-  if (new Date(data.expires_at) < new Date()) return NextResponse.json({ error: "Ce lien a expiré" }, { status: 410 });
+      if (!data) continue;
 
-  const shopName = (data.shops as { name: string } | null)?.name ?? "";
+      if (data.used_at) return NextResponse.json({ error: "Ce lien a déjà été utilisé" }, { status: 410 });
+      if (new Date(data.expires_at) < new Date()) return NextResponse.json({ error: "Ce lien a expiré" }, { status: 410 });
 
-  return NextResponse.json({
-    role: data.role,
-    email: data.email ?? null,
-    shopName,
-    shopId: data.shop_id,
-  });
+      const shop = getShop(shopId);
+      const shopName = shop?.name ?? "";
+
+      return NextResponse.json({
+        role: data.role,
+        email: data.email ?? null,
+        shopName,
+        shopId,
+      });
+    } catch {
+      // Continue to next shop
+    }
+  }
+
+  return NextResponse.json({ error: "Lien invalide ou expiré" }, { status: 404 });
 }
 
 /**
@@ -47,16 +65,34 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Mot de passe trop court (8 caractères minimum)" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
+  const { allShopIds } = await import("@/lib/db/client");
 
-  // 1. Valider le token
-  const { data: tokenData, error: tokenError } = await admin
-    .from("registration_tokens")
-    .select("id, role, shop_id, used_at, expires_at")
-    .eq("token", token)
-    .single();
+  // 1. Find the token across all shops
+  let foundShopId: string | null = null;
+  let tokenData: { id: string; role: string; shop_id: string; used_at: string | null; expires_at: string } | null = null;
 
-  if (tokenError || !tokenData) {
+  for (const shopId of allShopIds()) {
+    try {
+      const db = getDb(shopId);
+      const row = db.prepare(`
+        SELECT id, role, shop_id, used_at, expires_at
+        FROM registration_tokens
+        WHERE token = ?
+      `).get(token) as {
+        id: string; role: string; shop_id: string; used_at: string | null; expires_at: string;
+      } | undefined;
+
+      if (row) {
+        foundShopId = shopId;
+        tokenData = row;
+        break;
+      }
+    } catch {
+      // Continue
+    }
+  }
+
+  if (!tokenData || !foundShopId) {
     return NextResponse.json({ error: "Lien invalide" }, { status: 404 });
   }
   if (tokenData.used_at) {
@@ -66,42 +102,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Ce lien a expiré" }, { status: 410 });
   }
 
-  const { role, shop_id: shopId } = tokenData;
+  const { role } = tokenData;
+  const shopId = foundShopId;
+  const db = getDb(shopId);
+  const normalizedEmail = email.trim().toLowerCase();
 
-  // 2. Créer le compte Supabase
-  const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email: email.trim().toLowerCase(),
-    password,
-    email_confirm: true,
-    app_metadata: {
-      shop_id: shopId,
-      role,
-    },
-  });
-
-  if (authError) {
-    if (authError.message.includes("already registered") || authError.status === 422) {
+  // 2. Créer le compte dans la DB du shop
+  try {
+    await createAdminUser(db, shopId, normalizedEmail, password);
+  } catch (err: any) {
+    if (err?.message?.includes("UNIQUE") || err?.message?.includes("already registered")) {
       return NextResponse.json({ error: "Cette adresse email est déjà utilisée" }, { status: 409 });
     }
-    return NextResponse.json({ error: authError.message }, { status: 500 });
+    if (err?.message?.includes("Mot de passe insuffisant")) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    return NextResponse.json({ error: err?.message ?? "Erreur serveur" }, { status: 500 });
   }
 
-  // 3. Si admin : mettre à jour admin_email et admin_user_id dans shops
-  if (role === "admin") {
-    await admin
-      .from("shops")
-      .update({
-        admin_email: email.trim().toLowerCase(),
-        admin_user_id: authData.user.id,
-      })
-      .eq("id", shopId);
-  }
+  // 3. Marquer le token comme utilisé
+  db.prepare("UPDATE registration_tokens SET used_at = ? WHERE id = ?")
+    .run(new Date().toISOString(), tokenData.id);
 
-  // 4. Marquer le token comme utilisé
-  await admin
-    .from("registration_tokens")
-    .update({ used_at: new Date().toISOString() })
-    .eq("id", tokenData.id);
-
-  return NextResponse.json({ success: true, role });
+  const shop = getShop(shopId);
+  return NextResponse.json({ success: true, role, slug: shop?.slug ?? null });
 }

@@ -1,39 +1,76 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getShopId } from "@/lib/supabase/server";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth-guards";
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
 
+function opaqueId() {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
+
+/**
+ * POST /api/marketing/campaigns
+ * Crée une campagne marketing.
+ * Garde le même contrat API que l'ancienne version Supabase :
+ *   title, message, targetTags, targetCustomerIds, targetCity,
+ *   channel, imageUrl, scheduledAt, segmentType
+ */
 export async function POST(request: NextRequest) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { error: authError, ctx } = await requireAdmin();
+  if (authError) return authError;
+  const { shopId } = ctx!;
 
-  if (!user || user.app_metadata?.role !== "admin") {
-    return NextResponse.json({ error: "Accès réservé à l'admin" }, { status: 403 });
-  }
-
-  const shopId = await getShopId();
-  if (!shopId) return NextResponse.json({ error: "Boutique non configurée" }, { status: 403 });
-
-  const { title, message, targetTags, channel } = await request.json();
+  const {
+    title,
+    message,
+    targetTags,
+    targetCustomerIds,
+    targetCity,
+    channel,
+    imageUrl,
+    scheduledAt,
+    segmentType,
+  } = await request.json();
 
   if (!title || !message) {
     return NextResponse.json({ error: "Titre et message requis" }, { status: 400 });
   }
 
-  const admin = getSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("campaigns")
-    .insert({
-      shop_id: shopId,
-      title,
-      message,
-      target_tags: targetTags ?? null,
-      channel: channel ?? "email",
-      status: "draft",
-    })
-    .select("id")
-    .single();
+  const isScheduled = !!scheduledAt;
+  const id = opaqueId();
+  const db = getDb(shopId);
 
-  if (error) return NextResponse.json({ error: "Erreur création campagne" }, { status: 500 });
+  // Stocker les champs du contrat API dans les colonnes JSON du schéma SQLite
+  const segmentRules = JSON.stringify({
+    message,
+    targetTags:         (!targetCustomerIds?.length && targetTags?.length)  ? targetTags  : null,
+    targetCustomerIds:  targetCustomerIds?.length                           ? targetCustomerIds : null,
+    targetCity:         (!targetCustomerIds?.length && targetCity)          ? targetCity  : null,
+    imageUrl:           imageUrl ?? null,
+    segmentType:        segmentType ?? null,
+  });
 
-  return NextResponse.json({ campaignId: data.id });
+  const timing = JSON.stringify({
+    scheduledAt: isScheduled ? scheduledAt : null,
+  });
+
+  const status = isScheduled ? "scheduled" : "draft";
+
+  db.prepare(`
+    INSERT INTO campaigns (id, shop_id, name, type, objective, status, segment_type, segment_rules, offer, channels, timing)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    shopId,
+    title,
+    "ponctuelle",
+    "fideliser",
+    status,
+    segmentType ?? "tous",
+    segmentRules,
+    JSON.stringify({ message, imageUrl: imageUrl ?? null }),
+    JSON.stringify([channel ?? "email"]),
+    timing,
+  );
+
+  return NextResponse.json({ campaignId: id });
 }

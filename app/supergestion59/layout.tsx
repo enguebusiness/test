@@ -1,15 +1,10 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { requireSuperRole } from "@/lib/supergestion59-guard";
 import { SuperSidebar } from "./SuperSidebar";
 
 export default async function SuperLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  const role = user.app_metadata?.role ?? "";
-  if (role !== "supergestion59") redirect("/login?error=forbidden");
+  const { ctx } = await requireSuperRole();
+  if (!ctx) redirect("/sg-login");
 
   return (
     <div className="flex min-h-screen bg-gray-950">

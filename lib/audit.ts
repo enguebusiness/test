@@ -1,76 +1,71 @@
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+/**
+ * Journal d'audit — stocké dans la DB SQLite du shop.
+ * Non-bloquant : erreurs loguées en console sans faire échouer la requête.
+ */
+
+import { getDb } from "@/lib/db/client";
+import { randomBytes, createHash } from "crypto";
+
+function opaqueId(): string {
+  return createHash("md5").update(randomBytes(16)).digest("hex");
+}
 
 export type AuditAction =
-  | "customer.delete"         // suppression approuvée par l'admin
-  | "customer.register"       // nouveau client créé
-  | "voucher.redeem"          // bon utilisé en caisse
-  | "deletion_request.create" // vendeur soumet une demande
-  | "deletion_request.approve"// admin approuve
-  | "deletion_request.reject" // admin rejette
-  | "visit.create"            // passage enregistré
-  | "alert.mass_delete";      // alerte automatique (>3 suppression / 5 min)
+  | "customer.delete"
+  | "customer.register"
+  | "voucher.redeem"
+  | "deletion_request.create"
+  | "deletion_request.approve"
+  | "deletion_request.reject"
+  | "visit.create"
+  | "alert.mass_delete";
 
 interface LogParams {
-  shopId: string;
-  userId?: string;
-  userRole?: "admin" | "seller" | "system";
-  action: AuditAction;
+  shopId:        string;
+  userId?:       string;
+  userRole?:     "admin" | "seller" | "system";
+  action:        AuditAction | string;
   resourceType?: string;
-  resourceId?: string;
-  metadata?: Record<string, unknown>;
-  ip?: string;
+  resourceId?:   string;
+  metadata?:     Record<string, unknown>;
+  ip?:           string;
 }
 
-/**
- * Insère une entrée dans le journal d'audit.
- * Non-bloquant : les erreurs sont loguées en console mais ne font pas échouer la requête.
- */
 export function logAdminAction(params: LogParams): void {
-  const admin = getSupabaseAdminClient();
-
-  admin
-    .from("audit_logs")
-    .insert({
-      shop_id:       params.shopId,
-      user_id:       params.userId ?? null,
-      user_role:     params.userRole ?? "system",
-      action:        params.action,
-      resource_type: params.resourceType ?? null,
-      resource_id:   params.resourceId ?? null,
-      metadata:      (params.metadata ?? null) as import("@/types/database").Json | null,
-      ip:            params.ip ?? null,
-    })
-    .then(({ error }) => {
-      if (error) console.error("[audit]", params.action, error.message);
-    });
+  try {
+    const db = getDb(params.shopId);
+    db.prepare(`
+      INSERT INTO audit_logs (id, shop_id, user_id, user_role, action, resource_type, resource_id, metadata, ip)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      opaqueId(),
+      params.shopId,
+      params.userId       ?? null,
+      params.userRole     ?? "system",
+      params.action,
+      params.resourceType ?? null,
+      params.resourceId   ?? null,
+      params.metadata     ? JSON.stringify(params.metadata) : null,
+      params.ip           ?? null,
+    );
+  } catch (e) {
+    console.error("[audit]", params.action, e);
+  }
 }
 
-/**
- * Récupère les logs d'audit d'une boutique (pour la page admin).
- */
-export async function getAuditLogs(shopId: string, limit = 50) {
-  const admin = getSupabaseAdminClient();
-  const { data } = await admin
-    .from("audit_logs")
-    .select("*")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  return data ?? [];
+export function getAuditLogs(shopId: string, limit = 50) {
+  const db   = getDb(shopId);
+  const rows = db.prepare(
+    "SELECT * FROM audit_logs WHERE shop_id = ? ORDER BY created_at DESC LIMIT ?"
+  ).all(shopId, limit) as Record<string, unknown>[];
+  return rows.map(r => ({ ...r, metadata: r.metadata ? JSON.parse(r.metadata as string) : null }));
 }
 
-/**
- * Vérifie si une alerte de suppression en masse existe dans les 10 dernières minutes.
- * Utilisé pour envoyer un email admin si nécessaire.
- */
-export async function hasMassDeleteAlert(shopId: string): Promise<boolean> {
-  const admin = getSupabaseAdminClient();
-  const cutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  const { count } = await admin
-    .from("audit_logs")
-    .select("id", { count: "exact", head: true })
-    .eq("shop_id", shopId)
-    .eq("action", "alert.mass_delete")
-    .gte("created_at", cutoff);
-  return (count ?? 0) > 0;
+export function hasMassDeleteAlert(shopId: string): boolean {
+  const db     = getDb(shopId);
+  const cutoff = new Date(Date.now() - 10 * 60_000).toISOString();
+  const row    = db.prepare(
+    "SELECT COUNT(*) as cnt FROM audit_logs WHERE shop_id = ? AND action = 'alert.mass_delete' AND created_at >= ?"
+  ).get(shopId, cutoff) as { cnt: number };
+  return (row?.cnt ?? 0) > 0;
 }
