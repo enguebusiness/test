@@ -407,7 +407,7 @@ class MailyExtended extends Maily {
     return (
       <Row>
         {/* bgcolor attribut HTML = immunisé aux overrides dark mode iOS Mail et au moteur Word d'Outlook */}
-        <Column bgcolor={bgColor as string} style={{ backgroundColor: bgColor as string, padding: "32px 28px" }}>
+        <Column {...{ bgcolor: bgColor } as any} style={{ backgroundColor: bgColor as string, padding: "32px 28px" }}>
           {steps.map((step, i) => {
             const isLast = i === steps.length - 1;
             const isCurrent = !step.done && (i === 0 || steps[i - 1].done);
